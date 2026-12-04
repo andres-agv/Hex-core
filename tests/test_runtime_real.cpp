@@ -5,6 +5,7 @@
 #include <QSignalSpy>
 #include <QTest>
 
+#include "hexcore/chat_template.hpp"
 #include "hexcore/runtime_client.hpp"
 
 using hexcore::RuntimeClient;
@@ -59,6 +60,60 @@ private slots:
         QSignalSpy stopped(&client, &RuntimeClient::stopped);
         client.shutdown();
         QVERIFY(stopped.wait(30000));
+    }
+
+    // La plantilla del HNF, aplicada aquí, tiene que dar el mismo prompt que el
+    // formato que el motor lleva escrito: mismos tokens de entrada y misma respuesta.
+    void laPlantillaDaElMismoPromptQueElMotor() {
+        RuntimeClient client;
+        QSignalSpy ready(&client, &RuntimeClient::ready);
+        client.start(qEnvironmentVariable("HEXCORE_RUNTIME"), {"--model", qEnvironmentVariable("HEXCORE_MODEL")});
+        QVERIFY2(ready.wait(300000), "el modelo no llegó a estar listo");
+        if (client.model().chatTemplateBytes == 0)
+            QSKIP("este HNF no trae plantilla");
+        if (client.model().architecture != QLatin1String("gemma4"))
+            QSKIP("solo se conoce el token inicial de gemma4");
+
+        QSignalSpy received(&client, &RuntimeClient::chatTemplateReceived);
+        client.requestChatTemplate();
+        QVERIFY(received.wait(10000));
+        hexcore::ChatTemplate chatTemplate;
+        QString error;
+        QVERIFY2(chatTemplate.load(received.first().at(1).toString(), &error), qPrintable(error));
+
+        const QString question = QStringLiteral("Di tres colores, separados por comas.");
+        hexcore::ChatTemplate::Inputs inputs;
+        inputs.messages = {QJsonObject{{"role", "user"}, {"content", question}}};
+        inputs.bosToken = QStringLiteral("<bos>");
+        inputs.extra = {{"enable_thinking", false}};
+        QString prompt;
+        QVERIFY2(chatTemplate.render(inputs, &prompt, &error), qPrintable(error));
+        qInfo().noquote() << "prompt:" << QString(prompt).replace('\n', "\\n");
+
+        QSignalSpy completed(&client, &RuntimeClient::turnCompleted);
+        QSignalSpy errors(&client, &RuntimeClient::requestFailed);
+        const QJsonObject base{{"temperature", 0}, {"max_visible_tokens", 48}, {"max_thinking_tokens", 0}};
+
+        client.sendTurn({QJsonObject{{"role", "user"}, {"content", question}}}, base);
+        QVERIFY(completed.wait(120000));
+        const QJsonObject byEngine = completed.takeFirst().at(1).toJsonObject();
+
+        client.send({{"type", "reset"}, {"session", "0"}});
+        QJsonObject preformatted = base;
+        preformatted.insert("preformatted", true);
+        preformatted.insert("close_turn", false);
+        client.sendTurn({QJsonObject{{"role", "user"}, {"content", prompt}}}, preformatted);
+        QVERIFY(completed.wait(120000));
+        const QJsonObject byTemplate = completed.takeFirst().at(1).toJsonObject();
+        QCOMPARE(errors.count(), 0);
+
+        qInfo().noquote() << "motor:    " << byEngine.value("usage").toObject().value("prefill_tokens").toInt()
+                          << "tokens," << byEngine.value("visible_text").toString();
+        qInfo().noquote() << "plantilla:" << byTemplate.value("usage").toObject().value("prefill_tokens").toInt()
+                          << "tokens," << byTemplate.value("visible_text").toString();
+        QCOMPARE(byTemplate.value("usage").toObject().value("prefill_tokens").toInt(),
+                 byEngine.value("usage").toObject().value("prefill_tokens").toInt());
+        QCOMPARE(byTemplate.value("visible_text").toString(), byEngine.value("visible_text").toString());
     }
 };
 

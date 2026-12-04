@@ -48,21 +48,35 @@ Chat de texto de extremo a extremo, comprobado en Windows 11 con MSVC 2022,
 Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
 
 - `core/`: `RuntimeClient` lanza `helios_runtime` y habla su NDJSON (arranque,
-  plantilla, turno, cancelación, cierre). `ChatSession` lleva una conversación
-  encima: lista de mensajes, estado, parar, conversación nueva.
+  plantilla, turno, cancelación, cierre). `ChatTemplate` interpreta la plantilla
+  Jinja del HNF (con minja, en `third_party/`). `ChatSession` lleva una
+  conversación encima: lista de mensajes, estado, parar, conversación nueva.
+- **El prompt lo formatea el cliente con la plantilla del HNF.** En cada turno se
+  envía la conversación entera ya formateada (`preformatted`, `reuse_prefix`,
+  `close_turn=false`) y el motor salta lo que ya tiene en el KV. Comprobado con
+  el E4B: mismos tokens de entrada y misma respuesta que el formato del motor, y
+  el segundo turno reutiliza el primero.
+- Si el HNF no trae plantilla, no se puede interpretar o la familia no está
+  comprobada, formatea el motor como antes (`ChatSession::usesModelTemplate` y
+  `templateNote` dicen cuál y por qué).
+- `core/src/model_family.cpp` es el único sitio con datos escritos por familia
+  (hoy, el token inicial de `gemma4`). Para quitarlo, el motor tendría que
+  anunciar esos tokens en `ready`. Qwen no está comprobado: va por el motor.
 - `app/`: la biblioteca `hexui` (pantallas en QML, traducción) y el ejecutable.
   La ventana es un chat mínimo sin diseño: sirve para ejercitar el núcleo.
 - El motor y el modelo se dan al lanzar (`--runtime`, `--model`, o las variables
   `HEXCORE_RUNTIME` y `HEXCORE_MODEL`). No hay pantalla de ajustes.
 
-Lo que falta para el modo chat: aplicar la plantilla del HNF en el cliente (hoy
-formatea el motor; el cliente ya la pide pero no la usa), imágenes, búsqueda web,
-pensamiento visible, guardar las conversaciones en disco y la pantalla de ajustes.
+Lo que falta para el modo chat: imágenes, búsqueda web, pensamiento visible
+(hoy se pide sin pensamiento; con él habrá que separar del texto las marcas de
+canal, que en modo preformateado llegan tal cual), guardar las conversaciones en
+disco y la pantalla de ajustes.
 
 ## Pruebas
 
-CTest, siempre con `-j 1`. Cinco pruebas:
+CTest, siempre con `-j 1`. Seis pruebas:
 
+- `ChatTemplateTest` no necesita nada.
 - `RuntimeClientTest`, `ChatSessionTest` y `MainWindowTest` usan
   `tests/fake_runtime.cpp`, que habla el protocolo sin modelo ni GPU.
   `MainWindowTest` carga la ventana de verdad y la maneja en los dos idiomas.

@@ -12,6 +12,10 @@ target_compile_definitions(test_runtime_client PRIVATE FAKE_RUNTIME="$<TARGET_FI
 add_dependencies(test_runtime_client fake_runtime)
 add_test(NAME RuntimeClientTest COMMAND test_runtime_client)
 
+qt_add_executable(test_chat_template test_chat_template.cpp)
+target_link_libraries(test_chat_template PRIVATE Qt6::Test hexcore)
+add_test(NAME ChatTemplateTest COMMAND test_chat_template)
+
 qt_add_executable(test_chat_session test_chat_session.cpp)
 target_link_libraries(test_chat_session PRIVATE Qt6::Test hexcore)
 target_compile_definitions(test_chat_session PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
@@ -35,5 +39,5 @@ set_tests_properties(RuntimeRealTest MainWindowTest PROPERTIES TIMEOUT 900)
 # Las pruebas necesitan las DLL de Qt a mano.
 get_target_property(_qt_core_location Qt6::Core LOCATION)
 get_filename_component(_qt_bin "${_qt_core_location}" DIRECTORY)
-set_tests_properties(VersionTest RuntimeClientTest ChatSessionTest MainWindowTest RuntimeRealTest PROPERTIES
+set_tests_properties(VersionTest RuntimeClientTest ChatTemplateTest ChatSessionTest MainWindowTest RuntimeRealTest PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_qt_bin}")

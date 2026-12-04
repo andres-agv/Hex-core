@@ -4,9 +4,18 @@ qt_add_library(hexcore STATIC
     src/version.cpp
     include/hexcore/runtime_client.hpp
     src/runtime_client.cpp
+    include/hexcore/chat_template.hpp
+    src/chat_template.cpp
+    include/hexcore/model_family.hpp
+    src/model_family.cpp
     include/hexcore/chat_session.hpp
     src/chat_session.cpp
 )
 target_include_directories(hexcore PUBLIC include)
+# minja y nlohmann/json solo se ven desde dentro: las cabeceras públicas usan tipos de Qt.
+target_include_directories(hexcore SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
 target_compile_definitions(hexcore PRIVATE HEXCORE_VERSION="${PROJECT_VERSION}")
 target_link_libraries(hexcore PUBLIC Qt6::Core)
+if(MSVC)
+    set_source_files_properties(src/chat_template.cpp PROPERTIES COMPILE_OPTIONS "/bigobj")
+endif()

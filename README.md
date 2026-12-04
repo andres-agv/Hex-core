@@ -17,6 +17,7 @@ conversa en texto con un modelo cargado, en una ventana aún sin diseño.
 - `core/`: el núcleo. Biblioteca en C++ con Qt, sin ningún módulo de ventana.
 - `app/`: la interfaz en QML. Solo pinta y llama al núcleo.
 - `tests/`: las pruebas.
+- `third_party/`: código de terceros, con su licencia y su versión.
 
 ## Compilar
 

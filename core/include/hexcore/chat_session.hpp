@@ -1,10 +1,13 @@
 #pragma once
 
 #include <QAbstractListModel>
+#include <QJsonArray>
 #include <QList>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
+#include "hexcore/chat_template.hpp"
 #include "hexcore/runtime_client.hpp"
 
 namespace hexcore {
@@ -40,8 +43,10 @@ private:
 // Una conversación con el modelo cargado. Es lo que la interfaz ve del núcleo:
 // arranca el motor, manda los mensajes y va publicando la respuesta.
 //
-// El motor conserva el historial en su KV, así que cada turno envía solo el
-// mensaje nuevo.
+// Si el HNF trae plantilla de chat y la familia del modelo es conocida, el
+// prompt lo formatea este cliente con esa plantilla: en cada turno se envía la
+// conversación entera ya formateada y el motor reutiliza del KV la parte que
+// coincide. Si no, se envía solo el mensaje nuevo y formatea el motor.
 class ChatSession : public QObject {
     Q_OBJECT
     Q_PROPERTY(State state READ state NOTIFY stateChanged)
@@ -49,6 +54,7 @@ class ChatSession : public QObject {
     Q_PROPERTY(QString architecture READ architecture NOTIFY modelChanged)
     Q_PROPERTY(int contextLength READ contextLength NOTIFY modelChanged)
     Q_PROPERTY(bool vision READ vision NOTIFY modelChanged)
+    Q_PROPERTY(bool usesModelTemplate READ usesModelTemplate NOTIFY modelChanged)
     Q_PROPERTY(int contextUsed READ contextUsed NOTIFY statsChanged)
     Q_PROPERTY(double tokensPerSecond READ tokensPerSecond NOTIFY statsChanged)
     Q_PROPERTY(QAbstractItemModel* messages READ messages CONSTANT)
@@ -63,13 +69,20 @@ public:
     QString architecture() const { return m_runtime.model().architecture; }
     int contextLength() const { return m_runtime.model().maxSeqLen; }
     bool vision() const { return m_runtime.model().multimodal; }
+    // true: formatea este cliente con la plantilla del HNF. false: formatea el motor.
+    bool usesModelTemplate() const { return m_useTemplate; }
+    // Por qué no se usa la plantilla del modelo, si no se usa. Para diagnóstico.
+    QString templateNote() const { return m_templateNote; }
     int contextUsed() const { return m_contextUsed; }
     double tokensPerSecond() const { return m_tokensPerSecond; }
+    // Tokens del último turno que el motor no tuvo que volver a procesar.
+    int lastPrefillReused() const { return m_lastPrefillReused; }
     MessageModel* messages() { return &m_messages; }
     RuntimeClient& runtime() { return m_runtime; }
 
-    // Lanza `runtimePath --model modelPath`.
-    Q_INVOKABLE void start(const QString& runtimePath, const QString& modelPath);
+    // Lanza `runtimePath --model modelPath` más los argumentos extra.
+    Q_INVOKABLE void start(const QString& runtimePath, const QString& modelPath,
+                           const QStringList& extraArguments = {});
     // Envía un mensaje de la persona. No hace nada si el modelo no está libre.
     Q_INVOKABLE void send(const QString& text);
     // Corta la respuesta en curso; lo ya generado se conserva.
@@ -84,16 +97,26 @@ signals:
 
 private:
     void setState(State state, const QString& error = {});
-    void finishTurn(const QString& note);
+    void becomeReady(bool useTemplate, const QString& note);
+    void finishTurn(const QString& note, const QString& answer, bool failed);
 
     RuntimeClient m_runtime;
     MessageModel m_messages;
     State m_state = State::Idle;
     QString m_error;
+
+    ChatTemplate m_template;
+    bool m_useTemplate = false;
+    QString m_templateNote;
+    QString m_templateRequest;
+    QString m_bosToken;
+    QJsonArray m_history;   // solo se lleva cuando formatea este cliente
+
     QString m_turnId;
     int m_answerRow = -1;
     bool m_stopRequested = false;
     int m_contextUsed = 0;
+    int m_lastPrefillReused = 0;
     double m_tokensPerSecond = 0;
 };
 

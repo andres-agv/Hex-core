@@ -108,6 +108,20 @@ private slots:
         QVERIFY(chat.contextUsed() > 0);
         QTRY_VERIFY_WITH_TIMEOUT(paints(window->contentItem(), answer), 5000);
 
+        // Segundo turno: solo se entiende con el primero delante, y el motor no
+        // debe volver a procesar lo que ya tiene.
+        qInfo() << "plantilla del modelo:" << chat.usesModelTemplate() << chat.templateNote();
+        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("¿Y la de Italia?"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
+        const QString second =
+            chat.messages()->data(chat.messages()->index(3), hexcore::MessageModel::TextRole).toString();
+        qInfo() << "segunda" << second << "reutilizados" << chat.lastPrefillReused()
+                << "contexto" << chat.contextUsed();
+        QVERIFY(second.contains(QStringLiteral("Roma")));
+        if (chat.usesModelTemplate())
+            QVERIFY(chat.lastPrefillReused() > 0);
+
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
         if (!folder.isEmpty()) {
             QVERIFY(QTest::qWaitForWindowExposed(window));
