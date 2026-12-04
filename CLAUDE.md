@@ -223,8 +223,14 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   que son datos y no instrucciones y de que cite `[1]`. De una página que no se
   dejó leer queda el resumen del buscador; si no hubo nada, al modelo se le
   dice. Las fuentes se guardan con el mensaje (son documentos con `url`) y se
-  enseñan bajo la respuesta: pulsar una la abre en el navegador de la persona,
-  y un PDF se puede guardar donde ella elija (`saveSource`). Parar funciona en
+  enseñan encima de la respuesta, recogidas en «Páginas visitadas: N» (mientras
+  busca y lee, esa línea dice qué hace); al desplegarlas, pulsar una la abre en
+  el navegador de la persona, y un PDF se puede guardar donde ella elija
+  (`saveSource`). De cada página se pasa solo el contenido: `htmlToText` quita
+  menús, cabeceras y pies del sitio, barras laterales, formularios, avisos de
+  cookies, lo oculto y las líneas cortas que son casi todo enlace, y si la
+  página marca su contenido (`main`, `article`) se queda con eso; si limpiándola
+  no queda casi nada, la da entera. Parar funciona en
   cualquier fase.
   La red está detrás de `WebSource` (`hexcore/web_client.hpp`): `WebClient` es
   la de verdad y las pruebas usan `tests/canned_web.hpp`. `WebClient` busca en
@@ -244,8 +250,8 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   web pasa a ser un plugin MCP y esta tubería fija se retira.
 
 Lo que falta para el modo chat: de las conversaciones guardadas, renombrarlas
-y buscarlas. De la web: filtro de fecha en la búsqueda, quitar menús y pies de
-las páginas, y descargar ficheros que no sean PDF.
+y buscarlas. De la web: filtro de fecha en la búsqueda y descargar ficheros
+que no sean PDF.
 
 ## Pruebas
 

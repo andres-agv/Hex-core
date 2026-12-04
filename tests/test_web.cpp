@@ -110,6 +110,66 @@ private slots:
         QCOMPARE(page.text, QStringLiteral("Café & té\nUno\nDos tres cuatro\na < b\n5 < 6"));
     }
 
+    // De una página con todo lo de alrededor solo queda el artículo: sin la
+    // cabecera del sitio, el aviso de cookies, el índice de enlaces, los botones
+    // de compartir, la barra lateral ni el pie. Las tablas, fila a fila.
+    void seQuitaLoQueNoEsContenido() {
+        const WebPage page = hexcore::htmlToText(QStringLiteral(
+            "<html><head><title>Receta de pan</title></head><body>"
+            "<header class=\"site-header\"><a href=\"/\">Inicio</a> <a href=\"/blog\">Blog</a></header>"
+            "<div class=\"cookie-banner\"><p>Usamos cookies para mejorar tu experiencia.</p><button>Aceptar</button></div>"
+            "<main><article>"
+            "<header><h1>Pan casero</h1><p class=\"meta\">Por Ana, 3 de marzo</p></header>"
+            "<nav class=\"toc\"><a href=\"#a\">Ingredientes</a></nav>"
+            "<p>Mezcla la harina con el agua y la sal.</p>"
+            "<ul><li><a href=\"#paso1\">Ir al primer paso</a></li></ul>"
+            "<p>Amasa diez minutos y deja reposar, como explica <a href=\"/guia\">nuestra gu&iacute;a</a> de masas.</p>"
+            "<table><tr><th>Ingrediente</th><th>Gramos</th></tr><tr><td>Harina</td><td>500</td></tr></table>"
+            "<pre><code>masa = harina + agua\n  reposa(30)\n</code></pre>"
+            "<div class=\"share-buttons\"><a href=\"x\">Compartir</a></div>"
+            "<footer>Etiquetas: pan</footer>"
+            "</article></main>"
+            "<aside><h2>Relacionadas</h2><p>Otra receta</p></aside>"
+            "<footer><p>&copy; 2026 Ejemplo</p></footer>"
+            "</body></html>"));
+        QCOMPARE(page.title, QStringLiteral("Receta de pan"));
+        QCOMPARE(page.text, QStringLiteral("Receta de pan\nPan casero\nPor Ana, 3 de marzo\n"
+                                           "Mezcla la harina con el agua y la sal.\n"
+                                           "Amasa diez minutos y deja reposar, como explica nuestra guía de masas.\n"
+                                           "Ingrediente | Gramos\nHarina | 500\n"
+                                           "masa = harina + agua\n  reposa(30)"));
+    }
+
+    // Sin `main` ni `article` también se quitan los menús, lo oculto y la barra
+    // lateral, pero no un titular aunque sea enlace; y el envoltorio de toda la página no se toma por una barra
+    // aunque se llame «has-sidebar».
+    void sinMarcarElContenidoTambienSeLimpia() {
+        const WebPage page = hexcore::htmlToText(QStringLiteral(
+            "<html><head><title>Noticias</title></head><body><div id=\"page\" class=\"has-sidebar\">"
+            "<a class=\"skip-link\" href=\"#c\">Saltar al contenido</a>"
+            "<div class=\"masthead\"><a href=\"/\">Diario</a></div>"
+            "<ul><li><a href=\"/a\">Portada</a></li><li><a href=\"/b\">Deportes</a></li></ul>"
+            "<h2><a href=\"/rio\">El río crece</a></h2>"
+            "<p>El caudal subió dos metros durante la noche y se cortaron tres carreteras.</p>"
+            "<div hidden>Texto oculto</div><div aria-hidden=\"true\">Oculto también</div>"
+            "<div style=\"display: none\">Nada</div>"
+            "<p>Protección Civil pide no acercarse a la orilla.</p>"
+            "<div class=\"sidebar\"><p>Lo más leído</p></div>"
+            "</div></body></html>"));
+        QCOMPARE(page.text, QStringLiteral("Noticias\nEl río crece\n"
+                                           "El caudal subió dos metros durante la noche y se cortaron tres carreteras.\n"
+                                           "Protección Civil pide no acercarse a la orilla."));
+    }
+
+    // Una página que es solo enlaces se da entera: limpia no quedaría nada.
+    void siLimpiarlaNoDejaNadaSeDaEntera() {
+        const WebPage page = hexcore::htmlToText(QStringLiteral(
+            "<html><head><title>Índice</title></head><body><ul>"
+            "<li><a href=\"/1\">Capítulo uno</a></li><li><a href=\"/2\">Capítulo dos</a></li>"
+            "</ul></body></html>"));
+        QCOMPARE(page.text, QStringLiteral("Índice\nCapítulo uno\nCapítulo dos"));
+    }
+
     void losResultadosDelBuscador() {
         const QString html = QStringLiteral(
             "<div class=\"result results_links\"><h2 class=\"result__title\">"

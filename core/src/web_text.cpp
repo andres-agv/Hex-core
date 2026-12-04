@@ -6,6 +6,8 @@
 #include <QSet>
 #include <QUrlQuery>
 
+#include <algorithm>
+
 namespace hexcore {
 
 namespace {
@@ -23,9 +25,10 @@ const QSet<QString>& skippedTags() {
 const QSet<QString>& blockTags() {
     static const QSet<QString> tags = [] {
         QSet<QString> set;
+        // Las celdas no: una fila de tabla es una línea, con sus celdas separadas.
         for (const char* tag : {"article", "aside", "blockquote", "br", "div", "figcaption", "footer", "h1", "h2",
                                 "h3", "h4", "h5", "h6", "header", "li", "main", "nav", "p", "pre", "section",
-                                "table", "td", "th", "tr", "ul", "ol", "title"})
+                                "table", "tr", "ul", "ol", "title", "dt", "dd", "hr"})
             set.insert(QLatin1String(tag));
         return set;
     }();
@@ -87,44 +90,220 @@ QString decodeEntities(QStringView text) {
     return out;
 }
 
-// Cada línea sin espacio de sobra, y fuera las vacías.
-QString tidyLines(const QString& text) {
-    QStringList lines;
-    for (const QString& line : text.split(QLatin1Char('\n'))) {
-        const QString clean = line.simplified();
-        if (!clean.isEmpty())
-            lines.append(clean);
+// Lo que no es el contenido de la página: menús, cabeceras y pies del sitio,
+// avisos de cookies, botones de compartir, barras laterales, formularios… Se
+// reconoce por la etiqueta, por su papel (`role`) o por cómo la nombra la
+// página (`class`, `id`); y lo oculto, por sus atributos.
+struct Attributes {
+    QStringList names;   // los nombres de `class` e `id`, en minúsculas
+    QString role;
+    bool hidden = false;
+};
+
+Attributes readAttributes(const QString& tag) {
+    static const QRegularExpression attribute(
+        QStringLiteral(R"re(([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?)re"));
+    Attributes out;
+    QRegularExpressionMatchIterator found = attribute.globalMatch(tag);
+    while (found.hasNext()) {
+        const QRegularExpressionMatch match = found.next();
+        const QString name = match.captured(1).toLower();
+        const QString value = (match.captured(2) + match.captured(3) + match.captured(4)).trimmed().toLower();
+        if (name == QLatin1String("class") || name == QLatin1String("id"))
+            out.names += value.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+        else if (name == QLatin1String("role"))
+            out.role = value;
+        else if (name == QLatin1String("hidden"))
+            out.hidden = true;
+        else if (name == QLatin1String("aria-hidden"))
+            out.hidden = out.hidden || value == QLatin1String("true");
+        else if (name == QLatin1String("style")) {
+            const QString style = QString(value).remove(QLatin1Char(' '));
+            out.hidden = out.hidden || style.contains(QLatin1String("display:none")) ||
+                         style.contains(QLatin1String("visibility:hidden"));
+        }
     }
-    return lines.join(QLatin1Char('\n'));
+    return out;
 }
 
-bool inSubnet(const QHostAddress& address, const char* subnet) {
-    return address.isInSubnet(QHostAddress::parseSubnet(QLatin1String(subnet)));
+bool boilerplateName(const QStringList& names) {
+    static const QSet<QString> whole{
+        QStringLiteral("site-header"), QStringLiteral("masthead"), QStringLiteral("topbar"),
+        QStringLiteral("top-bar"), QStringLiteral("skip-link"), QStringLiteral("sr-only"),
+        QStringLiteral("visually-hidden"), QStringLiteral("screen-reader-text")};
+    static const QSet<QString> parts = [] {
+        QSet<QString> set;
+        for (const char* part : {"cookie", "cookies", "consent", "gdpr", "newsletter", "subscribe", "share",
+                                 "sharing", "social", "breadcrumb", "breadcrumbs", "sidebar", "navbar", "nav",
+                                 "navigation", "menu", "footer", "related", "comments", "advert",
+                                 "advertisement", "ad", "ads", "popup", "modal", "paywall"})
+            set.insert(QLatin1String(part));
+        return set;
+    }();
+    static const QRegularExpression separator(QStringLiteral("[-_]"));
+    for (const QString& name : names) {
+        if (whole.contains(name))
+            return true;
+        for (const QString& part : name.split(separator, Qt::SkipEmptyParts))
+            if (parts.contains(part))
+                return true;
+    }
+    return false;
 }
 
+// La cabecera de un artículo trae su título: solo sobra la del sitio.
+bool isBoilerplate(const QString& tag, const Attributes& attributes, bool inContent) {
+    static const QSet<QString> tags{
+        QStringLiteral("nav"), QStringLiteral("aside"), QStringLiteral("form"), QStringLiteral("button"),
+        QStringLiteral("select"), QStringLiteral("dialog"), QStringLiteral("iframe"), QStringLiteral("menu"),
+        QStringLiteral("footer")};
+    static const QSet<QString> roles{
+        QStringLiteral("navigation"), QStringLiteral("banner"), QStringLiteral("contentinfo"),
+        QStringLiteral("complementary"), QStringLiteral("search"), QStringLiteral("dialog"),
+        QStringLiteral("alertdialog"), QStringLiteral("menu"), QStringLiteral("menubar")};
+    if (tags.contains(tag) || (tag == QLatin1String("header") && !inContent))
+        return true;
+    return attributes.hidden || roles.contains(attributes.role) || boilerplateName(attributes.names);
 }
 
-WebPage htmlToText(const QString& html) {
-    WebPage page;
-    QString text, title;
+// Etiquetas sin cierre: no tienen nada dentro que quitar.
+bool isVoid(const QString& tag) {
+    static const QSet<QString> tags = [] {
+        QSet<QString> set;
+        for (const char* name : {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
+                                 "source", "track", "wbr"})
+            set.insert(QLatin1String(name));
+        return set;
+    }();
+    return tags.contains(tag);
+}
+
+// Dónde acaba (justo después de su cierre) el elemento `tag` cuya etiqueta de
+// apertura termina en `from`, contando los del mismo nombre que lleve dentro;
+// -1 si no se cierra.
+qsizetype elementEnd(QStringView all, qsizetype from, const QString& tag) {
+    int depth = 1;
+    qsizetype at = from;
+    while (true) {
+        const qsizetype open = all.indexOf(QLatin1Char('<'), at);
+        if (open < 0)
+            return -1;
+        qsizetype name = open + 1;
+        const bool closing = name < all.size() && all.at(name) == QLatin1Char('/');
+        if (closing)
+            ++name;
+        const qsizetype after = name + tag.size();
+        if (after <= all.size() && all.mid(name, tag.size()).compare(tag, Qt::CaseInsensitive) == 0 &&
+            (after == all.size() || !(all.at(after).isLetterOrNumber() || all.at(after) == QLatin1Char('-')))) {
+            const qsizetype close = all.indexOf(QLatin1Char('>'), after);
+            if (close < 0)
+                return -1;
+            if (closing) {
+                if (--depth == 0)
+                    return close + 1;
+            } else if (all.at(close - 1) != QLatin1Char('/')) {
+                ++depth;
+            }
+            at = close + 1;
+        } else {
+            at = open + 1;
+        }
+    }
+}
+
+// Ese trozo lleva dentro el contenido principal: no se quita aunque lo parezca.
+bool holdsContent(QStringView piece) {
+    return piece.contains(QLatin1String("<main"), Qt::CaseInsensitive) ||
+           piece.contains(QLatin1String("<article"), Qt::CaseInsensitive) ||
+           piece.contains(QLatin1String("role=\"main\""), Qt::CaseInsensitive);
+}
+
+// Una línea del texto, con lo que hace falta para decidir si se queda: cuánto
+// de ella es enlace y si está dentro del contenido principal.
+struct Line {
+    QString text;
+    int letters = 0;
+    int linkLetters = 0;
+    bool content = false;
+    bool title = false;
+    bool heading = false;   // un titular: aunque sea enlace, en una portada es lo que hay
+    bool code = false;      // de un `pre`: conserva la sangría
+};
+
+struct Parsed {
+    QList<Line> lines;
+    QString title;
+    bool hasContent = false;   // la página marca su contenido (`main`, `article`)
+};
+
+// `clean`: sin lo que no es contenido. Sin limpiar es el texto entero.
+Parsed parseHtml(QStringView all, bool clean) {
+    Parsed out;
+    Line line;
     bool inTitle = false;
-    const QStringView all(html);
-    qsizetype at = 0;
-    const auto add = [&](QStringView piece) {
-        // Un salto de línea en el HTML es un espacio; las líneas las dan los bloques.
-        QString decoded = decodeEntities(piece);
-        decoded.replace(QChar(0x0A), QLatin1Char(' ')).replace(QChar(0x0D), QLatin1Char(' '));
-        text += decoded;
-        if (inTitle)
-            title += decoded;
+    int inLink = 0, inHeading = 0, inPre = 0;
+    qsizetype contentUntil = -1;
+    const auto flush = [&] {
+        if (line.code) {
+            while (!line.text.isEmpty() && line.text.back().isSpace())
+                line.text.chop(1);
+        } else {
+            line.text = line.text.simplified();
+        }
+        if (!line.text.isEmpty() && line.letters > 0)
+            out.lines.append(line);
+        line = Line();
     };
+    const auto add = [&](qsizetype from, qsizetype size) {
+        if (size <= 0)
+            return;
+        QString decoded = decodeEntities(all.mid(from, size));
+        decoded.remove(QChar(0x0D));
+        if (inPre > 0) {
+            // En un `pre` cada línea es una línea, con su sangría.
+            const QStringList parts = decoded.split(QChar(0x0A));
+            for (qsizetype i = 0; i < parts.size(); ++i) {
+                if (i > 0)
+                    flush();
+                line.code = true;
+                line.text += parts[i];
+                for (const QChar c : parts[i])
+                    if (!c.isSpace())
+                        ++line.letters;
+                if (from < contentUntil)
+                    line.content = true;
+            }
+            return;
+        }
+        // Un salto de línea en el HTML es un espacio; las líneas las dan los bloques.
+        decoded.replace(QChar(0x0A), QLatin1Char(' '));
+        int letters = 0;
+        for (const QChar c : std::as_const(decoded))
+            if (!c.isSpace())
+                ++letters;
+        line.text += decoded;
+        if (letters == 0)
+            return;
+        line.letters += letters;
+        if (inLink > 0)
+            line.linkLetters += letters;
+        if (inHeading > 0)
+            line.heading = true;
+        if (from < contentUntil)
+            line.content = true;
+        if (inTitle) {
+            out.title += decoded;
+            line.title = true;
+        }
+    };
+    qsizetype at = 0;
     while (at < all.size()) {
         const qsizetype open = all.indexOf(QLatin1Char('<'), at);
         if (open < 0) {
-            add(all.mid(at));
+            add(at, all.size() - at);
             break;
         }
-        add(all.mid(at, open - at));
+        add(at, open - at);
         if (all.mid(open, 4) == QLatin1String("<!--")) {
             const qsizetype end = all.indexOf(QLatin1String("-->"), open + 4);
             at = end < 0 ? all.size() : end + 3;
@@ -145,7 +324,7 @@ WebPage htmlToText(const QString& html) {
         if (name.isEmpty()) {
             // Un «<» suelto en el texto («a < b»), no una etiqueta.
             if (!closing && all.at(open + 1) != QLatin1Char('!') && all.at(open + 1) != QLatin1Char('?')) {
-                add(all.mid(open, 1));
+                add(open, 1);
                 at = open + 1;
             }
             continue;
@@ -157,13 +336,90 @@ WebPage htmlToText(const QString& html) {
             at = after < 0 ? all.size() : after + 1;
             continue;
         }
+        if (clean && !closing && name != QLatin1String("html") && name != QLatin1String("body") &&
+            name != QLatin1String("head") && !isVoid(name) && all.at(close - 1) != QLatin1Char('/')) {
+            const Attributes attributes = readAttributes(all.mid(nameEnd, close - nameEnd).toString());
+            if (name == QLatin1String("main") || name == QLatin1String("article") ||
+                attributes.role == QLatin1String("main")) {
+                const qsizetype end = elementEnd(all, at, name);
+                contentUntil = std::max(contentUntil, end < 0 ? all.size() : end);
+                out.hasContent = true;
+            } else if (isBoilerplate(name, attributes, open < contentUntil)) {
+                // Lo que se reconoce por cómo se llama no se quita si es media
+                // página: más bien es el envoltorio de todo («has-sidebar»).
+                const bool byTag = name == QLatin1String("nav") || name == QLatin1String("aside") ||
+                                   name == QLatin1String("footer") || name == QLatin1String("header");
+                const qsizetype end = elementEnd(all, at, name);
+                if (end > 0 && !holdsContent(all.mid(open, end - open)) &&
+                    (byTag || (end - open) * 2 < all.size())) {
+                    flush();
+                    at = end;
+                    continue;
+                }
+            }
+        }
         if (name == QLatin1String("title"))
-            inTitle = !closing && title.isEmpty();
+            inTitle = !closing && out.title.isEmpty();
+        if (name == QLatin1String("a"))
+            inLink = closing ? std::max(0, inLink - 1) : inLink + 1;
+        if (name.size() == 2 && name.at(0) == QLatin1Char('h') && name.at(1) >= QLatin1Char('1') &&
+            name.at(1) <= QLatin1Char('6'))
+            inHeading = closing ? std::max(0, inHeading - 1) : inHeading + 1;
+        if (name == QLatin1String("pre"))
+            inPre = closing ? std::max(0, inPre - 1) : inPre + 1;
         if (blockTags().contains(name))
-            text += QLatin1Char('\n');
+            flush();
+        else if (!closing && (name == QLatin1String("td") || name == QLatin1String("th")) && line.letters > 0)
+            line.text += QStringLiteral(" | ");
     }
-    page.title = title.simplified();
-    page.text = tidyLines(text);
+    flush();
+    return out;
+}
+
+// El texto de esas líneas. `onlyContent`: solo las del contenido principal
+// (y el título). `dropLinks`: sin las líneas cortas que son casi todo enlace,
+// que son menús, índices y listas de «más noticias».
+QString joinLines(const QList<Line>& lines, bool onlyContent, bool dropLinks) {
+    QStringList kept;
+    for (const Line& line : lines) {
+        if (line.title) {
+            kept.append(line.text);
+            continue;
+        }
+        if (onlyContent && !line.content)
+            continue;
+        if (dropLinks && !line.heading && !line.code && line.linkLetters * 10 >= line.letters * 7 &&
+            line.text.size() < 120)
+            continue;
+        kept.append(line.text);
+    }
+    return kept.join(QLatin1Char('\n'));
+}
+
+bool inSubnet(const QHostAddress& address, const char* subnet) {
+    return address.isInSubnet(QHostAddress::parseSubnet(QLatin1String(subnet)));
+}
+
+}
+
+WebPage htmlToText(const QString& html) {
+    WebPage page;
+    const Parsed parsed = parseHtml(html, true);
+    page.title = parsed.title.simplified();
+    page.text = joinLines(parsed.lines, false, true);
+    // Si la página marca su contenido y ahí está lo principal, solo eso.
+    if (parsed.hasContent) {
+        const QString content = joinLines(parsed.lines, true, true);
+        if (content.size() >= 400 || content.size() * 2 >= page.text.size())
+            page.text = content;
+    }
+    // Una página que se queda casi en nada al limpiarla (un índice, una lista
+    // de enlaces) se da entera: mejor algo de ruido que nada.
+    if (page.text.size() < 300) {
+        const QString whole = joinLines(parseHtml(html, false).lines, false, false);
+        if (whole.size() > page.text.size() * 3)
+            page.text = whole;
+    }
     return page;
 }
 
