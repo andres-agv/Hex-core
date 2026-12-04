@@ -66,6 +66,65 @@ private slots:
         QCOMPARE(list.first().title, QStringLiteral("primera"));
     }
 
+    // Renombrar no la sube en la lista; un título vacío no vale.
+    void renombrarNoLaMueve() {
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        const qint64 first = store.createConversation("primera", "m");
+        QTest::qWait(5);
+        const qint64 second = store.createConversation("segunda", "m");
+        QVERIFY(store.renameConversation(first, "  Viaje   a Lisboa "));
+        QCOMPARE(store.conversations().last().title, QStringLiteral("Viaje a Lisboa"));
+        QCOMPARE(store.conversations().first().id, second);
+        QVERIFY(!store.renameConversation(first, "   "));
+        QVERIFY(!store.renameConversation(9999, "nada"));
+        QCOMPARE(store.conversations().last().title, QStringLiteral("Viaje a Lisboa"));
+    }
+
+    // Se busca en el título y en lo que se dijo, sin mayúsculas ni acentos y
+    // con todas las palabras; de un mensaje sale el trozo donde está.
+    void buscaEnTituloYMensajes() {
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        const qint64 bread = store.createConversation("Receta de pan", "m");
+        store.appendMessage(bread, "user", "¿Cuánta harina lleva?");
+        store.appendMessage(bread, "assistant", "Unos quinientos gramos de HARINA y una pizca de sal.");
+        QTest::qWait(5);
+        const qint64 trip = store.createConversation("Viaje", "m");
+        store.appendMessage(trip, "user", "Quiero ir a Lisboa en tren, y comer pastéis de nata en Belém.");
+        QCOMPARE(store.search({}).size(), 2);
+        QCOMPARE(store.search("   ").size(), 2);
+
+        auto found = store.search("PAN");
+        QCOMPARE(found.size(), 1);
+        QCOMPARE(found.first().id, bread);
+        QVERIFY(found.first().snippet.isEmpty());   // estaba en el título
+
+        found = store.search("belem");
+        QCOMPARE(found.size(), 1);
+        QCOMPARE(found.first().id, trip);
+        QVERIFY(found.first().snippet.contains(QStringLiteral("Belém")));
+
+        // Todas las palabras, aunque estén en sitios distintos.
+        found = store.search("harina pan");
+        QCOMPARE(found.size(), 1);
+        QVERIFY(store.search("harina lisboa").isEmpty());
+        found = store.search("cuanta sal");
+        QCOMPARE(found.size(), 1);
+        QCOMPARE(found.first().snippet, QStringLiteral("¿Cuánta harina lleva?"));
+
+        // El trozo de un mensaje largo, alrededor de lo buscado.
+        const qint64 longOne = store.createConversation("Largo", "m");
+        store.appendMessage(longOne, "user", QString(QStringLiteral("palabra ")).repeated(30) +
+                                             QStringLiteral("aguja ") + QString(QStringLiteral("final ")).repeated(30));
+        found = store.search("aguja");
+        QCOMPARE(found.size(), 1);
+        QVERIFY(found.first().snippet.startsWith(QChar(0x2026)));
+        QVERIFY(found.first().snippet.endsWith(QChar(0x2026)));
+        QVERIFY(found.first().snippet.contains(QStringLiteral("aguja")));
+        QVERIFY(found.first().snippet.size() < 110);
+    }
+
     void borrarSeLlevaSusMensajes() {
         ConversationStore store;
         QVERIFY(store.open(":memory:"));

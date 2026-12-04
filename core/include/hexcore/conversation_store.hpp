@@ -15,6 +15,9 @@ struct ConversationSummary {
     qint64 id = 0;
     QString title;
     QDateTime updatedAt;
+    // En una búsqueda, el trozo de lo que se dijo donde sale lo buscado; vacío
+    // si sale en el título.
+    QString snippet;
 };
 
 // Un documento adjunto a un mensaje: el texto que se le sacó, tal como se le dio
@@ -65,8 +68,15 @@ public:
     qint64 createConversation(const QString& title, const QString& model);
     // De la más reciente a la más antigua.
     QList<ConversationSummary> conversations() const;
+    // Las que tienen todas las palabras de `filter` entre el título y lo que se
+    // dijo, sin distinguir mayúsculas ni acentos; en el mismo orden. Un filtro
+    // vacío las da todas.
+    QList<ConversationSummary> search(const QString& filter) const;
     QList<StoredMessage> messages(qint64 conversation) const;
     void removeConversation(qint64 conversation);
+    // Le cambia el título. No la mueve en la lista: renombrarla no es usarla.
+    // false si no existe o el título queda vacío.
+    bool renameConversation(qint64 conversation, const QString& title);
 
     // Devuelve el id del mensaje, o 0 si no se pudo guardar. `images` son nombres
     // devueltos por `importImage`.

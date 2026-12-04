@@ -269,6 +269,92 @@ private slots:
         QCOMPARE(messages->property("count").toInt(), 0);
     }
 
+    // Buscar en la lista y renombrar una conversación desde la barra lateral.
+    void buscarYRenombrarEnLaLista() {
+        hexui::installTranslation(QLocale("es"));
+        hexcore::ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QObject* saved = window->findChild<QObject*>("conversations");
+        QObject* search = window->findChild<QObject*>("conversationSearch");
+        QVERIFY(saved && search);
+        // Sin conversaciones no hay nada que buscar.
+        QVERIFY(!search->property("visible").toBool());
+        for (const char* text : {"una receta de pan", "el horario del tren a Lisboa", "dudas de cálculo"}) {
+            chat.send(QString::fromUtf8(text));
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+            chat.newConversation();
+        }
+        QCOMPARE(saved->property("count").toInt(), 3);
+        QVERIFY(search->property("visible").toBool());
+        QCOMPARE(search->property("placeholderText").toString(), QStringLiteral("Buscar conversaciones"));
+
+        search->setProperty("text", QStringLiteral("CALCULO"));
+        QCOMPARE(saved->property("count").toInt(), 1);
+        search->setProperty("text", QStringLiteral("eco: el horario"));
+        QCOMPARE(saved->property("count").toInt(), 1);
+        QQuickItem* snippet = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT(
+            snippet = paintedWith(window->contentItem(), QStringLiteral("conversationSnippet"),
+                                  QStringLiteral("eco: el horario del tren a Lisboa")),
+            5000);
+        QVERIFY(snippet->isVisible());
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_buscar.png")));
+        }
+        search->setProperty("text", QStringLiteral("nada de esto"));
+        QCOMPARE(saved->property("count").toInt(), 0);
+        QVERIFY(search->property("visible").toBool());
+        QVERIFY(paints(window->contentItem(), QStringLiteral("No se encontró nada.")));
+        search->setProperty("text", QString());
+        QCOMPARE(saved->property("count").toInt(), 3);
+
+        // Renombrar: el lápiz abre el campo con el título; Intro lo guarda.
+        QQuickItem* row = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT(row = painted(window->contentItem(), "conversationRow", QStringLiteral("una receta de pan")), 5000);
+        QQuickItem* pencil = painted(row, "renameConversation");
+        QQuickItem* field = painted(row, "renameField");
+        QVERIFY(pencil && field);
+        QVERIFY(!field->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(pencil, "clicked"));
+        QTRY_VERIFY_WITH_TIMEOUT(field->isVisible(), 5000);
+        QCOMPARE(field->property("text").toString(), QStringLiteral("una receta de pan"));
+        if (!folder.isEmpty()) {
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_renombrar.png")));
+        }
+        field->setProperty("text", QStringLiteral("Pan de masa madre"));
+        QVERIFY(QMetaObject::invokeMethod(field, "editingFinished"));
+        QTRY_VERIFY_WITH_TIMEOUT(painted(window->contentItem(), "conversationRow", QStringLiteral("Pan de masa madre")), 5000);
+        QCOMPARE(saved->property("count").toInt(), 3);
+        bool renamed = false;
+        for (const auto& c : store.conversations())
+            renamed = renamed || c.title == QStringLiteral("Pan de masa madre");
+        QVERIFY(renamed);
+
+        // Esc deja el título como estaba: cierra el campo sin guardar, y lo que
+        // luego dé el campo al perder el foco ya no cuenta.
+        QTRY_VERIFY_WITH_TIMEOUT(row = painted(window->contentItem(), "conversationRow", QStringLiteral("dudas de cálculo")), 5000);
+        field = painted(row, "renameField");
+        QVERIFY(QMetaObject::invokeMethod(painted(row, "renameConversation"), "clicked"));
+        QTRY_VERIFY_WITH_TIMEOUT(field->isVisible(), 5000);
+        field->setProperty("text", QStringLiteral("otro título"));
+        row->setProperty("editing", false);
+        QTRY_VERIFY_WITH_TIMEOUT(!field->isVisible(), 5000);
+        QVERIFY(QMetaObject::invokeMethod(field, "editingFinished"));
+        QVERIFY(painted(window->contentItem(), "conversationRow", QStringLiteral("dudas de cálculo")));
+    }
+
     // Adjuntar imágenes, enviarlas y verlas en la conversación.
     void unMensajeConImagen() {
         hexui::installTranslation(QLocale("es"));

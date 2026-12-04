@@ -249,8 +249,14 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   Esto es el modo chat. Cuando el motor anuncie llamadas a herramientas, la
   web pasa a ser un plugin MCP y esta tubería fija se retira.
 
-Lo que falta para el modo chat: de las conversaciones guardadas, renombrarlas
-y buscarlas. De la web: filtro de fecha en la búsqueda y descargar ficheros
+Las conversaciones guardadas se renombran desde la barra (el lápiz o doble
+clic; renombrar no la sube en la lista) y se buscan con la caja de encima:
+`ConversationStore::search` mira el título y lo que se dijo (no los documentos
+ni las fuentes), sin mayúsculas ni acentos y con todas las palabras, y de un
+mensaje devuelve el trozo donde salió, que se enseña bajo el título. Recorre los
+mensajes en C++, no con un índice: para un historial personal basta.
+
+Lo que falta para el modo chat. De la web: filtro de fecha en la búsqueda y descargar ficheros
 que no sean PDF.
 
 ## Pruebas

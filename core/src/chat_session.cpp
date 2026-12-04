@@ -290,12 +290,14 @@ QVariant ConversationListModel::data(const QModelIndex& index, int role) const {
     case IdRole: return c.id;
     case TitleRole: return c.title;
     case UpdatedRole: return c.updatedAt;
+    case SnippetRole: return c.snippet;
     }
     return {};
 }
 
 QHash<int, QByteArray> ConversationListModel::roleNames() const {
-    return {{IdRole, "conversationId"}, {TitleRole, "title"}, {UpdatedRole, "updatedAt"}};
+    return {{IdRole, "conversationId"}, {TitleRole, "title"}, {UpdatedRole, "updatedAt"},
+            {SnippetRole, "snippet"}};
 }
 
 void ConversationListModel::reload(const QList<ConversationSummary>& conversations) {
@@ -522,7 +524,7 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
         m_userMessage = m_store->appendMessage(m_conversation, QStringLiteral("user"), trimmed, stored,
                                                storedPapers);
         m_answerMessage = m_store->appendMessage(m_conversation, QStringLiteral("assistant"), {});
-        m_conversations.reload(m_store->conversations());
+        reloadConversations();
     }
     // Un documento que no se pudo leer: el mensaje se queda en pantalla con el
     // porqué y no se le envía al modelo.
@@ -943,7 +945,7 @@ void ChatSession::newConversation() {
 
 void ChatSession::setStore(ConversationStore* store) {
     m_store = store;
-    m_conversations.reload(persistent() ? m_store->conversations() : QList<ConversationSummary>());
+    reloadConversations();
     emit storeChanged();
 }
 
@@ -987,7 +989,31 @@ void ChatSession::deleteConversation(qint64 conversation) {
         clearConversation();
     }
     m_store->removeConversation(conversation);
-    m_conversations.reload(m_store->conversations());
+    reloadConversations();
+}
+
+bool ChatSession::renameConversation(qint64 conversation, const QString& title) {
+    if (!persistent() || !m_store->renameConversation(conversation, title.left(200)))
+        return false;
+    reloadConversations();
+    return true;
+}
+
+void ChatSession::setConversationFilter(const QString& filter) {
+    if (filter == m_filter)
+        return;
+    m_filter = filter;
+    reloadConversations();
+    emit conversationFilterChanged();
+}
+
+void ChatSession::reloadConversations() {
+    if (!persistent())
+        m_conversations.reload({});
+    else if (m_filter.trimmed().isEmpty())
+        m_conversations.reload(m_store->conversations());
+    else
+        m_conversations.reload(m_store->search(m_filter));
 }
 
 void ChatSession::resetEngine() {

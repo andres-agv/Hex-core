@@ -4,6 +4,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QSqlDatabase>
 #include <QSqlError>
@@ -81,6 +83,55 @@ QString text(const QString& value) {
 
 QDateTime parse(const QVariant& value) {
     return QDateTime::fromString(value.toString(), Qt::ISODateWithMs);
+}
+
+// El texto para buscar en él: sin acentos ni mayúsculas. `origin`, si se pide:
+// para cada carácter del resultado, de qué posición del texto sale.
+QString fold(const QString& text, QList<qsizetype>* origin = nullptr) {
+    QString out;
+    out.reserve(text.size());
+    for (qsizetype i = 0; i < text.size(); ++i) {
+        const QChar c = text.at(i);
+        if (c.unicode() < 0x80) {
+            out += c.toLower();
+            if (origin)
+                origin->append(i);
+            continue;
+        }
+        for (const QChar base : QString(c).normalized(QString::NormalizationForm_D)) {
+            if (base.category() == QChar::Mark_NonSpacing)
+                continue;
+            for (const QChar folded : QString(base).toCaseFolded()) {
+                out += folded;
+                if (origin)
+                    origin->append(i);
+            }
+        }
+    }
+    return out;
+}
+
+// Unas palabras de `text` alrededor de la posición `at`, en una línea.
+QString excerpt(const QString& text, qsizetype at) {
+    const qsizetype before = 30, length = 100;
+    qsizetype start = qMax<qsizetype>(0, at - before);
+    if (start > 0) {
+        const qsizetype space = text.lastIndexOf(QLatin1Char(' '), start);
+        start = space >= 0 && at - space <= before + 15 ? space + 1 : start;
+    }
+    QString piece = text.mid(start, length);
+    const bool cut = start + length < text.size();
+    if (cut) {
+        const qsizetype space = piece.lastIndexOf(QLatin1Char(' '));
+        if (space > length / 2)
+            piece.truncate(space);
+    }
+    piece = piece.simplified();
+    if (start > 0)
+        piece.prepend(QChar(0x2026));
+    if (cut)
+        piece.append(QChar(0x2026));
+    return piece;
 }
 
 }
@@ -213,6 +264,61 @@ QList<ConversationSummary> ConversationStore::conversations() const {
     while (query.next())
         list.append({query.value(0).toLongLong(), query.value(1).toString(), parse(query.value(2))});
     return list;
+}
+
+QList<ConversationSummary> ConversationStore::search(const QString& filter) const {
+    static const QRegularExpression spaces(QStringLiteral("\\s+"));
+    const QStringList words = fold(filter).split(spaces, Qt::SkipEmptyParts);
+    QList<ConversationSummary> all = conversations();
+    if (words.isEmpty() || all.isEmpty())
+        return all;
+    // De cada una, las palabras que aún no han salido y si hace falta su trozo.
+    QHash<qint64, qsizetype> rows;
+    QList<QStringList> missing(all.size());
+    QList<bool> wantsSnippet(all.size());
+    for (qsizetype row = 0; row < all.size(); ++row) {
+        rows.insert(all.at(row).id, row);
+        const QString title = fold(all.at(row).title);
+        for (const QString& word : words)
+            if (!title.contains(word))
+                missing[row].append(word);
+        wantsSnippet[row] = !title.contains(words.first());
+    }
+    QSqlQuery query(QSqlDatabase::database(m_connection, false));
+    query.setForwardOnly(true);
+    query.exec(QStringLiteral("SELECT conversation_id, text FROM messages WHERE text <> '' ORDER BY conversation_id, id"));
+    while (query.next()) {
+        const qsizetype row = rows.value(query.value(0).toLongLong(), -1);
+        if (row < 0 || (missing.at(row).isEmpty() && !wantsSnippet.at(row)))
+            continue;
+        const QString text = query.value(1).toString();
+        QList<qsizetype> origin;
+        const QString folded = fold(text, &origin);
+        missing[row].removeIf([&](const QString& word) { return folded.contains(word); });
+        if (wantsSnippet.at(row)) {
+            const qsizetype at = folded.indexOf(words.first());
+            if (at >= 0) {
+                all[row].snippet = excerpt(text, origin.at(at));
+                wantsSnippet[row] = false;
+            }
+        }
+    }
+    QList<ConversationSummary> found;
+    for (qsizetype row = 0; row < all.size(); ++row)
+        if (missing.at(row).isEmpty())
+            found.append(all.at(row));
+    return found;
+}
+
+bool ConversationStore::renameConversation(qint64 conversation, const QString& title) {
+    const QString clean = title.simplified();
+    if (!isOpen() || clean.isEmpty())
+        return false;
+    QSqlQuery query(QSqlDatabase::database(m_connection, false));
+    query.prepare(QStringLiteral("UPDATE conversations SET title = ? WHERE id = ?"));
+    query.addBindValue(clean);
+    query.addBindValue(conversation);
+    return query.exec() && query.numRowsAffected() > 0;
 }
 
 QList<StoredMessage> ConversationStore::messages(qint64 conversation) const {

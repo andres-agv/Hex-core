@@ -64,7 +64,7 @@ private:
 class ConversationListModel : public QAbstractListModel {
     Q_OBJECT
 public:
-    enum Roles { IdRole = Qt::UserRole + 1, TitleRole, UpdatedRole };
+    enum Roles { IdRole = Qt::UserRole + 1, TitleRole, UpdatedRole, SnippetRole };
 
     using QAbstractListModel::QAbstractListModel;
 
@@ -121,6 +121,8 @@ class ChatSession : public QObject {
     Q_PROPERTY(bool persistent READ persistent NOTIFY storeChanged)
     Q_PROPERTY(QAbstractItemModel* conversations READ conversations CONSTANT)
     Q_PROPERTY(qint64 currentConversation READ currentConversation NOTIFY conversationChanged)
+    Q_PROPERTY(QString conversationFilter READ conversationFilter WRITE setConversationFilter
+                   NOTIFY conversationFilterChanged)
 public:
     enum class State { Idle, Loading, Ready, Generating, Failed };
     Q_ENUM(State)
@@ -202,6 +204,13 @@ public:
     Q_INVOKABLE void openConversation(qint64 conversation);
     // Borra del disco una conversación guardada. No se puede deshacer.
     Q_INVOKABLE void deleteConversation(qint64 conversation);
+    // Le cambia el título a una conversación guardada; vale también mientras
+    // responde. false si no se pudo (título vacío, no existe).
+    Q_INVOKABLE bool renameConversation(qint64 conversation, const QString& title);
+    // Lo que se busca en las conversaciones guardadas: la lista enseña solo las
+    // que lo tienen (ver `ConversationStore::search`). Vacío: todas.
+    QString conversationFilter() const { return m_filter; }
+    void setConversationFilter(const QString& filter);
 
 signals:
     void stateChanged();
@@ -209,6 +218,7 @@ signals:
     void statsChanged();
     void storeChanged();
     void conversationChanged();
+    void conversationFilterChanged();
     void thinkingLevelChanged();
     void webChanged();
     void sourceSaved(const QString& url, const QString& path, const QString& error);
@@ -223,6 +233,7 @@ private:
     int headroom() const;
     bool continueAnswer(const QString& reason, const QString& visible);
     void clearConversation();
+    void reloadConversations();
     void resetEngine();
     void saveTurn(const QString& answer, const QString& note, bool accepted);
     void showAnswer(const QString& raw, bool final);
@@ -293,6 +304,7 @@ private:
 
     ConversationStore* m_store = nullptr;
     ConversationListModel m_conversations;
+    QString m_filter;
     qint64 m_conversation = 0;
     qint64 m_userMessage = 0;     // filas del turno en curso en el almacén
     qint64 m_answerMessage = 0;

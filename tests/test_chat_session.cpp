@@ -466,6 +466,50 @@ private slots:
         QCOMPARE(store.conversations().size(), 1);
     }
 
+    // Renombrar y buscar desde la sesión: la lista se pone al día.
+    void renombrarYBuscar() {
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        QVERIFY(startReady(chat));
+        chat.send(QStringLiteral("hablemos de pan"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        const qint64 first = chat.currentConversation();
+        chat.newConversation();
+        chat.send(QStringLiteral("y ahora de trenes"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        auto* list = chat.conversations();
+        const auto titleAt = [&](int row) {
+            return list->data(list->index(row), hexcore::ConversationListModel::TitleRole).toString();
+        };
+
+        QVERIFY(chat.renameConversation(first, QStringLiteral("Panadería")));
+        QCOMPARE(list->rowCount(), 2);
+        QCOMPARE(titleAt(1), QStringLiteral("Panadería"));
+        QVERIFY(!chat.renameConversation(first, QStringLiteral(" ")));
+
+        QSignalSpy changed(&chat, &ChatSession::conversationFilterChanged);
+        chat.setConversationFilter(QStringLiteral("eco trenes"));
+        QCOMPARE(changed.size(), 1);
+        QCOMPARE(list->rowCount(), 1);
+        QCOMPARE(titleAt(0), QStringLiteral("y ahora de trenes"));
+        // Sale en el título: sin trozo. Si sale solo en un mensaje, con él.
+        chat.setConversationFilter(QStringLiteral("panaderia"));
+        QCOMPARE(list->rowCount(), 1);
+        QVERIFY(list->data(list->index(0), hexcore::ConversationListModel::SnippetRole).toString().isEmpty());
+        chat.setConversationFilter(QStringLiteral("eco: hablemos"));
+        QCOMPARE(list->rowCount(), 1);
+        QCOMPARE(list->data(list->index(0), hexcore::ConversationListModel::SnippetRole).toString(),
+                 QStringLiteral("eco: hablemos de pan"));
+        // Con el filtro puesto, un turno nuevo deja la lista filtrada.
+        chat.send(QStringLiteral("más"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(list->rowCount(), 1);
+        chat.setConversationFilter({});
+        QCOMPARE(list->rowCount(), 2);
+    }
+
     // Una conversación guardada se puede leer sin motor.
     void seLeeSinMotor() {
         ConversationStore store;

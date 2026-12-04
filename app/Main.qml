@@ -428,9 +428,21 @@ ApplicationWindow {
                     topPadding: 10
                     bottomPadding: 2
                 }
+                HxField {
+                    id: search
+                    objectName: "conversationSearch"
+                    visible: chat.persistent && (saved.count > 0 || text !== "")
+                    placeholderText: qsTr("Search conversations")
+                    font.pixelSize: Theme.fontSmall
+                    padding: 5
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: 4
+                    onTextChanged: chat.conversationFilter = text
+                    Keys.onEscapePressed: text = ""
+                }
                 Label {
                     visible: chat.persistent && saved.count === 0
-                    text: qsTr("No saved conversations yet.")
+                    text: search.text !== "" ? qsTr("Nothing found.") : qsTr("No saved conversations yet.")
                     font.pixelSize: Theme.fontSmall
                     color: Theme.textDim
                     leftPadding: 6
@@ -453,13 +465,17 @@ ApplicationWindow {
                         objectName: "conversationRow"
                         required property var conversationId
                         required property string title
+                        required property string snippet
+                        // Con el título a la vista para cambiarlo.
+                        property bool editing: false
                         width: ListView.view.width
                         padding: 4
                         leftPadding: 10
                         highlighted: conversationId === chat.currentConversation
                         // Mientras carga o responde no se cambia de conversación.
                         enabled: chat.state !== ChatSession.Loading && chat.state !== ChatSession.Generating
-                        onClicked: chat.openConversation(conversationId)
+                        onClicked: if (!editing) chat.openConversation(conversationId)
+                        onDoubleClicked: editing = true
 
                         background: Rectangle {
                             radius: Theme.radius
@@ -467,12 +483,61 @@ ApplicationWindow {
                         }
                         contentItem: RowLayout {
                             spacing: 2
-                            Label {
-                                text: row.title
-                                elide: Text.ElideRight
-                                font.pixelSize: Theme.fontSize
-                                color: !row.enabled ? Theme.textDim : row.highlighted ? Theme.text : Theme.textSoft
+                            ColumnLayout {
+                                spacing: 1
                                 Layout.fillWidth: true
+                                Label {
+                                    visible: !row.editing
+                                    text: row.title
+                                    elide: Text.ElideRight
+                                    font.pixelSize: Theme.fontSize
+                                    color: !row.enabled ? Theme.textDim : row.highlighted ? Theme.text : Theme.textSoft
+                                    Layout.fillWidth: true
+                                }
+                                // Intro (o salir del campo) lo guarda; Esc lo deja como estaba.
+                                HxField {
+                                    id: renameField
+                                    objectName: "renameField"
+                                    visible: row.editing
+                                    padding: 3
+                                    leftPadding: 6
+                                    Layout.fillWidth: true
+                                    onVisibleChanged: if (visible) {
+                                        text = row.title
+                                        selectAll()
+                                        forceActiveFocus()
+                                    }
+                                    onEditingFinished: {
+                                        if (!row.editing)
+                                            return
+                                        row.editing = false
+                                        chat.renameConversation(row.conversationId, text)
+                                    }
+                                    Keys.onEscapePressed: row.editing = false
+                                }
+                                // En una búsqueda: dónde salió lo buscado.
+                                Label {
+                                    objectName: "conversationSnippet"
+                                    visible: row.snippet !== "" && !row.editing
+                                    text: row.snippet
+                                    elide: Text.ElideRight
+                                    font.pixelSize: Theme.fontSmall
+                                    color: Theme.textDim
+                                    Layout.fillWidth: true
+                                }
+                            }
+                            HxButton {
+                                objectName: "renameConversation"
+                                kind: "quiet"
+                                text: "✎"
+                                font.pixelSize: Theme.fontSmall
+                                padding: 4
+                                leftPadding: 6
+                                rightPadding: 6
+                                hint: qsTr("Rename")
+                                visible: !row.editing
+                                opacity: row.hovered || row.highlighted ? 1 : 0
+                                onClicked: row.editing = true
                             }
                             HxButton {
                                 objectName: "deleteConversation"
@@ -483,6 +548,7 @@ ApplicationWindow {
                                 leftPadding: 6
                                 rightPadding: 6
                                 hint: qsTr("Delete")
+                                visible: !row.editing
                                 // Solo se enseña en la fila por la que pasa el ratón.
                                 opacity: row.hovered || row.highlighted ? 1 : 0
                                 onClicked: {
