@@ -20,6 +20,10 @@ qt_add_executable(test_thinking test_thinking.cpp)
 target_link_libraries(test_thinking PRIVATE Qt6::Test hexcore)
 add_test(NAME ThinkingTest COMMAND test_thinking)
 
+qt_add_executable(test_tool_calls test_tool_calls.cpp)
+target_link_libraries(test_tool_calls PRIVATE Qt6::Test hexcore)
+add_test(NAME ToolCallsTest COMMAND test_tool_calls)
+
 qt_add_executable(test_document test_document.cpp)
 target_link_libraries(test_document PRIVATE Qt6::Test hexcore)
 add_test(NAME DocumentTest COMMAND test_document)

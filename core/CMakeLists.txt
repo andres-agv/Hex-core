@@ -10,6 +10,10 @@ qt_add_library(hexcore STATIC
     src/chat_template.cpp
     include/hexcore/thinking.hpp
     src/thinking.cpp
+    include/hexcore/tool_calls.hpp
+    src/tool_calls.cpp
+    include/hexcore/web_tools.hpp
+    src/web_tools.cpp
     include/hexcore/image.hpp
     src/image.cpp
     include/hexcore/document.hpp

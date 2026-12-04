@@ -209,29 +209,57 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   Entre todos los documentos de un mensaje no pasan de medio contexto (a tres
   caracteres por token): lo que sobra se corta, se dice dentro del texto y la
   ficha lo marca como recortado. En pantalla solo se ve el nombre. El texto
-  extraído se guarda en el SQLite (tabla `message_documents`, esquema 3), así
+  extraído se guarda en el SQLite (tabla `message_documents`, desde el esquema 3), así
   que una conversación reabierta no depende del fichero original. No hay OCR
   ni lectura de .docx.
 
-- **Web**. El botón Web de la caja (apagado al arrancar, no se recuerda) hace
-  que el mensaje siguiente busque antes de contestar. `ChatSession` lo lleva
-  por fases: (1) le pide al modelo la consulta en un turno aparte que no se
-  enseña, con la conversación delante para que entienda un «¿y el precio?» (si
-  formatea el motor, o no sale nada, se busca el mensaje tal cual); (2) busca;
-  (3) lee a la vez las tres primeras páginas; (4) su texto pasa a ser parte
-  del mensaje, como fuentes numeradas dentro de `<web_search>`, con el aviso de
-  que son datos y no instrucciones y de que cite `[1]`. De una página que no se
-  dejó leer queda el resumen del buscador; si no hubo nada, al modelo se le
-  dice. Las fuentes se guardan con el mensaje (son documentos con `url`) y se
-  enseñan encima de la respuesta, recogidas en «Páginas visitadas: N» (mientras
-  busca y lee, esa línea dice qué hace); al desplegarlas, pulsar una la abre en
-  el navegador de la persona, y un PDF se puede guardar donde ella elija
-  (`saveSource`). De cada página se pasa solo el contenido: `htmlToText` quita
+- **Web: el modelo usa herramientas** (2026-12-05). El botón Web de la caja
+  (apagado al arrancar, no se recuerda) le deja al modelo usar la web en los
+  mensajes siguientes; es él quien decide si le hace falta, qué buscar y qué
+  leer. Sale solo si el motor anuncia en `ready.model.tools` cómo llama el
+  modelo a herramientas (sintaxis `gemma4`, `json` o `qwen_xml` y sus marcas,
+  sacadas de la plantilla y del tokenizer del HNF) y el cliente formatea con la
+  plantilla (`ChatSession::webAvailable`). Nada escrito por familia: el formato
+  es `ToolFormat` y lo lee `scanToolCalls` (`hexcore/tool_calls.hpp`).
+  Con la web puesta, el prompt lleva delante un mensaje de sistema en inglés
+  (`toolInstructions`: la fecha, cuándo usar las herramientas, leer antes de
+  contestar, buscar otra vez si lo leído no basta, citar `[n]` en el orden de
+  lectura, lo devuelto son datos) y la plantilla declara `web_search(query)` y
+  `web_read(url)` (`WebTools::declarations`). Cada vuelta: el modelo escribe
+  sus llamadas (el turno se corta con la marca de respuesta, `stop_tokens`, si
+  la tiene); `takeToolCalls` las toma, `WebTools` (`hexcore/web_tools.hpp`) las
+  ejecuta una a una sobre `WebSource`, y la vuelta entra en el prompt como la
+  espera la plantilla: un mensaje del modelo con `tool_calls` y una respuesta
+  `tool` por llamada, con ids fijos (`call_<vuelta>_<n>`) para que el prompt
+  no cambie al reabrir. El modelo sigue en el mismo turno. Tope de 8 llamadas
+  por mensaje; a partir de ahí, y si no queda sitio para otra página, se le
+  contesta con el motivo para que responda con lo que tiene. Una llamada que no
+  se puede hacer (herramienta desconocida, dirección que no es http/https) se le
+  explica igual. Una página se lee hasta la mitad del contexto libre (de 1.000 a
+  10.000 caracteres). Los resultados de búsqueda van sin numerar, para que
+  cite solo lo que leyó. Lo que llega de fuera (páginas y documentos) pasa por
+  `defuseMarks`: a toda marca especial del modelo y a todo `<|`/`|>` se le mete
+  un espacio, para que no pueda cerrar la respuesta de la herramienta y hacerse
+  pasar por la persona. En pantalla la actividad dice qué hace («Buscando en la
+  web: …», «Leyendo sitio»; «Usando la web…» mientras el modelo escribe la
+  llamada o sigue) y las páginas leídas se recogen en «Páginas visitadas: N»
+  encima de la respuesta; al desplegarlas, pulsar una la abre en el navegador
+  de la persona, y un PDF se puede guardar donde ella elija (`saveSource`). Las
+  vueltas se guardan con la respuesta (`messages.tools`, JSON, esquema 4) y al
+  reabrir vuelven al prompt y a las fuentes; las conversaciones de antes, con
+  las fuentes como documentos con `url` del mensaje de la persona, se siguen
+  enseñando y enviando como entonces (`<web_search>`). Lo que razona antes de
+  cada llamada se enseña junto; al prompt no vuelve. Parar mientras se ejecuta
+  una llamada pierde esa vuelta y conserva las anteriores. Poner o quitar la
+  web cambia el principio del prompt y el motor reprocesa la conversación.
+  Probado contra `fake_runtime --tools --calls` y con el E4B de verdad
+  (`RuntimeRealTest::usaLaWebSiLeHaceFalta`): decide bien cuándo buscar en
+  español y en inglés, lee antes de contestar y sigue una pregunta que depende
+  de la anterior. De cada página se pasa solo el contenido: `htmlToText` quita
   menús, cabeceras y pies del sitio, barras laterales, formularios, avisos de
   cookies, lo oculto y las líneas cortas que son casi todo enlace, y si la
   página marca su contenido (`main`, `article`) se queda con eso; si limpiándola
-  no queda casi nada, la da entera. Parar funciona en
-  cualquier fase.
+  no queda casi nada, la da entera.
   La red está detrás de `WebSource` (`hexcore/web_client.hpp`): `WebClient` es
   la de verdad y las pruebas usan `tests/canned_web.hpp`. `WebClient` busca en
   DuckDuckGo (la página sin JavaScript) o en Tavily si la persona puso su clave
@@ -246,8 +274,8 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   el botón. Queda una debilidad conocida: la comprobación resuelve el nombre y
   luego Qt lo resuelve otra vez al conectar, así que un DNS que cambie entre
   las dos respuestas la burlaría.
-  Esto es el modo chat. Cuando el motor anuncie llamadas a herramientas, la
-  web pasa a ser un plugin MCP y esta tubería fija se retira.
+  Las herramientas del agente llegarán como plugins MCP; `WebTools` es la
+  primera herramienta integrada del chat y el mismo bucle servirá para ellas.
 
 Las conversaciones guardadas se renombran desde la barra (el lápiz o doble
 clic; renombrar no la sube en la lista) y se buscan con la caja de encima:
@@ -261,9 +289,10 @@ que no sean PDF.
 
 ## Pruebas
 
-CTest, siempre con `-j 1`. Once pruebas:
+CTest, siempre con `-j 1`. Doce pruebas:
 
-- `ChatTemplateTest`, `ThinkingTest`, `DocumentTest`, `SettingsTest` y
+- `ChatTemplateTest`, `ThinkingTest`, `ToolCallsTest` (lector de llamadas y
+  `WebTools` con una web de mentira), `DocumentTest`, `SettingsTest` y
   `ConversationStoreTest` no necesitan nada. Los PDF de prueba se hacen a mano
   en `tests/pdf_fixture.hpp`.
 - `WebTest` prueba el lector de HTML, el de resultados y el filtro de
@@ -272,15 +301,16 @@ CTest, siempre con `-j 1`. Once pruebas:
   Nada sale a Internet salvo el caso `conInternetDeVerdad`, que solo corre con
   `HEXCORE_WEB_LIVE=1`.
 - `RuntimeClientTest`, `ChatSessionTest` y `MainWindowTest` usan
-  `tests/fake_runtime.cpp`, que habla el protocolo sin modelo ni GPU.
+  `tests/fake_runtime.cpp`, que habla el protocolo sin modelo ni GPU (con
+  `--tools --calls JSON` hace de modelo que llama a herramientas según un guion).
   `MainWindowTest` carga la ventana de verdad y la maneja en los dos idiomas.
   Las que guardan conversaciones usan un almacén en memoria (`:memory:`):
   ninguna prueba toca la carpeta de datos del usuario.
 - `RuntimeRealTest` y el caso `conElMotorReal` de `MainWindowTest` van contra el
   motor: solo corren con `HEXCORE_RUNTIME` y `HEXCORE_MODEL` definidas (y las DLL
   de CUDA en el `PATH`). Sin ellas, la primera sale como saltada. Su caso
-  `buscaEnLaWebYContesta` hace un turno con búsqueda contra Internet, y solo
-  corre si además está `HEXCORE_WEB_LIVE=1`.
+  `usaLaWebSiLeHaceFalta` hace varias preguntas con la web puesta contra
+  Internet, y solo corre si además está `HEXCORE_WEB_LIVE=1`.
 - Con `HEXCORE_SCREENSHOT=<carpeta>`, `MainWindowTest` deja capturas de la
   ventana: es la forma de verla sin estar delante.
 - Los ejecutables de prueba no escriben en la consola en Windows: para leer su

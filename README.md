@@ -36,10 +36,11 @@ el motor (`helios_runtime`), el modelo `.hnf`, el contexto, la temperatura y el
 idioma; queda guardado para la próxima vez.
 
 A un mensaje se le pueden adjuntar imágenes (si el modelo ve) y documentos de
-texto o PDF. Con el botón **Web** puesto, Hex-core busca en Internet antes de
-contestar y enseña las fuentes bajo la respuesta; lo que se busca va a
-DuckDuckGo, o a Tavily si pones tu clave en Ajustes. Sin ese botón, nada sale
-del equipo. También se pueden dar para una sola
+texto o PDF. Con el botón **Web** puesto, el modelo puede buscar en Internet y
+leer páginas cuando le hace falta para contestar (lo decide él; el motor dice si
+el modelo cargado sabe usar herramientas) y las páginas que leyó se ven con la
+respuesta; lo que se busca va a DuckDuckGo, o a Tavily si pones tu clave en
+Ajustes. Sin ese botón, nada sale del equipo. También se pueden dar para una sola
 ejecución:
 
 ```

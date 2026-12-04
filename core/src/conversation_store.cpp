@@ -20,7 +20,7 @@ namespace {
 
 // Versión del esquema, en `PRAGMA user_version`. Al cambiar las tablas se sube
 // y se escribe aquí el paso de la anterior a la nueva.
-const int kSchema = 3;
+const int kSchema = 4;
 
 const char* kCreate[] = {
     "CREATE TABLE conversations ("
@@ -36,7 +36,8 @@ const char* kCreate[] = {
     " text TEXT NOT NULL,"
     " note TEXT NOT NULL DEFAULT '',"
     " in_context INTEGER NOT NULL DEFAULT 1,"
-    " created_at TEXT NOT NULL)",
+    " created_at TEXT NOT NULL,"
+    " tools TEXT NOT NULL DEFAULT '')",
     "CREATE INDEX messages_by_conversation ON messages(conversation_id, id)",
     "CREATE TABLE message_images ("
     " message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,"
@@ -71,6 +72,9 @@ const char* kFrom2 =
     " truncated INTEGER NOT NULL DEFAULT 0,"
     " url TEXT NOT NULL DEFAULT '',"
     " PRIMARY KEY (message_id, position))";
+
+// De la versión 3 a la 4: una respuesta guarda las herramientas que usó.
+const char* kFrom3 = "ALTER TABLE messages ADD COLUMN tools TEXT NOT NULL DEFAULT ''";
 
 QString now() {
     return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
@@ -217,7 +221,7 @@ bool ConversationStore::open(const QString& path, QString* error) {
         if (!db.transaction())
             return fail(db.lastError().text());
         // Cada paso que falte, en orden.
-        for (const char* step : {version < 2 ? kFrom1 : nullptr, kFrom2}) {
+        for (const char* step : {version < 2 ? kFrom1 : nullptr, version < 3 ? kFrom2 : nullptr, kFrom3}) {
             if (step && !query.exec(QString::fromLatin1(step))) {
                 const QString why = query.lastError().text();
                 db.rollback();
@@ -327,12 +331,14 @@ QList<StoredMessage> ConversationStore::messages(qint64 conversation) const {
         return list;
     QSqlQuery query(QSqlDatabase::database(m_connection, false));
     query.prepare(QStringLiteral(
-        "SELECT id, role, text, note, in_context, created_at FROM messages WHERE conversation_id = ? ORDER BY id"));
+        "SELECT id, role, text, note, in_context, created_at, tools FROM messages WHERE conversation_id = ?"
+        " ORDER BY id"));
     query.addBindValue(conversation);
     query.exec();
     while (query.next())
         list.append({query.value(0).toLongLong(), query.value(1).toString(), query.value(2).toString(),
-                     query.value(3).toString(), query.value(4).toBool(), parse(query.value(5)), {}});
+                     query.value(3).toString(), query.value(4).toBool(), parse(query.value(5)), {}, {},
+                     query.value(6).toString()});
     query.prepare(QStringLiteral(
         "SELECT i.message_id, i.name FROM message_images i JOIN messages m ON m.id = i.message_id"
         " WHERE m.conversation_id = ? ORDER BY i.message_id, i.position"));
@@ -450,6 +456,16 @@ void ConversationStore::updateMessage(qint64 message, const QString& text, const
     query.addBindValue(hexcore::text(text));
     query.addBindValue(hexcore::text(note));
     query.addBindValue(inContext);
+    query.addBindValue(message);
+    query.exec();
+}
+
+void ConversationStore::setTools(qint64 message, const QString& tools) {
+    if (!isOpen())
+        return;
+    QSqlQuery query(QSqlDatabase::database(m_connection, false));
+    query.prepare(QStringLiteral("UPDATE messages SET tools = ? WHERE id = ?"));
+    query.addBindValue(hexcore::text(tools));
     query.addBindValue(message);
     query.exec();
 }

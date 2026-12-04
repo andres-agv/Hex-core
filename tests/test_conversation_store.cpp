@@ -243,10 +243,50 @@ private slots:
         // También documentos, que llegaron dos versiones después.
         QVERIFY(store.appendMessage(1, "user", "lee esto", {}, {{"a.pdf", "texto de a", false}}) > 0);
         QCOMPARE(store.messages(1).last().documents.size(), 1);
+        // Y las herramientas de una respuesta, que llegaron tres versiones después.
+        const qint64 answer = store.appendMessage(1, "assistant", "leído");
+        store.setTools(answer, "[[{\"name\":\"web_search\"}]]");
+        QCOMPARE(store.messages(1).last().tools, QStringLiteral("[[{\"name\":\"web_search\"}]]"));
         // Y al abrirlo otra vez ya no hay nada que actualizar.
         ConversationStore again;
         QVERIFY(again.open(path));
-        QCOMPARE(again.messages(1).size(), 4);
+        QCOMPARE(again.messages(1).size(), 5);
+        QVERIFY(again.messages(1).first().tools.isEmpty());
+    }
+
+    // Un fichero de la versión 3 (documentos, sin herramientas) gana la columna
+    // de las herramientas y conserva lo que tenía.
+    void unFicheroDeLaVersion3GanaLasHerramientas() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("v3.db");
+        {
+            ConversationStore store;
+            QVERIFY(store.open(path));
+            const qint64 id = store.createConversation("con web", "m");
+            store.appendMessage(id, "user", "busca", {}, {{"Uno", "texto", false, "https://example.org/a"}});
+            store.appendMessage(id, "assistant", "vale");
+        }
+        {
+            // Se deja como lo dejaba la versión 3.
+            QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "v3");
+            db.setDatabaseName(path);
+            QVERIFY(db.open());
+            QSqlQuery query(db);
+            QVERIFY(query.exec("ALTER TABLE messages DROP COLUMN tools"));
+            QVERIFY(query.exec("PRAGMA user_version = 3"));
+            db.close();
+        }
+        QSqlDatabase::removeDatabase("v3");
+
+        ConversationStore store;
+        QString error;
+        QVERIFY2(store.open(path, &error), qPrintable(error));
+        const QList<hexcore::StoredMessage> messages = store.messages(1);
+        QCOMPARE(messages.size(), 2);
+        QCOMPARE(messages[0].documents.first().url, QStringLiteral("https://example.org/a"));
+        QVERIFY(messages[1].tools.isEmpty());
+        store.setTools(messages[1].id, "[]");
+        QCOMPARE(store.messages(1)[1].tools, QStringLiteral("[]"));
     }
 
     // Los documentos de un mensaje: su texto se guarda entero, en su orden, y

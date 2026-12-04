@@ -439,8 +439,9 @@ private slots:
         QVERIFY(window->property("attachedDocuments").toStringList().isEmpty());
     }
 
-    // El botón Web: con él puesto se busca antes de contestar, y las fuentes se
-    // ven bajo la respuesta. Un PDF se puede guardar donde la persona diga.
+    // El botón Web: con él puesto el modelo puede buscar y leer antes de
+    // contestar, y las páginas que leyó se ven con la respuesta. Un PDF se
+    // puede guardar donde la persona diga.
     void conWebSeVenLasFuentes() {
         hexui::installTranslation(QLocale("es"));
         CannedWeb web;
@@ -455,7 +456,11 @@ private slots:
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
         QVERIFY(window);
         chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
-                   {"--bos", "<bos>", "--reply", "El kilo está a **9 €** [1] y subió un 4 % [2]."});
+                   {"--bos", "<bos>", "--ctx", "30000", "--reply", "El kilo está a **9 €** [1] y subió un 4 % [2].",
+                    "--tools", "--calls",
+                    "[{\"name\":\"web_search\",\"arguments\":{\"query\":\"precio cafe\"}},"
+                    "[{\"name\":\"web_read\",\"arguments\":{\"url\":\"https://example.org/precios\"}},"
+                    "{\"name\":\"web_read\",\"arguments\":{\"url\":\"https://example.net/docs/informe.pdf\"}}]]"});
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
 
         // Sin fuente web no hay botón; con ella está, apagado.

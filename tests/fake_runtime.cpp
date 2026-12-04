@@ -1,6 +1,6 @@
 // Runtime de mentira para las pruebas: habla el mismo NDJSON que helios_runtime
 // sin modelo ni GPU. Opciones: --protocol N, --bos TOKEN (o `null`), --ctx N, --reply TEXTO,
-// --block N, --die, --no-template, --no-vision, --noise, --think, --think-inline, --query TEXTO. Cada carácter cuenta como un token, y
+// --block N, --die, --no-template, --no-vision, --noise, --think, --think-inline, --tools, --tools-null, --calls JSON. Cada carácter cuenta como un token, y
 // lo que no cabe en el contexto se rechaza con `context_full`. Con --block la respuesta de
 // --reply sale en tramos de N caracteres que acaban en `max_tokens`, y un prompt que termina
 // con el principio de esa respuesta la continúa.
@@ -19,8 +19,15 @@
 // con --think-inline lo abre el propio modelo. En los dos casos razona
 // «cavilo{tope=N abierto=si|no}» con lo que recibió en `generation`, y luego contesta lo de
 // siempre. La marca que cierra sale partida en dos trozos. En el eco «<think>» sale «(think)».
-// Búsqueda: a un prompt que pide una consulta para la web («Reply with only the query»)
-// contesta lo de --query, o «consulta de prueba».
+// Herramientas: con --tools anuncia la sintaxis `json` con las marcas «<tool_call>» y
+// «<tool_response>», y la plantilla declara las herramientas que se le den («<tools>nombre;…»),
+// las llamadas de los mensajes del modelo y las respuestas («<tool><tool_response>…»). Con
+// --calls JSON, si el prompt declara herramientas, sigue ese guion: una vuelta por elemento,
+// contadas por las llamadas que el prompt ya trae tras el último mensaje de la persona. Un
+// elemento es una llamada ({"name", "arguments"}), una lista de ellas o un texto que se dice
+// tal cual. Acabado el guion contesta lo de siempre; en el eco las marcas de las
+// herramientas salen entre paréntesis («(tools)», «(tool_call)»). Si el turno no trae «<tool_response>»
+// en `stop_tokens`, la vuelta acaba con un error `missing_stop`.
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -38,8 +45,12 @@
 namespace {
 
 const char* kTemplate =
-    "{{ bos_token }}{% for m in messages %}<{{ m.role }}>"
-    "{% if m.content is string %}{{ m.content }}"
+    "{{ bos_token }}{% if tools %}<tools>{% for t in tools %}{{ t.function.name }};{% endfor %}</tools>{% endif %}"
+    "{% for m in messages %}<{{ m.role }}>"
+    "{% if m.tool_calls %}{% for c in m.tool_calls %}<tool_call>{\"name\": \"{{ c.function.name }}\", "
+    "\"arguments\": {{ c.function.arguments | tojson }}}</tool_call>{% endfor %}{% endif %}"
+    "{% if m.role == 'tool' %}<tool_response>{{ m.content }}</tool_response>"
+    "{% elif m.content is string %}{{ m.content }}"
     "{% else %}{% for p in m.content %}{% if p.type == 'image' %}[img]{% else %}{{ p.text }}{% endif %}{% endfor %}"
     // El salto de línea va como expresión: suelto detrás de un bloque se lo come trim_blocks.
     "{% endif %}{{ '\n' }}{% endfor %}ñ";
@@ -96,8 +107,9 @@ int main(int argc, char* argv[]) {
         g_maxSeqLen = args.value(ctxAt + 1).toInt();
     const int replyAt = args.indexOf("--reply");
     const QString fixedReply = replyAt >= 0 ? args.value(replyAt + 1) : QString();
-    const int queryAt = args.indexOf("--query");
-    const QString queryReply = queryAt >= 0 ? args.value(queryAt + 1) : QStringLiteral("consulta de prueba");
+    const int callsAt = args.indexOf("--calls");
+    const QJsonArray script = callsAt >= 0 ? QJsonDocument::fromJson(args.value(callsAt + 1).toUtf8()).array()
+                                           : QJsonArray();
     const int blockAt = args.indexOf("--block");
     const int block = blockAt >= 0 ? args.value(blockAt + 1).toInt() : 0;
 
@@ -115,6 +127,13 @@ int main(int argc, char* argv[]) {
                       {"chat_template_bytes", hasTemplate ? int(chatTemplate.toUtf8().size()) : 0}};
     if (thinks)
         model.insert("thinking", QJsonObject{{"open", kThinkOpen}, {"close", kThinkClose}});
+    if (args.contains("--tools"))
+        model.insert("tools", QJsonObject{{"syntax", "json"},
+                                          {"call", QJsonObject{{"open", "<tool_call>"}, {"close", "</tool_call>"}}},
+                                          {"response", QJsonObject{{"open", "<tool_response>"},
+                                                                   {"close", "</tool_response>"}}}});
+    else if (args.contains("--tools-null"))
+        model.insert("tools", QJsonValue());
     if (bosAt >= 0) {
         const QString bos = args.value(bosAt + 1);
         model.insert("bos_token", bos == "null" ? QJsonValue() : QJsonValue(bos));
@@ -234,9 +253,33 @@ int main(int argc, char* argv[]) {
                 emitEvent({{"type", "result"}, {"request_id", next.value("request_id")},
                            {"ok", mine}, {"model_state", state()}});
                 finish = mine ? "cancelled" : "eos";
-            } else if (preformatted && text.contains(QStringLiteral("Reply with only the query"))) {
-                visible = queryReply;
-                emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible}});
+            } else if (preformatted && text.contains(QStringLiteral("<tools>")) &&
+                       text.mid(text.lastIndexOf(QStringLiteral("<user>"))).count(QStringLiteral("<assistant><tool_call>")) <
+                           script.size()) {
+                // La vuelta siguiente del guion.
+                const int round = int(text.mid(text.lastIndexOf(QStringLiteral("<user>")))
+                                          .count(QStringLiteral("<assistant><tool_call>")));
+                const QJsonValue step = script.at(round);
+                const QJsonArray calls = step.isArray() ? step.toArray() : QJsonArray{step};
+                // Si el prompt deja el pensamiento abierto, razona antes de llamar.
+                if (thinks && text.endsWith(kThinkOpen + QLatin1Char('\n')))
+                    visible = QStringLiteral("cavilo{tope=%1}</think>\n\n")
+                                  .arg(generation.value("max_thinking_tokens").toInt());
+                for (const QJsonValue& call : calls)
+                    visible += call.isString() ? call.toString()
+                                               : QStringLiteral("<tool_call>\n") +
+                                                     QString::fromUtf8(QJsonDocument(call.toObject()).toJson(QJsonDocument::Compact)) +
+                                                     QStringLiteral("\n</tool_call>");
+                // Partido en dos, como llega del motor.
+                emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible.left(visible.size() / 2)}});
+                emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible.mid(visible.size() / 2)}});
+                if (!generation.value("stop_tokens").toArray().contains(QJsonValue(QStringLiteral("<tool_response>")))) {
+                    emitEvent({{"type", "error"}, {"request_id", id}, {"code", "missing_stop"},
+                               {"message", "una vuelta con herramientas sin <tool_response> en stop_tokens"},
+                               {"model_state", state()}});
+                    continue;
+                }
+                finish = "stop";
             } else if (!fixedReply.isEmpty()) {
                 // Si el prompt acaba con el principio de la respuesta, se sigue desde ahí
                 // (una respuesta cortada que el cliente manda continuar).
@@ -274,8 +317,14 @@ int main(int argc, char* argv[]) {
                     pieces << thought << QStringLiteral("</thi") << QStringLiteral("nk>\n\n");
                 }
                 // El eco no repite los marcadores: contarían como otra imagen u otro pensamiento.
+                // Ni las marcas de las herramientas: serían otra llamada.
                 pieces << head << QString(text).replace(kMarker, QStringLiteral("(img)"))
-                                                .replace(kThinkOpen, QStringLiteral("(think)"));
+                                                .replace(kThinkOpen, QStringLiteral("(think)"))
+                                                .replace(QStringLiteral("<tools>"), QStringLiteral("(tools)"))
+                                                .replace(QStringLiteral("<tool_call>"), QStringLiteral("(tool_call)"))
+                                                .replace(QStringLiteral("</tool_call>"), QStringLiteral("(/tool_call)"))
+                                                .replace(QStringLiteral("<tool_response>"), QStringLiteral("(tool_response)"))
+                                                .replace(QStringLiteral("</tool_response>"), QStringLiteral("(/tool_response)"));
                 for (const QString& piece : std::as_const(pieces)) {
                     emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", piece}});
                     visible += piece;

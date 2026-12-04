@@ -44,6 +44,9 @@ struct StoredMessage {
     // Nombres de las imágenes adjuntas dentro del almacén (ver `imagePath`), en su orden.
     QStringList images;
     QList<StoredDocument> documents;
+    // De una respuesta que usó herramientas: sus vueltas en JSON (ver
+    // `ChatSession`), con lo que devolvió cada llamada. Vacío si no usó ninguna.
+    QString tools;
 };
 
 // Las conversaciones en disco, en un fichero SQLite. Guarda todo lo que se dijo,
@@ -83,6 +86,8 @@ public:
     qint64 appendMessage(qint64 conversation, const QString& role, const QString& text,
                          const QStringList& images = {}, const QList<StoredDocument>& documents = {});
     void updateMessage(qint64 message, const QString& text, const QString& note, bool inContext);
+    // Guarda las vueltas de herramientas de una respuesta (JSON).
+    void setTools(qint64 message, const QString& tools);
     // Añade documentos a un mensaje ya guardado, detrás de los que tenga: las
     // fuentes de la web llegan después de escribirlo.
     void addDocuments(qint64 message, const QList<StoredDocument>& documents);

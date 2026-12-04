@@ -168,6 +168,7 @@ void RuntimeClient::handle(const QJsonObject& event) {
         const QJsonObject thinking = m.value(QStringLiteral("thinking")).toObject();
         m_model.thinkOpen = thinking.value(QStringLiteral("open")).toString();
         m_model.thinkClose = thinking.value(QStringLiteral("close")).toString();
+        m_model.tools = ToolFormat::fromAnnouncement(m.value(QStringLiteral("tools")));
         m_state = State::Ready;
         emit ready();
     } else if (type == QLatin1String("turn_started")) {

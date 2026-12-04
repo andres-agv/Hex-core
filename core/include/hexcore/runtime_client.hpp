@@ -8,6 +8,8 @@
 #include <QString>
 #include <QStringList>
 
+#include "hexcore/tool_calls.hpp"
+
 namespace hexcore {
 
 // Lo que el motor anuncia en `ready` sobre el modelo cargado.
@@ -28,6 +30,9 @@ struct ModelInfo {
     QString thinkOpen;
     QString thinkClose;
     bool thinks() const { return !thinkClose.isEmpty(); }
+    // Cómo llama a herramientas. Sin sintaxis (o con una que no se sabe leer),
+    // el modelo cargado no llama, o el motor es anterior y no lo dice.
+    ToolFormat tools;
 };
 
 // Cliente de `helios_runtime`: lanza el proceso y habla con él por NDJSON

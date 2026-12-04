@@ -13,6 +13,7 @@
 #include "hexcore/conversation_store.hpp"
 #include "hexcore/runtime_client.hpp"
 #include "hexcore/web_client.hpp"
+#include "hexcore/web_tools.hpp"
 
 namespace hexcore {
 
@@ -94,11 +95,13 @@ private:
 // va delante del mensaje, cada uno entre marcas con su nombre. Lo que no quepa en
 // medio contexto se recorta y se dice. En pantalla se ve solo el nombre.
 //
-// Con una fuente web (`setWeb`) un mensaje puede pedir que se busque antes de
-// contestar: el modelo dice qué buscar, se leen las primeras páginas y su texto
-// va con el mensaje como fuentes numeradas, igual que un documento. Lo que viene
-// de la web son datos, y así se le dice al modelo; las direcciones se enseñan a
-// la persona junto a la respuesta.
+// Con una fuente web (`setWeb`) y un modelo que llama a herramientas (lo anuncia
+// el motor), un mensaje puede dejarle usar la web: se le ofrecen `web_search` y
+// `web_read` y es el modelo quien decide si buscar, qué y qué páginas leer, en
+// tantas vueltas como necesite (con un tope). Cada vuelta: el modelo escribe sus
+// llamadas, se ejecutan, sus resultados van al prompt con la plantilla del modelo
+// y él sigue. Lo que viene de la web son datos, y así se le dice; las páginas
+// leídas se enseñan a la persona junto a la respuesta y se guardan con ella.
 //
 // Con un almacén (`setStore`) cada mensaje se guarda en disco según ocurre y una
 // conversación guardada se puede reabrir y continuar. Sin él no se guarda nada.
@@ -162,7 +165,10 @@ public:
     // De dónde se busca y se lee en la web. Es de quien llama y debe vivir más
     // que la sesión. nullptr: no hay web.
     void setWeb(WebSource* web);
-    bool webAvailable() const { return m_web != nullptr; }
+    // Se le puede dejar usar la web al modelo: hay fuente web y el modelo cargado
+    // llama a herramientas con una sintaxis que este cliente sabe leer.
+    bool webAvailable() const { return m_web != nullptr && canUseTools(); }
+    bool canUseTools() const { return m_useTemplate && m_runtime.model().tools.usable(); }
     // La conversación guardada que hay en pantalla; 0 si aún no se ha guardado.
     qint64 currentConversation() const { return m_conversation; }
 
@@ -189,7 +195,8 @@ public:
     // `images`: rutas o URL `file:` de las imágenes que acompañan al mensaje;
     // solo si el modelo cargado ve (`vision`). `documents`: lo mismo para los
     // documentos; si alguno no se puede leer, el mensaje no se envía y se dice por qué.
-    // `web`: buscar antes en la web lo que haga falta para contestar.
+    // `web`: dejar que el modelo busque y lea en la web para contestar (si
+    // `webAvailable`); él decide si le hace falta.
     Q_INVOKABLE void send(const QString& text, const QStringList& images = {},
                           const QStringList& documents = {}, bool web = false);
     // Guarda en el disco una fuente de la web (un PDF), donde la persona diga.
@@ -238,10 +245,12 @@ private:
     void saveTurn(const QString& answer, const QString& note, bool accepted);
     void showAnswer(const QString& raw, bool final);
     void abandonTurn(const QString& why);
-    void askForQuery();
-    void searchWeb(const QString& query);
-    void readWeb(const QList<WebResult>& results);
-    void answerWithWeb(const QString& problem);
+    bool takeToolCalls(const QString& reason, const QString& visible);
+    void runNextTool();
+    void toolFinished(const ToolResult& result);
+    int pageRoom() const;
+    QStringList modelMarks() const;
+    void resetTools();
 
     RuntimeClient m_runtime;
     MessageModel m_messages;
@@ -291,16 +300,24 @@ private:
     int m_lastPrefillReused = 0;
     double m_tokensPerSecond = 0;
 
-    // Un turno con búsqueda pasa por estas fases antes de la respuesta de siempre.
-    enum class Phase { None, Query, Search, Read };
     WebSource* m_web = nullptr;
-    Phase m_phase = Phase::None;
-    QString m_queryTurn;             // el turno en el que el modelo dice qué buscar
-    QString m_webQuery;
-    QList<WebResult> m_webResults;   // los que se leen
-    QList<WebPage> m_webPages;       // lo leído de cada uno; sin texto si falló
-    QStringList m_webWaiting;        // direcciones que faltan por llegar
-    qsizetype m_webRoom = 0;         // caracteres que quedan para las fuentes
+    WebTools m_tools;
+    // Del turno en curso, si se le ofrecen herramientas: las vueltas terminadas,
+    // como mensajes para la plantilla (el del modelo con sus `tool_calls` y una
+    // respuesta `tool` por llamada) y como se guardan (`toolRounds`); las llamadas
+    // de la vuelta en curso con los resultados que ya han llegado; lo que ha
+    // razonado en las vueltas anteriores, y las páginas leídas.
+    bool m_turnTools = false;
+    QJsonArray m_toolMessages;
+    QJsonArray m_toolRounds;
+    QList<ToolCall> m_calls;
+    QList<ToolResult> m_results;
+    bool m_runningTools = false;
+    int m_toolCallsMade = 0;
+    QString m_turnThinking;
+    QVariantList m_turnSources;
+    // Las instrucciones de sistema con las que se formateó el último prompt.
+    QString m_lastSystem;
 
     ConversationStore* m_store = nullptr;
     ConversationListModel m_conversations;

@@ -1,0 +1,256 @@
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSignalSpy>
+#include <QTest>
+
+#include "canned_web.hpp"
+#include "hexcore/tool_calls.hpp"
+#include "hexcore/web_tools.hpp"
+
+using namespace hexcore;
+
+namespace {
+
+ToolFormat gemma() {
+    return ToolFormat::fromAnnouncement(QJsonDocument::fromJson(
+        "{\"syntax\":\"gemma4\",\"call\":{\"open\":\"<|tool_call>\",\"close\":\"<tool_call|>\"},"
+        "\"response\":{\"open\":\"<|tool_response>\",\"close\":\"<tool_response|>\"}}").object());
+}
+
+ToolFormat qwen(const char* syntax) {
+    ToolFormat format;
+    format.syntax = QString::fromLatin1(syntax);
+    format.callOpen = QStringLiteral("<tool_call>");
+    format.callClose = QStringLiteral("</tool_call>");
+    format.responseOpen = QStringLiteral("<tool_response>");
+    format.responseClose = QStringLiteral("</tool_response>");
+    return format;
+}
+
+const QString kQ = QStringLiteral("<|\"|>");
+
+}
+
+class ToolCallsTest : public QObject {
+    Q_OBJECT
+private slots:
+    void elAnuncioDelMotor() {
+        const ToolFormat format = gemma();
+        QCOMPARE(format.syntax, QStringLiteral("gemma4"));
+        QCOMPARE(format.callOpen, QStringLiteral("<|tool_call>"));
+        QCOMPARE(format.responseOpen, QStringLiteral("<|tool_response>"));
+        QVERIFY(format.usable());
+        // null, un motor anterior que no lo dice o una sintaxis que no se sabe leer.
+        QVERIFY(!ToolFormat::fromAnnouncement(QJsonValue::Null).usable());
+        QVERIFY(!ToolFormat::fromAnnouncement(QJsonValue::Undefined).usable());
+        ToolFormat unknown = qwen("pythonic");
+        QVERIFY(!unknown.usable());
+    }
+
+    void gemmaLeeTextoNumerosYAnidados() {
+        ToolCall call;
+        QVERIFY(parseToolCall(QStringLiteral("call:web_search{query:") + kQ + QStringLiteral("tiempo, mañana: Madrid") +
+                                  kQ + QStringLiteral(",limit:3,fresh:true,extra:null,tags:[") + kQ +
+                                  QStringLiteral("a") + kQ + QStringLiteral(",2],where:{city:") + kQ +
+                                  QStringLiteral("Madrid") + kQ + QStringLiteral("}}"),
+                              QStringLiteral("gemma4"), &call));
+        QCOMPARE(call.name, QStringLiteral("web_search"));
+        // Las comas y los dos puntos dentro de una cadena son de la cadena.
+        QCOMPARE(call.arguments.value("query").toString(), QStringLiteral("tiempo, mañana: Madrid"));
+        QCOMPARE(call.arguments.value("limit").toDouble(), 3.0);
+        QCOMPARE(call.arguments.value("fresh").toBool(), true);
+        QVERIFY(call.arguments.value("extra").isNull());
+        QCOMPARE(call.arguments.value("tags").toArray().size(), 2);
+        QCOMPARE(call.arguments.value("where").toObject().value("city").toString(), QStringLiteral("Madrid"));
+
+        QVERIFY(parseToolCall(QStringLiteral("call:web_read{}"), QStringLiteral("gemma4"), &call));
+        QVERIFY(call.arguments.isEmpty());
+        // Comillas normales también valen.
+        QVERIFY(parseToolCall(QStringLiteral("call:web_read{url:\"https://a.es/x?q=\\\"1\\\"\"}"),
+                              QStringLiteral("gemma4"), &call));
+        QCOMPARE(call.arguments.value("url").toString(), QStringLiteral("https://a.es/x?q=\"1\""));
+    }
+
+    void gemmaRechazaLoQueNoSeEntiende() {
+        ToolCall call;
+        QVERIFY(!parseToolCall(QStringLiteral("web_search{query:") + kQ + QStringLiteral("x") + kQ + QStringLiteral("}"),
+                               QStringLiteral("gemma4"), &call));
+        QVERIFY(!parseToolCall(QStringLiteral("call:web_search{query:") + kQ + QStringLiteral("x}"),
+                               QStringLiteral("gemma4"), &call));
+        QVERIFY(!parseToolCall(QStringLiteral("call:web search{}"), QStringLiteral("gemma4"), &call));
+        QVERIFY(!parseToolCall(QStringLiteral("call:web_search{query:") + kQ + QStringLiteral("x") + kQ +
+                                   QStringLiteral("} y más"),
+                               QStringLiteral("gemma4"), &call));
+    }
+
+    void jsonConArgumentosComoObjetoOCadena() {
+        ToolCall call;
+        QVERIFY(parseToolCall(QStringLiteral("\n{\"name\": \"web_search\", \"arguments\": {\"query\": \"qt 6\"}}\n"),
+                              QStringLiteral("json"), &call));
+        QCOMPARE(call.name, QStringLiteral("web_search"));
+        QCOMPARE(call.arguments.value("query").toString(), QStringLiteral("qt 6"));
+        QVERIFY(parseToolCall(QStringLiteral("{\"name\":\"web_read\",\"arguments\":\"{\\\"url\\\":\\\"https://a.es\\\"}\"}"),
+                              QStringLiteral("json"), &call));
+        QCOMPARE(call.arguments.value("url").toString(), QStringLiteral("https://a.es"));
+        QVERIFY(!parseToolCall(QStringLiteral("{\"arguments\":{}}"), QStringLiteral("json"), &call));
+        QVERIFY(!parseToolCall(QStringLiteral("no es json"), QStringLiteral("json"), &call));
+    }
+
+    void qwenXmlConSusParametros() {
+        ToolCall call;
+        QVERIFY(parseToolCall(QStringLiteral("\n<function=web_search>\n<parameter=query>\n2026 elecciones\n</parameter>\n"
+                                             "<parameter=filters>\n{\"lang\": \"es\"}\n</parameter>\n</function>\n"),
+                              QStringLiteral("qwen_xml"), &call));
+        QCOMPARE(call.name, QStringLiteral("web_search"));
+        // Un número sigue siendo texto: la consulta «2026 …» no se convierte.
+        QCOMPARE(call.arguments.value("query").toString(), QStringLiteral("2026 elecciones"));
+        QCOMPARE(call.arguments.value("filters").toObject().value("lang").toString(), QStringLiteral("es"));
+        QVERIFY(!parseToolCall(QStringLiteral("<function=web_search><parameter=query>x</parameter>"),
+                               QStringLiteral("qwen_xml"), &call));
+    }
+
+    void separaLasLlamadasDelTexto() {
+        const QString text = QStringLiteral("Voy a buscar.<|tool_call>call:web_search{query:") + kQ +
+                             QStringLiteral("a") + kQ + QStringLiteral("}<tool_call|><|tool_call>call:web_read{url:") + kQ +
+                             QStringLiteral("https://b.es") + kQ + QStringLiteral("}<tool_call|><|tool_response>");
+        const ToolCallScan scan = scanToolCalls(text, gemma(), true);
+        QCOMPARE(scan.text, QStringLiteral("Voy a buscar."));
+        QCOMPARE(scan.calls.size(), 2);
+        QCOMPARE(scan.calls.at(0).name, QStringLiteral("web_search"));
+        QCOMPARE(scan.calls.at(1).arguments.value("url").toString(), QStringLiteral("https://b.es"));
+        QCOMPARE(scan.unreadable, 0);
+        QVERIFY(!scan.open);
+
+        // Sin llamadas, el texto tal cual.
+        const ToolCallScan plain = scanToolCalls(QStringLiteral("Hola <b>"), gemma(), true);
+        QCOMPARE(plain.text, QStringLiteral("Hola <b>"));
+        QVERIFY(plain.calls.isEmpty());
+        // Un modelo sin formato de llamadas: nada se toca.
+        const ToolCallScan none = scanToolCalls(text, ToolFormat(), true);
+        QCOMPARE(none.text, text);
+    }
+
+    void mientrasLlegaNoSeVeLaLlamada() {
+        // El principio de la marca se retiene hasta saber si lo es.
+        ToolCallScan scan = scanToolCalls(QStringLiteral("Hola<|tool_"), gemma(), false);
+        QCOMPARE(scan.text, QStringLiteral("Hola"));
+        QVERIFY(!scan.open);
+        scan = scanToolCalls(QStringLiteral("Hola<|tool_call>call:web_search{query:") + kQ + QStringLiteral("a"),
+                             gemma(), false);
+        QCOMPARE(scan.text, QStringLiteral("Hola"));
+        QVERIFY(scan.open);
+        QVERIFY(scan.calls.isEmpty());
+        // Al final, lo que no era marca se ve.
+        QCOMPARE(scanToolCalls(QStringLiteral("a <|tool_"), gemma(), true).text, QStringLiteral("a <|tool_"));
+    }
+
+    void unaLlamadaRotaOSinCerrar() {
+        ToolCallScan scan = scanToolCalls(QStringLiteral("<tool_call>{\"name\": }</tool_call>Fin"), qwen("json"), true);
+        QCOMPARE(scan.unreadable, 1);
+        QVERIFY(scan.calls.isEmpty());
+        QCOMPARE(scan.text, QStringLiteral("Fin"));
+        // Sin cierre al final: vale si se entiende entera.
+        scan = scanToolCalls(QStringLiteral("<tool_call>{\"name\": \"web_search\", \"arguments\": {\"query\": \"x\"}}"),
+                             qwen("json"), true);
+        QCOMPARE(scan.calls.size(), 1);
+        scan = scanToolCalls(QStringLiteral("<tool_call>{\"name\": \"web_se"), qwen("json"), true);
+        QVERIFY(scan.calls.isEmpty());
+        QCOMPARE(scan.unreadable, 1);
+        QVERIFY(!scan.open);
+    }
+
+    void lasHerramientasSeDeclaranComoLasEsperanLasPlantillas() {
+        const QJsonArray tools = WebTools::declarations();
+        QCOMPARE(tools.size(), 2);
+        const QJsonObject search = tools.at(0)["function"].toObject();
+        QCOMPARE(search.value("name").toString(), QStringLiteral("web_search"));
+        QCOMPARE(search.value("parameters")["required"].toArray().first().toString(), QStringLiteral("query"));
+        QCOMPARE(tools.at(1)["function"]["name"].toString(), QStringLiteral("web_read"));
+    }
+
+    void buscarYLeer() {
+        CannedWeb web;
+        web.later = true;
+        web.results = {{QStringLiteral("Tiempo en Madrid"), QStringLiteral("https://t.es/madrid"),
+                        QStringLiteral("Sol y 11 grados")}};
+        web.pages.insert(QStringLiteral("https://t.es/madrid"),
+                         {{QStringLiteral("https://t.es/madrid/hoy"), QStringLiteral("Madrid hoy"),
+                           QStringLiteral("Mañana sol, máxima de 11 grados."), false}, {}});
+        WebTools tools;
+        tools.setSource(&web);
+        QSignalSpy finished(&tools, &WebTools::finished);
+
+        tools.run({QStringLiteral("c1"), QStringLiteral("web_search"), {{"query", "tiempo  Madrid "}}}, 5000);
+        QVERIFY(tools.busy());
+        QVERIFY(finished.wait());
+        ToolResult result = finished.takeFirst().first().value<ToolResult>();
+        QCOMPARE(web.asked, QStringList{QStringLiteral("tiempo Madrid")});
+        QCOMPARE(result.callId, QStringLiteral("c1"));
+        QVERIFY(!result.failed);
+        QVERIFY(result.text.contains(QStringLiteral("\nTiempo en Madrid\nhttps://t.es/madrid\nSol y 11 grados\n")));
+        QVERIFY(!result.text.contains(QStringLiteral("1.")));
+        QVERIFY(result.text.contains(QStringLiteral("https://t.es/madrid")));
+        QVERIFY(result.text.contains(QStringLiteral("Sol y 11 grados")));
+        QVERIFY(result.url.isEmpty());
+        QVERIFY(!tools.busy());
+
+        tools.run({QStringLiteral("c2"), QStringLiteral("web_read"), {{"url", "https://t.es/madrid"}}}, 5000);
+        QVERIFY(finished.wait());
+        result = finished.takeFirst().first().value<ToolResult>();
+        QVERIFY(!result.failed);
+        // La dirección final, tras las redirecciones, y el título.
+        QCOMPARE(result.url, QStringLiteral("https://t.es/madrid/hoy"));
+        QCOMPARE(result.title, QStringLiteral("Madrid hoy"));
+        QVERIFY(result.text.contains(QStringLiteral("máxima de 11 grados")));
+        QVERIFY(!result.text.contains(QStringLiteral("continues")));
+
+        // Una página que no cabe entera se dice.
+        tools.run({QStringLiteral("c3"), QStringLiteral("web_read"), {{"url", "https://t.es/madrid"}}}, 10);
+        QVERIFY(finished.wait());
+        QVERIFY(finished.takeFirst().first().value<ToolResult>().text.contains(QStringLiteral("continues")));
+    }
+
+    void loQueNoSePuedeHacerSeExplicaAlModelo() {
+        CannedWeb web;   // contesta en el acto, pero el resultado llega después igual
+        WebTools tools;
+        tools.setSource(&web);
+        QSignalSpy finished(&tools, &WebTools::finished);
+        const auto run = [&](const QString& name, const QJsonObject& arguments) {
+            tools.run({QStringLiteral("x"), name, arguments}, 5000);
+            if (finished.isEmpty() && !finished.wait())
+                return ToolResult();
+            return finished.takeFirst().first().value<ToolResult>();
+        };
+        tools.run({QStringLiteral("x"), QStringLiteral("web_search"), {{"query", "nada"}}}, 5000);
+        QVERIFY(finished.isEmpty());
+        QVERIFY(finished.wait());
+        ToolResult result = finished.takeFirst().first().value<ToolResult>();
+        QVERIFY(result.failed);
+        QVERIFY(result.text.startsWith(QStringLiteral("No results")));
+
+        QVERIFY(run(QStringLiteral("web_search"), {}).text.contains(QStringLiteral("needs a query")));
+        QVERIFY(run(QStringLiteral("web_read"), {{"url", "file:///C:/secreto.txt"}}).text.contains(QStringLiteral("http")));
+        QVERIFY(run(QStringLiteral("web_read"), {{"url", "https://no.es/"}}).text.startsWith(QStringLiteral("Error")));
+        QVERIFY(run(QStringLiteral("borrar_todo"), {}).text.contains(QStringLiteral("no tool called borrar_todo")));
+        QCOMPARE(web.readUrls, QStringList{QStringLiteral("https://no.es/")});
+    }
+
+    void cancelarOlvidaLoPendiente() {
+        CannedWeb web;
+        web.hold = true;
+        WebTools tools;
+        tools.setSource(&web);
+        QSignalSpy finished(&tools, &WebTools::finished);
+        tools.run({QStringLiteral("x"), QStringLiteral("web_search"), {{"query", "a"}}}, 5000);
+        tools.cancel();
+        QCOMPARE(web.cancelled, 1);
+        QVERIFY(!tools.busy());
+        web.release();
+        QTest::qWait(20);
+        QVERIFY(finished.isEmpty());
+    }
+};
+
+QTEST_GUILESS_MAIN(ToolCallsTest)
+#include "test_tool_calls.moc"

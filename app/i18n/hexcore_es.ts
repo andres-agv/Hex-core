@@ -577,42 +577,47 @@
 <context>
     <name>hexcore::ChatSession</name>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="346"/>
+        <location filename="../../core/src/chat_session.cpp" line="406"/>
         <source>The engine stopped.</source>
         <translation>El motor se ha detenido.</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="520"/>
+        <location filename="../../core/src/chat_session.cpp" line="566"/>
         <source>Image</source>
         <translation>Imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="561"/>
+        <location filename="../../core/src/chat_session.cpp" line="700"/>
+        <location filename="../../core/src/chat_session.cpp" line="806"/>
+        <source>Using the web…</source>
+        <translation>Usando la web…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/chat_session.cpp" line="1183"/>
+        <source>The model tried to use a tool but wrote the call wrong.</source>
+        <translation>El modelo intentó usar una herramienta pero escribió mal la llamada.</translation>
+    </message>
+    <message>
         <source>The search returned nothing.</source>
         <translation>La búsqueda no devolvió nada.</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="594"/>
         <source>Searching the web…</source>
         <translation>Buscando en la web…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="636"/>
         <source>Searching the web: %1</source>
         <translation>Buscando en la web: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="650"/>
         <source>Reading pages: %1</source>
         <translation>Leyendo páginas: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="686"/>
         <source>None of the pages could be read.</source>
         <translation>No se pudo leer ninguna de las páginas.</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="692"/>
         <source>Reading the sources…</source>
         <translation>Leyendo las fuentes…</translation>
     </message>
@@ -721,6 +726,24 @@
         <location filename="../../core/src/web_client.cpp" line="266"/>
         <source>The file is too large to download.</source>
         <translation>El fichero es demasiado grande para descargarlo.</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::WebTools</name>
+    <message>
+        <location filename="../../core/src/web_tools.cpp" line="110"/>
+        <source>Searching the web: %1</source>
+        <translation>Buscando en la web: %1</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_tools.cpp" line="113"/>
+        <source>Reading %1</source>
+        <translation>Leyendo %1</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_tools.cpp" line="115"/>
+        <source>Using %1</source>
+        <translation>Usando %1</translation>
     </message>
 </context>
 </TS>

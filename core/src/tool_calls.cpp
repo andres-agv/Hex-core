@@ -1,0 +1,356 @@
+#include "hexcore/tool_calls.hpp"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QRegularExpression>
+
+namespace hexcore {
+
+namespace {
+
+// Cuánto del final de `text` podría ser el principio de `mark`.
+qsizetype partialSuffix(QStringView text, const QString& mark) {
+    for (qsizetype n = qMin(text.size(), mark.size() - 1); n > 0; --n)
+        if (text.endsWith(QStringView(mark).left(n)))
+            return n;
+    return 0;
+}
+
+bool validName(const QString& name) {
+    static const QRegularExpression pattern(QStringLiteral("^[A-Za-z_][A-Za-z0-9_.\\-]{0,63}$"));
+    return pattern.match(name).hasMatch();
+}
+
+// Los argumentos al estilo de Gemma 4: como JSON, pero con las claves sin
+// comillas y las cadenas entre <|"|>.
+class GemmaReader {
+public:
+    explicit GemmaReader(QStringView text) : m_text(text) {}
+
+    bool object(QJsonObject* out) {
+        skip();
+        if (!eat(u'{'))
+            return false;
+        skip();
+        if (eat(u'}'))
+            return true;
+        while (true) {
+            QString key;
+            if (!readKey(&key))
+                return false;
+            QJsonValue value;
+            if (!readValue(&value))
+                return false;
+            out->insert(key, value);
+            skip();
+            if (eat(u'}'))
+                return true;
+            if (!eat(u','))
+                return false;
+            skip();
+        }
+    }
+
+    bool atEnd() {
+        skip();
+        return m_at >= m_text.size();
+    }
+
+private:
+    static constexpr QStringView kQuote = u"<|\"|>";
+
+    void skip() {
+        while (m_at < m_text.size() && m_text.at(m_at).isSpace())
+            ++m_at;
+    }
+
+    bool eat(char16_t c) {
+        if (m_at < m_text.size() && m_text.at(m_at) == QChar(c)) {
+            ++m_at;
+            return true;
+        }
+        return false;
+    }
+
+    bool quoted(QString* out) {
+        if (!m_text.mid(m_at).startsWith(kQuote))
+            return false;
+        const qsizetype start = m_at + kQuote.size();
+        const qsizetype end = m_text.indexOf(kQuote, start);
+        if (end < 0)
+            return false;
+        *out = m_text.mid(start, end - start).toString();
+        m_at = end + kQuote.size();
+        return true;
+    }
+
+    // Una cadena entre comillas normales, con sus escapes de JSON.
+    bool jsonString(QString* out) {
+        if (m_at >= m_text.size() || m_text.at(m_at) != u'"')
+            return false;
+        qsizetype end = m_at + 1;
+        while (end < m_text.size() && m_text.at(end) != u'"')
+            end += m_text.at(end) == u'\\' ? 2 : 1;
+        if (end >= m_text.size())
+            return false;
+        const QJsonDocument doc = QJsonDocument::fromJson(
+            (QStringLiteral("[") + m_text.mid(m_at, end + 1 - m_at) + QStringLiteral("]")).toUtf8());
+        if (!doc.isArray())
+            return false;
+        *out = doc.array().first().toString();
+        m_at = end + 1;
+        return true;
+    }
+
+    bool readKey(QString* key) {
+        skip();
+        if (!quoted(key) && !jsonString(key)) {
+            const qsizetype start = m_at;
+            while (m_at < m_text.size() && m_text.at(m_at) != u':' && m_text.at(m_at) != u'}' &&
+                   m_text.at(m_at) != u',')
+                ++m_at;
+            *key = m_text.mid(start, m_at - start).trimmed().toString();
+        }
+        skip();
+        return !key->isEmpty() && eat(u':');
+    }
+
+    bool readValue(QJsonValue* value) {
+        skip();
+        if (m_at >= m_text.size())
+            return false;
+        QString text;
+        if (quoted(&text) || jsonString(&text)) {
+            *value = text;
+            return true;
+        }
+        // Una cadena que se abre y no se cierra.
+        const QChar c = m_text.at(m_at);
+        if (c == u'"' || m_text.mid(m_at).startsWith(kQuote))
+            return false;
+        if (c == u'{') {
+            QJsonObject object;
+            if (!this->object(&object))
+                return false;
+            *value = object;
+            return true;
+        }
+        if (c == u'[') {
+            ++m_at;
+            QJsonArray array;
+            skip();
+            if (eat(u']')) {
+                *value = array;
+                return true;
+            }
+            while (true) {
+                QJsonValue item;
+                if (!readValue(&item))
+                    return false;
+                array.append(item);
+                skip();
+                if (eat(u']'))
+                    break;
+                if (!eat(u','))
+                    return false;
+            }
+            *value = array;
+            return true;
+        }
+        // Un número, true, false, null o una palabra suelta.
+        const qsizetype start = m_at;
+        while (m_at < m_text.size() && m_text.at(m_at) != u',' && m_text.at(m_at) != u'}' &&
+               m_text.at(m_at) != u']')
+            ++m_at;
+        const QString bare = m_text.mid(start, m_at - start).trimmed().toString();
+        if (bare.isEmpty())
+            return false;
+        bool number = false;
+        const double n = bare.toDouble(&number);
+        if (number)
+            *value = n;
+        else if (bare == QLatin1String("true") || bare == QLatin1String("false"))
+            *value = bare == QLatin1String("true");
+        else if (bare == QLatin1String("null"))
+            *value = QJsonValue::Null;
+        else
+            *value = bare;
+        return true;
+    }
+
+    QStringView m_text;
+    qsizetype m_at = 0;
+};
+
+bool parseGemma(const QString& body, ToolCall* call) {
+    QStringView rest = QStringView(body).trimmed();
+    if (!rest.startsWith(u"call:"))
+        return false;
+    rest = rest.mid(5);
+    const qsizetype brace = rest.indexOf(u'{');
+    if (brace < 0)
+        return false;
+    const QString name = rest.left(brace).trimmed().toString();
+    if (!validName(name))
+        return false;
+    GemmaReader reader(rest.mid(brace));
+    QJsonObject arguments;
+    if (!reader.object(&arguments) || !reader.atEnd())
+        return false;
+    call->name = name;
+    call->arguments = arguments;
+    return true;
+}
+
+bool parseJson(const QString& body, ToolCall* call) {
+    const QJsonDocument doc = QJsonDocument::fromJson(body.trimmed().toUtf8());
+    if (!doc.isObject())
+        return false;
+    const QJsonObject object = doc.object();
+    const QString name = object.value(QStringLiteral("name")).toString();
+    if (!validName(name))
+        return false;
+    QJsonValue arguments = object.value(QStringLiteral("arguments"));
+    if (arguments.isUndefined())
+        arguments = object.value(QStringLiteral("parameters"));
+    // Hay modelos que dan los argumentos como una cadena con JSON dentro.
+    if (arguments.isString()) {
+        const QJsonDocument inner = QJsonDocument::fromJson(arguments.toString().toUtf8());
+        if (!inner.isObject())
+            return false;
+        arguments = inner.object();
+    }
+    if (!arguments.isObject() && !arguments.isUndefined() && !arguments.isNull())
+        return false;
+    call->name = name;
+    call->arguments = arguments.toObject();
+    return true;
+}
+
+// Los valores van tal cual, como texto; uno que empiece por { o [ y sea JSON
+// se lee como tal. Un número sigue siendo texto: quien lo use lo convierte.
+bool parseQwenXml(const QString& body, ToolCall* call) {
+    static const QRegularExpression function(
+        QStringLiteral("^\\s*<function=([^>\\s]+)>(.*)</function>\\s*$"),
+        QRegularExpression::DotMatchesEverythingOption);
+    static const QRegularExpression parameter(
+        QStringLiteral("<parameter=([^>\\s]+)>(.*?)</parameter>"), QRegularExpression::DotMatchesEverythingOption);
+    const QRegularExpressionMatch match = function.match(body);
+    if (!match.hasMatch() || !validName(match.captured(1)))
+        return false;
+    QJsonObject arguments;
+    auto found = parameter.globalMatch(match.captured(2));
+    while (found.hasNext()) {
+        const QRegularExpressionMatch p = found.next();
+        QString value = p.captured(2);
+        // La plantilla pone un salto de línea a cada lado del valor.
+        if (value.startsWith(QLatin1Char('\n')))
+            value.remove(0, 1);
+        if (value.endsWith(QLatin1Char('\n')))
+            value.chop(1);
+        const QString trimmed = value.trimmed();
+        if (trimmed.startsWith(QLatin1Char('{')) || trimmed.startsWith(QLatin1Char('['))) {
+            const QJsonDocument doc = QJsonDocument::fromJson(trimmed.toUtf8());
+            if (doc.isObject()) {
+                arguments.insert(p.captured(1), doc.object());
+                continue;
+            }
+            if (doc.isArray()) {
+                arguments.insert(p.captured(1), doc.array());
+                continue;
+            }
+        }
+        arguments.insert(p.captured(1), value);
+    }
+    call->name = match.captured(1);
+    call->arguments = arguments;
+    return true;
+}
+
+}
+
+bool ToolFormat::usable() const {
+    return (syntax == QLatin1String("gemma4") || syntax == QLatin1String("json") ||
+            syntax == QLatin1String("qwen_xml")) &&
+           !callOpen.isEmpty() && !callClose.isEmpty();
+}
+
+ToolFormat ToolFormat::fromAnnouncement(const QJsonValue& tools) {
+    ToolFormat format;
+    const QJsonObject object = tools.toObject();
+    format.syntax = object.value(QStringLiteral("syntax")).toString();
+    const QJsonObject call = object.value(QStringLiteral("call")).toObject();
+    format.callOpen = call.value(QStringLiteral("open")).toString();
+    format.callClose = call.value(QStringLiteral("close")).toString();
+    const QJsonObject response = object.value(QStringLiteral("response")).toObject();
+    format.responseOpen = response.value(QStringLiteral("open")).toString();
+    format.responseClose = response.value(QStringLiteral("close")).toString();
+    return format;
+}
+
+bool parseToolCall(const QString& body, const QString& syntax, ToolCall* call) {
+    ToolCall parsed;
+    bool ok = false;
+    if (syntax == QLatin1String("gemma4"))
+        ok = parseGemma(body, &parsed);
+    else if (syntax == QLatin1String("json"))
+        ok = parseJson(body, &parsed);
+    else if (syntax == QLatin1String("qwen_xml"))
+        ok = parseQwenXml(body, &parsed);
+    if (ok)
+        *call = parsed;
+    return ok;
+}
+
+QString defuseMarks(QString text, const QStringList& marks) {
+    text.replace(QStringLiteral("<|"), QStringLiteral("< |"));
+    text.replace(QStringLiteral("|>"), QStringLiteral("| >"));
+    for (const QString& mark : marks)
+        if (mark.size() > 1)
+            text.replace(mark, mark.left(1) + QLatin1Char(' ') + mark.mid(1));
+    return text;
+}
+
+ToolCallScan scanToolCalls(const QString& text, const ToolFormat& format, bool final) {
+    ToolCallScan out;
+    if (!format.usable()) {
+        out.text = text;
+        return out;
+    }
+    QString source = text;
+    if (!format.responseOpen.isEmpty())
+        source.remove(format.responseOpen);
+    QStringView rest(source);
+    while (true) {
+        const qsizetype open = rest.indexOf(format.callOpen);
+        if (open < 0) {
+            const qsizetype held = final ? 0 : partialSuffix(rest, format.callOpen);
+            out.text += rest.left(rest.size() - held);
+            break;
+        }
+        out.text += rest.left(open);
+        rest = rest.mid(open + format.callOpen.size());
+        const qsizetype close = rest.indexOf(format.callClose);
+        if (close < 0) {
+            // Una llamada sin cerrar. Si el texto ya no sigue y se entiende entera,
+            // vale (hay modelos que acaban el turno sin escribir el cierre).
+            ToolCall call;
+            if (!final)
+                out.open = true;
+            else if (parseToolCall(rest.toString(), format.syntax, &call))
+                out.calls.append(call);
+            else
+                ++out.unreadable;
+            break;
+        }
+        ToolCall call;
+        if (parseToolCall(rest.left(close).toString(), format.syntax, &call))
+            out.calls.append(call);
+        else
+            ++out.unreadable;
+        rest = rest.mid(close + format.callClose.size());
+    }
+    return out;
+}
+
+}
