@@ -1,0 +1,29 @@
+# Hex-core
+
+Cliente de escritorio para modelos servidos por el motor
+[Héctor](https://github.com/andres-agv/Hector-engine-v1.1). Está empezando: hoy
+solo hay el esqueleto del proyecto.
+
+## Qué va a ser
+
+- Una aplicación nativa (Qt 6 y QML) para Windows y Linux, instalable como un
+  ejecutable.
+- Primero, chat con visión y búsqueda web. Después, un modo agente.
+- Las herramientas del agente llegan como plugins por MCP, programas aparte que
+  se instalan o se quitan sin tocar la aplicación.
+
+## Estructura
+
+- `core/`: el núcleo. Biblioteca en C++ con Qt, sin ningún módulo de ventana.
+- `app/`: la interfaz en QML. Solo pinta y llama al núcleo.
+- `tests/`: las pruebas.
+
+## Compilar
+
+Hace falta Qt 6.8 o posterior, CMake 3.21 y un compilador de C++20.
+
+```
+cmake -S . -B build -DCMAKE_PREFIX_PATH=<carpeta del kit de Qt>
+cmake --build build
+ctest --test-dir build
+```

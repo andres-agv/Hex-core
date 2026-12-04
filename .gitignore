@@ -1,0 +1,8 @@
+build/
+build-*/
+CMakeUserPresets.json
+*.user
+.qtcreator/
+.vs/
+.vscode/
+informes/
