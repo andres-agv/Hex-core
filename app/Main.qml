@@ -82,8 +82,8 @@ ApplicationWindow {
         return ""
     }
 
-    // Cuánto se deja pensar al modelo, de nada a mucho: el índice es el nivel.
-    readonly property var thinkingLevels: [qsTr("Off"), qsTr("Low"), qsTr("Medium"), qsTr("High")]
+    // Cuánto se deja pensar al modelo, de nada a todo: el índice es el nivel.
+    readonly property var thinkingLevels: [qsTr("Off"), qsTr("Light"), qsTr("Moderate"), qsTr("Extreme")]
 
     function noteText(note) {
         switch (note) {
@@ -161,6 +161,64 @@ ApplicationWindow {
             if (i !== index)
                 images.push(attachedImages[i])
         attachedImages = images
+    }
+
+    // El dibujo de pensar: un cerebro visto desde arriba, dos mitades festoneadas.
+    component BrainIcon: Item {
+        id: brain
+        property color tone: Theme.textMuted
+        width: 18
+        height: 18
+        Shape {
+            width: 24
+            height: 24
+            scale: brain.width / 24
+            transformOrigin: Item.TopLeft
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: brain.tone
+                strokeWidth: 2
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                joinStyle: ShapePath.RoundJoin
+                PathSvg {
+                    path: "M12 4 A2.9 2.9 0 0 0 7.3 5.5 A2.9 2.9 0 0 0 4.4 9.5 A2.9 2.9 0 0 0 4.4 14.5"
+                          + " A2.9 2.9 0 0 0 7.3 18.5 A2.9 2.9 0 0 0 12 20"
+                          + " A2.9 2.9 0 0 0 16.7 18.5 A2.9 2.9 0 0 0 19.6 14.5 A2.9 2.9 0 0 0 19.6 9.5"
+                          + " A2.9 2.9 0 0 0 16.7 5.5 A2.9 2.9 0 0 0 12 4 V20"
+                          + " M9.9 9.2 L12 10.8 L14.1 9.2 M9.9 14.2 L12 15.8 L14.1 14.2"
+                }
+            }
+        }
+    }
+
+    // El dibujo de la búsqueda en la web: un globo.
+    component WebIcon: Shape {
+        id: globe
+        property color tone: Theme.textMuted
+        width: 14
+        height: 14
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeColor: globe.tone
+            strokeWidth: 1.2
+            fillColor: "transparent"
+            PathAngleArc { centerX: 7; centerY: 7; radiusX: 6; radiusY: 6; startAngle: 0; sweepAngle: 360 }
+        }
+        ShapePath {
+            strokeColor: globe.tone
+            strokeWidth: 1.2
+            fillColor: "transparent"
+            PathAngleArc { centerX: 7; centerY: 7; radiusX: 2.6; radiusY: 6; startAngle: 0; sweepAngle: 360 }
+        }
+        ShapePath {
+            strokeColor: globe.tone
+            strokeWidth: 1.2
+            fillColor: "transparent"
+            startX: 1
+            startY: 7
+            PathLine { x: 13; y: 7 }
+        }
     }
 
     // Un documento adjunto: su tipo, su nombre y, si no cupo entero, que se recortó.
@@ -760,15 +818,85 @@ ApplicationWindow {
                                 selectedTextColor: Theme.accentText
                             }
                         }
-                        // Lo que se hace antes de contestar: buscar, leer.
-                        Label {
-                            objectName: "activity"
-                            visible: !body.mine && entry.activity !== ""
-                            text: entry.activity
-                            font.pixelSize: Theme.fontSmall
-                            color: Theme.textMuted
-                            elide: Text.ElideRight
+                        // La búsqueda en la web, encima de la respuesta: mientras se
+                        // busca y se lee, lo que se está haciendo; después, cuántas
+                        // páginas se visitaron. Pulsarlo las despliega: cada una se abre
+                        // en el navegador, y un PDF se puede guardar.
+                        Column {
+                            id: webBlock
+                            objectName: "sources"
+                            property bool open: false
+                            readonly property bool working: entry.activity !== ""
+                            readonly property int count: entry.sources.length
+                            visible: !body.mine && (working || count > 0)
                             width: parent.width
+                            spacing: 0
+                            bottomPadding: 6
+
+                            HxButton {
+                                objectName: "sourcesToggle"
+                                kind: "quiet"
+                                x: -8
+                                padding: 4
+                                leftPadding: 30
+                                rightPadding: 8
+                                font.pixelSize: Theme.fontSmall
+                                text: webBlock.working ? entry.activity
+                                      : qsTr("Pages visited: %1").arg(webBlock.count) + (webBlock.open ? "  ▾" : "  ▸")
+                                onClicked: if (!webBlock.working) webBlock.open = !webBlock.open
+                                WebIcon {
+                                    x: 8
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    // Late mientras trabaja.
+                                    SequentialAnimation on opacity {
+                                        running: webBlock.working
+                                        loops: Animation.Infinite
+                                        alwaysRunToEnd: true
+                                        NumberAnimation { to: 0.35; duration: 600 }
+                                        NumberAnimation { to: 1; duration: 600 }
+                                    }
+                                }
+                            }
+                            Column {
+                                objectName: "sourceList"
+                                visible: webBlock.open && !webBlock.working
+                                leftPadding: 14
+                                Repeater {
+                                    model: entry.sources
+                                    Row {
+                                        id: source
+                                        required property var modelData
+                                        required property int index
+                                        spacing: 4
+                                        HxButton {
+                                            objectName: "sourceLink"
+                                            kind: "quiet"
+                                            padding: 3
+                                            leftPadding: 8
+                                            rightPadding: 8
+                                            font.pixelSize: Theme.fontSmall
+                                            text: "[" + (source.index + 1) + "]  "
+                                                  + (source.modelData.title.length > 70
+                                                     ? source.modelData.title.substring(0, 69) + "…" : source.modelData.title)
+                                                  + "  ·  " + source.modelData.host
+                                            hint: source.modelData.url
+                                            onClicked: Qt.openUrlExternally(source.modelData.url)
+                                        }
+                                        HxButton {
+                                            objectName: "saveSource"
+                                            visible: source.modelData.pdf
+                                            kind: "quiet"
+                                            padding: 3
+                                            leftPadding: 8
+                                            rightPadding: 8
+                                            font.pixelSize: Theme.fontSmall
+                                            text: qsTr("Save PDF…")
+                                            hint: qsTr("Download this file from %1 and save it where you choose").arg(source.modelData.host)
+                                            onClicked: window.askToSave(source.modelData.url)
+                                        }
+                                    }
+                                }
+                            }
                         }
                         TextEdit {
                             objectName: "modelMessage"
@@ -784,57 +912,6 @@ ApplicationWindow {
                             color: Theme.text
                             selectionColor: Theme.accent
                             selectedTextColor: Theme.accentText
-                        }
-                        // Las páginas de la web con las que se contestó. Pulsar una la
-                        // abre en el navegador; un PDF se puede guardar.
-                        Column {
-                            objectName: "sources"
-                            visible: !body.mine && entry.sources.length > 0
-                            width: parent.width
-                            topPadding: 6
-                            spacing: 0
-                            Label {
-                                text: qsTr("Sources")
-                                font.pixelSize: Theme.fontSmall
-                                color: Theme.textDim
-                                bottomPadding: 2
-                            }
-                            Repeater {
-                                model: entry.sources
-                                Row {
-                                    id: source
-                                    required property var modelData
-                                    required property int index
-                                    spacing: 4
-                                    HxButton {
-                                        objectName: "sourceLink"
-                                        x: -8
-                                        kind: "quiet"
-                                        padding: 3
-                                        leftPadding: 8
-                                        rightPadding: 8
-                                        font.pixelSize: Theme.fontSmall
-                                        text: "[" + (source.index + 1) + "]  "
-                                              + (source.modelData.title.length > 70
-                                                 ? source.modelData.title.substring(0, 69) + "…" : source.modelData.title)
-                                              + "  ·  " + source.modelData.host
-                                        hint: source.modelData.url
-                                        onClicked: Qt.openUrlExternally(source.modelData.url)
-                                    }
-                                    HxButton {
-                                        objectName: "saveSource"
-                                        visible: source.modelData.pdf
-                                        kind: "quiet"
-                                        padding: 3
-                                        leftPadding: 8
-                                        rightPadding: 8
-                                        font.pixelSize: Theme.fontSmall
-                                        text: qsTr("Save PDF…")
-                                        hint: qsTr("Download this file from %1 and save it where you choose").arg(source.modelData.host)
-                                        onClicked: window.askToSave(source.modelData.url)
-                                    }
-                                }
-                            }
                         }
                         Label {
                             visible: entry.note !== ""
@@ -1055,16 +1132,47 @@ ApplicationWindow {
                             Layout.maximumWidth: 360
                         }
                         Item { Layout.fillWidth: true }
-                        HxButton {
+                        AbstractButton {
                             id: thinkingButton
                             objectName: "thinking"
                             // Solo con un modelo que piensa: lo anuncia el motor.
                             visible: chat.canThink
-                            kind: "quiet"
-                            checked: settings.thinking > 0
-                            text: qsTr("Thinking: %1").arg(window.thinkingLevels[settings.thinking])
-                            hint: qsTr("How much the model reasons before it answers")
+                            // Una píldora con el cerebro y la inicial del nivel elegido;
+                            // apagado, el cerebro solo en un círculo.
+                            readonly property bool on: settings.thinking > 0
+                            readonly property string hint: qsTr("Thinking: %1").arg(window.thinkingLevels[settings.thinking])
+                            text: on ? window.thinkingLevels[settings.thinking].charAt(0).toUpperCase() : ""
+                            implicitHeight: 32
+                            implicitWidth: on ? pillContent.implicitWidth + 22 : 32
+                            Accessible.name: hint
+                            ToolTip.text: hint + ". " + qsTr("How much the model reasons before it answers")
+                            ToolTip.visible: hovered
+                            ToolTip.delay: 600
                             onClicked: thinkingMenu.popup(thinkingButton, 0, -thinkingMenu.height - 4)
+                            background: Rectangle {
+                                radius: height / 2
+                                color: thinkingButton.hovered ? Theme.sidebar : Theme.window
+                            }
+                            contentItem: Item {
+                                Row {
+                                    id: pillContent
+                                    anchors.centerIn: parent
+                                    spacing: 6
+                                    BrainIcon {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        tone: thinkingButton.on ? Theme.accent : Theme.textMuted
+                                    }
+                                    Label {
+                                        objectName: "thinkingInitial"
+                                        visible: thinkingButton.on
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: thinkingButton.text
+                                        font.pixelSize: Theme.fontSize
+                                        font.bold: true
+                                        color: Theme.accent
+                                    }
+                                }
+                            }
                             Menu {
                                 id: thinkingMenu
                                 objectName: "thinkingMenu"

@@ -393,7 +393,19 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(paintsIn(window->contentItem(), QStringLiteral("sourceLink"),
                                           QStringLiteral("Precios del café")), 5000);
         QVERIFY(paintsIn(window->contentItem(), QStringLiteral("sourceLink"), QStringLiteral("example.net")));
-        QVERIFY(paints(window->contentItem(), QStringLiteral("Fuentes")));
+        // Recogidas en un contador encima de la respuesta; pulsarlo las despliega.
+        QQuickItem* toggle = paintedWith(window->contentItem(), QStringLiteral("sourcesToggle"),
+                                         QStringLiteral("Páginas visitadas: 2"));
+        QVERIFY(toggle && toggle->isVisible());
+        // La respuesta de ese mismo mensaje: cuelga del mismo cuerpo que el contador.
+        QQuickItem* answer = paintedWith(toggle->parentItem()->parentItem(), QStringLiteral("modelMessage"), QStringLiteral("subió"));
+        QQuickItem* link = paintedWith(window->contentItem(), QStringLiteral("sourceLink"), QStringLiteral("example.net"));
+        QVERIFY(answer && link);
+        QVERIFY(toggle->mapToScene({0, 0}).y() < answer->mapToScene({0, 0}).y());
+        QVERIFY(!link->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(toggle, "clicked"));
+        QVERIFY(link->isVisible());
+        QVERIFY(link->mapToScene({0, 0}).y() < answer->mapToScene({0, 0}).y());
         // Sigue puesto para el mensaje siguiente.
         QVERIFY(window->property("webOn").toBool());
 
@@ -660,9 +672,19 @@ private slots:
         chat.start(m_settings.runtimePath(), m_settings.modelPath(), {"--bos", "<bos>", "--think", "--ctx", "30000"});
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QVERIFY(selector->property("visible").toBool());
-        QCOMPARE(selector->property("text").toString(), QStringLiteral("Pensar: no"));
+        // Apagado, el cerebro solo; elegido un nivel, su inicial al lado.
+        QCOMPARE(selector->property("text").toString(), QString());
+        QCOMPARE(selector->property("hint").toString(), QStringLiteral("Pensar: no"));
+        const qreal round = selector->property("width").toReal();
+        QCOMPARE(round, selector->property("height").toReal());
+        m_settings.setThinking(1);
+        QCOMPARE(selector->property("text").toString(), QStringLiteral("L"));
+        m_settings.setThinking(3);
+        QCOMPARE(selector->property("text").toString(), QStringLiteral("E"));
         m_settings.setThinking(2);
-        QCOMPARE(selector->property("text").toString(), QStringLiteral("Pensar: medio"));
+        QCOMPARE(selector->property("text").toString(), QStringLiteral("M"));
+        QCOMPARE(selector->property("hint").toString(), QStringLiteral("Pensar: moderado"));
+        QVERIFY(selector->property("width").toReal() > round);
         QCOMPARE(chat.thinkingLevel(), 2);
 
         chat.send(QStringLiteral("hola"));

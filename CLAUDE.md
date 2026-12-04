@@ -174,7 +174,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   si `ready.model` trae `"thinking": {"open": "...", "close": "..."}` (las
   marcas entre las que el modelo razona; `open` puede faltar), el modelo
   piensa (`ChatSession::canThink`, solo formateando con su plantilla) y junto
-  a Enviar aparece el selector no / poco / medio / mucho, que se recuerda en
+  a Enviar aparece el selector no / ligero / moderado / extremo (una píldora con un cerebro y la inicial del nivel), que se recuerda en
   `settings.ini` (`chat/thinking`). El motor lo anuncia desde el 2026-12-04,
   con las marcas que encuentra en el tokenizer del HNF (`<think>`/`</think>`, o
   `<|channel>`/`<channel|>` en Gemma 4); un motor anterior no trae el campo y
