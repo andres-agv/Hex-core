@@ -1,0 +1,168 @@
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QSignalSpy>
+#include <QTest>
+
+#include "hexcore/runtime_client.hpp"
+
+using hexcore::RuntimeClient;
+
+namespace {
+
+QJsonArray userMessage(const QString& text) {
+    return {QJsonObject{{"role", "user"}, {"content", text}}};
+}
+
+// Arranca el runtime de mentira y espera a que esté listo.
+bool startReady(RuntimeClient& client, const QStringList& args = {}) {
+    QSignalSpy ready(&client, &RuntimeClient::ready);
+    client.start(QStringLiteral(FAKE_RUNTIME), args);
+    return ready.wait(5000);
+}
+
+}
+
+class RuntimeClientTest : public QObject {
+    Q_OBJECT
+private slots:
+    void anunciaElModelo() {
+        RuntimeClient client;
+        QSignalSpy diagnostics(&client, &RuntimeClient::diagnostic);
+        QVERIFY(startReady(client));
+        QCOMPARE(client.state(), RuntimeClient::State::Ready);
+        QCOMPARE(client.model().architecture, QStringLiteral("fake"));
+        QCOMPARE(client.model().maxSeqLen, 4096);
+        QVERIFY(client.model().multimodal);
+        QVERIFY(client.model().chatTemplateBytes > 0);
+        // stderr llega como diagnóstico, no se mezcla con el protocolo.
+        QTRY_VERIFY(!diagnostics.isEmpty());
+    }
+
+    void noEnviaNadaAntesDeEstarListo() {
+        RuntimeClient client;
+        QVERIFY(client.sendTurn(userMessage("hola")).isEmpty());
+        QVERIFY(client.requestChatTemplate().isEmpty());
+    }
+
+    void devuelveLaPlantillaTalCual() {
+        RuntimeClient client;
+        QVERIFY(startReady(client));
+        QSignalSpy received(&client, &RuntimeClient::chatTemplateReceived);
+        const QString id = client.requestChatTemplate();
+        QVERIFY(!id.isEmpty());
+        QVERIFY(received.wait(5000));
+        QCOMPARE(received.first().at(0).toString(), id);
+        const QString text = received.first().at(1).toString();
+        // Mismos bytes que anunció `ready`, con el salto de línea y la ñ intactos.
+        QCOMPARE(int(text.toUtf8().size()), client.model().chatTemplateBytes);
+        QVERIFY(text.contains('\n'));
+        QVERIFY(text.endsWith(QStringLiteral("ñ")));
+    }
+
+    void avisaSiElModeloNoTraePlantilla() {
+        RuntimeClient client;
+        QVERIFY(startReady(client, {"--no-template"}));
+        QCOMPARE(client.model().chatTemplateBytes, 0);
+        QSignalSpy failures(&client, &RuntimeClient::requestFailed);
+        const QString id = client.requestChatTemplate();
+        QVERIFY(failures.wait(5000));
+        QCOMPARE(failures.first().at(0).toString(), id);
+        QCOMPARE(failures.first().at(1).toString(), QStringLiteral("no_chat_template"));
+    }
+
+    void unTurnoLlegaATrozosYTermina() {
+        RuntimeClient client;
+        QVERIFY(startReady(client));
+        QSignalSpy started(&client, &RuntimeClient::turnStarted);
+        QSignalSpy deltas(&client, &RuntimeClient::textDelta);
+        QSignalSpy completed(&client, &RuntimeClient::turnCompleted);
+        const QString id = client.sendTurn(userMessage("año nuevo"));
+        QVERIFY(completed.wait(5000));
+        QCOMPARE(started.count(), 1);
+        QString joined;
+        for (const auto& delta : deltas) {
+            QCOMPARE(delta.at(0).toString(), id);
+            joined += delta.at(1).toString();
+        }
+        QCOMPARE(joined, QStringLiteral("eco: año nuevo"));
+        const QJsonObject event = completed.first().at(1).toJsonObject();
+        QCOMPARE(event.value("visible_text").toString(), joined);
+        QCOMPARE(event.value("finish_reason").toString(), QStringLiteral("eos"));
+    }
+
+    void cadaPeticionLlevaSuId() {
+        RuntimeClient client;
+        QVERIFY(startReady(client));
+        QSignalSpy completed(&client, &RuntimeClient::turnCompleted);
+        const QString a = client.sendTurn(userMessage("uno"));
+        const QString b = client.sendTurn(userMessage("dos"));
+        QVERIFY(a != b);
+        QTRY_COMPARE_WITH_TIMEOUT(completed.count(), 2, 5000);
+        QCOMPARE(completed.at(0).at(0).toString(), a);
+        QCOMPARE(completed.at(1).at(0).toString(), b);
+    }
+
+    void cancelaElTurnoActivo() {
+        RuntimeClient client;
+        QVERIFY(startReady(client));
+        QSignalSpy started(&client, &RuntimeClient::turnStarted);
+        QSignalSpy completed(&client, &RuntimeClient::turnCompleted);
+        const QString id = client.sendTurn(userMessage("lento"));
+        QVERIFY(started.wait(5000));
+        QVERIFY(!client.cancel(id).isEmpty());
+        QVERIFY(completed.wait(5000));
+        QCOMPARE(completed.first().at(1).toJsonObject().value("finish_reason").toString(),
+                 QStringLiteral("cancelled"));
+    }
+
+    void unaLineaQueNoEsJsonNoRompeNada() {
+        RuntimeClient client;
+        QSignalSpy diagnostics(&client, &RuntimeClient::diagnostic);
+        QVERIFY(startReady(client, {"--noise"}));
+        bool reported = false;
+        for (const auto& line : diagnostics)
+            reported = reported || line.at(0).toString().contains(QStringLiteral("no es JSON"));
+        QVERIFY(reported);
+    }
+
+    void fallaSiElProcesoNoExiste() {
+        RuntimeClient client;
+        QSignalSpy failed(&client, &RuntimeClient::failed);
+        client.start(QStringLiteral("no-existe-este-runtime"), {});
+        // En Windows el fallo llega dentro del propio start(); en Linux, después.
+        QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, 5000);
+        QCOMPARE(client.state(), RuntimeClient::State::Failed);
+    }
+
+    void fallaSiMuereAntesDeEstarListo() {
+        RuntimeClient client;
+        QSignalSpy failed(&client, &RuntimeClient::failed);
+        QSignalSpy ready(&client, &RuntimeClient::ready);
+        client.start(QStringLiteral(FAKE_RUNTIME), {"--die"});
+        QVERIFY(failed.wait(5000));
+        QCOMPARE(ready.count(), 0);
+        QCOMPARE(client.state(), RuntimeClient::State::Failed);
+    }
+
+    void rechazaOtroProtocolo() {
+        RuntimeClient client;
+        QSignalSpy failed(&client, &RuntimeClient::failed);
+        QSignalSpy ready(&client, &RuntimeClient::ready);
+        client.start(QStringLiteral(FAKE_RUNTIME), {"--protocol", "3"});
+        QVERIFY(failed.wait(5000));
+        QCOMPARE(ready.count(), 0);
+    }
+
+    void cierraOrdenadamente() {
+        RuntimeClient client;
+        QVERIFY(startReady(client));
+        QSignalSpy stopped(&client, &RuntimeClient::stopped);
+        client.shutdown();
+        QVERIFY(stopped.wait(5000));
+        QCOMPARE(client.state(), RuntimeClient::State::Stopped);
+        QVERIFY(client.sendTurn(userMessage("hola")).isEmpty());
+    }
+};
+
+QTEST_GUILESS_MAIN(RuntimeClientTest)
+#include "test_runtime_client.moc"

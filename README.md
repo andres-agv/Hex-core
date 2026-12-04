@@ -2,7 +2,7 @@
 
 Cliente de escritorio para modelos servidos por el motor
 [Héctor](https://github.com/andres-agv/Hector-engine-v1.1). Está empezando: hoy
-solo hay el esqueleto del proyecto.
+conversa en texto con un modelo cargado, en una ventana aún sin diseño.
 
 ## Qué va a ser
 
@@ -25,5 +25,11 @@ Hace falta Qt 6.8 o posterior, CMake 3.21 y un compilador de C++20.
 ```
 cmake -S . -B build -DCMAKE_PREFIX_PATH=<carpeta del kit de Qt>
 cmake --build build
-ctest --test-dir build
+ctest --test-dir build -j 1
+```
+
+Para abrirla con un modelo:
+
+```
+hex-core --runtime <ruta a helios_runtime> --model <ruta al .hnf>
 ```

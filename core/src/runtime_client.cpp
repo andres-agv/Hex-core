@@ -1,0 +1,177 @@
+#include "hexcore/runtime_client.hpp"
+
+#include <QJsonDocument>
+
+namespace hexcore {
+
+namespace {
+const int kProtocol = 2;
+}
+
+RuntimeClient::RuntimeClient(QObject* parent) : QObject(parent) {
+    connect(&m_process, &QProcess::readyReadStandardOutput, this, &RuntimeClient::readEvents);
+    connect(&m_process, &QProcess::readyReadStandardError, this, &RuntimeClient::readDiagnostics);
+    connect(&m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart)
+            fail(tr("Could not launch the engine: %1").arg(m_process.errorString()));
+    });
+    connect(&m_process, &QProcess::finished, this, [this](int exitCode, QProcess::ExitStatus) {
+        // Lo que quedara sin salto de línea al morir el proceso.
+        readEvents();
+        readDiagnostics();
+        if (m_state == State::Starting)
+            fail(tr("The engine exited before it was ready (code %1).").arg(exitCode));
+        else if (m_state == State::Ready)
+            m_state = State::Stopped;
+        emit stopped();
+    });
+}
+
+RuntimeClient::~RuntimeClient() {
+    if (m_process.state() == QProcess::NotRunning)
+        return;
+    // Sin señales hacia un objeto a medio destruir.
+    m_process.disconnect(this);
+    m_process.write("{\"type\":\"shutdown\",\"request_id\":\"bye\"}\n");
+    m_process.closeWriteChannel();
+    if (!m_process.waitForFinished(3000)) {
+        m_process.kill();
+        m_process.waitForFinished(2000);
+    }
+}
+
+void RuntimeClient::start(const QString& program, const QStringList& arguments) {
+    if (m_process.state() != QProcess::NotRunning)
+        return;
+    m_stdout.clear();
+    m_stderr.clear();
+    m_model = {};
+    m_state = State::Starting;
+    m_process.start(program, arguments);
+}
+
+QString RuntimeClient::send(QJsonObject request) {
+    if (m_state != State::Ready)
+        return {};
+    const QString id = QStringLiteral("h%1").arg(m_nextId++);
+    request.insert(QStringLiteral("request_id"), id);
+    m_process.write(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n');
+    return id;
+}
+
+QString RuntimeClient::requestChatTemplate() {
+    return send({{QStringLiteral("type"), QStringLiteral("chat_template")}});
+}
+
+QString RuntimeClient::sendTurn(const QJsonArray& messages, const QJsonObject& generation,
+                                const QString& session) {
+    QJsonObject g = generation;
+    // Sin esto no hay `turn_started`, y es lo que permite cancelar con seguridad.
+    if (!g.contains(QStringLiteral("prefill_progress")))
+        g.insert(QStringLiteral("prefill_progress"), true);
+    return send({{QStringLiteral("type"), QStringLiteral("turn")},
+                 {QStringLiteral("session"), session},
+                 {QStringLiteral("messages"), messages},
+                 {QStringLiteral("generation"), g}});
+}
+
+QString RuntimeClient::cancel(const QString& turnId) {
+    return send({{QStringLiteral("type"), QStringLiteral("cancel")},
+                 {QStringLiteral("target"), turnId}});
+}
+
+void RuntimeClient::shutdown() {
+    if (m_process.state() == QProcess::NotRunning)
+        return;
+    if (m_state == State::Ready) {
+        send({{QStringLiteral("type"), QStringLiteral("shutdown")}});
+        return;
+    }
+    // Aún cargando el modelo: no lee stdin, así que no hay cierre ordenado posible.
+    m_process.kill();
+}
+
+void RuntimeClient::readEvents() {
+    m_stdout += m_process.readAllStandardOutput();
+    qsizetype end;
+    while ((end = m_stdout.indexOf('\n')) >= 0) {
+        const QByteArray line = m_stdout.left(end).trimmed();
+        m_stdout.remove(0, end + 1);
+        if (line.isEmpty())
+            continue;
+        QJsonParseError error;
+        const QJsonDocument doc = QJsonDocument::fromJson(line, &error);
+        if (!doc.isObject()) {
+            // stdout es solo protocolo; una línea que no lo sea se enseña, no se traga.
+            emit diagnostic(QStringLiteral("línea de stdout que no es JSON: ") +
+                            QString::fromUtf8(line.left(200)));
+            continue;
+        }
+        handle(doc.object());
+    }
+}
+
+void RuntimeClient::readDiagnostics() {
+    m_stderr += m_process.readAllStandardError();
+    qsizetype end;
+    while ((end = m_stderr.indexOf('\n')) >= 0) {
+        const QByteArray line = m_stderr.left(end).trimmed();
+        m_stderr.remove(0, end + 1);
+        if (!line.isEmpty())
+            emit diagnostic(QString::fromUtf8(line));
+    }
+}
+
+void RuntimeClient::handle(const QJsonObject& event) {
+    emit eventReceived(event);
+    const QString type = event.value(QStringLiteral("type")).toString();
+    const QString id = event.value(QStringLiteral("request_id")).toString();
+
+    if (type == QLatin1String("ready")) {
+        if (m_state != State::Starting)
+            return;
+        const int protocol = event.value(QStringLiteral("protocol")).toInt();
+        if (protocol != kProtocol) {
+            fail(tr("The engine speaks protocol %1 and this client speaks %2.")
+                     .arg(protocol).arg(kProtocol));
+            m_process.kill();
+            return;
+        }
+        const QJsonObject m = event.value(QStringLiteral("model")).toObject();
+        m_model.architecture = m.value(QStringLiteral("architecture")).toString();
+        m_model.maxSeqLen = m.value(QStringLiteral("max_seq_len")).toInt();
+        m_model.multimodal = m.value(QStringLiteral("multimodal")).toBool();
+        m_model.visionDropped = m.value(QStringLiteral("vision_dropped")).toBool();
+        m_model.chatTemplateBytes = m.value(QStringLiteral("chat_template_bytes")).toInt();
+        m_state = State::Ready;
+        emit ready();
+    } else if (type == QLatin1String("turn_started")) {
+        emit turnStarted(id);
+    } else if (type == QLatin1String("text_delta")) {
+        emit textDelta(id, event.value(QStringLiteral("text")).toString());
+    } else if (type == QLatin1String("completed")) {
+        emit turnCompleted(id, event);
+    } else if (type == QLatin1String("result")) {
+        if (event.contains(QStringLiteral("chat_template")))
+            emit chatTemplateReceived(id, event.value(QStringLiteral("chat_template")).toString());
+        emit requestSucceeded(id, event);
+    } else if (type == QLatin1String("error")) {
+        const QString code = event.value(QStringLiteral("code")).toString();
+        const QString message = event.value(QStringLiteral("message")).toString();
+        if (m_state == State::Starting) {
+            // Un error antes de `ready` es un arranque fallido (modelo que no carga).
+            fail(message.isEmpty() ? code : message);
+            return;
+        }
+        emit requestFailed(id, code, message, event);
+    }
+}
+
+void RuntimeClient::fail(const QString& reason) {
+    if (m_state == State::Failed)
+        return;
+    m_state = State::Failed;
+    emit failed(reason);
+}
+
+}

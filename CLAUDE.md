@@ -42,11 +42,40 @@ que portar.
   está fuera de Git.
 - Mensajes de commit en inglés.
 
-## Estado
+## Estado (2026-12-04)
 
-Solo esqueleto: una ventana vacía, una biblioteca con la versión y una prueba.
-Compila, la prueba pasa y la ventana abre (2026-12-04, Windows 11, MSVC 2022,
-Qt 6.11.3). En Linux no se ha probado.
+Chat de texto de extremo a extremo, comprobado en Windows 11 con MSVC 2022,
+Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
+
+- `core/`: `RuntimeClient` lanza `helios_runtime` y habla su NDJSON (arranque,
+  plantilla, turno, cancelación, cierre). `ChatSession` lleva una conversación
+  encima: lista de mensajes, estado, parar, conversación nueva.
+- `app/`: la biblioteca `hexui` (pantallas en QML, traducción) y el ejecutable.
+  La ventana es un chat mínimo sin diseño: sirve para ejercitar el núcleo.
+- El motor y el modelo se dan al lanzar (`--runtime`, `--model`, o las variables
+  `HEXCORE_RUNTIME` y `HEXCORE_MODEL`). No hay pantalla de ajustes.
+
+Lo que falta para el modo chat: aplicar la plantilla del HNF en el cliente (hoy
+formatea el motor; el cliente ya la pide pero no la usa), imágenes, búsqueda web,
+pensamiento visible, guardar las conversaciones en disco y la pantalla de ajustes.
+
+## Pruebas
+
+CTest, siempre con `-j 1`. Cinco pruebas:
+
+- `RuntimeClientTest`, `ChatSessionTest` y `MainWindowTest` usan
+  `tests/fake_runtime.cpp`, que habla el protocolo sin modelo ni GPU.
+  `MainWindowTest` carga la ventana de verdad y la maneja en los dos idiomas.
+- `RuntimeRealTest` y el caso `conElMotorReal` de `MainWindowTest` van contra el
+  motor: solo corren con `HEXCORE_RUNTIME` y `HEXCORE_MODEL` definidas (y las DLL
+  de CUDA en el `PATH`). Sin ellas, la primera sale como saltada.
+- Con `HEXCORE_SCREENSHOT=<carpeta>`, `MainWindowTest` deja capturas de la
+  ventana: es la forma de verla sin estar delante.
+- Los ejecutables de prueba no escriben en la consola en Windows: para leer su
+  informe, `-o fichero.txt,txt`.
+
+Textos: el código va en inglés y el español en `app/i18n/hexcore_es.ts`. Tras
+añadir un texto, `cmake --build build --target update_translations` y traducirlo.
 
 ## Compilar en el PC de desarrollo (Windows)
 

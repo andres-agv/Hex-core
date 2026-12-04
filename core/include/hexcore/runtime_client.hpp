@@ -1,0 +1,85 @@
+#pragma once
+
+#include <QByteArray>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QObject>
+#include <QProcess>
+#include <QString>
+#include <QStringList>
+
+namespace hexcore {
+
+// Lo que el motor anuncia en `ready` sobre el modelo cargado.
+struct ModelInfo {
+    QString architecture;
+    int maxSeqLen = 0;
+    bool multimodal = false;
+    bool visionDropped = false;   // el HNF trae visión pero no cupo en esta carga
+    int chatTemplateBytes = 0;    // 0: el HNF no trae plantilla
+};
+
+// Cliente de `helios_runtime`: lanza el proceso y habla con él por NDJSON
+// (una petición por línea en stdin, un evento por línea en stdout).
+// Contrato: tools/RUNTIME_PROTOCOL.md del motor, protocolo 2.
+//
+// No formatea prompts ni interpreta el texto: solo transporta.
+class RuntimeClient : public QObject {
+    Q_OBJECT
+public:
+    enum class State { Stopped, Starting, Ready, Failed };
+
+    explicit RuntimeClient(QObject* parent = nullptr);
+    ~RuntimeClient() override;
+
+    // Lanza el runtime. `ready()` llega cuando el modelo está cargado; `failed()`
+    // si el proceso no arranca, muere antes de estar listo o habla otro protocolo.
+    void start(const QString& program, const QStringList& arguments);
+
+    State state() const { return m_state; }
+    const ModelInfo& model() const { return m_model; }
+
+    // Cada petición devuelve el `request_id` que se le asignó, o vacío si el
+    // runtime no está listo.
+    QString requestChatTemplate();
+    QString sendTurn(const QJsonArray& messages, const QJsonObject& generation = {},
+                     const QString& session = QStringLiteral("0"));
+    QString cancel(const QString& turnId);
+    QString send(QJsonObject request);
+
+    // Pide el cierre ordenado. `stopped()` llega cuando el proceso termina.
+    void shutdown();
+
+signals:
+    void ready();
+    void failed(const QString& reason);
+    void stopped();
+
+    void turnStarted(const QString& id);
+    void textDelta(const QString& id, const QString& text);
+    void turnCompleted(const QString& id, const QJsonObject& event);
+    void chatTemplateReceived(const QString& id, const QString& chatTemplate);
+    void requestSucceeded(const QString& id, const QJsonObject& event);
+    void requestFailed(const QString& id, const QString& code, const QString& message,
+                       const QJsonObject& event);
+
+    // Todo evento tal como llegó, también los que tienen señal propia.
+    void eventReceived(const QJsonObject& event);
+    // Una línea de stderr del runtime: diagnóstico, no protocolo.
+    void diagnostic(const QString& line);
+
+private:
+    void readEvents();
+    void readDiagnostics();
+    void handle(const QJsonObject& event);
+    void fail(const QString& reason);
+
+    QProcess m_process;
+    QByteArray m_stdout;
+    QByteArray m_stderr;
+    State m_state = State::Stopped;
+    ModelInfo m_model;
+    quint64 m_nextId = 1;
+};
+
+}

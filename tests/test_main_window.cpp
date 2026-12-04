@@ -1,0 +1,140 @@
+// La ventana principal de verdad, manejada desde fuera sobre el runtime de mentira.
+// Con HEXCORE_SCREENSHOT=<carpeta> deja una captura de cada idioma.
+#include <QDir>
+#include <QQmlApplicationEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QTest>
+
+#include "backend.hpp"
+#include "hexcore/chat_session.hpp"
+
+using hexcore::ChatSession;
+
+class MainWindowTest : public QObject {
+    Q_OBJECT
+
+    static QString textOf(QObject* root, const char* name) {
+        QObject* item = root->findChild<QObject*>(QLatin1String(name));
+        return item ? item->property("text").toString() : QStringLiteral("<no existe>");
+    }
+
+    // Recorre lo que se pinta (el árbol visual): los elementos de una lista no
+    // cuelgan de ella como objetos, solo como hijos visuales.
+    static bool paints(QQuickItem* item, const QString& text) {
+        if (item->property("text").toString() == text)
+            return true;
+        for (QQuickItem* child : item->childItems())
+            if (paints(child, text))
+                return true;
+        return false;
+    }
+
+    void converse(const QString& language, const QString& ready, const QString& send, const QString& you) {
+        QCOMPARE(hexui::installTranslation(QLocale(language)), language != QLatin1String("en"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, true);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"));
+        QTRY_COMPARE_WITH_TIMEOUT(textOf(window, "status"), ready, 5000);
+        QCOMPARE(textOf(window, "send"), send);
+        QVERIFY(textOf(window, "modelInfo").startsWith(QStringLiteral("fake")));
+
+        QObject* input = window->findChild<QObject*>("input");
+        QObject* sendButton = window->findChild<QObject*>("send");
+        QObject* list = window->findChild<QObject*>("messages");
+        QVERIFY(input && sendButton && list);
+        // Sin texto no se puede enviar.
+        QVERIFY(!sendButton->property("enabled").toBool());
+        input->setProperty("text", QStringLiteral("¿qué tal?"));
+        QVERIFY(sendButton->property("enabled").toBool());
+        QVERIFY(QMetaObject::invokeMethod(sendButton, "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(list->property("count").toInt(), 2);
+        QCOMPARE(input->property("text").toString(), QString());
+        QCOMPARE(chat.messages()->data(chat.messages()->index(1), hexcore::MessageModel::TextRole).toString(),
+                 QStringLiteral("eco: ¿qué tal?"));
+
+        // El texto de «Tú»/«You» sale de la traducción y está pintado en la lista.
+        // La lista crea sus elementos al pintar, no en el momento de añadir la fila.
+        QTRY_VERIFY_WITH_TIMEOUT(paints(window->contentItem(), you), 5000);
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_" + language + ".png")));
+        }
+
+        // «Conversación nueva» vacía la lista.
+        QObject* fresh = window->findChild<QObject*>("newConversation");
+        QVERIFY(fresh && QMetaObject::invokeMethod(fresh, "clicked"));
+        QCOMPARE(list->property("count").toInt(), 0);
+    }
+
+private slots:
+    void enIngles() { converse("en", "Ready", "Send", "You"); }
+    void enEspanol() { converse("es", "Listo", "Enviar", QStringLiteral("Tú")); }
+
+    // La misma ventana contra el motor y un modelo de verdad. Necesita GPU.
+    void conElMotorReal() {
+        const QString runtime = qEnvironmentVariable("HEXCORE_RUNTIME");
+        const QString model = qEnvironmentVariable("HEXCORE_MODEL");
+        if (runtime.isEmpty() || model.isEmpty())
+            QSKIP("HEXCORE_RUNTIME y HEXCORE_MODEL sin definir");
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, true);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        chat.start(runtime, model);
+        QCOMPARE(textOf(window, "status"), QStringLiteral("Cargando el modelo…"));
+        QTRY_COMPARE_WITH_TIMEOUT(textOf(window, "status"), QStringLiteral("Listo"), 300000);
+
+        window->findChild<QObject*>("input")->setProperty(
+            "text", QStringLiteral("¿Cuál es la capital de Francia? Responde en una frase corta."));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QCOMPARE(textOf(window, "status"), QStringLiteral("Respondiendo…"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
+        const QString answer =
+            chat.messages()->data(chat.messages()->index(1), hexcore::MessageModel::TextRole).toString();
+        qInfo() << "respuesta" << answer << "contexto" << chat.contextUsed() << "tok/s" << chat.tokensPerSecond();
+        QVERIFY(answer.contains(QStringLiteral("Par")));
+        QVERIFY(chat.contextUsed() > 0);
+        QTRY_VERIFY_WITH_TIMEOUT(paints(window->contentItem(), answer), 5000);
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_real.png")));
+        }
+    }
+
+    void sinMotorNiModeloLoDice() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, false);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        QVERIFY(textOf(engine.rootObjects().first(), "status").contains("--runtime"));
+    }
+
+    void siElMotorFallaSeVeElMotivo() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, true);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        chat.start(QStringLiteral("no-existe-este-runtime"), QStringLiteral("modelo.hnf"));
+        QTRY_VERIFY_WITH_TIMEOUT(textOf(engine.rootObjects().first(), "status").startsWith("Error: No se pudo lanzar"), 5000);
+    }
+};
+
+QTEST_MAIN(MainWindowTest)
+#include "test_main_window.moc"

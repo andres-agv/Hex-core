@@ -1,3 +1,39 @@
 qt_add_executable(test_version test_version.cpp)
 target_link_libraries(test_version PRIVATE Qt6::Test hexcore)
 add_test(NAME VersionTest COMMAND test_version)
+
+# Runtime de mentira: el mismo protocolo que helios_runtime, sin modelo ni GPU.
+qt_add_executable(fake_runtime fake_runtime.cpp)
+target_link_libraries(fake_runtime PRIVATE Qt6::Core)
+
+qt_add_executable(test_runtime_client test_runtime_client.cpp)
+target_link_libraries(test_runtime_client PRIVATE Qt6::Test hexcore)
+target_compile_definitions(test_runtime_client PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
+add_dependencies(test_runtime_client fake_runtime)
+add_test(NAME RuntimeClientTest COMMAND test_runtime_client)
+
+qt_add_executable(test_chat_session test_chat_session.cpp)
+target_link_libraries(test_chat_session PRIVATE Qt6::Test hexcore)
+target_compile_definitions(test_chat_session PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
+add_dependencies(test_chat_session fake_runtime)
+add_test(NAME ChatSessionTest COMMAND test_chat_session)
+
+# La ventana de verdad sobre el runtime de mentira.
+qt_add_executable(test_main_window test_main_window.cpp)
+target_link_libraries(test_main_window PRIVATE Qt6::Test hexui hexuiplugin)
+target_compile_definitions(test_main_window PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
+add_dependencies(test_main_window fake_runtime)
+add_test(NAME MainWindowTest COMMAND test_main_window)
+
+# Contra el motor y un modelo reales. Sin HEXCORE_RUNTIME y HEXCORE_MODEL se salta.
+qt_add_executable(test_runtime_real test_runtime_real.cpp)
+target_link_libraries(test_runtime_real PRIVATE Qt6::Test hexcore)
+add_test(NAME RuntimeRealTest COMMAND test_runtime_real)
+set_tests_properties(RuntimeRealTest PROPERTIES SKIP_RETURN_CODE 77)
+set_tests_properties(RuntimeRealTest MainWindowTest PROPERTIES TIMEOUT 900)
+
+# Las pruebas necesitan las DLL de Qt a mano.
+get_target_property(_qt_core_location Qt6::Core LOCATION)
+get_filename_component(_qt_bin "${_qt_core_location}" DIRECTORY)
+set_tests_properties(VersionTest RuntimeClientTest ChatSessionTest MainWindowTest RuntimeRealTest PROPERTIES
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_qt_bin}")
