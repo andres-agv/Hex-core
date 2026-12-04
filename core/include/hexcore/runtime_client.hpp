@@ -48,8 +48,12 @@ public:
     // Cada petición devuelve el `request_id` que se le asignó, o vacío si el
     // runtime no está listo.
     QString requestChatTemplate();
+    // `attachments`: ids devueltos por `sendImage`, en el orden de sus marcadores.
     QString sendTurn(const QJsonArray& messages, const QJsonObject& generation = {},
-                     const QString& session = QStringLiteral("0"));
+                     const QString& session = QStringLiteral("0"), const QStringList& attachments = {});
+    // Sube una imagen RGB8: `height` filas de `stride` bytes, tres por píxel. El id
+    // que devuelve se da después a `sendTurn`; el motor lo consume al usarlo.
+    QString sendImage(const QByteArray& rgb, int width, int height, int stride);
     QString cancel(const QString& turnId);
     QString send(QJsonObject request);
 

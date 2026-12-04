@@ -1,28 +1,49 @@
 // Runtime de mentira para las pruebas: habla el mismo NDJSON que helios_runtime
 // sin modelo ni GPU. Opciones: --protocol N, --bos TOKEN (o `null`), --ctx N, --reply TEXTO,
-// --die, --no-template, --noise. Cada carácter cuenta como un token, y lo que no
-// cabe en el contexto se rechaza con `context_full`.
+// --block N, --die, --no-template, --no-vision, --noise. Cada carácter cuenta como un token, y
+// lo que no cabe en el contexto se rechaza con `context_full`. Con --block la respuesta de
+// --reply sale en tramos de N caracteres que acaban en `max_tokens`, y un prompt que termina
+// con el principio de esa respuesta la continúa.
 // Un turno sin preformatear se contesta con «eco: » y el último mensaje; si trae
 // varios mensajes (una conversación reenviada entera), con «eco[N]: ».
 // Un turno preformateado se contesta con «pre: » y el prompt recibido, para que
 // las pruebas vean exactamente qué formateó el cliente.
+// Imágenes: la plantilla pone «[img]» por cada una. Como el motor de verdad, se
+// queda con el prompt del último turno: los «[img]» de la parte que coincide ya
+// los tiene, y los demás tienen que venir como adjuntos, o es `image_marker_mismatch`.
+// Un turno con adjunto añade a la cabecera de su respuesta «{ANCHOxALTO #rrggbb}»,
+// con el color del primer píxel recibido. En el eco los «[img]» salen como «(img)».
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QHash>
 #include <QJsonObject>
 
 #include <iostream>
 #include <string>
 
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 namespace {
 
-const char* kTemplate = "{{ bos_token }}{% for m in messages %}<{{ m.role }}>{{ m.content }}\n{% endfor %}ñ";
+const char* kTemplate =
+    "{{ bos_token }}{% for m in messages %}<{{ m.role }}>"
+    "{% if m.content is string %}{{ m.content }}"
+    "{% else %}{% for p in m.content %}{% if p.type == 'image' %}[img]{% else %}{{ p.text }}{% endif %}{% endfor %}"
+    // El salto de línea va como expresión: suelto detrás de un bloque se lo come trim_blocks.
+    "{% endif %}{{ '\n' }}{% endfor %}ñ";
+const QString kMarker = QStringLiteral("[img]");
 
 void emitEvent(const QJsonObject& event) {
     std::cout << QJsonDocument(event).toJson(QJsonDocument::Compact).constData() << "\n" << std::flush;
 }
 
 int g_position = 0;
+QString g_kv;                          // el prompt preformateado que «tiene procesado»
+QHash<QString, QString> g_attachments;   // id -> descripción de lo recibido
 int g_maxSeqLen = 4096;
 
 QJsonObject state() {
@@ -31,8 +52,11 @@ QJsonObject state() {
 
 bool readRequest(QJsonObject& request) {
     std::string line;
-    if (!std::getline(std::cin, line))
-        return false;
+    // Tras los bytes de un adjunto puede venir un salto de línea suelto.
+    do {
+        if (!std::getline(std::cin, line))
+            return false;
+    } while (line.empty() || line == "\r");
     request = QJsonDocument::fromJson(QByteArray::fromStdString(line)).object();
     return true;
 }
@@ -41,6 +65,10 @@ bool readRequest(QJsonObject& request) {
 
 int main(int argc, char* argv[]) {
     QCoreApplication app(argc, argv);
+#ifdef _WIN32
+    // Los adjuntos son bytes crudos: sin esto Windows los altera al leerlos.
+    _setmode(_fileno(stdin), _O_BINARY);
+#endif
     const QStringList args = app.arguments();
     if (args.contains("--die")) {
         std::cerr << "no puedo cargar el modelo\n";
@@ -56,12 +84,14 @@ int main(int argc, char* argv[]) {
         g_maxSeqLen = args.value(ctxAt + 1).toInt();
     const int replyAt = args.indexOf("--reply");
     const QString fixedReply = replyAt >= 0 ? args.value(replyAt + 1) : QString();
+    const int blockAt = args.indexOf("--block");
+    const int block = blockAt >= 0 ? args.value(blockAt + 1).toInt() : 0;
 
     std::cerr << "cargando modelo de mentira\n" << std::flush;
     if (args.contains("--noise"))
         std::cout << "esto no es JSON\n" << std::flush;
     QJsonObject model{{"architecture", "fake"}, {"max_seq_len", g_maxSeqLen},
-                      {"multimodal", true}, {"vision_dropped", false},
+                      {"multimodal", !args.contains("--no-vision")}, {"vision_dropped", false},
                       {"vision_adapter", QJsonValue()},
                       {"chat_template_bytes", hasTemplate ? int(qstrlen(kTemplate)) : 0}};
     if (bosAt >= 0) {
@@ -82,6 +112,32 @@ int main(int argc, char* argv[]) {
         }
         if (type == "reset") {
             g_position = 0;
+            g_kv.clear();
+            emitEvent({{"type", "result"}, {"request_id", id}, {"ok", true}, {"model_state", state()}});
+            continue;
+        }
+        if (type == "attachment") {
+            const qint64 bytes = request.value("bytes").toInteger();
+            const int width = request.value("width").toInt(), height = request.value("height").toInt();
+            const qint64 stride = request.value("stride").toInteger();
+            const qint64 limit = 64 * 1024 * 1024;
+            std::string data(size_t(bytes < 0 ? 0 : bytes > limit ? limit : bytes), '\0');
+            std::cin.read(data.data(), std::streamsize(data.size()));
+            const bool ok = request.value("kind").toString() == "rgb8" && width > 0 && height > 0 &&
+                            stride >= 3 * qint64(width) && bytes == stride * height &&
+                            std::cin.gcount() == std::streamsize(bytes);
+            if (!ok) {
+                emitEvent({{"type", "error"}, {"request_id", id}, {"code", "invalid_attachment"},
+                           {"message", "geometría RGB8 incoherente o payload incompleto"}, {"model_state", state()}});
+                continue;
+            }
+            g_attachments.insert(id, QStringLiteral("%1x%2 #%3").arg(width).arg(height).arg(
+                QString::fromLatin1(QByteArray(data.data(), 3).toHex())));
+            emitEvent({{"type", "result"}, {"request_id", id}, {"ok", true}, {"model_state", state()}});
+            continue;
+        }
+        if (type == "attachment_drop") {
+            g_attachments.remove(request.value("attachment_id").toString());
             emitEvent({{"type", "result"}, {"request_id", id}, {"ok", true}, {"model_state", state()}});
             continue;
         }
@@ -109,6 +165,31 @@ int main(int argc, char* argv[]) {
                            {"model_state", state()}});
                 continue;
             }
+            QStringList attached;
+            bool unknown = false;
+            const QJsonArray attachmentIds = request.value("attachment_ids").toArray();
+            for (const QJsonValue& a : attachmentIds) {
+                unknown = unknown || !g_attachments.contains(a.toString());
+                attached.append(g_attachments.value(a.toString()));
+            }
+            if (unknown) {
+                emitEvent({{"type", "error"}, {"request_id", id}, {"code", "unknown_attachment"},
+                           {"message", "adjunto inexistente o ya consumido"}, {"model_state", state()}});
+                continue;
+            }
+            if (preformatted) {
+                qsizetype common = 0;
+                while (common < text.size() && common < g_kv.size() && text.at(common) == g_kv.at(common))
+                    ++common;
+                const qsizetype pending = text.count(kMarker) - text.left(common).count(kMarker);
+                if (pending != attached.size()) {
+                    emitEvent({{"type", "error"}, {"request_id", id}, {"code", "image_marker_mismatch"},
+                               {"message", QStringLiteral("el prompt trae %1 marcadores de imagen que no están ya en el contexto y el turno %2 adjuntos")
+                                               .arg(pending).arg(attached.size())},
+                               {"model_state", state()}});
+                    continue;
+                }
+            }
             if ((preformatted ? 0 : g_position) + received + 8 >= g_maxSeqLen) {
                 emitEvent({{"type", "error"}, {"request_id", id}, {"code", "context_full"},
                            {"message", "el turno no cabe en el contexto restante"},
@@ -119,7 +200,9 @@ int main(int argc, char* argv[]) {
                 emitEvent({{"type", "turn_started"}, {"request_id", id}});
             QString finish = "eos";
             QString visible;
-            if (text == "lento" || (preformatted && text.endsWith(QStringLiteral("<user>lento\nñ")))) {
+            // Un turno de un solo token (el que devuelve una imagen al motor) nunca es lento.
+            const bool oneToken = generation.value("max_visible_tokens").toInt(1024) == 1;
+            if (!oneToken && (text == "lento" || (preformatted && text.endsWith(QStringLiteral("lento\nñ"))))) {
                 // Se queda «generando» hasta que llega la cancelación.
                 QJsonObject next;
                 // Un `shutdown` aquí hace de motor que muere a media respuesta.
@@ -131,18 +214,43 @@ int main(int argc, char* argv[]) {
                            {"ok", mine}, {"model_state", state()}});
                 finish = mine ? "cancelled" : "eos";
             } else if (!fixedReply.isEmpty()) {
-                emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", fixedReply}});
-                visible = fixedReply;
+                // Si el prompt acaba con el principio de la respuesta, se sigue desde ahí
+                // (una respuesta cortada que el cliente manda continuar).
+                qsizetype said = 0;
+                if (preformatted && block > 0)
+                    for (said = fixedReply.size() - 1; said > 0 && !text.endsWith(fixedReply.left(said)); --said) {}
+                visible = fixedReply.mid(said);
+                if (block > 0 && visible.size() > block) {
+                    visible.truncate(block);
+                    finish = "max_tokens";
+                }
+                // Lo que no cabe en el contexto no se llega a decir.
+                const qsizetype room = g_maxSeqLen - (preformatted ? 0 : g_position) - received;
+                if (visible.size() > room) {
+                    visible.truncate(qMax<qsizetype>(room, 0));
+                    finish = "context_full";
+                }
+                emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible}});
             } else {
-                const QString head = preformatted ? QStringLiteral("pre: ")
-                                     : messages.size() > 1 ? QStringLiteral("eco[%1]: ").arg(messages.size())
-                                     : QStringLiteral("eco: ");
-                for (const QString& piece : {head, text}) {
+                QString head = preformatted ? QStringLiteral("pre")
+                               : messages.size() > 1 ? QStringLiteral("eco[%1]").arg(messages.size())
+                               : QStringLiteral("eco");
+                if (!attached.isEmpty())
+                    head += QLatin1Char('{') + attached.join(QStringLiteral(", ")) + QLatin1Char('}');
+                head += QStringLiteral(": ");
+                // El eco no repite el marcador: en el turno siguiente contaría como otra imagen.
+                for (const QString& piece : {head, QString(text).replace(kMarker, QStringLiteral("(img)"))}) {
                     emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", piece}});
                     visible += piece;
                 }
             }
             g_position = int((preformatted ? 0 : g_position) + received + visible.size());
+            if (finish != "cancelled") {
+                // Un adjunto usado se consume; el prompt procesado es lo que queda en el KV.
+                for (const QJsonValue& a : attachmentIds)
+                    g_attachments.remove(a.toString());
+                g_kv = preformatted ? text : QString();
+            }
             emitEvent({{"type", "completed"}, {"request_id", id}, {"visible_text", visible},
                        {"finish_reason", finish},
                        {"usage", QJsonObject{{"prefill_tokens", 4}, {"prefill_reused", preformatted ? 7 : 0},

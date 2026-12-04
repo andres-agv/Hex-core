@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import HexCore.Backend
 
@@ -11,6 +12,8 @@ ApplicationWindow {
     required property bool configured
     // Por qué no se guardan las conversaciones, si no se pudo abrir el fichero.
     required property string storageError
+    // Las imágenes que acompañarán al mensaje siguiente (URL), en su orden.
+    property var attachedImages: []
 
     width: 960
     height: 640
@@ -40,10 +43,40 @@ ApplicationWindow {
     }
 
     function submit() {
-        if (chat.state !== ChatSession.Ready || input.text.trim() === "")
+        if (chat.state !== ChatSession.Ready || (input.text.trim() === "" && attachedImages.length === 0))
             return
-        chat.send(input.text)
+        chat.send(input.text, attachedImages)
         input.clear()
+        attachedImages = []
+    }
+
+    // La lista se sustituye entera: es lo que avisa a quien la enseña.
+    function attach(urls) {
+        const images = []
+        for (let i = 0; i < attachedImages.length; ++i)
+            images.push(attachedImages[i])
+        for (let i = 0; i < urls.length; ++i) {
+            const url = urls[i].toString()
+            if (images.indexOf(url) < 0)
+                images.push(url)
+        }
+        attachedImages = images
+    }
+
+    function detach(index) {
+        const images = []
+        for (let i = 0; i < attachedImages.length; ++i)
+            if (i !== index)
+                images.push(attachedImages[i])
+        attachedImages = images
+    }
+
+    FileDialog {
+        id: imageDialog
+        title: qsTr("Choose images")
+        fileMode: FileDialog.OpenFiles
+        nameFilters: [qsTr("Images") + " (*.png *.jpg *.jpeg *.bmp *.gif)"]
+        onAccepted: window.attach(selectedFiles)
     }
 
     header: ToolBar {
@@ -202,6 +235,18 @@ ApplicationWindow {
             ListView {
                 id: list
                 objectName: "messages"
+
+                // Soltar ficheros de imagen sobre la conversación los adjunta.
+                DropArea {
+                    anchors.fill: parent
+                    enabled: chat.vision
+                    onDropped: drop => {
+                        if (drop.hasUrls && drop.urls.length > 0) {
+                            window.attach(drop.urls)
+                            drop.accept()
+                        }
+                    }
+                }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -216,6 +261,7 @@ ApplicationWindow {
                     required property string role
                     required property string text
                     required property string note
+                    required property var images
                     width: ListView.view.width - 16
                     spacing: 2
 
@@ -224,8 +270,28 @@ ApplicationWindow {
                         text: entry.role === "user" ? qsTr("You") : qsTr("Model")
                         font.bold: true
                     }
+                    Flow {
+                        width: parent.width
+                        spacing: 6
+                        visible: entry.images.length > 0
+                        Repeater {
+                            model: entry.images
+                            Image {
+                                required property string modelData
+                                objectName: "messageImage"
+                                source: modelData
+                                asynchronous: true
+                                fillMode: Image.PreserveAspectFit
+                                // Sin agrandar una imagen pequeña ni decodificar entera una enorme.
+                                sourceSize.width: 720
+                                width: Math.min(entry.images.length > 1 ? 220 : 360, entry.width, implicitWidth)
+                                height: implicitWidth > 0 ? width * implicitHeight / implicitWidth : 0
+                            }
+                        }
+                    }
                     TextEdit {
                         width: parent.width
+                        visible: entry.text !== "" || entry.images.length === 0
                         text: entry.text
                         wrapMode: TextEdit.Wrap
                         readOnly: true
@@ -243,10 +309,58 @@ ApplicationWindow {
                 }
             }
 
+            // Las imágenes elegidas para el mensaje siguiente.
+            Flow {
+                visible: window.attachedImages.length > 0
+                Layout.fillWidth: true
+                spacing: 12
+                Repeater {
+                    model: window.attachedImages
+                    Row {
+                        id: chosen
+                        required property string modelData
+                        required property int index
+                        spacing: 6
+                        Image {
+                            source: chosen.modelData
+                            asynchronous: true
+                            fillMode: Image.PreserveAspectFit
+                            sourceSize.height: 128
+                            height: 64
+                            width: implicitHeight > 0 ? 64 * implicitWidth / implicitHeight : 64
+                        }
+                        Label {
+                            objectName: "attachmentName"
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: decodeURIComponent(chosen.modelData.split("/").pop())
+                            elide: Text.ElideMiddle
+                            width: Math.min(implicitWidth, 200)
+                        }
+                        ToolButton {
+                            objectName: "removeAttachment"
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "✕"
+                            Accessible.name: qsTr("Remove image")
+                            ToolTip.text: qsTr("Remove image")
+                            ToolTip.visible: hovered
+                            onClicked: window.detach(chosen.index)
+                        }
+                    }
+                }
+            }
+
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
 
+                Button {
+                    objectName: "attach"
+                    // Solo con un modelo que ve.
+                    visible: chat.vision
+                    text: qsTr("Attach images")
+                    enabled: chat.state === ChatSession.Ready
+                    onClicked: imageDialog.open()
+                }
                 ScrollView {
                     Layout.fillWidth: true
                     Layout.maximumHeight: 140
@@ -267,7 +381,8 @@ ApplicationWindow {
                     objectName: "send"
                     visible: chat.state !== ChatSession.Generating
                     text: qsTr("Send")
-                    enabled: chat.state === ChatSession.Ready && input.text.trim() !== ""
+                    enabled: chat.state === ChatSession.Ready
+                             && (input.text.trim() !== "" || window.attachedImages.length > 0)
                     onClicked: window.submit()
                 }
                 Button {

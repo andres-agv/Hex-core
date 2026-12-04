@@ -17,7 +17,7 @@ namespace hexcore {
 class MessageModel : public QAbstractListModel {
     Q_OBJECT
 public:
-    enum Roles { RoleRole = Qt::UserRole + 1, TextRole, NoteRole };
+    enum Roles { RoleRole = Qt::UserRole + 1, TextRole, NoteRole, ImagesRole };
 
     using QAbstractListModel::QAbstractListModel;
 
@@ -25,7 +25,9 @@ public:
     QVariant data(const QModelIndex& index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
 
-    int append(const QString& role, const QString& text, const QString& note = {});
+    // `images`: rutas de los ficheros de las imágenes adjuntas.
+    int append(const QString& role, const QString& text, const QString& note = {},
+               const QStringList& images = {});
     QString text(int row) const;
     void appendText(int row, const QString& text);
     // Cómo acabó un mensaje cuando no fue de la forma normal: "cancelled",
@@ -38,6 +40,7 @@ private:
         QString role;
         QString text;
         QString note;
+        QStringList images;
     };
     QList<Message> m_messages;
 };
@@ -67,6 +70,10 @@ private:
 // plantilla necesita, el prompt lo formatea este cliente con ella: en cada turno se envía la
 // conversación entera ya formateada y el motor reutiliza del KV la parte que
 // coincide. Si no, se envía solo el mensaje nuevo y formatea el motor.
+//
+// Un mensaje puede llevar imágenes. El motor las procesa una vez y las conserva
+// en el KV; si deja de tenerlas (conversación reabierta, recorte, motor nuevo), el
+// turno siguiente se las vuelve a adjuntar todas.
 //
 // Con un almacén (`setStore`) cada mensaje se guarda en disco según ocurre y una
 // conversación guardada se puede reabrir y continuar. Sin él no se guarda nada.
@@ -105,6 +112,10 @@ public:
     // Mensajes antiguos que siguen en pantalla pero ya no se envían al modelo:
     // se recortan cuando la conversación no cabe en el contexto.
     int trimmedMessages() const { return m_trimmed; }
+    // Tokens visibles que se le piden al motor de una vez. Una respuesta más larga
+    // se sigue sola, tramo a tramo (ver `continueAnswer`).
+    int answerBlockTokens() const { return m_blockTokens; }
+    void setAnswerBlockTokens(int tokens) { m_blockTokens = qMax(1, tokens); }
     // Tokens del último turno que el motor no tuvo que volver a procesar.
     int lastPrefillReused() const { return m_lastPrefillReused; }
     MessageModel* messages() { return &m_messages; }
@@ -122,7 +133,9 @@ public:
     Q_INVOKABLE void start(const QString& runtimePath, const QString& modelPath,
                            const QStringList& extraArguments = {});
     // Envía un mensaje de la persona. No hace nada si el modelo no está libre.
-    Q_INVOKABLE void send(const QString& text);
+    // `images`: rutas o URL `file:` de las imágenes que acompañan al mensaje;
+    // solo si el modelo cargado ve (`vision`).
+    Q_INVOKABLE void send(const QString& text, const QStringList& images = {});
     // Corta la respuesta en curso; lo ya generado se conserva.
     Q_INVOKABLE void stop();
     // Vacía la conversación y el KV del motor.
@@ -143,9 +156,12 @@ signals:
 private:
     void setState(State state, const QString& error = {});
     void becomeReady(bool useTemplate, const QString& note);
-    void finishTurn(const QString& note, const QString& answer, bool failed);
+    void finishTurn(const QString& note, const QString& lastBlock, bool failed);
     void dispatchTurn();
+    void dropAttachments();
     bool dropOldest();
+    int headroom() const;
+    bool continueAnswer(const QString& reason, const QString& visible);
     void clearConversation();
     void resetEngine();
     void saveTurn(const QString& answer, const QString& note, bool accepted);
@@ -168,6 +184,17 @@ private:
     int m_trimmed = 0;
 
     QString m_turnId;
+    // Cuántas imágenes de `m_history`, en orden, se da por hecho que el motor
+    // tiene en el KV. Si la cuenta falla el motor lo dice y se rehace de cero.
+    int m_engineImages = 0;
+    bool m_imagesRetried = false;
+    // La respuesta en curso, cuando va por tramos: lo dicho en los anteriores,
+    // cuántos van y si ya se recortó la conversación para hacerle sitio.
+    QString m_answerPrefix;
+    int m_blocks = 1;
+    int m_blockTokens = 1024;
+    bool m_rebuilt = false;
+    QStringList m_attachments;   // ids de los adjuntos subidos para el turno en curso
     int m_answerRow = -1;
     bool m_stopRequested = false;
     int m_contextUsed = 0;

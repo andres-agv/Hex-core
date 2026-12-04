@@ -1,5 +1,7 @@
 #include <QCoreApplication>
 #include <QFile>
+#include <QSqlDatabase>
+#include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -107,6 +109,82 @@ private slots:
         QVERIFY(!store.open(path, &error));
         QVERIFY(!error.isEmpty());
         QVERIFY(!store.isOpen());
+    }
+
+    void lasImagenesSeCopianUnaVez() {
+        QTemporaryDir dir;
+        const QString source = dir.filePath("Foto.PNG");
+        QFile file(source);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("bytes de una imagen");
+        file.close();
+
+        ConversationStore store;
+        QVERIFY(store.open(dir.filePath("conversaciones.db")));
+        const QString name = store.importImage(source);
+        QVERIFY(name.endsWith(".png"));
+        QCOMPARE(store.importImage(source), name);
+        QVERIFY(store.imagePath(name).startsWith(dir.filePath("attachments")));
+        QFile copy(store.imagePath(name));
+        QVERIFY(copy.open(QIODevice::ReadOnly));
+        QCOMPARE(copy.readAll(), QByteArray("bytes de una imagen"));
+        copy.close();
+        QVERIFY(store.imagePath(QString()).isEmpty());
+
+        QString error;
+        QVERIFY(store.importImage(dir.filePath("no-existe.png"), &error).isEmpty());
+        QVERIFY(!error.isEmpty());
+
+        const qint64 first = store.createConversation("una", "m");
+        const qint64 second = store.createConversation("otra", "m");
+        store.appendMessage(first, "user", "mira", {name});
+        store.appendMessage(second, "user", "mira otra vez", {name});
+        QCOMPARE(store.messages(first).first().images, QStringList{name});
+        QVERIFY(store.messages(first).first().createdAt.isValid());
+        // La imagen sigue mientras algún mensaje la use.
+        store.removeConversation(first);
+        QVERIFY(QFile::exists(store.imagePath(name)));
+        store.removeConversation(second);
+        QVERIFY(!QFile::exists(store.imagePath(name)));
+    }
+
+    // Un fichero de la primera versión, sin imágenes, se abre y se pone al día.
+    void unFicheroDeLaVersionAnteriorSeActualiza() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("vieja.db");
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "vieja");
+            db.setDatabaseName(path);
+            QVERIFY(db.open());
+            QSqlQuery query(db);
+            QVERIFY(query.exec("CREATE TABLE conversations (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,"
+                               " model TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)"));
+            QVERIFY(query.exec("CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                               " conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,"
+                               " role TEXT NOT NULL, text TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',"
+                               " in_context INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL)"));
+            QVERIFY(query.exec("INSERT INTO conversations VALUES (1, 'de antes', 'm', '2026-12-04T10:00:00.000Z', '2026-12-04T10:00:00.000Z')"));
+            QVERIFY(query.exec("INSERT INTO messages VALUES (1, 1, 'user', 'hola', '', 1, '2026-12-04T10:00:00.000Z')"));
+            QVERIFY(query.exec("PRAGMA user_version = 1"));
+            db.close();
+        }
+        QSqlDatabase::removeDatabase("vieja");
+
+        ConversationStore store;
+        QString error;
+        QVERIFY2(store.open(path, &error), qPrintable(error));
+        QCOMPARE(store.conversations().first().title, QStringLiteral("de antes"));
+        QCOMPARE(store.messages(1).first().text, QStringLiteral("hola"));
+        QVERIFY(store.messages(1).first().images.isEmpty());
+        QVERIFY(store.appendMessage(1, "user", "con imágenes", {"abc.png", "def.png", "abc.png"}) > 0);
+        QVERIFY(store.appendMessage(1, "assistant", "sin ellas") > 0);
+        const QList<hexcore::StoredMessage> after = store.messages(1);
+        QCOMPARE(after.at(after.size() - 2).images, (QStringList{"abc.png", "def.png", "abc.png"}));
+        QVERIFY(after.last().images.isEmpty());
+        // Y al abrirlo otra vez ya no hay nada que actualizar.
+        ConversationStore again;
+        QVERIFY(again.open(path));
+        QCOMPARE(again.messages(1).size(), 3);
     }
 };
 

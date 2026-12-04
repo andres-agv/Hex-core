@@ -3,6 +3,11 @@
 #include <QDateTime>
 #include <QList>
 #include <QString>
+#include <QStringList>
+
+#include <memory>
+
+class QTemporaryDir;
 
 namespace hexcore {
 
@@ -23,11 +28,16 @@ struct StoredMessage {
     // (un turno rechazado). No se le vuelve a enviar.
     bool inContext = true;
     QDateTime createdAt;
+    // Nombres de las imágenes adjuntas dentro del almacén (ver `imagePath`), en su orden.
+    QStringList images;
 };
 
 // Las conversaciones en disco, en un fichero SQLite. Guarda todo lo que se dijo,
 // completo y en orden, con su fecha: es también lo que una capa de memoria leerá
 // más adelante, así que aquí no se resume ni se recorta nada.
+//
+// Las imágenes adjuntas se copian a la carpeta `attachments`, junto al fichero,
+// con el nombre sacado de su contenido: la misma imagen se guarda una vez.
 class ConversationStore {
 public:
     ConversationStore();
@@ -46,12 +56,22 @@ public:
     QList<StoredMessage> messages(qint64 conversation) const;
     void removeConversation(qint64 conversation);
 
-    // Devuelve el id del mensaje, o 0 si no se pudo guardar.
-    qint64 appendMessage(qint64 conversation, const QString& role, const QString& text);
+    // Devuelve el id del mensaje, o 0 si no se pudo guardar. `images` son nombres
+    // devueltos por `importImage`.
+    qint64 appendMessage(qint64 conversation, const QString& role, const QString& text,
+                         const QStringList& images = {});
     void updateMessage(qint64 message, const QString& text, const QString& note, bool inContext);
+
+    // Copia una imagen al almacén y devuelve el nombre con el que queda, o vacío
+    // si no se pudo.
+    QString importImage(const QString& sourcePath, QString* error = nullptr);
+    // La ruta del fichero de una imagen guardada.
+    QString imagePath(const QString& name) const;
 
 private:
     QString m_connection;
+    QString m_files;                          // carpeta de las imágenes
+    std::unique_ptr<QTemporaryDir> m_temporary;   // con `:memory:`
 };
 
 }

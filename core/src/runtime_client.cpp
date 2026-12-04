@@ -63,16 +63,35 @@ QString RuntimeClient::requestChatTemplate() {
     return send({{QStringLiteral("type"), QStringLiteral("chat_template")}});
 }
 
+QString RuntimeClient::sendImage(const QByteArray& rgb, int width, int height, int stride) {
+    if (m_state != State::Ready)
+        return {};
+    const QString id = QStringLiteral("h%1").arg(m_nextId++);
+    const QJsonObject header{{QStringLiteral("type"), QStringLiteral("attachment")},
+                             {QStringLiteral("request_id"), id},
+                             {QStringLiteral("kind"), QStringLiteral("rgb8")},
+                             {QStringLiteral("width"), width},
+                             {QStringLiteral("height"), height},
+                             {QStringLiteral("stride"), stride},
+                             {QStringLiteral("bytes"), rgb.size()}};
+    // Los bytes van pegados a su cabecera, sin nada entre medias.
+    m_process.write(QJsonDocument(header).toJson(QJsonDocument::Compact) + '\n' + rgb + '\n');
+    return id;
+}
+
 QString RuntimeClient::sendTurn(const QJsonArray& messages, const QJsonObject& generation,
-                                const QString& session) {
+                                const QString& session, const QStringList& attachments) {
     QJsonObject g = generation;
     // Sin esto no hay `turn_started`, y es lo que permite cancelar con seguridad.
     if (!g.contains(QStringLiteral("prefill_progress")))
         g.insert(QStringLiteral("prefill_progress"), true);
-    return send({{QStringLiteral("type"), QStringLiteral("turn")},
-                 {QStringLiteral("session"), session},
-                 {QStringLiteral("messages"), messages},
-                 {QStringLiteral("generation"), g}});
+    QJsonObject request{{QStringLiteral("type"), QStringLiteral("turn")},
+                        {QStringLiteral("session"), session},
+                        {QStringLiteral("messages"), messages},
+                        {QStringLiteral("generation"), g}};
+    if (!attachments.isEmpty())
+        request.insert(QStringLiteral("attachment_ids"), QJsonArray::fromStringList(attachments));
+    return send(request);
 }
 
 QString RuntimeClient::cancel(const QString& turnId) {

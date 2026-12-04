@@ -2,6 +2,9 @@
 
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QUrl>
+
+#include "hexcore/image.hpp"
 
 #include <utility>
 
@@ -10,7 +13,8 @@ namespace hexcore {
 
 namespace {
 // Tope de la respuesta mientras no haya ajustes.
-const int kMaxVisibleTokens = 1024;
+// Una respuesta que llega al tope de un tramo se sigue sola, hasta este número de tramos.
+const int kMaxBlocks = 4;
 
 // El título de una conversación: el principio de su primer mensaje, en una línea.
 QString titleFor(const QString& firstMessage) {
@@ -18,8 +22,63 @@ QString titleFor(const QString& firstMessage) {
     return line.size() <= 60 ? line : line.left(59) + QChar(0x2026);
 }
 
-QJsonObject chatMessage(const QString& role, const QString& content) {
-    return {{QStringLiteral("role"), role}, {QStringLiteral("content"), content}};
+// Un mensaje de la conversación tal como se lleva aquí: el texto en `content` y,
+// si lo acompañan imágenes, las rutas de sus ficheros en `images`.
+QJsonObject chatMessage(const QString& role, const QString& content, const QStringList& images = {}) {
+    QJsonObject message{{QStringLiteral("role"), role}, {QStringLiteral("content"), content}};
+    if (!images.isEmpty())
+        message.insert(QStringLiteral("images"), QJsonArray::fromStringList(images));
+    return message;
+}
+
+QStringList imagesOf(const QJsonValue& message) {
+    QStringList images;
+    for (const QJsonValue& image : message.toObject().value(QStringLiteral("images")).toArray())
+        images.append(image.toString());
+    return images;
+}
+
+int imagesIn(const QJsonArray& messages) {
+    int count = 0;
+    for (const QJsonValue& message : messages)
+        count += int(message.toObject().value(QStringLiteral("images")).toArray().size());
+    return count;
+}
+
+// Los mensajes como los espera una plantilla de chat: el contenido es texto o,
+// con imágenes, una lista de partes con las imágenes delante. Dónde va cada
+// marcador y cuál es lo decide la plantilla del modelo.
+QJsonArray forTemplate(const QJsonArray& messages) {
+    QJsonArray out;
+    for (const QJsonValue& value : messages) {
+        QJsonObject message = value.toObject();
+        const int images = int(message.take(QStringLiteral("images")).toArray().size());
+        if (images > 0) {
+            QJsonArray parts;
+            for (int i = 0; i < images; ++i)
+                parts.append(QJsonObject{{QStringLiteral("type"), QStringLiteral("image")}});
+            parts.append(QJsonObject{{QStringLiteral("type"), QStringLiteral("text")},
+                                     {QStringLiteral("text"), message.value(QStringLiteral("content"))}});
+            message.insert(QStringLiteral("content"), parts);
+        }
+        out.append(message);
+    }
+    return out;
+}
+
+// Los mensajes para que formatee el motor: solo papel y texto.
+QJsonArray forEngine(const QJsonArray& messages) {
+    QJsonArray out;
+    for (const QJsonValue& value : messages) {
+        QJsonObject message = value.toObject();
+        message.remove(QStringLiteral("images"));
+        out.append(message);
+    }
+    return out;
+}
+
+QString localPath(const QString& pathOrUrl) {
+    return pathOrUrl.startsWith(QLatin1String("file:")) ? QUrl(pathOrUrl).toLocalFile() : pathOrUrl;
 }
 }
 
@@ -35,18 +94,24 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
     case RoleRole: return m.role;
     case TextRole: return m.text;
     case NoteRole: return m.note;
+    case ImagesRole: {
+        QStringList urls;
+        for (const QString& image : m.images)
+            urls.append(QUrl::fromLocalFile(image).toString());
+        return urls;
+    }
     }
     return {};
 }
 
 QHash<int, QByteArray> MessageModel::roleNames() const {
-    return {{RoleRole, "role"}, {TextRole, "text"}, {NoteRole, "note"}};
+    return {{RoleRole, "role"}, {TextRole, "text"}, {NoteRole, "note"}, {ImagesRole, "images"}};
 }
 
-int MessageModel::append(const QString& role, const QString& text, const QString& note) {
+int MessageModel::append(const QString& role, const QString& text, const QString& note, const QStringList& images) {
     const int row = int(m_messages.size());
     beginInsertRows({}, row, row);
-    m_messages.append({role, text, note});
+    m_messages.append({role, text, note, images});
     endInsertRows();
     return row;
 }
@@ -132,8 +197,10 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
         const bool midTurn = m_state == State::Generating;
         setState(State::Failed, tr("The engine stopped."));
         // El turno que estaba en curso se cierra con lo que llegó a decir.
-        if (midTurn)
+        if (midTurn) {
+            m_answerPrefix.clear();   // el texto en pantalla ya lo incluye
             finishTurn(m_error, m_messages.text(m_answerRow), true);
+        }
     });
     connect(&m_runtime, &RuntimeClient::turnStarted, this, [this](const QString& id) {
         // La cancelación solo vale sobre el turno activo: si se pidió antes de
@@ -149,6 +216,7 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
             [this](const QString& id, const QJsonObject& event) {
         if (id != m_turnId)
             return;
+        dropAttachments();
         m_contextUsed = event.value(QStringLiteral("model_state")).toObject()
                             .value(QStringLiteral("cache_position")).toInt();
         m_tokensPerSecond = event.value(QStringLiteral("timings")).toObject()
@@ -158,7 +226,9 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
         emit statsChanged();
         const QString reason = event.value(QStringLiteral("finish_reason")).toString();
         const bool normal = reason == QLatin1String("eos") || reason == QLatin1String("stop");
-        finishTurn(normal ? QString() : reason, event.value(QStringLiteral("visible_text")).toString(), false);
+        const QString visible = event.value(QStringLiteral("visible_text")).toString();
+        if (!continueAnswer(reason, visible))
+            finishTurn(normal ? QString() : reason, visible, false);
     });
     connect(&m_runtime, &RuntimeClient::requestFailed, this,
             [this](const QString& id, const QString& code, const QString& message, const QJsonObject& event) {
@@ -166,6 +236,17 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
             m_templateRequest.clear();
             becomeReady(false, message.isEmpty() ? code : message);
         } else if (id == m_turnId) {
+            dropAttachments();
+            // La cuenta de imágenes que el motor tiene no era la buena: se vacía y
+            // se le dan todas otra vez. Una sola vez por mensaje.
+            if (code == QLatin1String("image_marker_mismatch") && m_useTemplate && !m_stopRequested &&
+                !m_imagesRetried) {
+                m_imagesRetried = true;
+                resetEngine();
+                m_engineImages = 0;
+                dispatchTurn();
+                return;
+            }
             // No cabía: se sueltan los turnos más antiguos y se repite el mismo turno.
             if (code == QLatin1String("context_full") && !m_stopRequested && dropOldest()) {
                 dispatchTurn();
@@ -186,60 +267,162 @@ void ChatSession::start(const QString& runtimePath, const QString& modelPath,
     // Lo que haya en pantalla se conserva: el motor nuevo empieza vacío y el
     // primer turno le lleva la conversación entera.
     m_synced = m_history.isEmpty();
+    m_engineImages = 0;
     m_contextUsed = 0;
     setState(State::Loading);
     m_runtime.start(runtimePath, QStringList{QStringLiteral("--model"), modelPath} + extraArguments);
 }
 
-void ChatSession::send(const QString& text) {
+void ChatSession::send(const QString& text, const QStringList& images) {
     const QString trimmed = text.trimmed();
-    if (m_state != State::Ready || trimmed.isEmpty())
+    if (m_state != State::Ready || (trimmed.isEmpty() && images.isEmpty()))
         return;
-    m_pendingUser = chatMessage(QStringLiteral("user"), trimmed);
-    m_messages.append(QStringLiteral("user"), trimmed);
+    if (!images.isEmpty() && !vision())
+        return;
+    // Con almacén cada imagen se copia a él: el mensaje no depende de que el
+    // fichero original siga en su sitio.
+    QStringList pictures, stored;
+    for (const QString& image : images) {
+        QString picture = localPath(image);
+        const QString name = persistent() ? m_store->importImage(picture) : QString();
+        if (!name.isEmpty()) {
+            stored.append(name);
+            picture = m_store->imagePath(name);
+        }
+        pictures.append(picture);
+    }
+    m_pendingUser = chatMessage(QStringLiteral("user"), trimmed, pictures);
+    m_messages.append(QStringLiteral("user"), trimmed, {}, pictures);
     m_answerRow = m_messages.append(QStringLiteral("assistant"), {});
     m_stopRequested = false;
+    m_imagesRetried = false;
+    m_answerPrefix.clear();
+    m_blocks = 1;
+    m_rebuilt = false;
     if (persistent()) {
         // La conversación se crea en disco con su primer mensaje, no antes.
         if (m_conversation == 0) {
-            m_conversation = m_store->createConversation(titleFor(trimmed), architecture());
+            m_conversation = m_store->createConversation(
+                titleFor(trimmed.isEmpty() ? tr("Image") : trimmed), architecture());
             emit conversationChanged();
         }
-        m_userMessage = m_store->appendMessage(m_conversation, QStringLiteral("user"), trimmed);
+        m_userMessage = m_store->appendMessage(m_conversation, QStringLiteral("user"), trimmed, stored);
         m_answerMessage = m_store->appendMessage(m_conversation, QStringLiteral("assistant"), {});
         m_conversations.reload(m_store->conversations());
     }
     // Mejor recortar antes que quedarse sin sitio a media respuesta.
-    const int headroom = qMin(contextLength() / 2, kMaxVisibleTokens + 512);
-    if (m_contextUsed + headroom > contextLength())
+    if (m_contextUsed + headroom() > contextLength())
         dropOldest();
     dispatchTurn();
+}
+
+// El sitio que conviene tener libre antes de pedir un tramo de respuesta.
+int ChatSession::headroom() const {
+    return qMin(contextLength() / 2, m_blockTokens + 512);
+}
+
+// Una respuesta cortada se sigue sola: se reenvía el mismo prompt con lo que el
+// modelo llevaba dicho detrás, sin cerrar su turno, y él continúa donde estaba.
+// Si se cortó por el tope de longitud, el motor conserva todo y solo genera; si
+// fue porque el contexto se llenó (o está a punto), antes se sueltan los turnos
+// más antiguos y el motor reprocesa lo que queda, una sola vez por respuesta.
+// Devuelve false si no hay cómo seguir: la respuesta se queda como está, con su nota.
+bool ChatSession::continueAnswer(const QString& reason, const QString& visible) {
+    const bool full = reason == QLatin1String("context_full");
+    if (!m_useTemplate || m_stopRequested || visible.isEmpty() ||
+        (!full && reason != QLatin1String("max_tokens")) || m_blocks >= kMaxBlocks)
+        return false;
+    const bool needsRoom = full || m_contextUsed + headroom() > contextLength();
+    m_answerPrefix += visible;
+    if (needsRoom && (m_rebuilt || !dropOldest())) {
+        m_answerPrefix.chop(visible.size());
+        return false;
+    }
+    if (needsRoom)
+        m_rebuilt = true;
+    else
+        m_engineImages = imagesIn(m_history) + imagesIn({m_pendingUser});   // ya las tiene todas
+    ++m_blocks;
+    dispatchTurn();
+    return true;
 }
 
 void ChatSession::dispatchTurn() {
     // Sin pensamiento visible todavía: se le pide a la plantilla y al motor.
     QJsonObject generation{{QStringLiteral("max_thinking_tokens"), 0},
-                           {QStringLiteral("max_visible_tokens"), kMaxVisibleTokens}};
-    QJsonArray payload{m_pendingUser};
+                           {QStringLiteral("max_visible_tokens"), m_blockTokens}};
+    const auto reject = [this](const QString& why) {
+        dropAttachments();
+        if (!m_answerPrefix.isEmpty()) {
+            // A media respuesta: se conserva lo que ya había dicho.
+            finishTurn(why, {}, true);
+            return;
+        }
+        m_messages.setNote(m_answerRow, why);
+        saveTurn({}, why, false);
+        m_answerRow = -1;
+        m_pendingUser = {};
+        if (m_state == State::Generating)
+            setState(State::Ready);
+    };
+    const auto upload = [this](const QString& path, QString* why) {
+        RgbImage image;
+        if (!loadRgbImage(path, &image, why))
+            return false;
+        m_attachments.append(m_runtime.sendImage(image.pixels, image.width, image.height, image.stride));
+        return true;
+    };
+    // Se adjuntan las imágenes que el motor no tiene: con plantilla, las de la
+    // conversación que aún no se le han dado (todas, si se acaba de reabrir) y
+    // las del mensaje nuevo, en el orden en que aparecen. Si formatea el motor,
+    // solo las del mensaje nuevo, que es donde él sabe colocarlas.
+    if (m_useTemplate) {
+        int seen = 0;
+        for (int i = 0; i < m_history.size(); ++i) {
+            QStringList images = imagesOf(m_history.at(i));
+            const qsizetype before = images.size();
+            for (qsizetype k = 0; k < images.size();) {
+                // Si el fichero ya no está o no se puede leer, ese mensaje se
+                // queda sin esa imagen para el modelo y la conversación sigue.
+                if (seen++ < m_engineImages || upload(images.at(k), nullptr))
+                    ++k;
+                else
+                    images.removeAt(k);
+            }
+            if (images.size() != before) {
+                const QJsonObject message = m_history.at(i).toObject();
+                m_history.replace(i, chatMessage(message.value(QStringLiteral("role")).toString(),
+                                                 message.value(QStringLiteral("content")).toString(), images));
+            }
+        }
+    }
+    int given = imagesIn(m_history);
+    for (const QString& image : imagesOf(m_pendingUser)) {
+        // Al seguir una respuesta cortada el motor ya tiene las del mensaje.
+        if (given++ < m_engineImages)
+            continue;
+        QString why;
+        if (!upload(image, &why)) {
+            reject(why);
+            return;
+        }
+    }
+    QJsonArray payload = forEngine({m_pendingUser});
     if (m_useTemplate) {
         ChatTemplate::Inputs inputs;
-        inputs.messages = m_history;
-        inputs.messages.append(m_pendingUser);
+        inputs.messages = forTemplate(m_history);
+        inputs.messages.append(forTemplate({m_pendingUser}).first());
         inputs.bosToken = m_runtime.model().bosToken;
         inputs.eosToken = m_runtime.model().eosToken;
         inputs.extra = {{QStringLiteral("enable_thinking"), false}};
         QString prompt, renderError;
         if (!m_template.render(inputs, &prompt, &renderError)) {
             // La plantilla rechazó esta conversación: se dice, no se envía otra cosa.
-            m_messages.setNote(m_answerRow, renderError);
-            saveTurn({}, renderError, false);
-            m_answerRow = -1;
-            m_pendingUser = {};
-            if (m_state == State::Generating)
-                setState(State::Ready);
+            reject(renderError);
             return;
         }
-        payload = {chatMessage(QStringLiteral("user"), prompt)};
+        // Lo que el modelo llevaba dicho de esta respuesta, si se está siguiendo.
+        payload = {chatMessage(QStringLiteral("user"), prompt + m_answerPrefix)};
         generation.insert(QStringLiteral("preformatted"), true);
         // El prompt lleva la conversación entera; el motor salta lo que ya tiene.
         generation.insert(QStringLiteral("reuse_prefix"), true);
@@ -248,12 +431,22 @@ void ChatSession::dispatchTurn() {
     } else if (!m_synced) {
         // El motor no tiene esta conversación (se acaba de reabrir, se recortó o
         // un turno falló): se vacía y se le da entera, con el mensaje nuevo al final.
+        // Las imágenes de los mensajes anteriores no van: el motor solo sabe
+        // colocar las del mensaje nuevo.
         resetEngine();
-        payload = m_history;
-        payload.append(m_pendingUser);
+        payload = forEngine(m_history);
+        payload.append(forEngine({m_pendingUser}).first());
     }
-    m_turnId = m_runtime.sendTurn(payload, generation);
+    m_turnId = m_runtime.sendTurn(payload, generation, QStringLiteral("0"), m_attachments);
     setState(State::Generating);
+}
+
+// Los adjuntos subidos para el turno en curso que el motor no haya consumido.
+void ChatSession::dropAttachments() {
+    for (const QString& attachment : std::as_const(m_attachments))
+        m_runtime.send({{QStringLiteral("type"), QStringLiteral("attachment_drop")},
+                        {QStringLiteral("attachment_id"), attachment}});
+    m_attachments.clear();
 }
 
 // Quita del principio los turnos más antiguos hasta dejar la conversación en la
@@ -262,7 +455,9 @@ void ChatSession::dispatchTurn() {
 // lo que ya hay en el KV. Devuelve false si no queda nada que quitar.
 bool ChatSession::dropOldest() {
     const auto chars = [](const QJsonValue& message) {
-        return message.toObject().value(QStringLiteral("content")).toString().size() + 16;
+        // Una imagen ocupa unos cientos de tokens, sea cual sea su texto.
+        return message.toObject().value(QStringLiteral("content")).toString().size() + 16 +
+               900 * message.toObject().value(QStringLiteral("images")).toArray().size();
     };
     const auto role = [](const QJsonValue& message) {
         return message.toObject().value(QStringLiteral("role")).toString();
@@ -277,7 +472,7 @@ bool ChatSession::dropOldest() {
         held += chars(message);
     const double charsPerToken = m_contextUsed > 256 ? double(held) / m_contextUsed : 3.0;
     const double budget = 0.5 * contextLength() * charsPerToken;
-    double left = double(held + chars(m_pendingUser));
+    double left = double(held + chars(m_pendingUser) + m_answerPrefix.size());
     int count = 0;
     while (count < old && (count == 0 || left > budget))
         left -= chars(m_history.at(sys + count++));
@@ -288,6 +483,8 @@ bool ChatSession::dropOldest() {
         m_history.removeAt(sys);
     m_trimmed += count;
     m_synced = false;
+    // El principio del prompt cambia: el motor reprocesa todo, imágenes incluidas.
+    m_engineImages = 0;
     // Ya no se sabe cuánto ocupa lo que queda hasta que el motor lo procese.
     m_contextUsed = 0;
     emit statsChanged();
@@ -322,10 +519,13 @@ void ChatSession::openConversation(qint64 conversation) {
         return;
     clearConversation();
     for (const StoredMessage& m : stored) {
-        m_messages.append(m.role, m.text, m.note);
+        QStringList pictures;
+        for (const QString& image : m.images)
+            pictures.append(m_store->imagePath(image));
+        m_messages.append(m.role, m.text, m.note, pictures);
         // Un turno que el modelo no llegó a procesar se enseña, pero no se le envía.
         if (m.inContext)
-            m_history.append(chatMessage(m.role, m.text));
+            m_history.append(chatMessage(m.role, m.text, pictures));
     }
     m_synced = m_history.isEmpty();
     m_conversation = conversation;
@@ -357,6 +557,7 @@ void ChatSession::clearConversation() {
     m_history = {};
     m_pendingUser = {};
     m_synced = true;
+    m_engineImages = 0;
     m_trimmed = 0;
     m_contextUsed = 0;
     m_lastPrefillReused = 0;
@@ -396,7 +597,8 @@ void ChatSession::becomeReady(bool useTemplate, const QString& note) {
     setState(State::Ready);
 }
 
-void ChatSession::finishTurn(const QString& note, const QString& answer, bool failed) {
+void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool failed) {
+    const QString answer = std::exchange(m_answerPrefix, {}) + lastBlock;
     if (!note.isEmpty())
         m_messages.setNote(m_answerRow, note);
     // Si el motor no llegó a procesar nada, ese mensaje no forma parte de la
@@ -405,6 +607,9 @@ void ChatSession::finishTurn(const QString& note, const QString& answer, bool fa
     if (accepted) {
         m_history.append(m_pendingUser);
         m_history.append(chatMessage(QStringLiteral("assistant"), answer));
+        // Las imágenes de la conversación, el motor las tiene desde ahora.
+        if (m_useTemplate && !failed)
+            m_engineImages = imagesIn(m_history);
     }
     // Tras un fallo no se sabe qué quedó en el KV: el turno siguiente lo rehace.
     if (!m_useTemplate)

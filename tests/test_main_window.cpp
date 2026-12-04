@@ -1,10 +1,14 @@
 // La ventana principal de verdad, manejada desde fuera sobre el runtime de mentira.
 // Con HEXCORE_SCREENSHOT=<carpeta> deja una captura de cada idioma.
+#include <QColor>
 #include <QDir>
+#include <QImage>
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QTemporaryDir>
 #include <QTest>
+#include <QUrl>
 
 #include "backend.hpp"
 #include "hexcore/chat_session.hpp"
@@ -210,6 +214,85 @@ private slots:
         QCOMPARE(saved->property("count").toInt(), 1);
         // Era la que estaba en pantalla: la ventana queda vacía.
         QCOMPARE(messages->property("count").toInt(), 0);
+    }
+
+    // Adjuntar imágenes, enviarlas y verlas en la conversación.
+    void unMensajeConImagen() {
+        hexui::installTranslation(QLocale("es"));
+        QTemporaryDir dir;
+        QImage picture(160, 100, QImage::Format_RGB888);
+        picture.fill(QColor(200, 60, 40));
+        const QString path = dir.filePath("foto de prueba.png");
+        QVERIFY(picture.save(path));
+        picture.fill(QColor(40, 60, 200));
+        const QString other = dir.filePath("otra.png");
+        QVERIFY(picture.save(other));
+        const QStringList both{QUrl::fromLocalFile(path).toString(), QUrl::fromLocalFile(other).toString()};
+
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, true);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), {"--bos", "<bos>"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+
+        QObject* sendButton = window->findChild<QObject*>("send");
+        QObject* attach = window->findChild<QObject*>("attach");
+        QVERIFY(sendButton && attach);
+        QCOMPARE(attach->property("text").toString(), QStringLiteral("Adjuntar imágenes"));
+        QVERIFY(attach->property("visible").toBool());
+        QVERIFY(!sendButton->property("enabled").toBool());
+
+        // Elegir ficheros deja las imágenes listas, y con ellas solas ya se puede enviar.
+        QVERIFY(QMetaObject::invokeMethod(window, "attach", Q_ARG(QVariant, both)));
+        QCOMPARE(window->property("attachedImages").toStringList(), both);
+        QVERIFY(paints(window->contentItem(), QStringLiteral("foto de prueba.png")));
+        QVERIFY(paints(window->contentItem(), QStringLiteral("otra.png")));
+        QVERIFY(sendButton->property("enabled").toBool());
+        // Elegir otra vez la misma no la repite.
+        QVERIFY(QMetaObject::invokeMethod(window, "attach", Q_ARG(QVariant, QStringList{both.first()})));
+        QCOMPARE(window->property("attachedImages").toStringList(), both);
+        // Quitar una deja la otra; quitar las dos, nada que enviar.
+        QQuickItem* remove = painted(window->contentItem(), "removeAttachment");
+        QVERIFY(remove);
+        QVERIFY(QMetaObject::invokeMethod(remove, "clicked"));
+        QCOMPARE(window->property("attachedImages").toStringList(), QStringList{both.last()});
+        QVERIFY(QMetaObject::invokeMethod(painted(window->contentItem(), "removeAttachment"), "clicked"));
+        QVERIFY(!sendButton->property("enabled").toBool());
+
+        QVERIFY(QMetaObject::invokeMethod(window, "attach", Q_ARG(QVariant, both)));
+        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("¿qué ves?"));
+        QVERIFY(QMetaObject::invokeMethod(sendButton, "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(window->property("attachedImages").toStringList().isEmpty());
+        QCOMPARE(chat.messages()->data(chat.messages()->index(1), hexcore::MessageModel::TextRole).toString(),
+                 QStringLiteral("pre{160x100 #c83c28, 160x100 #283cc8}: <bos><user>(img)(img)¿qué ves?\nñ"));
+        // Las imágenes están pintadas en el mensaje.
+        QQuickItem* shown = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((shown = painted(window->contentItem(), "messageImage")) &&
+                                 shown->property("status").toInt() == 1 /* Image.Ready */, 5000);
+        QVERIFY(shown->isVisible());
+        QVERIFY(shown->width() > 0 && shown->height() > 0);
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_imagen.png")));
+        }
+    }
+
+    void sinVisionNoSeOfreceAdjuntar() {
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, true);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), {"--no-vision"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(!window->findChild<QObject*>("attach")->property("visible").toBool());
     }
 
     void siNoSePuedeGuardarLoDice() {

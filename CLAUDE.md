@@ -44,7 +44,7 @@ que portar.
 
 ## Estado (2026-12-04)
 
-Chat de texto de extremo a extremo, comprobado en Windows 11 con MSVC 2022,
+Chat de texto e imágenes de extremo a extremo, comprobado en Windows 11 con MSVC 2022,
 Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
 
 - `core/`: `RuntimeClient` lanza `helios_runtime` y habla su NDJSON (arranque,
@@ -86,6 +86,40 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   muere y se vuelve a arrancar. Una conversación guardada se puede leer sin
   motor. El esquema lleva versión en `PRAGMA user_version`; al cambiar tablas
   hay que escribir el paso de una a otra.
+- **Imágenes.** Un mensaje puede llevar varias imágenes. `hexcore/image.hpp` las
+  lee con Qt y las sube en RGB8; el tamaño que necesita el modelo lo decide el
+  motor. Con plantilla, el mensaje va a la plantilla con el contenido en partes
+  (una `image` por imagen y después `text`) y es ella la que pone los marcadores;
+  nada de marcadores escritos aquí. El motor procesa cada imagen una vez y la
+  reaprovecha del KV en los turnos siguientes (necesita el motor del 2026-12-04,
+  que lleva la cuenta de las imágenes y admite varios adjuntos por turno).
+  Cuando el motor ya no tiene las imágenes (conversación reabierta, recorte,
+  motor nuevo), `dispatchTurn` adjunta al turno siguiente todas las que le
+  faltan, en su orden (`m_engineImages` cuenta las que ya tiene). Si esa cuenta
+  no cuadra, el motor responde `image_marker_mismatch` y el turno se rehace de
+  cero una vez. Una imagen de la conversación cuyo fichero ya no se puede leer
+  se le quita al modelo y se sigue; una del mensaje nuevo rechaza el mensaje.
+  Comprobado con el E4B, también cerrando el motor y reabriendo la conversación.
+- Las imágenes se copian a `attachments/` junto a `conversations.db`, con el
+  nombre sacado de su contenido, y se borran cuando ningún mensaje las usa.
+  Formatos: los que trae el Qt instalado (PNG, JPEG, BMP, GIF). WebP no: haría
+  falta el módulo `qtimageformats`.
+- En disco, las imágenes de un mensaje están en la tabla `message_images`
+  (mensaje, posición, nombre).
+- Cuando formatea el motor (sin plantilla), las imágenes del mensaje nuevo van
+  con él, pero las de mensajes anteriores no se pueden devolver al reabrir.
+- **Respuestas largas y contexto lleno** (2026-12-04, ideas del Hexos antiguo).
+  Al motor se le piden tramos de `answerBlockTokens` (1024). Si un tramo acaba en
+  `max_tokens`, `ChatSession::continueAnswer` reenvía el mismo prompt con lo dicho
+  detrás y el turno sin cerrar: el motor lo reaprovecha entero (1 token
+  reprocesado con el E4B) y sigue; hasta 4 tramos. Si acaba en `context_full`, o
+  no queda sitio para otro tramo, antes se sueltan los turnos antiguos
+  (`dropOldest`, de golpe hasta medio contexto, para que el prefijo siga estable
+  después) y se continúa, una vez por respuesta. Solo con plantilla del modelo;
+  cuando formatea el motor la respuesta se queda cortada con su nota.
+- No hay tope de contexto por velocidad como el de Hexos (18.000): medido con el
+  E4B y contexto automático de 61.440, generar va a 78 tok/s con 6-12k ocupados
+  y a 62 con 47k. Una sola pasada; repetir antes de decidir otra cosa.
 - **Nada escrito por familia en el cliente.** El token inicial y el final para la
   plantilla los anuncia el motor en `ready` (`bos_token`, `eos_token`), leídos
   del tokenizer del HNF. Con un motor anterior a ese cambio no llegan y formatea
@@ -102,7 +136,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
 - El motor y el modelo se dan al lanzar (`--runtime`, `--model`, o las variables
   `HEXCORE_RUNTIME` y `HEXCORE_MODEL`). No hay pantalla de ajustes.
 
-Lo que falta para el modo chat: imágenes, búsqueda web, pensamiento visible
+Lo que falta para el modo chat: búsqueda web, pensamiento visible
 (hoy se pide sin pensamiento; con él habrá que separar del texto las marcas de
 canal, que en modo preformateado llegan tal cual) y la pantalla de ajustes. De
 las conversaciones guardadas falta renombrarlas y buscarlas.

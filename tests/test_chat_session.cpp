@@ -1,4 +1,9 @@
+#include <QColor>
+#include <QFile>
+#include <QImage>
 #include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QUrl>
 #include <QTest>
 
 #include "hexcore/chat_session.hpp"
@@ -12,6 +17,14 @@ namespace {
 
 QString textAt(ChatSession& chat, int row, int role = MessageModel::TextRole) {
     return chat.messages()->data(chat.messages()->index(row), role).toString();
+}
+
+// Una imagen de 2x3 de un solo color, en un fichero.
+QString picture(const QTemporaryDir& dir, const QString& name, const QColor& colour) {
+    QImage image(2, 3, QImage::Format_RGB888);
+    image.fill(colour);
+    const QString path = dir.filePath(name);
+    return image.save(path) ? path : QString();
 }
 
 bool startReady(ChatSession& chat, const QStringList& extra = {}) {
@@ -493,6 +506,339 @@ private slots:
         chat.send(QStringLiteral("sigue"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QCOMPARE(textAt(chat, 5), QStringLiteral("eco[3]: sigue"));
+    }
+
+    // ---- Respuestas cortadas ----
+
+    // Una respuesta que llega al tope de longitud se sigue sola: la persona ve
+    // una respuesta entera, y eso es lo que se guarda.
+    void unaRespuestaLargaSeSigueSola() {
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--reply", "abcdefghij", "--block", "4"}));
+        QSignalSpy turns(&chat.runtime(), &hexcore::RuntimeClient::turnCompleted);
+        QSignalSpy failures(&chat.runtime(), &hexcore::RuntimeClient::requestFailed);
+        chat.send(QStringLiteral("cuenta"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("abcdefghij"));
+        QVERIFY(textAt(chat, 1, MessageModel::NoteRole).isEmpty());
+        QCOMPARE(turns.count(), 3);   // abcd, efgh, ij
+        QCOMPARE(failures.count(), 0);
+        QCOMPARE(store.messages(chat.currentConversation())[1].text, QStringLiteral("abcdefghij"));
+        // Y la conversación sigue con la respuesta entera en su sitio.
+        chat.send(QStringLiteral("otra"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 3), QStringLiteral("abcdefghij"));
+        QCOMPARE(chat.messages()->rowCount(), 4);
+    }
+
+    // Tiene un límite: pasado ese número de tramos se queda cortada y se dice.
+    void unaRespuestaSinFinSeCortaAlCuartoTramo() {
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--reply", "abcdefghijklmnopqrstuvwxyz", "--block", "4"}));
+        QSignalSpy turns(&chat.runtime(), &hexcore::RuntimeClient::turnCompleted);
+        chat.send(QStringLiteral("cuenta"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("abcdefghijklmnop"));
+        QCOMPARE(textAt(chat, 1, MessageModel::NoteRole), QStringLiteral("max_tokens"));
+        QCOMPARE(turns.count(), 4);
+    }
+
+    // Cuando formatea el motor no hay cómo dejarle el turno abierto: se queda cortada.
+    void sinPlantillaUnaRespuestaCortadaNoSeSigue() {
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--reply", "abcdefghij", "--block", "4"}));
+        QVERIFY(!chat.usesModelTemplate());
+        chat.send(QStringLiteral("cuenta"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("abcd"));
+        QCOMPARE(textAt(chat, 1, MessageModel::NoteRole), QStringLiteral("max_tokens"));
+    }
+
+    // El contexto se llena a media respuesta: se sueltan los turnos antiguos y
+    // la respuesta sigue donde iba, sin que se note más que en la cuenta.
+    void siElContextoSeLlenaAMediaRespuestaSigue() {
+        QString reply;
+        for (int i = 0; i < 70; ++i)
+            reply += QChar(i < 26 ? 'A' + i : i < 52 ? 'a' + i - 26 : '0' + (i - 52) % 10);
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--ctx", "300", "--reply", reply, "--block", "200"}));
+        QSignalSpy turns(&chat.runtime(), &hexcore::RuntimeClient::turnCompleted);
+        QSignalSpy failures(&chat.runtime(), &hexcore::RuntimeClient::requestFailed);
+        chat.send(QStringLiteral("a"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1), reply);
+        QCOMPARE(chat.trimmedMessages(), 0);
+
+        chat.send(QString(180, QLatin1Char('x')));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 3), reply);
+        QVERIFY(textAt(chat, 3, MessageModel::NoteRole).isEmpty());
+        QCOMPARE(turns.count(), 3);          // el primero, el que se llenó y el que siguió
+        QCOMPARE(failures.count(), 0);
+        QCOMPARE(chat.trimmedMessages(), 2);
+        QCOMPARE(chat.messages()->rowCount(), 4);   // en pantalla sigue todo
+    }
+
+    // Si no hay turnos antiguos que soltar, se queda cortada y se dice.
+    void siNoHayNadaQueSoltarLaRespuestaSeQuedaCortada() {
+        QString reply;
+        for (int i = 0; i < 70; ++i)
+            reply += QChar(i < 26 ? 'A' + i : i < 52 ? 'a' + i - 26 : '0' + (i - 52) % 10);
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--ctx", "120", "--reply", reply, "--block", "200"}));
+        chat.send(QString(60, QLatin1Char('x')));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(reply.startsWith(textAt(chat, 1)));
+        QVERIFY(textAt(chat, 1).size() < reply.size());
+        QCOMPARE(textAt(chat, 1, MessageModel::NoteRole), QStringLiteral("context_full"));
+    }
+
+    // ---- Imágenes ----
+
+    void unMensajeConImagen() {
+        QTemporaryDir dir;
+        const QString red = picture(dir, "roja.png", Qt::red);
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        QSignalSpy failures(&chat.runtime(), &hexcore::RuntimeClient::requestFailed);
+
+        chat.send(QStringLiteral("¿color?"), {red});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        // El motor recibió los píxeles (2x3, primero rojo) y el marcador donde lo pone la plantilla.
+        QCOMPARE(textAt(chat, 1), QStringLiteral("pre{2x3 #ff0000}: <bos><user>(img)¿color?\nñ"));
+        QVERIFY(textAt(chat, 1, MessageModel::NoteRole).isEmpty());
+        // La imagen queda copiada en el almacén, y es esa copia la que se enseña.
+        const auto saved = store.messages(chat.currentConversation());
+        QCOMPARE(saved[0].images.size(), 1);
+        QVERIFY(QFile::exists(store.imagePath(saved[0].images.first())));
+        QCOMPARE(chat.messages()->data(chat.messages()->index(0), MessageModel::ImagesRole).toStringList(),
+                 QStringList{QUrl::fromLocalFile(store.imagePath(saved[0].images.first())).toString()});
+        QVERIFY(chat.messages()->data(chat.messages()->index(1), MessageModel::ImagesRole).toStringList().isEmpty());
+
+        // El turno siguiente reenvía la conversación con su marcador y sin adjunto:
+        // el motor ya tiene esa imagen.
+        chat.send(QStringLiteral("sigue"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(textAt(chat, 3).startsWith(QStringLiteral("pre: <bos><user>(img)¿color?\n<assistant>pre{2x3")));
+        QVERIFY(textAt(chat, 3).endsWith(QStringLiteral("<user>sigue\nñ")));
+        QVERIFY(textAt(chat, 3, MessageModel::NoteRole).isEmpty());
+        QCOMPARE(failures.count(), 0);
+    }
+
+    void unaImagenSinTextoYConUrl() {
+        QTemporaryDir dir;
+        const QString blue = picture(dir, "azul.png", Qt::blue);
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        chat.send(QString(), {QUrl::fromLocalFile(blue).toString()});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("pre{2x3 #0000ff}: <bos><user>(img)\nñ"));
+        QCOMPARE(store.conversations().first().title, QStringLiteral("Image"));
+    }
+
+    void sinAlmacenLaImagenSeLeeDeDondeEsta() {
+        QTemporaryDir dir;
+        const QString red = picture(dir, "roja.png", Qt::red);
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        chat.send(QStringLiteral("mira"), {red});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("pre{2x3 #ff0000}: <bos><user>(img)mira\nñ"));
+        QCOMPARE(chat.messages()->data(chat.messages()->index(0), MessageModel::ImagesRole).toStringList(),
+                 QStringList{QUrl::fromLocalFile(red).toString()});
+    }
+
+    void cuandoFormateaElMotorLaImagenVaConElMensaje() {
+        QTemporaryDir dir;
+        const QString red = picture(dir, "roja.png", Qt::red);
+        ChatSession chat;
+        QVERIFY(startReady(chat));
+        QVERIFY(!chat.usesModelTemplate());
+        chat.send(QStringLiteral("mira"), {red});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("eco{2x3 #ff0000}: mira"));
+    }
+
+    void unModeloQueNoVeNoAceptaImagenes() {
+        QTemporaryDir dir;
+        const QString red = picture(dir, "roja.png", Qt::red);
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--no-vision"}));
+        QVERIFY(!chat.vision());
+        chat.send(QStringLiteral("mira"), {red});
+        QCOMPARE(chat.messages()->rowCount(), 0);
+        QCOMPARE(chat.state(), ChatSession::State::Ready);
+    }
+
+    void unFicheroQueNoEsImagenDaElMotivo() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("notas.png");
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("esto no es una imagen");
+        file.close();
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        chat.send(QStringLiteral("mira"), {path});
+        QCOMPARE(chat.state(), ChatSession::State::Ready);
+        QCOMPARE(chat.messages()->rowCount(), 2);
+        QVERIFY(!textAt(chat, 1, MessageModel::NoteRole).isEmpty());
+        QVERIFY(!store.messages(chat.currentConversation())[0].inContext);
+        // Y se puede seguir.
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 3), QStringLiteral("pre: <bos><user>hola\nñ"));
+    }
+
+    // Varias imágenes en un mensaje: van al motor en su orden, en un solo turno.
+    void variasImagenesEnUnMensaje() {
+        QTemporaryDir dir;
+        const QString red = picture(dir, "roja.png", Qt::red);
+        const QString blue = picture(dir, "azul.png", Qt::blue);
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        QSignalSpy failures(&chat.runtime(), &hexcore::RuntimeClient::requestFailed);
+        QSignalSpy turns(&chat.runtime(), &hexcore::RuntimeClient::turnCompleted);
+
+        chat.send(QStringLiteral("¿colores?"), {red, QUrl::fromLocalFile(blue).toString()});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("pre{2x3 #ff0000, 2x3 #0000ff}: <bos><user>(img)(img)¿colores?\nñ"));
+        const auto saved = store.messages(chat.currentConversation());
+        QCOMPARE(saved[0].images.size(), 2);
+        QCOMPARE(chat.messages()->data(chat.messages()->index(0), MessageModel::ImagesRole).toStringList(),
+                 (QStringList{QUrl::fromLocalFile(store.imagePath(saved[0].images[0])).toString(),
+                              QUrl::fromLocalFile(store.imagePath(saved[0].images[1])).toString()}));
+
+        // El turno siguiente no adjunta ninguna.
+        chat.send(QStringLiteral("sigue"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(textAt(chat, 3).startsWith(QStringLiteral("pre: <bos><user>(img)(img)¿colores?\n")));
+        QCOMPARE(turns.count(), 2);
+        QCOMPARE(failures.count(), 0);
+    }
+
+    // Si una de las imágenes no se puede leer, el mensaje entero se rechaza y
+    // las otras no se quedan colgadas en el motor.
+    void siUnaDeVariasNoSeLeeNoSeEnviaNinguna() {
+        QTemporaryDir dir;
+        const QString red = picture(dir, "roja.png", Qt::red);
+        const QString bad = dir.filePath("notas.png");
+        QFile file(bad);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("esto no es una imagen");
+        file.close();
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        QSignalSpy failures(&chat.runtime(), &hexcore::RuntimeClient::requestFailed);
+        chat.send(QStringLiteral("mira"), {red, bad});
+        QCOMPARE(chat.state(), ChatSession::State::Ready);
+        QVERIFY(!textAt(chat, 1, MessageModel::NoteRole).isEmpty());
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 3), QStringLiteral("pre: <bos><user>hola\nñ"));
+        QCOMPARE(failures.count(), 0);
+    }
+
+    // Al reabrir, el motor (otro, vacío) no tiene las imágenes: el turno nuevo
+    // se las adjunta todas, sin que la persona haga nada.
+    void alReabrirElMotorRecuperaLasImagenes() {
+        QTemporaryDir dir;
+        const QString red = picture(dir, "roja.png", Qt::red);
+        const QString blue = picture(dir, "azul.png", Qt::blue);
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        qint64 saved = 0;
+        {
+            ChatSession chat;
+            chat.setStore(&store);
+            QVERIFY(startReady(chat, {"--bos", "<bos>", "--reply", "vale"}));
+            chat.send(QStringLiteral("una"), {red});
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+            chat.send(QStringLiteral("otra"), {blue});
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+            QVERIFY(textAt(chat, 3, MessageModel::NoteRole).isEmpty());
+            saved = chat.currentConversation();
+        }
+        ChatSession chat;
+        chat.setStore(&store);
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        QSignalSpy failures(&chat.runtime(), &hexcore::RuntimeClient::requestFailed);
+        QSignalSpy turns(&chat.runtime(), &hexcore::RuntimeClient::turnCompleted);
+        chat.openConversation(saved);
+        QCOMPARE(chat.messages()->rowCount(), 4);
+        QCOMPARE(chat.messages()->data(chat.messages()->index(2), MessageModel::ImagesRole).toStringList().size(), 1);
+
+        chat.send(QStringLiteral("sigue"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 5), QStringLiteral(
+            "pre{2x3 #ff0000, 2x3 #0000ff}: <bos><user>(img)una\n<assistant>vale\n<user>(img)otra\n<assistant>vale\n<user>sigue\nñ"));
+        QVERIFY(textAt(chat, 5, MessageModel::NoteRole).isEmpty());
+        // Un solo turno, con las dos imágenes adjuntas.
+        QCOMPARE(turns.count(), 1);
+        QCOMPARE(failures.count(), 0);
+        QCOMPARE(chat.messages()->rowCount(), 6);
+        QCOMPARE(store.messages(saved).size(), 6);
+    }
+
+    // Si el fichero de una imagen ya no está, el modelo se queda sin ella y la
+    // conversación sigue.
+    void siFaltaElFicheroDeUnaImagenSeSigueSinElla() {
+        QTemporaryDir dir;
+        const QString red = picture(dir, "roja.png", Qt::red);
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--reply", "vale"}));
+        chat.send(QStringLiteral("una"), {red});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        const qint64 saved = chat.currentConversation();
+        QVERIFY(QFile::remove(store.imagePath(store.messages(saved)[0].images.first())));
+        chat.newConversation();
+        chat.openConversation(saved);
+        chat.send(QStringLiteral("sigue"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 3), QStringLiteral("vale"));
+        QVERIFY(textAt(chat, 3, MessageModel::NoteRole).isEmpty());
+    }
+
+    // Parar antes de que el motor procese nada deja la cuenta de imágenes
+    // desajustada: el motor lo dice y se rehace sola, sin error a la vista.
+    void siLaCuentaDeImagenesFallaSeRehace() {
+        QTemporaryDir dir;
+        const QString red = picture(dir, "roja.png", Qt::red);
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        QSignalSpy failures(&chat.runtime(), &hexcore::RuntimeClient::requestFailed);
+        chat.send(QStringLiteral("lento"), {red});
+        chat.stop();
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1, MessageModel::NoteRole), QStringLiteral("cancelled"));
+        chat.send(QStringLiteral("sigue"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 3), QStringLiteral("pre{2x3 #ff0000}: <bos><user>(img)lento\n<assistant>\n<user>sigue\nñ"));
+        QVERIFY(textAt(chat, 3, MessageModel::NoteRole).isEmpty());
+        // (Entre los fallos puede estar también la primera petición de parar, que
+        // llega antes de que el turno esté activo y se repite sola.)
+        int mismatches = 0;
+        for (const auto& failure : failures)
+            mismatches += failure.at(1).toString() == QLatin1String("image_marker_mismatch") ? 1 : 0;
+        QCOMPARE(mismatches, 1);
     }
 };
 

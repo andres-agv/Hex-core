@@ -1,8 +1,14 @@
 #include "hexcore/conversation_store.hpp"
 
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QSaveFile>
 #include <QSqlDatabase>
 #include <QSqlError>
 #include <QSqlQuery>
+#include <QTemporaryDir>
 #include <QUuid>
 #include <QVariant>
 
@@ -12,7 +18,7 @@ namespace {
 
 // Versión del esquema, en `PRAGMA user_version`. Al cambiar las tablas se sube
 // y se escribe aquí el paso de la anterior a la nueva.
-const int kSchema = 1;
+const int kSchema = 2;
 
 const char* kCreate[] = {
     "CREATE TABLE conversations ("
@@ -30,7 +36,20 @@ const char* kCreate[] = {
     " in_context INTEGER NOT NULL DEFAULT 1,"
     " created_at TEXT NOT NULL)",
     "CREATE INDEX messages_by_conversation ON messages(conversation_id, id)",
+    "CREATE TABLE message_images ("
+    " message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,"
+    " position INTEGER NOT NULL,"
+    " name TEXT NOT NULL,"
+    " PRIMARY KEY (message_id, position))",
 };
+
+// De la versión 1 a la 2: los mensajes pueden llevar imágenes.
+const char* kFrom1 =
+    "CREATE TABLE message_images ("
+    " message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,"
+    " position INTEGER NOT NULL,"
+    " name TEXT NOT NULL,"
+    " PRIMARY KEY (message_id, position))";
 
 QString now() {
     return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
@@ -49,6 +68,36 @@ QDateTime parse(const QVariant& value) {
 
 ConversationStore::ConversationStore()
     : m_connection(QStringLiteral("hexcore-") + QUuid::createUuid().toString(QUuid::WithoutBraces)) {}
+
+QString ConversationStore::importImage(const QString& sourcePath, QString* error) {
+    const auto fail = [&](const QString& why) {
+        if (error)
+            *error = why;
+        return QString();
+    };
+    if (!isOpen())
+        return fail(QStringLiteral("el almacén no está abierto"));
+    QFile source(sourcePath);
+    if (!source.open(QIODevice::ReadOnly))
+        return fail(source.errorString());
+    const QByteArray bytes = source.readAll();
+    const QString suffix = QFileInfo(sourcePath).suffix().toLower();
+    const QString name = QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex().left(32)) +
+                         QLatin1Char('.') + (suffix.isEmpty() ? QStringLiteral("img") : suffix);
+    const QDir folder(m_files);
+    if (!folder.mkpath(QStringLiteral(".")))
+        return fail(QStringLiteral("no se pudo crear ") + QDir::toNativeSeparators(m_files));
+    if (!folder.exists(name)) {
+        QSaveFile target(folder.filePath(name));
+        if (!target.open(QIODevice::WriteOnly) || target.write(bytes) != bytes.size() || !target.commit())
+            return fail(target.errorString());
+    }
+    return name;
+}
+
+QString ConversationStore::imagePath(const QString& name) const {
+    return name.isEmpty() ? QString() : QDir(m_files).filePath(name);
+}
 
 ConversationStore::~ConversationStore() {
     if (QSqlDatabase::contains(m_connection)) {
@@ -94,6 +143,23 @@ bool ConversationStore::open(const QString& path, QString* error) {
         }
         if (!query.exec(QStringLiteral("PRAGMA user_version = %1").arg(kSchema)) || !db.commit())
             return fail(db.lastError().text());
+    } else if (version == 1) {
+        if (!db.transaction())
+            return fail(db.lastError().text());
+        if (!query.exec(QString::fromLatin1(kFrom1))) {
+            const QString why = query.lastError().text();
+            db.rollback();
+            return fail(why);
+        }
+        if (!query.exec(QStringLiteral("PRAGMA user_version = %1").arg(kSchema)) || !db.commit())
+            return fail(db.lastError().text());
+    }
+    if (path == QLatin1String(":memory:")) {
+        m_temporary = std::make_unique<QTemporaryDir>();
+        m_files = m_temporary->path();
+    } else {
+        m_temporary.reset();
+        m_files = QFileInfo(path).absoluteDir().filePath(QStringLiteral("attachments"));
     }
     return true;
 }
@@ -138,7 +204,21 @@ QList<StoredMessage> ConversationStore::messages(qint64 conversation) const {
     query.exec();
     while (query.next())
         list.append({query.value(0).toLongLong(), query.value(1).toString(), query.value(2).toString(),
-                     query.value(3).toString(), query.value(4).toBool(), parse(query.value(5))});
+                     query.value(3).toString(), query.value(4).toBool(), parse(query.value(5)), {}});
+    query.prepare(QStringLiteral(
+        "SELECT i.message_id, i.name FROM message_images i JOIN messages m ON m.id = i.message_id"
+        " WHERE m.conversation_id = ? ORDER BY i.message_id, i.position"));
+    query.addBindValue(conversation);
+    query.exec();
+    // Las dos consultas van en el mismo orden de mensaje: se recorren a la par.
+    qsizetype at = 0;
+    while (query.next()) {
+        const qint64 message = query.value(0).toLongLong();
+        while (at < list.size() && list.at(at).id != message)
+            ++at;
+        if (at < list.size())
+            list[at].images.append(query.value(1).toString());
+    }
     return list;
 }
 
@@ -146,12 +226,28 @@ void ConversationStore::removeConversation(qint64 conversation) {
     if (!isOpen())
         return;
     QSqlQuery query(QSqlDatabase::database(m_connection, false));
+    QStringList images;
+    query.prepare(QStringLiteral(
+        "SELECT DISTINCT i.name FROM message_images i JOIN messages m ON m.id = i.message_id"
+        " WHERE m.conversation_id = ?"));
+    query.addBindValue(conversation);
+    query.exec();
+    while (query.next())
+        images.append(query.value(0).toString());
     query.prepare(QStringLiteral("DELETE FROM conversations WHERE id = ?"));
     query.addBindValue(conversation);
     query.exec();
+    // Una imagen se borra del disco cuando ya no la usa ningún mensaje.
+    for (const QString& image : std::as_const(images)) {
+        query.prepare(QStringLiteral("SELECT 1 FROM message_images WHERE name = ? LIMIT 1"));
+        query.addBindValue(image);
+        if (query.exec() && !query.next())
+            QFile::remove(imagePath(image));
+    }
 }
 
-qint64 ConversationStore::appendMessage(qint64 conversation, const QString& role, const QString& text) {
+qint64 ConversationStore::appendMessage(qint64 conversation, const QString& role, const QString& text,
+                                        const QStringList& images) {
     if (!isOpen())
         return 0;
     QSqlDatabase db = QSqlDatabase::database(m_connection, false);
@@ -166,6 +262,13 @@ qint64 ConversationStore::appendMessage(qint64 conversation, const QString& role
     if (!query.exec())
         return 0;   // p. ej. la conversación no existe
     const qint64 id = query.lastInsertId().toLongLong();
+    for (qsizetype i = 0; i < images.size(); ++i) {
+        query.prepare(QStringLiteral("INSERT INTO message_images(message_id, position, name) VALUES (?, ?, ?)"));
+        query.addBindValue(id);
+        query.addBindValue(i);
+        query.addBindValue(images.at(i));
+        query.exec();
+    }
     // La conversación sube a lo alto de la lista.
     query.prepare(QStringLiteral("UPDATE conversations SET updated_at = ? WHERE id = ?"));
     query.addBindValue(stamp);

@@ -1,5 +1,7 @@
 // El mismo cliente contra helios_runtime y un modelo de verdad. Solo corre si
 // HEXCORE_RUNTIME y HEXCORE_MODEL apuntan al ejecutable y al HNF; necesita GPU.
+#include <QColor>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QSignalSpy>
@@ -138,6 +140,97 @@ private slots:
         qInfo() << "tok/s" << chat.tokensPerSecond();
     }
 
+    // Los enteros que aparecen en un texto, en su orden.
+    static QList<int> numbersIn(const QString& text) {
+        QList<int> numbers;
+        qsizetype i = 0;
+        while (i < text.size()) {
+            if (!text.at(i).isDigit()) {
+                ++i;
+                continue;
+            }
+            int value = 0;
+            while (i < text.size() && text.at(i).isDigit())
+                value = value * 10 + text.at(i++).digitValue();
+            numbers.append(value);
+        }
+        return numbers;
+    }
+
+    // Una respuesta más larga que el tope de un tramo se sigue sola, y en las
+    // costuras no se pierde ni se repite nada.
+    void unaRespuestaLargaSeSigueSola() {
+        using hexcore::ChatSession;
+        using hexcore::MessageModel;
+        ChatSession chat;
+        chat.setAnswerBlockTokens(64);
+        chat.start(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+        if (!chat.usesModelTemplate())
+            QSKIP("sin plantilla del modelo no se puede seguir una respuesta");
+        QSignalSpy turns(&chat.runtime(), &hexcore::RuntimeClient::turnCompleted);
+        chat.send(QStringLiteral("Escribe los números del 1 al 60 separados por comas, en una sola línea y sin nada más."));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 180000);
+        const QString answer = chat.messages()->data(chat.messages()->index(1), MessageModel::TextRole).toString();
+        for (const auto& turn : turns) {
+            const QJsonObject event = turn.at(1).toJsonObject();
+            qInfo().noquote() << "tramo:" << event.value("finish_reason").toString()
+                              << "| procesados" << event.value("usage").toObject().value("prefill_tokens").toInt()
+                              << "reutilizados" << event.value("usage").toObject().value("prefill_reused").toInt()
+                              << "contexto" << event.value("model_state").toObject().value("cache_position").toInt();
+        }
+        qInfo().noquote() << "respuesta:" << answer;
+        QVERIFY(turns.count() >= 2);
+        QVERIFY(chat.messages()->data(chat.messages()->index(1), MessageModel::NoteRole).toString().isEmpty());
+        QList<int> expected;
+        for (int i = 1; i <= 60; ++i)
+            expected.append(i);
+        QCOMPARE(numbersIn(answer), expected);
+        // Seguir no reprocesa la respuesta: como mucho, la costura.
+        const QJsonObject second = turns.at(1).at(1).toJsonObject();
+        QVERIFY(second.value("usage").toObject().value("prefill_tokens").toInt() <= 4);
+    }
+
+    // El contexto se llena a media respuesta: se suelta lo antiguo y sigue.
+    void siElContextoSeLlenaAMediaRespuestaSigue() {
+        using hexcore::ChatSession;
+        using hexcore::MessageModel;
+        ChatSession chat;
+        chat.start(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"),
+                   {"--ctx", "1024"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+        if (!chat.usesModelTemplate())
+            QSKIP("sin plantilla del modelo no se puede seguir una respuesta");
+        QCOMPARE(chat.contextLength(), 1024);
+        QString filler;
+        for (int i = 0; i < 24; ++i)
+            filler += QStringLiteral("El informe número %1 no dice nada relevante sobre este asunto. ").arg(i);
+        chat.send(filler + QStringLiteral("Responde solo: leído."));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 180000);
+        const int before = chat.contextUsed();
+        QVERIFY(before > 300 && before < 512);
+
+        QSignalSpy turns(&chat.runtime(), &hexcore::RuntimeClient::turnCompleted);
+        chat.send(QStringLiteral("Escribe los números del 1 al 200 separados por comas, en una sola línea y sin nada más."));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+        const QString answer = chat.messages()->data(chat.messages()->index(3), MessageModel::TextRole).toString();
+        for (const auto& turn : turns) {
+            const QJsonObject event = turn.at(1).toJsonObject();
+            qInfo().noquote() << "tramo:" << event.value("finish_reason").toString()
+                              << "| procesados" << event.value("usage").toObject().value("prefill_tokens").toInt()
+                              << "reutilizados" << event.value("usage").toObject().value("prefill_reused").toInt()
+                              << "contexto" << event.value("model_state").toObject().value("cache_position").toInt();
+        }
+        qInfo().noquote() << "contexto antes" << before << "| respuesta:" << answer;
+        QCOMPARE(turns.first().at(1).toJsonObject().value("finish_reason").toString(), QStringLiteral("context_full"));
+        QVERIFY(chat.messages()->data(chat.messages()->index(3), MessageModel::NoteRole).toString().isEmpty());
+        QCOMPARE(chat.trimmedMessages(), 2);
+        QList<int> expected;
+        for (int i = 1; i <= 200; ++i)
+            expected.append(i);
+        QCOMPARE(numbersIn(answer), expected);
+    }
+
     // Parar a media respuesta: el texto cortado que guarda el cliente tiene que
     // ser lo que el motor conserva en el KV, o el turno siguiente lo reprocesa.
     void pararAMediaRespuestaYSeguir() {
@@ -219,6 +312,272 @@ private slots:
         QVERIFY(!text(3).contains(QStringLiteral("1024")));
         QCOMPARE(store.messages(saved).size(), 4);
         QCOMPARE(store.conversations().size(), 2);
+    }
+    // Imágenes con el prompt formateado aquí: la imagen ya procesada se queda en el
+    // KV y los turnos siguientes, que reenvían la conversación entera con su
+    // marcador, no la vuelven a pedir ni duplican nada.
+    void imagenesConElPromptEntero() {
+        RuntimeClient client;
+        QSignalSpy ready(&client, &RuntimeClient::ready);
+        client.start(qEnvironmentVariable("HEXCORE_RUNTIME"), {"--model", qEnvironmentVariable("HEXCORE_MODEL")});
+        QVERIFY2(ready.wait(300000), "el modelo no llegó a estar listo");
+        if (!client.model().multimodal || client.model().chatTemplateBytes == 0 || !client.model().announcesTokens)
+            QSKIP("hace falta un modelo con visión y plantilla");
+        QSignalSpy received(&client, &RuntimeClient::chatTemplateReceived);
+        client.requestChatTemplate();
+        QVERIFY(received.wait(10000));
+        hexcore::ChatTemplate chatTemplate;
+        QString error;
+        QVERIFY2(chatTemplate.load(received.first().at(1).toString(), &error), qPrintable(error));
+
+        QSignalSpy completed(&client, &RuntimeClient::turnCompleted);
+        QSignalSpy errors(&client, &RuntimeClient::requestFailed);
+        connect(&client, &RuntimeClient::requestFailed, this,
+                [](const QString&, const QString& code, const QString& message) { qInfo().noquote() << "error:" << code << message; });
+        const QJsonObject generation{{"temperature", 0}, {"max_visible_tokens", 24}, {"max_thinking_tokens", 0},
+                                     {"preformatted", true}, {"reuse_prefix", true}, {"close_turn", false}};
+        const auto solid = [&](const QColor& colour) {
+            QImage image(224, 224, QImage::Format_RGB888);
+            image.fill(colour);
+            return client.sendImage(QByteArray(reinterpret_cast<const char*>(image.constBits()), image.sizeInBytes()),
+                                    image.width(), image.height(), int(image.bytesPerLine()));
+        };
+        const auto withImage = [](const QString& text) {
+            return QJsonObject{{"role", "user"},
+                               {"content", QJsonArray{QJsonObject{{"type", "image"}},
+                                                      QJsonObject{{"type", "text"}, {"text", text}}}}};
+        };
+        QJsonArray history;
+        const auto ask = [&](const QJsonObject& message, const QStringList& attachments, QJsonObject* event) {
+            hexcore::ChatTemplate::Inputs inputs;
+            inputs.messages = history;
+            inputs.messages.append(message);
+            inputs.bosToken = client.model().bosToken;
+            inputs.eosToken = client.model().eosToken;
+            inputs.extra = {{"enable_thinking", false}};
+            QString prompt, why;
+            if (!chatTemplate.render(inputs, &prompt, &why)) {
+                qWarning().noquote() << "plantilla:" << why;
+                return false;
+            }
+            completed.clear();
+            errors.clear();
+            client.sendTurn({QJsonObject{{"role", "user"}, {"content", prompt}}}, generation, "0", attachments);
+            if (!QTest::qWaitFor([&] { return completed.count() + errors.count() > 0; }, 180000) || completed.isEmpty())
+                return false;
+            *event = completed.first().at(1).toJsonObject();
+            history.append(message);
+            history.append(QJsonObject{{"role", "assistant"}, {"content", event->value("visible_text").toString()}});
+            qInfo().noquote() << "respuesta:" << event->value("visible_text").toString()
+                              << "| procesados" << event->value("usage").toObject().value("prefill_tokens").toInt()
+                              << "reutilizados" << event->value("usage").toObject().value("prefill_reused").toInt()
+                              << "contexto" << event->value("model_state").toObject().value("cache_position").toInt();
+            return true;
+        };
+        const auto position = [](const QJsonObject& event) {
+            return event.value("model_state").toObject().value("cache_position").toInt();
+        };
+        const auto reused = [](const QJsonObject& event) {
+            return event.value("usage").toObject().value("prefill_reused").toInt();
+        };
+
+        QJsonObject first, second, third;
+        QVERIFY(ask(withImage(QStringLiteral("¿De qué color es esta imagen? Responde con una sola palabra.")),
+                    {solid(Qt::red)}, &first));
+        QVERIFY(first.value("visible_text").toString().contains(QStringLiteral("roj"), Qt::CaseInsensitive));
+        const int afterFirst = position(first);
+        QVERIFY(afterFirst > 100);   // la imagen ocupa cientos de puestos
+
+        // Solo texto: la imagen sigue ahí y no se vuelve a procesar.
+        QVERIFY(ask(QJsonObject{{"role", "user"}, {"content", QStringLiteral("Dilo otra vez, en mayúsculas.")}}, {}, &second));
+        QVERIFY(second.value("visible_text").toString().contains(QStringLiteral("ROJ")));
+        QVERIFY2(reused(second) >= afterFirst - 2, "el turno de texto reprocesó la imagen");
+        QVERIFY(position(second) < afterFirst + 80);
+
+        // Otra imagen: se procesa solo la nueva.
+        QVERIFY(ask(withImage(QStringLiteral("¿Y esta otra? Una sola palabra.")), {solid(Qt::blue)}, &third));
+        QVERIFY(third.value("visible_text").toString().contains(QStringLiteral("azul"), Qt::CaseInsensitive));
+        QVERIFY2(reused(third) >= position(second) - 2, "el segundo adjunto hizo reprocesar lo anterior");
+
+        // Con el KV vacío las imágenes del prompt ya no están: se dice, no se inventa.
+        client.send({{"type", "reset"}, {"session", "0"}});
+        QJsonObject fourth;
+        QVERIFY(!ask(QJsonObject{{"role", "user"}, {"content", QStringLiteral("¿Cuántas imágenes te he enseñado?")}}, {}, &fourth));
+        QCOMPARE(errors.count(), 1);
+        QCOMPARE(errors.first().at(1).toString(), QStringLiteral("image_marker_mismatch"));
+    }
+    // Lo mismo desde la sesión de chat, con disco por medio: enviar una imagen,
+    // seguir hablando, cerrar el motor, reabrir la conversación y que el modelo
+    // vuelva a ver la imagen guardada.
+    void imagenesEnLaSesionYAlReabrir() {
+        using hexcore::ChatSession;
+        using hexcore::MessageModel;
+        QTemporaryDir dir;
+        QImage picture(320, 240, QImage::Format_RGB888);
+        picture.fill(Qt::red);
+        const QString red = dir.filePath("roja.png");
+        QVERIFY(picture.save(red));
+        const QString path = dir.filePath("conversations.db");
+        qint64 saved = 0;
+        {
+            hexcore::ConversationStore store;
+            QVERIFY(store.open(path));
+            ChatSession chat;
+            chat.setStore(&store);
+            chat.start(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"));
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+            if (!chat.vision() || !chat.usesModelTemplate())
+                QSKIP("hace falta un modelo con visión y plantilla");
+            const auto text = [&](int row, int role = MessageModel::TextRole) {
+                return chat.messages()->data(chat.messages()->index(row), role).toString();
+            };
+            chat.send(QStringLiteral("¿De qué color es esta imagen? Responde con una sola palabra."), {red});
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 180000);
+            QVERIFY2(text(1).contains(QStringLiteral("roj"), Qt::CaseInsensitive), qPrintable(text(1) + text(1, MessageModel::NoteRole)));
+            const int afterImage = chat.contextUsed();
+            chat.send(QStringLiteral("Dilo otra vez, en mayúsculas."));
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
+            qInfo().noquote() << "con imagen:" << text(1) << "| después:" << text(3) << "| contexto tras la imagen"
+                              << afterImage << "reutilizados" << chat.lastPrefillReused();
+            QVERIFY(text(3).contains(QStringLiteral("ROJ")));
+            QVERIFY(chat.lastPrefillReused() >= afterImage - 2);
+            saved = chat.currentConversation();
+        }
+        hexcore::ConversationStore store;
+        QVERIFY(store.open(path));
+        ChatSession chat;
+        chat.setStore(&store);
+        chat.start(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+        QSignalSpy failures(&chat.runtime(), &RuntimeClient::requestFailed);
+        chat.openConversation(saved);
+        QCOMPARE(chat.messages()->rowCount(), 4);
+        chat.send(QStringLiteral("Mira otra vez la imagen: ¿es roja, verde o azul? Una sola palabra."));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 180000);
+        const QString answer = chat.messages()->data(chat.messages()->index(5), MessageModel::TextRole).toString();
+        qInfo().noquote() << "al reabrir:" << answer << "| contexto" << chat.contextUsed();
+        QVERIFY(chat.messages()->data(chat.messages()->index(5), MessageModel::NoteRole).toString().isEmpty());
+        QVERIFY(answer.contains(QStringLiteral("roj"), Qt::CaseInsensitive));
+        QCOMPARE(failures.count(), 0);
+        // La imagen ocupa su sitio en el contexto: no se ha quedado en solo texto.
+        QVERIFY(chat.contextUsed() > 280);
+    }
+
+    // Varias imágenes en un mismo turno, y una conversación entera con imágenes
+    // devuelta al motor de una vez (lo que hace falta al reabrirla).
+    void variasImagenesEnUnTurno() {
+        RuntimeClient client;
+        QSignalSpy ready(&client, &RuntimeClient::ready);
+        client.start(qEnvironmentVariable("HEXCORE_RUNTIME"), {"--model", qEnvironmentVariable("HEXCORE_MODEL")});
+        QVERIFY2(ready.wait(300000), "el modelo no llegó a estar listo");
+        if (!client.model().multimodal || client.model().chatTemplateBytes == 0 || !client.model().announcesTokens)
+            QSKIP("hace falta un modelo con visión y plantilla");
+        QSignalSpy received(&client, &RuntimeClient::chatTemplateReceived);
+        client.requestChatTemplate();
+        QVERIFY(received.wait(10000));
+        hexcore::ChatTemplate chatTemplate;
+        QString error;
+        QVERIFY2(chatTemplate.load(received.first().at(1).toString(), &error), qPrintable(error));
+
+        QSignalSpy completed(&client, &RuntimeClient::turnCompleted);
+        QSignalSpy errors(&client, &RuntimeClient::requestFailed);
+        connect(&client, &RuntimeClient::requestFailed, this,
+                [](const QString&, const QString& code, const QString& message) { qInfo().noquote() << "error:" << code << message; });
+        const QJsonObject generation{{"temperature", 0}, {"max_visible_tokens", 32}, {"max_thinking_tokens", 0},
+                                     {"preformatted", true}, {"reuse_prefix", true}, {"close_turn", false}};
+        const auto solid = [&](const QColor& colour) {
+            QImage image(224, 224, QImage::Format_RGB888);
+            image.fill(colour);
+            return client.sendImage(QByteArray(reinterpret_cast<const char*>(image.constBits()), image.sizeInBytes()),
+                                    image.width(), image.height(), int(image.bytesPerLine()));
+        };
+        const auto user = [](const QString& text, int images) {
+            if (images == 0)
+                return QJsonObject{{"role", "user"}, {"content", text}};
+            QJsonArray parts;
+            for (int i = 0; i < images; ++i)
+                parts.append(QJsonObject{{"type", "image"}});
+            parts.append(QJsonObject{{"type", "text"}, {"text", text}});
+            return QJsonObject{{"role", "user"}, {"content", parts}};
+        };
+        // Envía `messages` enteros y devuelve el evento final, o vacío si falló.
+        const auto run = [&](const QJsonArray& messages, const QStringList& attachments) {
+            hexcore::ChatTemplate::Inputs inputs;
+            inputs.messages = messages;
+            inputs.bosToken = client.model().bosToken;
+            inputs.eosToken = client.model().eosToken;
+            inputs.extra = {{"enable_thinking", false}};
+            QString prompt, why;
+            if (!chatTemplate.render(inputs, &prompt, &why))
+                return QJsonObject();
+            completed.clear();
+            errors.clear();
+            client.sendTurn({QJsonObject{{"role", "user"}, {"content", prompt}}}, generation, "0", attachments);
+            if (!QTest::qWaitFor([&] { return completed.count() + errors.count() > 0; }, 180000) || completed.isEmpty())
+                return QJsonObject();
+            const QJsonObject event = completed.first().at(1).toJsonObject();
+            qInfo().noquote() << "respuesta:" << event.value("visible_text").toString()
+                              << "| procesados" << event.value("usage").toObject().value("prefill_tokens").toInt()
+                              << "reutilizados" << event.value("usage").toObject().value("prefill_reused").toInt()
+                              << "contexto" << event.value("model_state").toObject().value("cache_position").toInt();
+            return event;
+        };
+        const auto answer = [](const QJsonObject& event) { return event.value("visible_text").toString(); };
+        const auto position = [](const QJsonObject& event) {
+            return event.value("model_state").toObject().value("cache_position").toInt();
+        };
+        const auto inOrder = [](const QString& text, const QString& first, const QString& second) {
+            const qsizetype a = text.indexOf(first, 0, Qt::CaseInsensitive);
+            const qsizetype b = text.indexOf(second, 0, Qt::CaseInsensitive);
+            return a >= 0 && b > a;
+        };
+
+        // Dos imágenes en un mensaje: las ve las dos y en su orden.
+        const QString question = QStringLiteral("¿De qué color es cada una de estas dos imágenes, en orden? Responde solo con los dos colores.");
+        QJsonArray history{user(question, 2)};
+        const QJsonObject both = run(history, {solid(Qt::red), solid(Qt::blue)});
+        QVERIFY(!both.isEmpty());
+        QVERIFY2(inOrder(answer(both), "roj", "azul"), qPrintable(answer(both)));
+        QVERIFY(position(both) > 500);   // dos imágenes, cientos de puestos cada una
+
+        // El turno siguiente no reprocesa ninguna.
+        history.append(QJsonObject{{"role", "assistant"}, {"content", answer(both)}});
+        history.append(user(QStringLiteral("¿Y cuál era la primera? Una sola palabra."), 0));
+        const QJsonObject after = run(history, {});
+        QVERIFY(!after.isEmpty());
+        QVERIFY(answer(after).contains(QStringLiteral("roj"), Qt::CaseInsensitive));
+        QVERIFY(after.value("usage").toObject().value("prefill_reused").toInt() >= position(both) - 2);
+
+        // Con el KV vacío, la conversación entera con sus dos imágenes vuelve en un
+        // solo turno, y el modelo contesta lo mismo.
+        client.send({{"type", "reset"}, {"session", "0"}});
+        const QJsonObject restored = run(history, {solid(Qt::red), solid(Qt::blue)});
+        QVERIFY(!restored.isEmpty());
+        QCOMPARE(answer(restored), answer(after));
+        QCOMPARE(position(restored), position(after));
+
+        // Imágenes en mensajes distintos, con mucho texto entre medias: el texto
+        // lejano a un marcador va por el camino normal y la imagen se sigue viendo.
+        client.send({{"type", "reset"}, {"session", "0"}});
+        QString filler;
+        for (int i = 0; i < 120; ++i)
+            filler += QStringLiteral("El informe número %1 no dice nada relevante sobre este asunto. ").arg(i);
+        QJsonArray longHistory{
+            user(QStringLiteral("Recuerda esta imagen, te preguntaré luego. Responde solo: vale."), 1),
+            QJsonObject{{"role", "assistant"}, {"content", "Vale."}},
+            user(filler + QStringLiteral("Responde solo: leído."), 0),
+            QJsonObject{{"role", "assistant"}, {"content", "Leído."}},
+            user(QStringLiteral("¿De qué color es esta otra imagen, y de qué color era la primera? Responde solo con los dos colores, primero el de esta."), 1)};
+        const QJsonObject far = run(longHistory, {solid(Qt::green), solid(Qt::red)});
+        QVERIFY(!far.isEmpty());
+        QVERIFY(position(far) > 2000);
+        QVERIFY2(inOrder(answer(far), "roj", "verde"), qPrintable(answer(far)));
+
+        // Más adjuntos que marcadores, o menos: se dice.
+        client.send({{"type", "reset"}, {"session", "0"}});
+        QVERIFY(run(QJsonArray{user(question, 2)}, {solid(Qt::red)}).isEmpty());
+        QCOMPARE(errors.count(), 1);
+        QCOMPARE(errors.first().at(1).toString(), QStringLiteral("image_marker_mismatch"));
     }
 };
 

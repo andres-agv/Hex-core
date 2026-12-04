@@ -17,11 +17,11 @@ target_link_libraries(test_chat_template PRIVATE Qt6::Test hexcore)
 add_test(NAME ChatTemplateTest COMMAND test_chat_template)
 
 qt_add_executable(test_conversation_store test_conversation_store.cpp)
-target_link_libraries(test_conversation_store PRIVATE Qt6::Test hexcore)
+target_link_libraries(test_conversation_store PRIVATE Qt6::Test Qt6::Sql hexcore)
 add_test(NAME ConversationStoreTest COMMAND test_conversation_store)
 
 qt_add_executable(test_chat_session test_chat_session.cpp)
-target_link_libraries(test_chat_session PRIVATE Qt6::Test hexcore)
+target_link_libraries(test_chat_session PRIVATE Qt6::Test Qt6::Gui hexcore)
 target_compile_definitions(test_chat_session PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
 add_dependencies(test_chat_session fake_runtime)
 add_test(NAME ChatSessionTest COMMAND test_chat_session)
@@ -35,7 +35,7 @@ add_test(NAME MainWindowTest COMMAND test_main_window)
 
 # Contra el motor y un modelo reales. Sin HEXCORE_RUNTIME y HEXCORE_MODEL se salta.
 qt_add_executable(test_runtime_real test_runtime_real.cpp)
-target_link_libraries(test_runtime_real PRIVATE Qt6::Test hexcore)
+target_link_libraries(test_runtime_real PRIVATE Qt6::Test Qt6::Gui hexcore)
 add_test(NAME RuntimeRealTest COMMAND test_runtime_real)
 set_tests_properties(RuntimeRealTest PROPERTIES SKIP_RETURN_CODE 77)
 set_tests_properties(RuntimeRealTest MainWindowTest PROPERTIES TIMEOUT 900)
