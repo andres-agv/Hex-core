@@ -70,27 +70,32 @@
         <translation>Conversación nueva</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="102"/>
+        <location filename="../Main.qml" line="83"/>
+        <source>Older messages no longer sent to the model, to fit its context: %1</source>
+        <translation>Mensajes antiguos que ya no se envían al modelo, para caber en su contexto: %1</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="111"/>
         <source>You</source>
         <translation>Tú</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="102"/>
+        <location filename="../Main.qml" line="111"/>
         <source>Model</source>
         <translation>Modelo</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="134"/>
+        <location filename="../Main.qml" line="143"/>
         <source>Write a message. Enter sends, Shift+Enter adds a line.</source>
         <translation>Escribe un mensaje. Intro envía, Mayús+Intro añade una línea.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="147"/>
+        <location filename="../Main.qml" line="156"/>
         <source>Send</source>
         <translation>Enviar</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="154"/>
+        <location filename="../Main.qml" line="163"/>
         <source>Stop</source>
         <translation>Parar</translation>
     </message>
@@ -98,7 +103,7 @@
 <context>
     <name>hexcore::ChatSession</name>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="67"/>
+        <location filename="../../core/src/chat_session.cpp" line="94"/>
         <source>The engine stopped.</source>
         <translation>El motor se ha detenido.</translation>
     </message>

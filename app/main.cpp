@@ -21,6 +21,8 @@ int main(int argc, char* argv[]) {
          qEnvironmentVariable("HEXCORE_RUNTIME")},
         {QStringLiteral("model"), QStringLiteral("Path to the HNF model."), QStringLiteral("file"),
          qEnvironmentVariable("HEXCORE_MODEL")},
+        {QStringLiteral("ctx"), QStringLiteral("Context size in tokens, or auto to let the engine choose."),
+         QStringLiteral("tokens"), QStringLiteral("auto")},
         {QStringLiteral("lang"), QStringLiteral("Interface language: en or es."), QStringLiteral("code")},
     });
     parser.process(app);
@@ -38,6 +40,6 @@ int main(int argc, char* argv[]) {
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     hexui::loadMainWindow(engine, chat, configured);
     if (configured)
-        chat.start(runtime, model);
+        chat.start(runtime, model, {QStringLiteral("--ctx"), parser.value(QStringLiteral("ctx"))});
     return app.exec();
 }

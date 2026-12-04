@@ -77,6 +77,15 @@ ApplicationWindow {
         anchors.margins: 12
         spacing: 12
 
+        Label {
+            objectName: "trimmed"
+            visible: chat.trimmedMessages > 0
+            text: qsTr("Older messages no longer sent to the model, to fit its context: %1").arg(chat.trimmedMessages)
+            font.italic: true
+            wrapMode: Text.Wrap
+            Layout.fillWidth: true
+        }
+
         ListView {
             id: list
             objectName: "messages"

@@ -56,12 +56,25 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   `close_turn=false`) y el motor salta lo que ya tiene en el KV. Comprobado con
   el E4B: mismos tokens de entrada y misma respuesta que el formato del motor, y
   el segundo turno reutiliza el primero.
-- Si el HNF no trae plantilla, no se puede interpretar o la familia no está
-  comprobada, formatea el motor como antes (`ChatSession::usesModelTemplate` y
+- Si el HNF no trae plantilla, no se puede interpretar o el motor no anuncia
+  los tokens, formatea el motor como antes (`ChatSession::usesModelTemplate` y
   `templateNote` dicen cuál y por qué).
-- `core/src/model_family.cpp` es el único sitio con datos escritos por familia
-  (hoy, el token inicial de `gemma4`). Para quitarlo, el motor tendría que
-  anunciar esos tokens en `ready`. Qwen no está comprobado: va por el motor.
+- **Contexto.** La aplicación lanza el motor con `--ctx auto` (con el E4B en
+  8 GB da 61.440 tokens; sin la opción el motor se queda en 4.096). Cuando la
+  conversación no cabe, `ChatSession` suelta los turnos más antiguos hasta dejarla
+  en la mitad del contexto, con la misma regla que `helios_server`: antes de
+  enviar si queda poco sitio, y repitiendo el turno si el motor responde
+  `context_full`. Los mensajes soltados siguen en pantalla (`trimmedMessages`).
+  Solo ocurre cuando formatea el cliente; si formatea el motor, el turno falla.
+- **Parar una respuesta** conserva el texto cortado como turno del modelo.
+  Comprobado con el E4B: el turno siguiente reutiliza todo el KV.
+- **Nada escrito por familia en el cliente.** El token inicial y el final para la
+  plantilla los anuncia el motor en `ready` (`bos_token`, `eos_token`), leídos
+  del tokenizer del HNF. Con un motor anterior a ese cambio no llegan y formatea
+  el motor. Regla: lo que describe al modelo va en el HNF; el motor lo lee y lo
+  cuenta; el cliente no adivina.
+- Solo está comprobado con Gemma 4. Un Qwen con plantilla usaría ya este camino,
+  sin haberse probado nunca: verificarlo con `RuntimeRealTest` antes de fiarse.
 - `app/`: la biblioteca `hexui` (pantallas en QML, traducción) y el ejecutable.
   La ventana es un chat mínimo sin diseño: sirve para ejercitar el núcleo.
 - El motor y el modelo se dan al lanzar (`--runtime`, `--model`, o las variables

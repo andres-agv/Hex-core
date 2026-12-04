@@ -5,6 +5,7 @@
 #include <QSignalSpy>
 #include <QTest>
 
+#include "hexcore/chat_session.hpp"
 #include "hexcore/chat_template.hpp"
 #include "hexcore/runtime_client.hpp"
 
@@ -71,8 +72,9 @@ private slots:
         QVERIFY2(ready.wait(300000), "el modelo no llegó a estar listo");
         if (client.model().chatTemplateBytes == 0)
             QSKIP("este HNF no trae plantilla");
-        if (client.model().architecture != QLatin1String("gemma4"))
-            QSKIP("solo se conoce el token inicial de gemma4");
+        if (!client.model().announcesTokens)
+            QSKIP("este motor no anuncia los tokens de la plantilla");
+        qInfo() << "tokens anunciados:" << client.model().bosToken << client.model().eosToken;
 
         QSignalSpy received(&client, &RuntimeClient::chatTemplateReceived);
         client.requestChatTemplate();
@@ -84,7 +86,8 @@ private slots:
         const QString question = QStringLiteral("Di tres colores, separados por comas.");
         hexcore::ChatTemplate::Inputs inputs;
         inputs.messages = {QJsonObject{{"role", "user"}, {"content", question}}};
-        inputs.bosToken = QStringLiteral("<bos>");
+        inputs.bosToken = client.model().bosToken;
+        inputs.eosToken = client.model().eosToken;
         inputs.extra = {{"enable_thinking", false}};
         QString prompt;
         QVERIFY2(chatTemplate.render(inputs, &prompt, &error), qPrintable(error));
@@ -114,6 +117,59 @@ private slots:
         QCOMPARE(byTemplate.value("usage").toObject().value("prefill_tokens").toInt(),
                  byEngine.value("usage").toObject().value("prefill_tokens").toInt());
         QCOMPARE(byTemplate.value("visible_text").toString(), byEngine.value("visible_text").toString());
+    }
+
+    // Con `--ctx auto` el motor elige el contexto según la memoria libre: tiene
+    // que dar al menos el fijo de antes y seguir conversando.
+    void conContextoAutomatico() {
+        using hexcore::ChatSession;
+        ChatSession chat;
+        chat.start(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"),
+                   {"--ctx", "auto"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+        qInfo() << "contexto automático:" << chat.contextLength();
+        QVERIFY(chat.contextLength() >= 4096);
+        chat.send(QStringLiteral("Di solo: hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
+        QVERIFY(chat.messages()->data(chat.messages()->index(1), hexcore::MessageModel::TextRole)
+                    .toString().contains(QStringLiteral("hola"), Qt::CaseInsensitive));
+        qInfo() << "tok/s" << chat.tokensPerSecond();
+    }
+
+    // Parar a media respuesta: el texto cortado que guarda el cliente tiene que
+    // ser lo que el motor conserva en el KV, o el turno siguiente lo reprocesa.
+    void pararAMediaRespuestaYSeguir() {
+        using hexcore::ChatSession;
+        using hexcore::MessageModel;
+        ChatSession chat;
+        chat.start(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+        if (!chat.usesModelTemplate())
+            QSKIP("sin plantilla del modelo no hay prefijo que comprobar");
+        const auto text = [&](int row, int role = MessageModel::TextRole) {
+            return chat.messages()->data(chat.messages()->index(row), role).toString();
+        };
+
+        chat.send(QStringLiteral("Mi número secreto es el 7391. Ahora escribe un texto largo, "
+                                 "de al menos diez párrafos, sobre la historia de la navegación."));
+        QTRY_VERIFY_WITH_TIMEOUT(text(1).size() > 200, 120000);
+        chat.stop();
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 60000);
+        QCOMPARE(text(1, MessageModel::NoteRole), QStringLiteral("cancelled"));
+        const int afterStop = chat.contextUsed();
+        const qsizetype partial = text(1).size();
+        QVERIFY(afterStop > 0);
+
+        chat.send(QStringLiteral("¿Cuál era mi número secreto? Responde solo con el número."));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
+        qInfo().noquote() << "cortada en" << partial << "caracteres; contexto tras parar" << afterStop
+                          << "; reutilizados en el siguiente" << chat.lastPrefillReused()
+                          << "; respuesta:" << text(3);
+        QVERIFY(text(3).contains(QStringLiteral("7391")));
+        // Todo lo que había en el KV al parar se reutiliza, salvo como mucho un
+        // par de tokens en la costura con el cierre del turno.
+        QVERIFY2(chat.lastPrefillReused() >= afterStop - 2,
+                 qPrintable(QStringLiteral("reutilizados %1 de %2").arg(chat.lastPrefillReused()).arg(afterStop)));
     }
 };
 

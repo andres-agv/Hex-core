@@ -88,28 +88,39 @@ private slots:
         QCOMPARE(textAt(chat, 1), QStringLiteral("eco: otra vez"));
     }
 
-    // Familia sin comprobar: aunque el HNF traiga plantilla, formatea el motor.
-    void conFamiliaDesconocidaFormateaElMotor() {
+    // Un motor antiguo no anuncia los tokens que la plantilla necesita: aunque
+    // el HNF la traiga, formatea el motor, y queda dicho por qué.
+    void conUnMotorAntiguoFormateaElMotor() {
         ChatSession chat;
         QVERIFY(startReady(chat));
         QVERIFY(!chat.usesModelTemplate());
-        QVERIFY(chat.templateNote().contains(QStringLiteral("fake")));
+        QVERIFY(chat.templateNote().contains(QStringLiteral("tokens")));
+    }
+
+    // Un modelo sin token inicial (lo anuncia como null) usa la plantilla igual.
+    void sinTokenInicialLaPlantillaSeUsaIgual() {
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "null"}));
+        QVERIFY(chat.usesModelTemplate());
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("pre: <user>hola\nñ"));
     }
 
     void sinPlantillaFormateaElMotor() {
         ChatSession chat;
-        QVERIFY(startReady(chat, {"--arch", "gemma4", "--no-template"}));
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--no-template"}));
         QVERIFY(!chat.usesModelTemplate());
         chat.send(QStringLiteral("hola"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QCOMPARE(textAt(chat, 1), QStringLiteral("eco: hola"));
     }
 
-    // Familia conocida y plantilla en el HNF: el prompt lo formatea el cliente,
+    // Plantilla en el HNF y tokens anunciados: el prompt lo formatea el cliente,
     // con la conversación entera en cada turno.
     void conPlantillaEnviaLaConversacionFormateada() {
         ChatSession chat;
-        QVERIFY(startReady(chat, {"--arch", "gemma4"}));
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
         QVERIFY(chat.usesModelTemplate());
         QVERIFY(chat.templateNote().isEmpty());
 
@@ -128,7 +139,7 @@ private slots:
 
     void conPlantillaUnaRespuestaCortadaSigueEnLaConversacion() {
         ChatSession chat;
-        QVERIFY(startReady(chat, {"--arch", "gemma4"}));
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
         chat.send(QStringLiteral("lento"));
         chat.stop();
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
@@ -141,13 +152,62 @@ private slots:
 
     void conPlantillaConversacionNuevaEmpiezaDeCero() {
         ChatSession chat;
-        QVERIFY(startReady(chat, {"--arch", "gemma4"}));
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
         chat.send(QStringLiteral("hola"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         chat.newConversation();
         chat.send(QStringLiteral("otra"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QCOMPARE(textAt(chat, 1), QStringLiteral("pre: <bos><user>otra\nñ"));
+    }
+
+    // Contexto de 300 «tokens» (el motor de mentira cuenta un carácter por token).
+    void alLlenarseElContextoSueltaLosTurnosAntiguos() {
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--ctx", "300", "--reply", "vale"}));
+        QCOMPARE(chat.contextLength(), 300);
+        for (int i = 0; i < 12; ++i) {
+            chat.send(QStringLiteral("mensaje %1 con algo de relleno detrás").arg(i, 2));
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+            // Ningún turno falla: el recorte ocurre antes de que el motor lo rechace.
+            QCOMPARE(textAt(chat, 2 * i + 1), QStringLiteral("vale"));
+            QVERIFY(textAt(chat, 2 * i + 1, MessageModel::NoteRole).isEmpty());
+            QVERIFY(chat.contextUsed() < 300);
+        }
+        // En pantalla sigue todo; al modelo ya no le llegan los primeros.
+        QCOMPARE(chat.messages()->rowCount(), 24);
+        QVERIFY(chat.trimmedMessages() > 0);
+        QCOMPARE(chat.trimmedMessages() % 2, 0);
+    }
+
+    // Un mensaje que no cabe junto a lo anterior: el motor lo rechaza, se sueltan
+    // turnos antiguos y el mismo mensaje se repite sin que la persona haga nada.
+    void siElMotorDiceQueNoCabeRecortaYRepite() {
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--ctx", "300", "--reply", "vale"}));
+        for (int i = 0; i < 2; ++i) {
+            chat.send(QString(30, QLatin1Char('a')));
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        }
+        QCOMPARE(chat.trimmedMessages(), 0);
+        chat.send(QString(200, QLatin1Char('b')));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 5), QStringLiteral("vale"));
+        QVERIFY(textAt(chat, 5, MessageModel::NoteRole).isEmpty());
+        QCOMPARE(chat.trimmedMessages(), 2);
+    }
+
+    // Un mensaje que no cabe ni solo: se dice, y la conversación sigue viva.
+    void unMensajeQueNoCabeNiSoloDaElMotivo() {
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--ctx", "300", "--reply", "vale"}));
+        chat.send(QString(400, QLatin1Char('c')));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(textAt(chat, 1, MessageModel::NoteRole).contains(QStringLiteral("no cabe")));
+        chat.send(QStringLiteral("corto"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 3), QStringLiteral("vale"));
+        QVERIFY(textAt(chat, 3, MessageModel::NoteRole).isEmpty());
     }
 
     void siElMotorNoArrancaQuedaElMotivo() {

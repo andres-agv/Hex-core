@@ -143,6 +143,9 @@ void RuntimeClient::handle(const QJsonObject& event) {
         m_model.multimodal = m.value(QStringLiteral("multimodal")).toBool();
         m_model.visionDropped = m.value(QStringLiteral("vision_dropped")).toBool();
         m_model.chatTemplateBytes = m.value(QStringLiteral("chat_template_bytes")).toInt();
+        m_model.announcesTokens = m.contains(QStringLiteral("bos_token"));
+        m_model.bosToken = m.value(QStringLiteral("bos_token")).toString();
+        m_model.eosToken = m.value(QStringLiteral("eos_token")).toString();
         m_state = State::Ready;
         emit ready();
     } else if (type == QLatin1String("turn_started")) {

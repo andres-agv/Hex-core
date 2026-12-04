@@ -1,0 +1,6 @@
+# Todo el texto con LF, en el repositorio y en disco, sea cual sea el sistema.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.qm binary

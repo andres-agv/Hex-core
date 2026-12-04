@@ -34,8 +34,24 @@ private slots:
         QCOMPARE(client.model().maxSeqLen, 4096);
         QVERIFY(client.model().multimodal);
         QVERIFY(client.model().chatTemplateBytes > 0);
+        QVERIFY(!client.model().announcesTokens);
         // stderr llega como diagnóstico, no se mezcla con el protocolo.
         QTRY_VERIFY(!diagnostics.isEmpty());
+    }
+
+    void leeLosTokensQueAnunciaElMotor() {
+        RuntimeClient client;
+        QVERIFY(startReady(client, {"--bos", "<bos>"}));
+        QVERIFY(client.model().announcesTokens);
+        QCOMPARE(client.model().bosToken, QStringLiteral("<bos>"));
+        QCOMPARE(client.model().eosToken, QStringLiteral("<eos>"));
+    }
+
+    void unTokenNuloEsVacioPeroAnunciado() {
+        RuntimeClient client;
+        QVERIFY(startReady(client, {"--bos", "null"}));
+        QVERIFY(client.model().announcesTokens);
+        QVERIFY(client.model().bosToken.isEmpty());
     }
 
     void noEnviaNadaAntesDeEstarListo() {

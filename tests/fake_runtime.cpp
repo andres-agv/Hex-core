@@ -1,5 +1,7 @@
 // Runtime de mentira para las pruebas: habla el mismo NDJSON que helios_runtime
-// sin modelo ni GPU. Opciones: --protocol N, --arch NOMBRE, --die, --no-template, --noise.
+// sin modelo ni GPU. Opciones: --protocol N, --bos TOKEN (o `null`), --ctx N, --reply TEXTO,
+// --die, --no-template, --noise. Con un prompt preformateado cada carácter cuenta
+// como un token, y lo que no cabe en el contexto se rechaza con `context_full`.
 // Un turno preformateado se contesta con «pre: » y el prompt recibido, para que
 // las pruebas vean exactamente qué formateó el cliente.
 #include <QCoreApplication>
@@ -18,8 +20,11 @@ void emitEvent(const QJsonObject& event) {
     std::cout << QJsonDocument(event).toJson(QJsonDocument::Compact).constData() << "\n" << std::flush;
 }
 
+int g_position = 0;
+int g_maxSeqLen = 4096;
+
 QJsonObject state() {
-    return {{"cache_position_before", 0}, {"cache_position", 0}, {"max_seq_len", 4096}};
+    return {{"cache_position_before", 0}, {"cache_position", g_position}, {"max_seq_len", g_maxSeqLen}};
 }
 
 bool readRequest(QJsonObject& request) {
@@ -42,17 +47,27 @@ int main(int argc, char* argv[]) {
     const int at = args.indexOf("--protocol");
     const int protocol = at >= 0 ? args.value(at + 1).toInt() : 2;
     const bool hasTemplate = !args.contains("--no-template");
-    const int archAt = args.indexOf("--arch");
-    const QString architecture = archAt >= 0 ? args.value(archAt + 1) : QStringLiteral("fake");
+    // Sin --bos hace de motor antiguo, que no anuncia los tokens de la plantilla.
+    const int bosAt = args.indexOf("--bos");
+    const int ctxAt = args.indexOf("--ctx");
+    if (ctxAt >= 0 && args.value(ctxAt + 1).toInt() > 0)
+        g_maxSeqLen = args.value(ctxAt + 1).toInt();
+    const int replyAt = args.indexOf("--reply");
+    const QString fixedReply = replyAt >= 0 ? args.value(replyAt + 1) : QString();
 
     std::cerr << "cargando modelo de mentira\n" << std::flush;
     if (args.contains("--noise"))
         std::cout << "esto no es JSON\n" << std::flush;
-    emitEvent({{"type", "ready"}, {"protocol", protocol},
-               {"model", QJsonObject{{"architecture", architecture}, {"max_seq_len", 4096},
-                                     {"multimodal", true}, {"vision_dropped", false},
-                                     {"vision_adapter", QJsonValue()},
-                                     {"chat_template_bytes", hasTemplate ? int(qstrlen(kTemplate)) : 0}}}});
+    QJsonObject model{{"architecture", "fake"}, {"max_seq_len", g_maxSeqLen},
+                      {"multimodal", true}, {"vision_dropped", false},
+                      {"vision_adapter", QJsonValue()},
+                      {"chat_template_bytes", hasTemplate ? int(qstrlen(kTemplate)) : 0}};
+    if (bosAt >= 0) {
+        const QString bos = args.value(bosAt + 1);
+        model.insert("bos_token", bos == "null" ? QJsonValue() : QJsonValue(bos));
+        model.insert("eos_token", "<eos>");
+    }
+    emitEvent({{"type", "ready"}, {"protocol", protocol}, {"model", model}});
     emitEvent({{"type", "session_opened"}, {"session", "0"}});
 
     QJsonObject request;
@@ -64,6 +79,7 @@ int main(int argc, char* argv[]) {
             return 0;
         }
         if (type == "reset") {
+            g_position = 0;
             emitEvent({{"type", "result"}, {"request_id", id}, {"ok", true}, {"model_state", state()}});
             continue;
         }
@@ -88,6 +104,12 @@ int main(int argc, char* argv[]) {
                            {"model_state", state()}});
                 continue;
             }
+            if (preformatted && text.size() + 8 >= g_maxSeqLen) {
+                emitEvent({{"type", "error"}, {"request_id", id}, {"code", "context_full"},
+                           {"message", "el turno no cabe en el contexto restante"},
+                           {"model_state", state()}});
+                continue;
+            }
             if (generation.value("prefill_progress").toBool())
                 emitEvent({{"type", "turn_started"}, {"request_id", id}});
             QString finish = "eos";
@@ -103,12 +125,17 @@ int main(int argc, char* argv[]) {
                 emitEvent({{"type", "result"}, {"request_id", next.value("request_id")},
                            {"ok", mine}, {"model_state", state()}});
                 finish = mine ? "cancelled" : "eos";
+            } else if (!fixedReply.isEmpty()) {
+                emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", fixedReply}});
+                visible = fixedReply;
             } else {
                 for (const QString& piece : {QString(preformatted ? "pre: " : "eco: "), text}) {
                     emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", piece}});
                     visible += piece;
                 }
             }
+            if (preformatted)
+                g_position = int(text.size() + visible.size());
             emitEvent({{"type", "completed"}, {"request_id", id}, {"visible_text", visible},
                        {"finish_reason", finish},
                        {"usage", QJsonObject{{"prefill_tokens", 4}, {"prefill_reused", preformatted ? 7 : 0},

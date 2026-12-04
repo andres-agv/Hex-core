@@ -43,8 +43,8 @@ private:
 // Una conversación con el modelo cargado. Es lo que la interfaz ve del núcleo:
 // arranca el motor, manda los mensajes y va publicando la respuesta.
 //
-// Si el HNF trae plantilla de chat y la familia del modelo es conocida, el
-// prompt lo formatea este cliente con esa plantilla: en cada turno se envía la
+// Si el HNF trae plantilla de chat y el motor anuncia los tokens que esa
+// plantilla necesita, el prompt lo formatea este cliente con ella: en cada turno se envía la
 // conversación entera ya formateada y el motor reutiliza del KV la parte que
 // coincide. Si no, se envía solo el mensaje nuevo y formatea el motor.
 class ChatSession : public QObject {
@@ -57,6 +57,7 @@ class ChatSession : public QObject {
     Q_PROPERTY(bool usesModelTemplate READ usesModelTemplate NOTIFY modelChanged)
     Q_PROPERTY(int contextUsed READ contextUsed NOTIFY statsChanged)
     Q_PROPERTY(double tokensPerSecond READ tokensPerSecond NOTIFY statsChanged)
+    Q_PROPERTY(int trimmedMessages READ trimmedMessages NOTIFY statsChanged)
     Q_PROPERTY(QAbstractItemModel* messages READ messages CONSTANT)
 public:
     enum class State { Idle, Loading, Ready, Generating, Failed };
@@ -75,6 +76,9 @@ public:
     QString templateNote() const { return m_templateNote; }
     int contextUsed() const { return m_contextUsed; }
     double tokensPerSecond() const { return m_tokensPerSecond; }
+    // Mensajes antiguos que siguen en pantalla pero ya no se envían al modelo:
+    // se recortan cuando la conversación no cabe en el contexto.
+    int trimmedMessages() const { return m_trimmed; }
     // Tokens del último turno que el motor no tuvo que volver a procesar.
     int lastPrefillReused() const { return m_lastPrefillReused; }
     MessageModel* messages() { return &m_messages; }
@@ -99,6 +103,8 @@ private:
     void setState(State state, const QString& error = {});
     void becomeReady(bool useTemplate, const QString& note);
     void finishTurn(const QString& note, const QString& answer, bool failed);
+    void dispatchTurn();
+    bool dropOldest();
 
     RuntimeClient m_runtime;
     MessageModel m_messages;
@@ -109,8 +115,11 @@ private:
     bool m_useTemplate = false;
     QString m_templateNote;
     QString m_templateRequest;
-    QString m_bosToken;
-    QJsonArray m_history;   // solo se lleva cuando formatea este cliente
+    // Lo que se envía al modelo: los turnos terminados que aún caben. Solo se
+    // lleva cuando formatea este cliente.
+    QJsonArray m_history;
+    QJsonObject m_pendingUser;   // el mensaje del turno en curso
+    int m_trimmed = 0;
 
     QString m_turnId;
     int m_answerRow = -1;

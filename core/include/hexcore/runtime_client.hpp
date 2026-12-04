@@ -17,6 +17,12 @@ struct ModelInfo {
     bool multimodal = false;
     bool visionDropped = false;   // el HNF trae visión pero no cupo en esta carga
     int chatTemplateBytes = 0;    // 0: el HNF no trae plantilla
+    // Token inicial y final que declara el tokenizer del HNF, para las variables
+    // `bos_token` y `eos_token` de la plantilla. Vacíos si no los declara.
+    // `announcesTokens` es false con un motor anterior, que no los cuenta.
+    bool announcesTokens = false;
+    QString bosToken;
+    QString eosToken;
 };
 
 // Cliente de `helios_runtime`: lanza el proceso y habla con él por NDJSON
