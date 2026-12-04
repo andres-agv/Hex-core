@@ -4,25 +4,64 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import HexCore.Backend
 
-// Chat mínimo para ejercitar el núcleo. El diseño visual está por hacer.
+// La ventana: una barra lateral y, a su derecha, la conversación o los ajustes.
+// Con los ajustes abiertos la barra lateral pasa a ser su menú de secciones.
 ApplicationWindow {
     id: window
 
     required property ChatSession chat
-    required property bool configured
+    required property AppSettings settings
     // Por qué no se guardan las conversaciones, si no se pudo abrir el fichero.
     required property string storageError
     // Las imágenes que acompañarán al mensaje siguiente (URL), en su orden.
     property var attachedImages: []
+    // Se enseñan los ajustes en vez de la conversación, y qué sección.
+    property bool showSettings: false
+    property int settingsSection: 0
 
-    width: 960
-    height: 640
+    // Las secciones de los ajustes, en el orden de SettingsView. Las que aún no
+    // existen se enseñan apagadas, para que se vea adónde irán.
+    readonly property var sections: [
+        { name: qsTr("Engine and model"), ready: true },
+        { name: qsTr("Conversation"), ready: true },
+        { name: qsTr("Interface"), ready: true },
+        { name: qsTr("Data"), ready: true },
+        { name: qsTr("Tools"), ready: false },
+        { name: qsTr("External access"), ready: false }
+    ]
+
+    width: 1040
+    height: 680
+    minimumWidth: 640
+    minimumHeight: 420
     visible: true
     title: "Hex-core " + Qt.application.version
+    color: Theme.window
+
+    // Lo que no se dibuja a mano (diálogos, barras de desplazamiento, cajas de
+    // número) toma de aquí los colores del tema.
+    palette.window: Theme.window
+    palette.windowText: Theme.text
+    palette.base: Theme.surface
+    palette.alternateBase: Theme.surfaceHover
+    palette.text: Theme.text
+    palette.button: Theme.surface
+    palette.buttonText: Theme.text
+    palette.brightText: Theme.text
+    palette.highlight: Theme.accent
+    palette.highlightedText: Theme.accentText
+    palette.placeholderText: Theme.textDim
+    palette.toolTipBase: Theme.surfaceHover
+    palette.toolTipText: Theme.text
+    palette.light: Theme.surfaceHover
+    palette.midlight: Theme.surfaceHover
+    palette.mid: Theme.hairline
+    palette.dark: Theme.sidebar
+    palette.shadow: "#000000"
 
     function statusText() {
-        if (!configured)
-            return qsTr("No engine or model given. Start with --runtime and --model.")
+        if (!settings.configured)
+            return qsTr("No engine or model chosen. Open Settings.")
         switch (chat.state) {
         case ChatSession.Loading: return qsTr("Loading the model…")
         case ChatSession.Ready: return qsTr("Ready")
@@ -79,34 +118,6 @@ ApplicationWindow {
         onAccepted: window.attach(selectedFiles)
     }
 
-    header: ToolBar {
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 12
-            anchors.rightMargin: 12
-            Label {
-                objectName: "status"
-                text: window.statusText()
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-            }
-            Label {
-                objectName: "modelInfo"
-                visible: chat.architecture !== ""
-                text: (chat.vision ? qsTr("%1 · vision") : qsTr("%1 · text only")).arg(chat.architecture)
-                      + " · " + qsTr("context %1 / %2").arg(chat.contextUsed).arg(chat.contextLength)
-                      + (chat.tokensPerSecond > 0
-                         ? " · " + qsTr("%1 tok/s").arg(chat.tokensPerSecond.toFixed(1)) : "")
-            }
-            ToolButton {
-                objectName: "newConversation"
-                text: qsTr("New conversation")
-                enabled: chat.state === ChatSession.Ready
-                onClicked: chat.newConversation()
-            }
-        }
-    }
-
     Dialog {
         id: confirmDelete
         objectName: "confirmDelete"
@@ -124,7 +135,7 @@ ApplicationWindow {
         }
 
         footer: DialogButtonBox {
-            Button {
+            HxButton {
                 objectName: "confirmDeleteButton"
                 text: qsTr("Delete")
                 DialogButtonBox.buttonRole: DialogButtonBox.DestructiveRole
@@ -133,7 +144,7 @@ ApplicationWindow {
                     confirmDelete.close()
                 }
             }
-            Button {
+            HxButton {
                 text: qsTr("Cancel")
                 DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
                 onClicked: confirmDelete.close()
@@ -143,98 +154,227 @@ ApplicationWindow {
 
     RowLayout {
         anchors.fill: parent
-        anchors.margins: 12
-        spacing: 12
+        spacing: 0
 
-        // Las conversaciones guardadas. Sin almacén no se enseña.
-        ColumnLayout {
-            visible: chat.persistent
-            Layout.preferredWidth: 240
-            Layout.maximumWidth: 240
+        // ---- Barra lateral ----
+        Rectangle {
+            Layout.preferredWidth: Theme.sidebarWidth
             Layout.fillHeight: true
-            spacing: 6
+            color: Theme.sidebar
 
-            Label {
-                text: qsTr("Conversations")
-                font.bold: true
-            }
-            Label {
-                visible: saved.count === 0
-                text: qsTr("No saved conversations yet.")
-                font.italic: true
-                wrapMode: Text.Wrap
-                Layout.fillWidth: true
-            }
-            ListView {
-                id: saved
-                objectName: "conversations"
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                model: chat.conversations
-                ScrollBar.vertical: ScrollBar {}
+            // Con la conversación: las conversaciones guardadas.
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 10
+                spacing: 4
+                visible: !window.showSettings
 
-                delegate: ItemDelegate {
-                    id: row
-                    objectName: "conversationRow"
-                    required property var conversationId
-                    required property string title
-                    width: ListView.view.width
-                    highlighted: conversationId === chat.currentConversation
-                    // Mientras carga o responde no se cambia de conversación.
-                    enabled: chat.state !== ChatSession.Loading && chat.state !== ChatSession.Generating
-                    onClicked: chat.openConversation(conversationId)
+                RowLayout {
+                    spacing: 4
+                    Label {
+                        text: "Hex-core"
+                        font.pixelSize: 15
+                        font.weight: Font.Medium
+                        color: Theme.text
+                        leftPadding: 6
+                        Layout.fillWidth: true
+                    }
+                    HxButton {
+                        objectName: "newConversation"
+                        kind: "quiet"
+                        text: "+"
+                        font.pixelSize: 18
+                        hint: qsTr("New conversation")
+                        enabled: chat.state === ChatSession.Ready
+                        onClicked: chat.newConversation()
+                    }
+                }
 
-                    contentItem: RowLayout {
-                        spacing: 4
-                        Label {
-                            text: row.title
-                            elide: Text.ElideRight
-                            Layout.fillWidth: true
+                Label {
+                    visible: chat.persistent
+                    text: qsTr("Conversations")
+                    font.pixelSize: Theme.fontSmall
+                    color: Theme.textDim
+                    leftPadding: 6
+                    topPadding: 10
+                    bottomPadding: 2
+                }
+                Label {
+                    visible: chat.persistent && saved.count === 0
+                    text: qsTr("No saved conversations yet.")
+                    font.pixelSize: Theme.fontSmall
+                    color: Theme.textDim
+                    leftPadding: 6
+                    wrapMode: Text.Wrap
+                    Layout.fillWidth: true
+                }
+                ListView {
+                    id: saved
+                    objectName: "conversations"
+                    visible: chat.persistent
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    spacing: 2
+                    model: chat.conversations
+                    ScrollBar.vertical: ScrollBar {}
+
+                    delegate: ItemDelegate {
+                        id: row
+                        objectName: "conversationRow"
+                        required property var conversationId
+                        required property string title
+                        width: ListView.view.width
+                        padding: 4
+                        leftPadding: 10
+                        highlighted: conversationId === chat.currentConversation
+                        // Mientras carga o responde no se cambia de conversación.
+                        enabled: chat.state !== ChatSession.Loading && chat.state !== ChatSession.Generating
+                        onClicked: chat.openConversation(conversationId)
+
+                        background: Rectangle {
+                            radius: Theme.radius
+                            color: row.highlighted || row.hovered ? Theme.surface : "transparent"
                         }
-                        ToolButton {
-                            objectName: "deleteConversation"
-                            text: "\u2715"
-                            Accessible.name: qsTr("Delete")
-                            ToolTip.text: qsTr("Delete")
-                            ToolTip.visible: hovered
-                            onClicked: {
-                                confirmDelete.target = row.conversationId
-                                confirmDelete.targetTitle = row.title
-                                confirmDelete.open()
+                        contentItem: RowLayout {
+                            spacing: 2
+                            Label {
+                                text: row.title
+                                elide: Text.ElideRight
+                                font.pixelSize: Theme.fontSize
+                                color: !row.enabled ? Theme.textDim : row.highlighted ? Theme.text : Theme.textSoft
+                                Layout.fillWidth: true
+                            }
+                            HxButton {
+                                objectName: "deleteConversation"
+                                kind: "quiet"
+                                text: "✕"
+                                font.pixelSize: Theme.fontSmall
+                                padding: 4
+                                leftPadding: 6
+                                rightPadding: 6
+                                hint: qsTr("Delete")
+                                // Solo se enseña en la fila por la que pasa el ratón.
+                                opacity: row.hovered || row.highlighted ? 1 : 0
+                                onClicked: {
+                                    confirmDelete.target = row.conversationId
+                                    confirmDelete.targetTitle = row.title
+                                    confirmDelete.open()
+                                }
                             }
                         }
                     }
                 }
+                Item {
+                    visible: !chat.persistent
+                    Layout.fillHeight: true
+                }
+
+                HxButton {
+                    objectName: "openSettings"
+                    kind: "quiet"
+                    align: Text.AlignLeft
+                    text: qsTr("Settings")
+                    Layout.fillWidth: true
+                    onClicked: window.showSettings = true
+                }
+            }
+
+            // Con los ajustes: su menú.
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 10
+                spacing: 2
+                visible: window.showSettings
+
+                HxButton {
+                    objectName: "closeSettings"
+                    kind: "quiet"
+                    align: Text.AlignLeft
+                    text: "←  " + qsTr("Settings")
+                    font.pixelSize: 15
+                    hint: qsTr("Back to the conversation")
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: 10
+                    onClicked: window.showSettings = false
+                }
+                Repeater {
+                    model: window.sections
+                    HxButton {
+                        required property var modelData
+                        required property int index
+                        objectName: "settingsSection"
+                        kind: "quiet"
+                        align: Text.AlignLeft
+                        text: modelData.name
+                        enabled: modelData.ready
+                        checked: index === window.settingsSection
+                        Layout.fillWidth: true
+                        onClicked: window.settingsSection = index
+                    }
+                }
+                Item { Layout.fillHeight: true }
             }
         }
 
-        ColumnLayout {
+        // ---- Ajustes ----
+        SettingsView {
+            objectName: "settingsView"
+            visible: window.showSettings
+            chat: window.chat
+            settings: window.settings
+            section: window.settingsSection
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 12
+        }
+
+        // ---- Conversación ----
+        ColumnLayout {
+            id: conversation
+            visible: !window.showSettings
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
+
+            // La columna de lectura: el mismo ancho para mensajes, avisos y escritura.
+            readonly property int column: Math.max(200, Math.min(width - 48, Theme.readingWidth))
 
             Label {
                 objectName: "storageError"
                 visible: window.storageError !== ""
                 text: qsTr("Conversations are not being saved: %1").arg(window.storageError)
-                font.italic: true
+                font.pixelSize: Theme.fontSmall
+                color: Theme.danger
                 wrapMode: Text.Wrap
-                Layout.fillWidth: true
+                topPadding: 10
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: conversation.column
             }
-
             Label {
                 objectName: "trimmed"
                 visible: chat.trimmedMessages > 0
                 text: qsTr("Older messages no longer sent to the model, to fit its context: %1").arg(chat.trimmedMessages)
-                font.italic: true
+                font.pixelSize: Theme.fontSmall
+                color: Theme.textDim
                 wrapMode: Text.Wrap
-                Layout.fillWidth: true
+                topPadding: 10
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: conversation.column
             }
 
             ListView {
                 id: list
                 objectName: "messages"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: 22
+                topMargin: 24
+                bottomMargin: 16
+                model: chat.messages
+                onCountChanged: positionViewAtEnd()
+                onContentHeightChanged: if (chat.state === ChatSession.Generating) positionViewAtEnd()
+                ScrollBar.vertical: ScrollBar {}
 
                 // Soltar ficheros de imagen sobre la conversación los adjunta.
                 DropArea {
@@ -247,149 +387,249 @@ ApplicationWindow {
                         }
                     }
                 }
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                spacing: 10
-                model: chat.messages
-                onCountChanged: positionViewAtEnd()
-                onContentHeightChanged: if (chat.state === ChatSession.Generating) positionViewAtEnd()
-                ScrollBar.vertical: ScrollBar {}
 
-                delegate: Column {
+                Label {
+                    anchors.centerIn: parent
+                    visible: list.count === 0
+                    text: "Hex-core"
+                    font.pixelSize: 26
+                    font.weight: Font.Light
+                    color: Theme.hairline
+                }
+
+                delegate: Item {
                     id: entry
                     required property string role
                     required property string text
                     required property string note
                     required property var images
-                    width: ListView.view.width - 16
-                    spacing: 2
+                    width: ListView.view.width
+                    height: body.height
 
-                    Label {
-                        id: who
-                        text: entry.role === "user" ? qsTr("You") : qsTr("Model")
-                        font.bold: true
-                    }
-                    Flow {
-                        width: parent.width
+                    Column {
+                        id: body
+                        width: conversation.column
+                        anchors.horizontalCenter: parent.horizontalCenter
                         spacing: 6
-                        visible: entry.images.length > 0
+
+                        readonly property bool mine: entry.role === "user"
+
+                        // Lo de la persona va a la derecha, en una burbuja; lo del
+                        // modelo, suelto y a todo el ancho de la columna.
+                        Flow {
+                            width: parent.width
+                            spacing: 6
+                            visible: entry.images.length > 0
+                            layoutDirection: body.mine ? Qt.RightToLeft : Qt.LeftToRight
+                            Repeater {
+                                model: entry.images
+                                Image {
+                                    required property string modelData
+                                    objectName: "messageImage"
+                                    source: modelData
+                                    asynchronous: true
+                                    fillMode: Image.PreserveAspectFit
+                                    // Sin agrandar una imagen pequeña ni decodificar entera una enorme.
+                                    sourceSize.width: 720
+                                    width: Math.min(entry.images.length > 1 ? 220 : 360, body.width, implicitWidth)
+                                    height: implicitWidth > 0 ? width * implicitHeight / implicitWidth : 0
+                                }
+                            }
+                        }
+                        Rectangle {
+                            objectName: "userBubble"
+                            visible: body.mine && entry.text !== ""
+                            anchors.right: parent.right
+                            width: Math.min(mineText.implicitWidth + 32, Math.round(body.width * 0.8))
+                            height: mineText.height + 22
+                            radius: 16
+                            color: Theme.surface
+                            TextEdit {
+                                id: mineText
+                                x: 16
+                                y: 11
+                                width: parent.width - 32
+                                text: body.mine ? entry.text : ""
+                                wrapMode: TextEdit.Wrap
+                                readOnly: true
+                                selectByMouse: true
+                                textFormat: TextEdit.PlainText
+                                font.pixelSize: 15
+                                color: Theme.text
+                                selectionColor: Theme.accent
+                                selectedTextColor: Theme.accentText
+                            }
+                        }
+                        TextEdit {
+                            objectName: "modelMessage"
+                            width: parent.width
+                            visible: !body.mine
+                            text: body.mine ? "" : entry.text
+                            wrapMode: TextEdit.Wrap
+                            readOnly: true
+                            selectByMouse: true
+                            // El modelo escribe en Markdown: negritas, listas, código.
+                            textFormat: TextEdit.MarkdownText
+                            font.pixelSize: 15
+                            color: Theme.text
+                            selectionColor: Theme.accent
+                            selectedTextColor: Theme.accentText
+                        }
+                        Label {
+                            visible: entry.note !== ""
+                            text: window.noteText(entry.note)
+                            font.pixelSize: Theme.fontSmall
+                            color: Theme.textDim
+                            wrapMode: Text.Wrap
+                            width: parent.width
+                        }
+                    }
+                }
+            }
+
+            // ---- Escritura ----
+            Rectangle {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: conversation.column
+                Layout.preferredHeight: composer.implicitHeight + 16
+                Layout.bottomMargin: 10
+                radius: 14
+                color: Theme.surface
+                border.width: input.activeFocus ? 1 : 0
+                border.color: Theme.hairline
+
+                ColumnLayout {
+                    id: composer
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 6
+
+                    // Las imágenes elegidas para el mensaje siguiente.
+                    Flow {
+                        visible: window.attachedImages.length > 0
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 4
+                        spacing: 10
                         Repeater {
-                            model: entry.images
-                            Image {
+                            model: window.attachedImages
+                            Row {
+                                id: chosen
                                 required property string modelData
-                                objectName: "messageImage"
-                                source: modelData
-                                asynchronous: true
-                                fillMode: Image.PreserveAspectFit
-                                // Sin agrandar una imagen pequeña ni decodificar entera una enorme.
-                                sourceSize.width: 720
-                                width: Math.min(entry.images.length > 1 ? 220 : 360, entry.width, implicitWidth)
-                                height: implicitWidth > 0 ? width * implicitHeight / implicitWidth : 0
+                                required property int index
+                                spacing: 6
+                                Image {
+                                    source: chosen.modelData
+                                    asynchronous: true
+                                    fillMode: Image.PreserveAspectFit
+                                    sourceSize.height: 112
+                                    height: 56
+                                    width: implicitHeight > 0 ? 56 * implicitWidth / implicitHeight : 56
+                                }
+                                Label {
+                                    objectName: "attachmentName"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: decodeURIComponent(chosen.modelData.split("/").pop())
+                                    elide: Text.ElideMiddle
+                                    font.pixelSize: Theme.fontSmall
+                                    color: Theme.textSoft
+                                    width: Math.min(implicitWidth, 180)
+                                }
+                                HxButton {
+                                    objectName: "removeAttachment"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    kind: "quiet"
+                                    text: "✕"
+                                    font.pixelSize: Theme.fontSmall
+                                    padding: 4
+                                    leftPadding: 6
+                                    rightPadding: 6
+                                    hint: qsTr("Remove image")
+                                    onClicked: window.detach(chosen.index)
+                                }
                             }
                         }
                     }
-                    TextEdit {
-                        width: parent.width
-                        visible: entry.text !== "" || entry.images.length === 0
-                        text: entry.text
-                        wrapMode: TextEdit.Wrap
-                        readOnly: true
-                        selectByMouse: true
-                        textFormat: TextEdit.PlainText
-                        color: who.color
-                    }
-                    Label {
-                        visible: entry.note !== ""
-                        text: window.noteText(entry.note)
-                        font.italic: true
-                        wrapMode: Text.Wrap
-                        width: parent.width
-                    }
-                }
-            }
 
-            // Las imágenes elegidas para el mensaje siguiente.
-            Flow {
-                visible: window.attachedImages.length > 0
-                Layout.fillWidth: true
-                spacing: 12
-                Repeater {
-                    model: window.attachedImages
-                    Row {
-                        id: chosen
-                        required property string modelData
-                        required property int index
-                        spacing: 6
-                        Image {
-                            source: chosen.modelData
-                            asynchronous: true
-                            fillMode: Image.PreserveAspectFit
-                            sourceSize.height: 128
-                            height: 64
-                            width: implicitHeight > 0 ? 64 * implicitWidth / implicitHeight : 64
+                    ScrollView {
+                        Layout.fillWidth: true
+                        Layout.maximumHeight: 160
+                        TextArea {
+                            id: input
+                            objectName: "input"
+                            placeholderText: qsTr("Write a message. Enter sends, Shift+Enter adds a line.")
+                            placeholderTextColor: Theme.textDim
+                            wrapMode: TextEdit.Wrap
+                            font.pixelSize: 15
+                            color: Theme.text
+                            selectionColor: Theme.accent
+                            selectedTextColor: Theme.accentText
+                            background: null
+                            enabled: chat.state === ChatSession.Ready || chat.state === ChatSession.Generating
+                            Keys.onReturnPressed: event => {
+                                if (event.modifiers & Qt.ShiftModifier) event.accepted = false
+                                else window.submit()
+                            }
+                            Keys.onEnterPressed: window.submit()
                         }
-                        Label {
-                            objectName: "attachmentName"
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: decodeURIComponent(chosen.modelData.split("/").pop())
-                            elide: Text.ElideMiddle
-                            width: Math.min(implicitWidth, 200)
+                    }
+
+                    RowLayout {
+                        spacing: 8
+                        HxButton {
+                            objectName: "attach"
+                            // Solo con un modelo que ve.
+                            visible: chat.vision
+                            kind: "quiet"
+                            text: qsTr("Attach images")
+                            enabled: chat.state === ChatSession.Ready
+                            onClicked: imageDialog.open()
                         }
-                        ToolButton {
-                            objectName: "removeAttachment"
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "✕"
-                            Accessible.name: qsTr("Remove image")
-                            ToolTip.text: qsTr("Remove image")
-                            ToolTip.visible: hovered
-                            onClicked: window.detach(chosen.index)
+                        Item { Layout.fillWidth: true }
+                        HxButton {
+                            objectName: "send"
+                            visible: chat.state !== ChatSession.Generating
+                            kind: "accent"
+                            text: qsTr("Send")
+                            enabled: chat.state === ChatSession.Ready
+                                     && (input.text.trim() !== "" || window.attachedImages.length > 0)
+                            onClicked: window.submit()
+                        }
+                        HxButton {
+                            objectName: "stop"
+                            visible: chat.state === ChatSession.Generating
+                            text: qsTr("Stop")
+                            onClicked: chat.stop()
                         }
                     }
                 }
             }
 
+            // ---- Estado ----
+            Rectangle { Layout.fillWidth: true; height: 1; color: Theme.hairline }
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
-
-                Button {
-                    objectName: "attach"
-                    // Solo con un modelo que ve.
-                    visible: chat.vision
-                    text: qsTr("Attach images")
-                    enabled: chat.state === ChatSession.Ready
-                    onClicked: imageDialog.open()
-                }
-                ScrollView {
+                Layout.leftMargin: 14
+                Layout.rightMargin: 14
+                Layout.topMargin: 5
+                Layout.bottomMargin: 6
+                spacing: 16
+                Label {
+                    objectName: "status"
+                    text: window.statusText()
+                    font.pixelSize: Theme.fontSmall
+                    color: chat.state === ChatSession.Failed ? Theme.danger : Theme.textMuted
+                    elide: Text.ElideRight
                     Layout.fillWidth: true
-                    Layout.maximumHeight: 140
-                    TextArea {
-                        id: input
-                        objectName: "input"
-                        placeholderText: qsTr("Write a message. Enter sends, Shift+Enter adds a line.")
-                        wrapMode: TextEdit.Wrap
-                        enabled: chat.state === ChatSession.Ready || chat.state === ChatSession.Generating
-                        Keys.onReturnPressed: event => {
-                            if (event.modifiers & Qt.ShiftModifier) event.accepted = false
-                            else window.submit()
-                        }
-                        Keys.onEnterPressed: window.submit()
-                    }
                 }
-                Button {
-                    objectName: "send"
-                    visible: chat.state !== ChatSession.Generating
-                    text: qsTr("Send")
-                    enabled: chat.state === ChatSession.Ready
-                             && (input.text.trim() !== "" || window.attachedImages.length > 0)
-                    onClicked: window.submit()
-                }
-                Button {
-                    objectName: "stop"
-                    visible: chat.state === ChatSession.Generating
-                    text: qsTr("Stop")
-                    onClicked: chat.stop()
+                Label {
+                    objectName: "modelInfo"
+                    visible: chat.architecture !== ""
+                    font.pixelSize: Theme.fontSmall
+                    color: Theme.textDim
+                    text: (chat.vision ? qsTr("%1 · vision") : qsTr("%1 · text only")).arg(chat.architecture)
+                          + " · " + qsTr("context %1 / %2").arg(chat.contextUsed).arg(chat.contextLength)
+                          + (chat.tokensPerSecond > 0
+                             ? " · " + qsTr("%1 tok/s").arg(chat.tokensPerSecond.toFixed(1)) : "")
                 }
             }
         }

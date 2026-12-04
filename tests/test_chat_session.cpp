@@ -508,6 +508,60 @@ private slots:
         QCOMPARE(textAt(chat, 5), QStringLiteral("eco[3]: sigue"));
     }
 
+    // ---- Cambiar de motor o de modelo ----
+
+    // Reiniciar cierra el motor y lanza otro con lo nuevo; lo que hay en pantalla
+    // se conserva y el motor nuevo recibe la conversación en el turno siguiente.
+    void reiniciarCambiaElMotorYConservaLaConversacion() {
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--ctx", "300", "--bos", "<bos>", "--reply", "vale"}));
+        chat.send(QStringLiteral("uno"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(chat.contextLength(), 300);
+
+        chat.restart(QStringLiteral(FAKE_RUNTIME), QStringLiteral("otro.hnf"), {"--ctx", "500", "--bos", "<bos>"});
+        QCOMPARE(chat.state(), ChatSession::State::Loading);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(chat.contextLength(), 500);
+        QCOMPARE(chat.messages()->rowCount(), 2);
+        chat.send(QStringLiteral("dos"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 3), QStringLiteral("pre: <bos><user>uno\n<assistant>vale\n<user>dos\nñ"));
+    }
+
+    // Cambiar de idea mientras el modelo carga: vale lo último pedido.
+    void reiniciarMientrasCarga() {
+        ChatSession chat;
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), {"--ctx", "300"});
+        chat.restart(QStringLiteral(FAKE_RUNTIME), QStringLiteral("otro.hnf"), {"--ctx", "400"});
+        chat.restart(QStringLiteral(FAKE_RUNTIME), QStringLiteral("otro.hnf"), {"--ctx", "500"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(chat.contextLength(), 500);
+    }
+
+    // Tras un motor que no arranca, elegir uno bueno lo arregla sin cerrar nada.
+    void reiniciarTrasUnFallo() {
+        ChatSession chat;
+        chat.start(QStringLiteral("no-existe-este-runtime"), QStringLiteral("modelo.hnf"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Failed, 5000);
+        chat.restart(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(chat.error().isEmpty());
+    }
+
+    // A media respuesta no se cambia de modelo.
+    void aMediaRespuestaNoSeReinicia() {
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--ctx", "300"}));
+        chat.send(QStringLiteral("lento"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Generating, 5000);
+        chat.restart(QStringLiteral(FAKE_RUNTIME), QStringLiteral("otro.hnf"), {"--ctx", "500"});
+        QCOMPARE(chat.state(), ChatSession::State::Generating);
+        chat.stop();
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(chat.contextLength(), 300);
+    }
+
     // ---- Respuestas cortadas ----
 
     // Una respuesta que llega al tope de longitud se sigue sola: la persona ve

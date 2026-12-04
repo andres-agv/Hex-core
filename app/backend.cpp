@@ -1,11 +1,36 @@
 #include "backend.hpp"
 
 #include <QCoreApplication>
+#include <QNetworkAccessManager>
+#include <QNetworkRequest>
+#include <QQmlNetworkAccessManagerFactory>
 #include <QQuickStyle>
 #include <QTranslator>
 #include <QtQml>
 
 namespace hexui {
+
+namespace {
+
+// Las pantallas no salen a la red. El texto del modelo se pinta como Markdown, y
+// una imagen enlazada en él haría una petición a donde el modelo dijera.
+class NoNetwork : public QNetworkAccessManager {
+public:
+    using QNetworkAccessManager::QNetworkAccessManager;
+
+protected:
+    QNetworkReply* createRequest(Operation operation, const QNetworkRequest&, QIODevice* data) override {
+        // Una petición sin dirección falla en el acto, sin tocar la red.
+        return QNetworkAccessManager::createRequest(operation, QNetworkRequest(), data);
+    }
+};
+
+class NoNetworkFactory : public QQmlNetworkAccessManagerFactory {
+public:
+    QNetworkAccessManager* create(QObject* parent) override { return new NoNetwork(parent); }
+};
+
+}
 
 bool installTranslation(const QLocale& locale) {
     static QTranslator* current = nullptr;
@@ -24,7 +49,7 @@ bool installTranslation(const QLocale& locale) {
     return true;
 }
 
-void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, bool configured,
+void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, hexcore::Settings& settings,
                     const QString& storageError) {
     // Un estilo fijo, el mismo en Windows y en Linux, que sigue entero el tema
     // claro u oscuro del sistema. El que Qt elige por defecto en Windows mezclaba
@@ -36,8 +61,23 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, b
     }
     qmlRegisterUncreatableType<hexcore::ChatSession>("HexCore.Backend", 1, 0, "ChatSession",
                                                      QStringLiteral("la crea la aplicación"));
+    qmlRegisterUncreatableType<hexcore::Settings>("HexCore.Backend", 1, 0, "AppSettings",
+                                                  QStringLiteral("los crea la aplicación"));
+    chat.setTemperature(settings.temperature());
+    QObject::connect(&settings, &hexcore::Settings::temperatureChanged, &chat,
+                     [&chat, &settings] { chat.setTemperature(settings.temperature()); });
+    QObject::connect(&settings, &hexcore::Settings::engineChanged, &chat, [&chat, &settings] {
+        if (settings.configured())
+            chat.restart(settings.runtimePath(), settings.modelPath(), settings.engineArguments());
+    });
+    QObject::connect(&settings, &hexcore::Settings::languageChanged, &engine, [&engine, &settings] {
+        installTranslation(settings.language().isEmpty() ? QLocale() : QLocale(settings.language()));
+        engine.retranslate();
+    });
+    static NoNetworkFactory offline;
+    engine.setNetworkAccessManagerFactory(&offline);
     engine.setInitialProperties({{QStringLiteral("chat"), QVariant::fromValue(&chat)},
-                                 {QStringLiteral("configured"), configured},
+                                 {QStringLiteral("settings"), QVariant::fromValue(&settings)},
                                  {QStringLiteral("storageError"), storageError}});
     engine.loadFromModule("HexCore", "Main");
 }

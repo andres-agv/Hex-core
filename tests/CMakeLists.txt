@@ -20,6 +20,10 @@ qt_add_executable(test_conversation_store test_conversation_store.cpp)
 target_link_libraries(test_conversation_store PRIVATE Qt6::Test Qt6::Sql hexcore)
 add_test(NAME ConversationStoreTest COMMAND test_conversation_store)
 
+qt_add_executable(test_settings test_settings.cpp)
+target_link_libraries(test_settings PRIVATE Qt6::Test hexcore)
+add_test(NAME SettingsTest COMMAND test_settings)
+
 qt_add_executable(test_chat_session test_chat_session.cpp)
 target_link_libraries(test_chat_session PRIVATE Qt6::Test Qt6::Gui hexcore)
 target_compile_definitions(test_chat_session PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
@@ -28,7 +32,7 @@ add_test(NAME ChatSessionTest COMMAND test_chat_session)
 
 # La ventana de verdad sobre el runtime de mentira.
 qt_add_executable(test_main_window test_main_window.cpp)
-target_link_libraries(test_main_window PRIVATE Qt6::Test hexui hexuiplugin)
+target_link_libraries(test_main_window PRIVATE Qt6::Test Qt6::Network hexui hexuiplugin)
 target_compile_definitions(test_main_window PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
 add_dependencies(test_main_window fake_runtime)
 add_test(NAME MainWindowTest COMMAND test_main_window)

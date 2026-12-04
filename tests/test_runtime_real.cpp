@@ -140,6 +140,30 @@ private slots:
         qInfo() << "tok/s" << chat.tokensPerSecond();
     }
 
+    // Cambiar de contexto desde ajustes: el motor de verdad se cierra, suelta la
+    // memoria y vuelve a cargar, y la conversación sigue con lo que se había dicho.
+    void reiniciarConOtroContexto() {
+        using hexcore::ChatSession;
+        using hexcore::MessageModel;
+        ChatSession chat;
+        chat.setTemperature(0);
+        chat.start(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"), {"--ctx", "4096"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+        QCOMPARE(chat.contextLength(), 4096);
+        chat.send(QStringLiteral("Mi número secreto es el 5512. Responde solo: entendido."));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
+
+        chat.restart(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"), {"--ctx", "2048"});
+        QCOMPARE(chat.state(), ChatSession::State::Loading);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+        QCOMPARE(chat.contextLength(), 2048);
+        chat.send(QStringLiteral("¿Cuál era mi número secreto? Responde solo con el número."));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
+        const QString answer = chat.messages()->data(chat.messages()->index(3), MessageModel::TextRole).toString();
+        qInfo().noquote() << "tras recargar con 2048:" << answer;
+        QVERIFY(answer.contains(QStringLiteral("5512")));
+    }
+
     // Los enteros que aparecen en un texto, en su orden.
     static QList<int> numbersIn(const QString& text) {
         QList<int> numbers;

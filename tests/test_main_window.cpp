@@ -6,6 +6,8 @@
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QSignalSpy>
+#include <QTcpServer>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QUrl>
@@ -35,6 +37,16 @@ class MainWindowTest : public QObject {
         return false;
     }
 
+    // Hay pintado un elemento con ese nombre cuyo texto contiene eso.
+    static bool paintsIn(QQuickItem* item, const QString& name, const QString& fragment) {
+        if (item->objectName() == name && item->property("text").toString().contains(fragment))
+            return true;
+        for (QQuickItem* child : item->childItems())
+            if (paintsIn(child, name, fragment))
+                return true;
+        return false;
+    }
+
     // Un elemento pintado con ese nombre y, si se pide, ese título.
     static QQuickItem* painted(QQuickItem* item, const QString& name, const QString& title = {}) {
         if (item->objectName() == name && (title.isNull() || item->property("title").toString() == title))
@@ -45,11 +57,11 @@ class MainWindowTest : public QObject {
         return nullptr;
     }
 
-    void converse(const QString& language, const QString& ready, const QString& send, const QString& you) {
+    void converse(const QString& language, const QString& ready, const QString& send) {
         QCOMPARE(hexui::installTranslation(QLocale(language)), language != QLatin1String("en"));
         ChatSession chat;
         QQmlApplicationEngine engine;
-        hexui::loadMainWindow(engine, chat, true);
+        hexui::loadMainWindow(engine, chat, m_settings);
         QCOMPARE(engine.rootObjects().size(), 1);
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
         QVERIFY(window);
@@ -74,9 +86,11 @@ class MainWindowTest : public QObject {
         QCOMPARE(chat.messages()->data(chat.messages()->index(1), hexcore::MessageModel::TextRole).toString(),
                  QStringLiteral("eco: ¿qué tal?"));
 
-        // El texto de «Tú»/«You» sale de la traducción y está pintado en la lista.
         // La lista crea sus elementos al pintar, no en el momento de añadir la fila.
-        QTRY_VERIFY_WITH_TIMEOUT(paints(window->contentItem(), you), 5000);
+        // Lo de la persona va en su burbuja; lo del modelo, suelto.
+        QTRY_VERIFY_WITH_TIMEOUT(painted(window->contentItem(), QStringLiteral("userBubble")), 5000);
+        QVERIFY(paints(window->contentItem(), QStringLiteral("¿qué tal?")));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("eco:")));
 
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
         if (!folder.isEmpty()) {
@@ -91,9 +105,18 @@ class MainWindowTest : public QObject {
         QCOMPARE(list->property("count").toInt(), 0);
     }
 
+    // Ajustes con motor y modelo elegidos, como tras configurar la aplicación.
+    hexcore::Settings m_settings;
+
 private slots:
-    void enIngles() { converse("en", "Ready", "Send", "You"); }
-    void enEspanol() { converse("es", "Listo", "Enviar", QStringLiteral("Tú")); }
+    void init() {
+        m_settings.overrideEngine(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), 0);
+        m_settings.setTemperature(-1);
+        m_settings.setLanguage(QString());
+    }
+
+    void enIngles() { converse("en", "Ready", "Send"); }
+    void enEspanol() { converse("es", "Listo", "Enviar"); }
 
     // La misma ventana contra el motor y un modelo de verdad. Necesita GPU.
     void conElMotorReal() {
@@ -104,7 +127,7 @@ private slots:
         hexui::installTranslation(QLocale("es"));
         ChatSession chat;
         QQmlApplicationEngine engine;
-        hexui::loadMainWindow(engine, chat, true);
+        hexui::loadMainWindow(engine, chat, m_settings);
         QCOMPARE(engine.rootObjects().size(), 1);
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
         chat.start(runtime, model);
@@ -121,12 +144,15 @@ private slots:
         qInfo() << "respuesta" << answer << "contexto" << chat.contextUsed() << "tok/s" << chat.tokensPerSecond();
         QVERIFY(answer.contains(QStringLiteral("Par")));
         QVERIFY(chat.contextUsed() > 0);
-        QTRY_VERIFY_WITH_TIMEOUT(paints(window->contentItem(), answer), 5000);
+        // La respuesta está pintada (como Markdown: su texto ya no es el literal).
+        QTRY_VERIFY_WITH_TIMEOUT(
+            paintsIn(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("Par")), 5000);
 
         // Segundo turno: solo se entiende con el primero delante, y el motor no
         // debe volver a procesar lo que ya tiene.
         qInfo() << "plantilla del modelo:" << chat.usesModelTemplate() << chat.templateNote();
-        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("¿Y la de Italia?"));
+        window->findChild<QObject*>("input")->setProperty(
+            "text", QStringLiteral("¿Y la de Italia? Ahora en una lista con dos datos más, con negritas."));
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
         const QString second =
@@ -153,7 +179,7 @@ private slots:
         ChatSession chat;
         chat.setStore(&store);
         QQmlApplicationEngine engine;
-        hexui::loadMainWindow(engine, chat, true);
+        hexui::loadMainWindow(engine, chat, m_settings);
         QCOMPARE(engine.rootObjects().size(), 1);
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
         QVERIFY(window);
@@ -231,7 +257,7 @@ private slots:
 
         ChatSession chat;
         QQmlApplicationEngine engine;
-        hexui::loadMainWindow(engine, chat, true);
+        hexui::loadMainWindow(engine, chat, m_settings);
         QCOMPARE(engine.rootObjects().size(), 1);
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
         QVERIFY(window);
@@ -287,7 +313,7 @@ private slots:
     void sinVisionNoSeOfreceAdjuntar() {
         ChatSession chat;
         QQmlApplicationEngine engine;
-        hexui::loadMainWindow(engine, chat, true);
+        hexui::loadMainWindow(engine, chat, m_settings);
         QCOMPARE(engine.rootObjects().size(), 1);
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
         chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), {"--no-vision"});
@@ -299,26 +325,152 @@ private slots:
         hexui::installTranslation(QLocale("es"));
         ChatSession chat;
         QQmlApplicationEngine engine;
-        hexui::loadMainWindow(engine, chat, true, QStringLiteral("disco lleno"));
+        hexui::loadMainWindow(engine, chat, m_settings, QStringLiteral("disco lleno"));
         QCOMPARE(engine.rootObjects().size(), 1);
         QCOMPARE(textOf(engine.rootObjects().first(), "storageError"),
                  QStringLiteral("Las conversaciones no se están guardando: disco lleno"));
     }
 
-    void sinMotorNiModeloLoDice() {
+    // La pantalla de ajustes: enseña lo que hay, y al guardar recarga el modelo
+    // con lo nuevo sin perder la conversación.
+    void losAjustesCambianElModelo() {
         hexui::installTranslation(QLocale("es"));
         ChatSession chat;
         QQmlApplicationEngine engine;
-        hexui::loadMainWindow(engine, chat, false);
+        hexui::loadMainWindow(engine, chat, m_settings);
         QCOMPARE(engine.rootObjects().size(), 1);
-        QVERIFY(textOf(engine.rootObjects().first(), "status").contains("--runtime"));
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+
+        QCOMPARE(textOf(window, "openSettings"), QStringLiteral("Ajustes"));
+        QObject* model = window->findChild<QObject*>("settingsModel");
+        QObject* contextAuto = window->findChild<QObject*>("settingsContextAuto");
+        QObject* contextFixed = window->findChild<QObject*>("settingsContextFixed");
+        QObject* context = window->findChild<QObject*>("settingsContext");
+        QObject* temperatureDefault = window->findChild<QObject*>("settingsTemperatureDefault");
+        QObject* temperatureCustom = window->findChild<QObject*>("settingsTemperatureCustom");
+        QObject* temperature = window->findChild<QObject*>("settingsTemperature");
+        QObject* save = window->findChild<QObject*>("settingsSave");
+        QVERIFY(model && contextAuto && contextFixed && context && temperatureDefault && temperatureCustom
+                && temperature && save);
+        QVERIFY(!window->property("showSettings").toBool());
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("openSettings"), "clicked"));
+        // Los ajustes ocupan el sitio de la conversación, con lo que hay.
+        QVERIFY(window->property("showSettings").toBool());
+        QVERIFY(paints(window->contentItem(), QStringLiteral("Motor y modelo")));
+        QCOMPARE(textOf(window, "settingsRuntime"), m_settings.runtimePath());
+        QCOMPARE(model->property("text").toString(), QStringLiteral("modelo.hnf"));
+        QVERIFY(contextAuto->property("checked").toBool());
+        QVERIFY(temperatureDefault->property("checked").toBool());
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(400);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_ajustes.png")));
+        }
+
+        model->setProperty("text", QStringLiteral("otro.hnf"));
+        QVERIFY(QMetaObject::invokeMethod(contextFixed, "clicked"));
+        context->setProperty("value", 2048);
+        // El motor no cambia hasta pulsar su botón.
+        QCOMPARE(m_settings.modelPath(), QStringLiteral("modelo.hnf"));
+        QVERIFY(QMetaObject::invokeMethod(save, "clicked"));
+        // La temperatura se aplica según se escribe; lo que no vale se ignora.
+        QVERIFY(QMetaObject::invokeMethod(temperatureCustom, "clicked"));
+        QCOMPARE(chat.temperature(), 0.7);
+        temperature->setProperty("text", QStringLiteral("0,2"));
+        QCOMPARE(chat.temperature(), 0.2);
+        temperature->setProperty("text", QStringLiteral("abc"));
+        temperature->setProperty("text", QStringLiteral("7"));
+        QCOMPARE(chat.temperature(), 0.2);
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("closeSettings"), "clicked"));
+        QVERIFY(!window->property("showSettings").toBool());
+
+        QCOMPARE(m_settings.modelPath(), QStringLiteral("otro.hnf"));
+        QCOMPARE(m_settings.contextTokens(), 2048);
+        QCOMPARE(chat.temperature(), 0.2);
+        // El modelo se recarga con el contexto nuevo y la conversación sigue ahí.
+        QTRY_COMPARE_WITH_TIMEOUT(chat.contextLength(), 2048, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(chat.messages()->rowCount(), 2);
+    }
+
+    // Cambiar el idioma se ve al momento y no recarga nada.
+    void cambiarElIdiomaNoRecargaElModelo() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(textOf(window, "status"), QStringLiteral("Listo"), 5000);
+        QSignalSpy states(&chat, &ChatSession::stateChanged);
+
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("openSettings"), "clicked"));
+        QVERIFY(window->property("showSettings").toBool());
+        QObject* system = window->findChild<QObject*>("settingsLanguageSystem");
+        QObject* english = window->findChild<QObject*>("settingsLanguageEn");
+        QVERIFY(system && english);
+        QVERIFY(system->property("checked").toBool());
+        QVERIFY(QMetaObject::invokeMethod(english, "clicked"));
+        QVERIFY(english->property("checked").toBool());
+        QVERIFY(paints(window->contentItem(), QStringLiteral("Engine and model")));
+        QTRY_COMPARE(textOf(window, "status"), QStringLiteral("Ready"));
+        QCOMPARE(textOf(window, "openSettings"), QStringLiteral("Settings"));
+        QCOMPARE(m_settings.language(), QStringLiteral("en"));
+        QCOMPARE(states.count(), 0);
+    }
+
+    // Sin motor ni modelo, la ventana lo dice y desde ajustes se arregla.
+    void sinMotorNiModeloSeEligenEnAjustes() {
+        hexui::installTranslation(QLocale("es"));
+        hexcore::Settings empty;
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, empty);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(textOf(window, "status").contains(QStringLiteral("Ajustes")));
+        QCOMPARE(chat.state(), ChatSession::State::Idle);
+
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("openSettings"), "clicked"));
+        QVERIFY(window->property("showSettings").toBool());
+        window->findChild<QObject*>("settingsRuntime")->setProperty("text", QStringLiteral(FAKE_RUNTIME));
+        window->findChild<QObject*>("settingsModel")->setProperty("text", QStringLiteral("modelo.hnf"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("settingsSave"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(textOf(window, "status"), QStringLiteral("Listo"), 5000);
+    }
+
+    // La respuesta se pinta como Markdown, pero una imagen enlazada en ella no
+    // hace que la ventana salga a la red.
+    void elTextoDelModeloNoSaleALaRed() {
+        hexui::installTranslation(QLocale("es"));
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        chat.send(QStringLiteral("**hola** ![x](http://127.0.0.1:%1/a.png)").arg(server.serverPort()));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(painted(window->contentItem(), QStringLiteral("modelMessage")), 5000);
+        QVERIFY(!server.waitForNewConnection(700));
     }
 
     void siElMotorFallaSeVeElMotivo() {
         hexui::installTranslation(QLocale("es"));
         ChatSession chat;
         QQmlApplicationEngine engine;
-        hexui::loadMainWindow(engine, chat, true);
+        hexui::loadMainWindow(engine, chat, m_settings);
         QCOMPARE(engine.rootObjects().size(), 1);
         chat.start(QStringLiteral("no-existe-este-runtime"), QStringLiteral("modelo.hnf"));
         QTRY_VERIFY_WITH_TIMEOUT(textOf(engine.rootObjects().first(), "status").startsWith("Error: No se pudo lanzar"), 5000);

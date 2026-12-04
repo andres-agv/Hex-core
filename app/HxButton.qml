@@ -1,0 +1,44 @@
+import QtQuick
+import QtQuick.Controls
+
+// El botón de la interfaz. `kind`: "plain" (con fondo), "quiet" (sin fondo, para
+// filas y barras) o "accent" (la acción principal). `checked` lo marca como la
+// opción elegida de un grupo. `hint` es el texto de ayuda al pasar por encima, y
+// lo que dice el botón cuando solo enseña un signo.
+Button {
+    id: control
+    property string kind: "plain"
+    property string hint: ""
+    property int align: Text.AlignHCenter
+
+    flat: true
+    padding: 7
+    leftPadding: 11
+    rightPadding: 11
+    font.pixelSize: Theme.fontSize
+    Accessible.name: hint !== "" ? hint : text
+    ToolTip.text: hint
+    ToolTip.visible: hint !== "" && hovered
+    ToolTip.delay: 600
+
+    contentItem: Text {
+        text: control.text
+        font: control.font
+        elide: Text.ElideRight
+        horizontalAlignment: control.align
+        verticalAlignment: Text.AlignVCenter
+        color: !control.enabled ? Theme.textDim
+             : control.kind === "accent" ? Theme.accentText
+             : control.checked ? Theme.accent
+             : control.kind === "quiet" && !control.hovered ? Theme.textSoft
+             : Theme.text
+    }
+    background: Rectangle {
+        radius: Theme.radius
+        color: control.kind === "accent"
+               ? (!control.enabled ? Theme.surface : control.hovered ? Theme.accentHover : Theme.accent)
+               : control.kind === "quiet"
+                 ? (control.hovered && control.enabled || control.checked ? Theme.surface : "transparent")
+                 : (control.hovered && control.enabled ? Theme.surfaceHover : Theme.surface)
+    }
+}

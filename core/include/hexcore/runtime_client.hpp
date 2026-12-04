@@ -43,6 +43,8 @@ public:
     void start(const QString& program, const QStringList& arguments);
 
     State state() const { return m_state; }
+    // El proceso del runtime sigue vivo, esté listo o no.
+    bool running() const { return m_process.state() != QProcess::NotRunning; }
     const ModelInfo& model() const { return m_model; }
 
     // Cada petición devuelve el `request_id` que se le asignó, o vacío si el

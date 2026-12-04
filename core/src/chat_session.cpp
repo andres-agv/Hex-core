@@ -188,9 +188,17 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
         becomeReady(ok, ok ? QString() : QStringLiteral("la plantilla del HNF no se pudo interpretar: ") + error);
     });
     connect(&m_runtime, &RuntimeClient::failed, this, [this](const QString& reason) {
-        setState(State::Failed, reason);
+        // El motor que se está cerrando para lanzar otro no cuenta como fallo.
+        if (!m_restarting)
+            setState(State::Failed, reason);
     });
     connect(&m_runtime, &RuntimeClient::stopped, this, [this] {
+        if (m_restarting) {
+            m_restarting = false;
+            setState(State::Idle);
+            start(m_nextRuntime, m_nextModel, m_nextArguments);
+            return;
+        }
         // Si el motor muere a media respuesta, que no se quede «generando» para siempre.
         if (m_state == State::Idle || m_state == State::Failed)
             return;
@@ -273,6 +281,24 @@ void ChatSession::start(const QString& runtimePath, const QString& modelPath,
     m_runtime.start(runtimePath, QStringList{QStringLiteral("--model"), modelPath} + extraArguments);
 }
 
+void ChatSession::restart(const QString& runtimePath, const QString& modelPath,
+                          const QStringList& extraArguments) {
+    if (m_state == State::Generating)
+        return;
+    if (!m_runtime.running()) {
+        setState(State::Idle);
+        start(runtimePath, modelPath, extraArguments);
+        return;
+    }
+    // El nuevo se lanza cuando el anterior haya soltado la memoria.
+    m_restarting = true;
+    m_nextRuntime = runtimePath;
+    m_nextModel = modelPath;
+    m_nextArguments = extraArguments;
+    setState(State::Loading);
+    m_runtime.shutdown();
+}
+
 void ChatSession::send(const QString& text, const QStringList& images) {
     const QString trimmed = text.trimmed();
     if (m_state != State::Ready || (trimmed.isEmpty() && images.isEmpty()))
@@ -351,6 +377,8 @@ void ChatSession::dispatchTurn() {
     // Sin pensamiento visible todavía: se le pide a la plantilla y al motor.
     QJsonObject generation{{QStringLiteral("max_thinking_tokens"), 0},
                            {QStringLiteral("max_visible_tokens"), m_blockTokens}};
+    if (m_temperature >= 0)
+        generation.insert(QStringLiteral("temperature"), m_temperature);
     const auto reject = [this](const QString& why) {
         dropAttachments();
         if (!m_answerPrefix.isEmpty()) {

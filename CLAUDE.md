@@ -60,7 +60,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
 - Si el HNF no trae plantilla, no se puede interpretar o el motor no anuncia
   los tokens, formatea el motor como antes (`ChatSession::usesModelTemplate` y
   `templateNote` dicen cuál y por qué).
-- **Contexto.** La aplicación lanza el motor con `--ctx auto` (con el E4B en
+- **Contexto.** Por defecto la aplicación lanza el motor con `--ctx auto` (con el E4B en
   8 GB da 61.440 tokens; sin la opción el motor se queda en 4.096). Cuando la
   conversación no cabe, `ChatSession` suelta los turnos más antiguos hasta dejarla
   en la mitad del contexto, con la misma regla que `helios_server`: antes de
@@ -128,17 +128,44 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
 - Solo está comprobado con Gemma 4. Un Qwen con plantilla usaría ya este camino,
   sin haberse probado nunca: verificarlo con `RuntimeRealTest` antes de fiarse.
 - `app/`: la biblioteca `hexui` (pantallas en QML, traducción) y el ejecutable.
-  La ventana es un chat mínimo sin diseño: sirve para ejercitar el núcleo.
-  A la izquierda, la lista de conversaciones guardadas (abrir, borrar con
-  confirmación). El estilo de los controles está fijado a Fusion en
-  `backend.cpp`: el que Qt elige por defecto en Windows pintaba texto negro
-  sobre fondo oscuro con el tema oscuro del sistema.
-- El motor y el modelo se dan al lanzar (`--runtime`, `--model`, o las variables
-  `HEXCORE_RUNTIME` y `HEXCORE_MODEL`). No hay pantalla de ajustes.
+  La ventana (`Main.qml`) es una barra lateral y, a su derecha, la
+  conversación en una columna de lectura centrada (lo de la persona a la
+  derecha en una burbuja, como texto llano; lo del modelo suelto y pintado como
+  Markdown), la caja de escritura y una línea de estado al pie. Las pantallas
+  no salen a la red (`NoNetwork` en `backend.cpp`): sin eso, una imagen
+  enlazada en la respuesta del modelo haría una petición a donde él dijera. En la barra, las
+  conversaciones guardadas (abrir, borrar con confirmación) y Ajustes.
+- **Aspecto**: oscuro, sobrio, un solo acento. Colores y medidas salen todos de
+  `Theme.qml` (singleton); las pantallas no escriben colores sueltos. Los
+  botones son `HxButton` (`kind`: plain, quiet, accent; `checked` marca la
+  opción elegida de un grupo) y los campos `HxField`. El estilo base sigue
+  siendo Fusion (`backend.cpp`) y la ventana le da la paleta del tema, para lo
+  que no se dibuja a mano (diálogos, barras de desplazamiento). No hay fuente de
+  iconos: los signos son texto («+», «←», «✕»); meter una es una dependencia
+  que se entrega, así que se pregunta antes.
+- **Ajustes** (`hexcore/settings.hpp`, `SettingsView.qml`): ocupan el sitio de
+  la conversación (`showSettings` de la ventana) y la barra lateral pasa a ser
+  su menú de secciones: Motor y modelo, Conversación, Interfaz, Datos, y
+  apagadas las que aún no existen (Herramientas, Acceso externo). Motor, modelo
+  y contexto (automático o fijo) se editan en borrador y se aplican con
+  «Guardar y recargar»; temperatura (por defecto la del motor) e idioma se
+  aplican al cambiarlos. Se guardan en `settings.ini`, junto a `conversations.db`. Cambiar
+  motor, modelo o contexto llama a `ChatSession::restart`: cierra el motor,
+  espera a que termine y lanza el nuevo; la conversación en pantalla se conserva
+  y el turno siguiente se la lleva entera al motor nuevo. A media respuesta no
+  se puede recargar. El idioma cambia al momento (`engine.retranslate()`). Lo que
+  ata ajustes y sesión está en `hexui::loadMainWindow` (`backend.cpp`).
+- `--runtime`, `--model`, `--ctx` y `--lang` (o las variables `HEXCORE_RUNTIME`
+  y `HEXCORE_MODEL`) valen para esa ejecución y pasan por delante de lo
+  guardado, sin escribirse; si la persona pulsa «Guardar y recargar» con ellos
+  puestos, entonces sí quedan guardados.
+- En Ajustes no va nada que describa al modelo (eso lo anuncia el motor). Faltan
+  ahí, para cuando toque: tamaño de respuesta, pensamiento, cambiar la carpeta
+  de datos (hoy solo se enseña) y el acceso externo.
 
 Lo que falta para el modo chat: búsqueda web, pensamiento visible
 (hoy se pide sin pensamiento; con él habrá que separar del texto las marcas de
-canal, que en modo preformateado llegan tal cual) y la pantalla de ajustes. De
+canal, que en modo preformateado llegan tal cual). De
 las conversaciones guardadas falta renombrarlas y buscarlas.
 
 ## Pruebas

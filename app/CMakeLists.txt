@@ -1,13 +1,14 @@
 # La interfaz es una biblioteca aparte del ejecutable para que las pruebas puedan
 # cargar las mismas pantallas.
 qt_add_library(hexui STATIC backend.hpp backend.cpp)
+set_source_files_properties(Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(hexui
     URI HexCore
     VERSION 1.0
-    QML_FILES Main.qml
+    QML_FILES Main.qml SettingsView.qml HxButton.qml HxField.qml Theme.qml
 )
 target_include_directories(hexui PUBLIC .)
-target_link_libraries(hexui PUBLIC Qt6::Quick Qt6::QuickControls2 hexcore)
+target_link_libraries(hexui PUBLIC Qt6::Quick Qt6::QuickControls2 hexcore PRIVATE Qt6::Network)
 
 qt_add_executable(hex-core main.cpp)
 set_target_properties(hex-core PROPERTIES WIN32_EXECUTABLE ON)

@@ -8,6 +8,7 @@
 #include "backend.hpp"
 #include "hexcore/chat_session.hpp"
 #include "hexcore/conversation_store.hpp"
+#include "hexcore/settings.hpp"
 #include "hexcore/version.hpp"
 
 int main(int argc, char* argv[]) {
@@ -15,47 +16,57 @@ int main(int argc, char* argv[]) {
     QGuiApplication::setApplicationName(QStringLiteral("Hex-core"));
     QGuiApplication::setApplicationVersion(hexcore::version());
 
-    // Mientras no haya pantalla de ajustes, el motor y el modelo se dan al lanzar.
+    // El motor y el modelo se eligen en la pantalla de ajustes y quedan guardados.
+    // Lo que se dé aquí vale para esta ejecución y pasa por delante.
     QCommandLineParser parser;
     parser.addHelpOption();
     parser.addVersionOption();
     parser.addOptions({
-        {QStringLiteral("runtime"), QStringLiteral("Path to helios_runtime."), QStringLiteral("file"),
+        {QStringLiteral("runtime"), QStringLiteral("Path to helios_runtime, for this run."), QStringLiteral("file"),
          qEnvironmentVariable("HEXCORE_RUNTIME")},
-        {QStringLiteral("model"), QStringLiteral("Path to the HNF model."), QStringLiteral("file"),
+        {QStringLiteral("model"), QStringLiteral("Path to the HNF model, for this run."), QStringLiteral("file"),
          qEnvironmentVariable("HEXCORE_MODEL")},
-        {QStringLiteral("ctx"), QStringLiteral("Context size in tokens, or auto to let the engine choose."),
-         QStringLiteral("tokens"), QStringLiteral("auto")},
-        {QStringLiteral("lang"), QStringLiteral("Interface language: en or es."), QStringLiteral("code")},
-        {QStringLiteral("data"), QStringLiteral("Folder where conversations are kept."), QStringLiteral("folder"),
-         QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)},
+        {QStringLiteral("ctx"), QStringLiteral("Context size in tokens, or auto to let the engine choose, for this run."),
+         QStringLiteral("tokens")},
+        {QStringLiteral("lang"), QStringLiteral("Interface language for this run: en or es."), QStringLiteral("code")},
+        {QStringLiteral("data"), QStringLiteral("Folder where conversations and settings are kept."),
+         QStringLiteral("folder"), QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)},
     });
     parser.process(app);
-    const QString runtime = parser.value(QStringLiteral("runtime"));
-    const QString model = parser.value(QStringLiteral("model"));
-    const bool configured = !runtime.isEmpty() && !model.isEmpty();
 
-    hexui::installTranslation(parser.isSet(QStringLiteral("lang"))
-                                  ? QLocale(parser.value(QStringLiteral("lang")))
-                                  : QLocale());
-
-    // Las conversaciones, en un fichero de la carpeta de datos del usuario. Si no
-    // se puede abrir se conversa igual, sin guardar, y la ventana lo dice.
+    // Las conversaciones y los ajustes, en la carpeta de datos del usuario. Si
+    // no se puede abrir el fichero de conversaciones se conversa igual, sin
+    // guardar, y la ventana lo dice.
     hexcore::ConversationStore store;
+    hexcore::Settings settings;
     QString storageError;
     const QDir data(parser.value(QStringLiteral("data")));
-    if (!data.mkpath(QStringLiteral(".")))
+    if (!data.mkpath(QStringLiteral("."))) {
         storageError = QDir::toNativeSeparators(data.absolutePath());
-    else
+    } else {
         store.open(data.filePath(QStringLiteral("conversations.db")), &storageError);
+        settings.open(data.filePath(QStringLiteral("settings.ini")));
+    }
+    const QString runtime = parser.value(QStringLiteral("runtime"));
+    const QString model = parser.value(QStringLiteral("model"));
+    if (!runtime.isEmpty() || !model.isEmpty() || parser.isSet(QStringLiteral("ctx"))) {
+        settings.overrideEngine(runtime.isEmpty() ? settings.runtimePath() : runtime,
+                                model.isEmpty() ? settings.modelPath() : model,
+                                parser.isSet(QStringLiteral("ctx")) ? parser.value(QStringLiteral("ctx")).toInt()
+                                                                    : settings.contextTokens());
+    }
+
+    const QString language = parser.isSet(QStringLiteral("lang")) ? parser.value(QStringLiteral("lang"))
+                                                                  : settings.language();
+    hexui::installTranslation(language.isEmpty() ? QLocale() : QLocale(language));
 
     hexcore::ChatSession chat;
     chat.setStore(&store);
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-    hexui::loadMainWindow(engine, chat, configured, storageError);
-    if (configured)
-        chat.start(runtime, model, {QStringLiteral("--ctx"), parser.value(QStringLiteral("ctx"))});
+    hexui::loadMainWindow(engine, chat, settings, storageError);
+    if (settings.configured())
+        chat.start(settings.runtimePath(), settings.modelPath(), settings.engineArguments());
     return app.exec();
 }

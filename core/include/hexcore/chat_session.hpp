@@ -132,6 +132,14 @@ public:
     // Lanza `runtimePath --model modelPath` más los argumentos extra.
     Q_INVOKABLE void start(const QString& runtimePath, const QString& modelPath,
                            const QStringList& extraArguments = {});
+    // Cierra el motor que haya y lanza otro: para cambiar de motor, de modelo o
+    // de contexto. La conversación en pantalla se conserva. No hace nada a media
+    // respuesta.
+    Q_INVOKABLE void restart(const QString& runtimePath, const QString& modelPath,
+                             const QStringList& extraArguments = {});
+    // Temperatura de muestreo de los turnos siguientes; negativa: la del motor.
+    double temperature() const { return m_temperature; }
+    void setTemperature(double temperature) { m_temperature = temperature; }
     // Envía un mensaje de la persona. No hace nada si el modelo no está libre.
     // `images`: rutas o URL `file:` de las imágenes que acompañan al mensaje;
     // solo si el modelo cargado ve (`vision`).
@@ -193,6 +201,11 @@ private:
     QString m_answerPrefix;
     int m_blocks = 1;
     int m_blockTokens = 1024;
+    double m_temperature = -1;
+    // Con qué arrancar cuando termine de cerrarse el motor anterior (`restart`).
+    bool m_restarting = false;
+    QString m_nextRuntime, m_nextModel;
+    QStringList m_nextArguments;
     bool m_rebuilt = false;
     QStringList m_attachments;   // ids de los adjuntos subidos para el turno en curso
     int m_answerRow = -1;
