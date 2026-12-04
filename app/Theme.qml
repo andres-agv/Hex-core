@@ -26,7 +26,7 @@ QtObject {
     readonly property int fontSize: 14
     readonly property int fontSmall: 12
     readonly property int radius: 8
-    readonly property int sidebarWidth: 232
+    readonly property int sidebarWidth: 302
     // La conversación se lee en una columna, no a todo el ancho.
     readonly property int readingWidth: 820
 }

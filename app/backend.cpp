@@ -1,5 +1,7 @@
 #include "backend.hpp"
 
+#include "markdown.hpp"
+
 #include <QCoreApplication>
 #include <QNetworkAccessManager>
 #include <QNetworkRequest>
@@ -63,6 +65,8 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
                                                      QStringLiteral("la crea la aplicación"));
     qmlRegisterUncreatableType<hexcore::Settings>("HexCore.Backend", 1, 0, "AppSettings",
                                                   QStringLiteral("los crea la aplicación"));
+    static Markdown markdown;
+    qmlRegisterSingletonInstance("HexCore.Backend", 1, 0, "Markdown", &markdown);
     chat.setTemperature(settings.temperature());
     QObject::connect(&settings, &hexcore::Settings::temperatureChanged, &chat,
                      [&chat, &settings] { chat.setTemperature(settings.temperature()); });

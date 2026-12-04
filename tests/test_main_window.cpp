@@ -99,6 +99,23 @@ class MainWindowTest : public QObject {
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_" + language + ".png")));
         }
 
+        // La barra lateral se pliega y se despliega con su botón.
+        QQuickItem* sidebar = painted(window->contentItem(), QStringLiteral("sidebar"));
+        QObject* reopen = window->findChild<QObject*>("openSidebar");
+        QVERIFY(sidebar && reopen && sidebar->isVisible() && !reopen->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("closeSidebar"), "clicked"));
+        QVERIFY(!sidebar->isVisible() && reopen->property("visible").toBool());
+        // Los ajustes la necesitan: es su menú.
+        window->setProperty("showSettings", true);
+        QVERIFY(sidebar->isVisible() && !reopen->property("visible").toBool());
+        window->setProperty("showSettings", false);
+        if (!folder.isEmpty()) {
+            QTest::qWait(200);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_plegada.png")));
+        }
+        QVERIFY(QMetaObject::invokeMethod(reopen, "clicked"));
+        QVERIFY(sidebar->isVisible());
+
         // «Conversación nueva» vacía la lista.
         QObject* fresh = window->findChild<QObject*>("newConversation");
         QVERIFY(fresh && QMetaObject::invokeMethod(fresh, "clicked"));
@@ -460,10 +477,26 @@ private slots:
         QVERIFY(window);
         chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
-        chat.send(QStringLiteral("**hola** ![x](http://127.0.0.1:%1/a.png)").arg(server.serverPort()));
+        chat.send(QStringLiteral("**hola** ![x](http://127.0.0.1:%1/a.png)\n\nUn párrafo largo para ver cómo "
+                                 "parte la línea cuando no cabe en la columna de lectura y hay que seguir abajo, "
+                                 "con *cursiva* y `código` y un <b>ángulo</b> que no es formato.\n\n"
+                                 "**Tres cosas:**\n\n1. **Primera** cosa\n2. Segunda cosa\n3. Tercera\n\n"
+                                 "Y sueltas:\n\n* **Una** con asterisco\n* Otra\n  - Dentro de otra\n\n"
+                                 "```\nint x = 1;\nreturn x;\n```\n\nFin.")
+                      .arg(server.serverPort()));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QTRY_VERIFY_WITH_TIMEOUT(painted(window->contentItem(), QStringLiteral("modelMessage")), 5000);
         QVERIFY(!server.waitForNewConnection(700));
+        // Lo que va entre ángulos se ve, no se interpreta.
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("&lt;b&gt;")));
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("messages"), "positionViewAtEnd"));
+            QTest::qWait(200);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_markdown.png")));
+        }
     }
 
     void siElMotorFallaSeVeElMotivo() {

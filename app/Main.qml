@@ -17,6 +17,8 @@ ApplicationWindow {
     property var attachedImages: []
     // Se enseñan los ajustes en vez de la conversación, y qué sección.
     property bool showSettings: false
+    // La barra lateral se puede plegar para dejar todo el ancho a la conversación.
+    property bool sidebarOpen: true
     property int settingsSection: 0
 
     // Las secciones de los ajustes, en el orden de SettingsView. Las que aún no
@@ -110,6 +112,37 @@ ApplicationWindow {
         attachedImages = images
     }
 
+    // El dibujo del botón que pliega y despliega la barra: una ventana con su
+    // barra a la izquierda.
+    component SidebarButton: HxButton {
+        id: toggle
+        kind: "quiet"
+        padding: 7
+        leftPadding: 8
+        rightPadding: 8
+        contentItem: Item {
+            implicitWidth: 18
+            implicitHeight: 18
+            Rectangle {
+                anchors.centerIn: parent
+                width: 18
+                height: 14
+                radius: 3.5
+                color: "transparent"
+                border.width: 1.5
+                border.color: toggle.hovered ? Theme.text : Theme.textSoft
+                Rectangle {
+                    x: 4.5
+                    y: 3.5
+                    width: 1.5
+                    height: 7
+                    radius: 1
+                    color: parent.border.color
+                }
+            }
+        }
+    }
+
     FileDialog {
         id: imageDialog
         title: qsTr("Choose images")
@@ -158,6 +191,9 @@ ApplicationWindow {
 
         // ---- Barra lateral ----
         Rectangle {
+            objectName: "sidebar"
+            // Con los ajustes abiertos es su menú: entonces siempre está.
+            visible: window.sidebarOpen || window.showSettings
             Layout.preferredWidth: Theme.sidebarWidth
             Layout.fillHeight: true
             color: Theme.sidebar
@@ -171,12 +207,17 @@ ApplicationWindow {
 
                 RowLayout {
                     spacing: 4
+                    SidebarButton {
+                        objectName: "closeSidebar"
+                        hint: qsTr("Hide the sidebar")
+                        onClicked: window.sidebarOpen = false
+                    }
                     Label {
                         text: "Hex-core"
                         font.pixelSize: 15
                         font.weight: Font.Medium
                         color: Theme.text
-                        leftPadding: 6
+                        leftPadding: 2
                         Layout.fillWidth: true
                     }
                     HxButton {
@@ -368,9 +409,9 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
-                spacing: 22
+                spacing: 36
                 topMargin: 24
-                bottomMargin: 16
+                footer: Item { height: 20 }
                 model: chat.messages
                 onCountChanged: positionViewAtEnd()
                 onContentHeightChanged: if (chat.state === ChatSession.Generating) positionViewAtEnd()
@@ -464,12 +505,12 @@ ApplicationWindow {
                             objectName: "modelMessage"
                             width: parent.width
                             visible: !body.mine
-                            text: body.mine ? "" : entry.text
+                            // El modelo escribe en Markdown: negritas, listas, código.
+                            text: body.mine ? "" : Markdown.toHtml(entry.text)
                             wrapMode: TextEdit.Wrap
                             readOnly: true
                             selectByMouse: true
-                            // El modelo escribe en Markdown: negritas, listas, código.
-                            textFormat: TextEdit.MarkdownText
+                            textFormat: TextEdit.RichText
                             font.pixelSize: 15
                             color: Theme.text
                             selectionColor: Theme.accent
@@ -633,5 +674,15 @@ ApplicationWindow {
                 }
             }
         }
+    }
+
+    // Con la barra plegada, el botón que la devuelve queda en la esquina.
+    SidebarButton {
+        objectName: "openSidebar"
+        visible: !window.sidebarOpen && !window.showSettings
+        x: 10
+        y: 10
+        hint: qsTr("Show the sidebar")
+        onClicked: window.sidebarOpen = true
     }
 }

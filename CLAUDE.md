@@ -131,10 +131,12 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   La ventana (`Main.qml`) es una barra lateral y, a su derecha, la
   conversación en una columna de lectura centrada (lo de la persona a la
   derecha en una burbuja, como texto llano; lo del modelo suelto y pintado como
-  Markdown), la caja de escritura y una línea de estado al pie. Las pantallas
+  Markdown, que `hexui::Markdown` pasa a texto con formato fijando la
+  separación de párrafos y listas y sin interpretar HTML incrustado), la caja de escritura y una línea de estado al pie. Las pantallas
   no salen a la red (`NoNetwork` en `backend.cpp`): sin eso, una imagen
   enlazada en la respuesta del modelo haría una petición a donde él dijera. En la barra, las
-  conversaciones guardadas (abrir, borrar con confirmación) y Ajustes.
+  conversaciones guardadas (abrir, borrar con confirmación) y Ajustes; se
+  pliega con su botón (`sidebarOpen`), salvo con los ajustes abiertos.
 - **Aspecto**: oscuro, sobrio, un solo acento. Colores y medidas salen todos de
   `Theme.qml` (singleton); las pantallas no escriben colores sueltos. Los
   botones son `HxButton` (`kind`: plain, quiet, accent; `checked` marca la
