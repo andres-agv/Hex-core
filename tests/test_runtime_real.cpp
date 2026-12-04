@@ -12,6 +12,7 @@
 #include "hexcore/chat_template.hpp"
 #include "hexcore/conversation_store.hpp"
 #include "hexcore/runtime_client.hpp"
+#include "hexcore/web_client.hpp"
 
 using hexcore::RuntimeClient;
 
@@ -142,6 +143,79 @@ private slots:
 
     // Cambiar de contexto desde ajustes: el motor de verdad se cierra, suelta la
     // memoria y vuelve a cargar, y la conversación sigue con lo que se había dicho.
+    // Con un modelo que razona (lo anuncia el motor): el razonamiento llega
+    // aparte de la respuesta, y sin pedirlo no hay razonamiento.
+    void piensaSiSeLePide() {
+        using hexcore::ChatSession;
+        using hexcore::MessageModel;
+        ChatSession chat;
+        chat.start(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+        const hexcore::ModelInfo& model = chat.runtime().model();
+        qInfo().noquote() << "marcas de pensamiento:" << model.thinkOpen << model.thinkClose;
+        if (!chat.canThink())
+            QSKIP("este modelo no anuncia que razone");
+        const auto at = [&](int row, int role) {
+            return chat.messages()->data(chat.messages()->index(row), role).toString();
+        };
+        chat.setTemperature(0);
+        chat.setThinkingLevel(2);
+        chat.send(QStringLiteral("Tengo 3 cajas con 17 tornillos cada una y regalo 9. ¿Cuántos me quedan? "
+                                 "Contesta solo con el número."));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 180000);
+        const QString thought = at(1, MessageModel::ThinkingRole), answer = at(1, MessageModel::TextRole);
+        qInfo().noquote() << "razonamiento (" << thought.size() << "):" << thought.left(400);
+        qInfo().noquote() << "respuesta:" << answer << "| nota:" << at(1, MessageModel::NoteRole);
+        QVERIFY2(!thought.isEmpty(), "se pidió pensar y no hay razonamiento aparte");
+        QVERIFY(answer.contains(QStringLiteral("42")));
+        QVERIFY(!answer.contains(model.thinkClose));
+        QVERIFY(model.thinkOpen.isEmpty() || !answer.contains(model.thinkOpen));
+
+        // Sin pensar, el turno siguiente no razona y la conversación sigue bien.
+        chat.setThinkingLevel(0);
+        chat.send(QStringLiteral("¿Y si regalo 10 en vez de 9? Solo el número."));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 180000);
+        qInfo().noquote() << "sin pensar:" << at(3, MessageModel::TextRole) << "| razonamiento:"
+                          << at(3, MessageModel::ThinkingRole).left(200);
+        // Que acierte la cuenta es cosa del modelo; aquí se mira que conteste sin razonar.
+        QVERIFY(!at(3, MessageModel::TextRole).isEmpty());
+        QVERIFY(at(3, MessageModel::ThinkingRole).isEmpty());
+        QVERIFY(!at(3, MessageModel::TextRole).contains(model.thinkClose));
+    }
+
+    // Un turno con búsqueda de principio a fin, contra Internet: el modelo
+    // escribe la consulta, se leen las páginas y contesta con fuentes. Solo con
+    // HEXCORE_WEB_LIVE=1, que es lo único que deja salir a la red.
+    void buscaEnLaWebYContesta() {
+        using hexcore::ChatSession;
+        using hexcore::MessageModel;
+        if (qEnvironmentVariable("HEXCORE_WEB_LIVE") != QLatin1String("1"))
+            QSKIP("HEXCORE_WEB_LIVE sin definir");
+        hexcore::WebClient web;
+        ChatSession chat;
+        chat.setWeb(&web);
+        chat.start(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+        connect(chat.messages(), &QAbstractItemModel::dataChanged, this,
+                [&](const QModelIndex& index, const QModelIndex&, const QList<int>& roles) {
+            if (roles.contains(MessageModel::ActivityRole) && !index.data(MessageModel::ActivityRole).toString().isEmpty())
+                qInfo().noquote() << "actividad:" << index.data(MessageModel::ActivityRole).toString();
+        });
+        chat.setTemperature(0);
+        chat.send(QStringLiteral("¿Qué es el tipo ListView de Qt Quick y para qué sirve? Dos frases."), {}, {}, true);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+        const QVariantList sources = chat.messages()->data(chat.messages()->index(1), MessageModel::SourcesRole).toList();
+        for (const QVariant& source : sources)
+            qInfo().noquote() << "fuente:" << source.toMap().value("title").toString() << source.toMap().value("url").toString();
+        const QString answer = chat.messages()->data(chat.messages()->index(1), MessageModel::TextRole).toString();
+        qInfo().noquote() << "respuesta:" << answer;
+        qInfo() << "contexto usado" << chat.contextUsed() << "de" << chat.contextLength()
+                << "nota" << chat.messages()->data(chat.messages()->index(1), MessageModel::NoteRole).toString();
+        QVERIFY(!sources.isEmpty());
+        QVERIFY(!answer.isEmpty());
+        QVERIFY(chat.messages()->data(chat.messages()->index(1), MessageModel::NoteRole).toString().isEmpty());
+    }
+
     void reiniciarConOtroContexto() {
         using hexcore::ChatSession;
         using hexcore::MessageModel;

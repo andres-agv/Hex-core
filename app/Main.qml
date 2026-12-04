@@ -1,3 +1,4 @@
+import QtCore
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
@@ -16,6 +17,13 @@ ApplicationWindow {
     required property string storageError
     // Las imágenes que acompañarán al mensaje siguiente (URL), en su orden.
     property var attachedImages: []
+    property var attachedDocuments: []
+    // Buscar en la web antes de contestar. No se recuerda entre arranques.
+    property bool webOn: false
+    // Cómo acabó la última descarga pedida.
+    property string downloadNote: ""
+    // Lo que se adjunta como imagen; cualquier otro fichero va como documento.
+    readonly property var imageSuffixes: ["png", "jpg", "jpeg", "bmp", "gif", "webp"]
     // Se enseñan los ajustes en vez de la conversación, y qué sección.
     property bool showSettings: false
     // La barra lateral se puede plegar para dejar todo el ancho a la conversación.
@@ -88,24 +96,63 @@ ApplicationWindow {
     }
 
     function submit() {
-        if (chat.state !== ChatSession.Ready || (input.text.trim() === "" && attachedImages.length === 0))
+        if (chat.state !== ChatSession.Ready
+                || (input.text.trim() === "" && attachedImages.length === 0 && attachedDocuments.length === 0))
             return
-        chat.send(input.text, attachedImages)
+        downloadNote = ""
+        chat.send(input.text, attachedImages, attachedDocuments, webOn && chat.webAvailable)
         input.clear()
         attachedImages = []
+        attachedDocuments = []
     }
 
     // La lista se sustituye entera: es lo que avisa a quien la enseña.
+    // Las imágenes van aparte, y solo si el modelo ve; lo demás son documentos.
     function attach(urls) {
         const images = []
         for (let i = 0; i < attachedImages.length; ++i)
             images.push(attachedImages[i])
+        const documents = []
+        for (let i = 0; i < attachedDocuments.length; ++i)
+            documents.push(attachedDocuments[i])
         for (let i = 0; i < urls.length; ++i) {
             const url = urls[i].toString()
-            if (images.indexOf(url) < 0)
-                images.push(url)
+            const image = imageSuffixes.indexOf(url.split(".").pop().toLowerCase()) >= 0
+            if (image && !chat.vision)
+                continue
+            const list = image ? images : documents
+            if (list.indexOf(url) < 0)
+                list.push(url)
         }
         attachedImages = images
+        attachedDocuments = documents
+    }
+
+    function detachDocument(index) {
+        const documents = []
+        for (let i = 0; i < attachedDocuments.length; ++i)
+            if (i !== index)
+                documents.push(attachedDocuments[i])
+        attachedDocuments = documents
+    }
+
+    // Guardar una fuente: la persona elige dónde.
+    function askToSave(url) {
+        saveDialog.sourceUrl = url
+        saveDialog.selectedFile = saveDialog.currentFolder + "/" + fileName(url.split("?")[0])
+        saveDialog.open()
+    }
+
+    Connections {
+        target: chat
+        function onSourceSaved(url, path, error) {
+            window.downloadNote = error === "" ? qsTr("Saved to %1").arg(path)
+                                               : qsTr("Could not download: %1").arg(error)
+        }
+    }
+
+    function fileName(url) {
+        return decodeURIComponent(url.split("/").pop())
     }
 
     function detach(index) {
@@ -114,6 +161,75 @@ ApplicationWindow {
             if (i !== index)
                 images.push(attachedImages[i])
         attachedImages = images
+    }
+
+    // Un documento adjunto: su tipo, su nombre y, si no cupo entero, que se recortó.
+    component DocumentChip: Rectangle {
+        id: chip
+        property string name
+        property bool truncated: false
+        property bool removable: false
+        signal removed()
+        readonly property string kind: {
+            const dot = name.lastIndexOf(".")
+            return dot > 0 && name.length - dot <= 6 ? name.substring(dot + 1).toUpperCase() : "TXT"
+        }
+        implicitWidth: chipRow.implicitWidth + (removable ? 12 : 22)
+        implicitHeight: 36
+        radius: Theme.radius
+        color: Theme.surface
+        border.color: Theme.hairline
+        Row {
+            id: chipRow
+            x: 8
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 8
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: kindLabel.implicitWidth + 10
+                height: 20
+                radius: 4
+                color: Theme.surfaceHover
+                Label {
+                    id: kindLabel
+                    anchors.centerIn: parent
+                    text: chip.kind
+                    font.pixelSize: 10
+                    font.bold: true
+                    color: Theme.accent
+                }
+            }
+            Label {
+                objectName: "documentName"
+                anchors.verticalCenter: parent.verticalCenter
+                text: chip.name
+                elide: Text.ElideMiddle
+                font.pixelSize: Theme.fontSmall
+                color: Theme.textSoft
+                width: Math.min(implicitWidth, 240)
+            }
+            Label {
+                objectName: "documentTruncated"
+                anchors.verticalCenter: parent.verticalCenter
+                visible: chip.truncated
+                text: qsTr("trimmed to fit")
+                font.pixelSize: Theme.fontSmall
+                color: Theme.textDim
+            }
+            HxButton {
+                objectName: "removeDocument"
+                anchors.verticalCenter: parent.verticalCenter
+                visible: chip.removable
+                kind: "quiet"
+                text: "✕"
+                font.pixelSize: Theme.fontSmall
+                padding: 4
+                leftPadding: 6
+                rightPadding: 6
+                hint: qsTr("Remove document")
+                onClicked: chip.removed()
+            }
+        }
     }
 
     // El dibujo del botón que pliega y despliega la barra: una ventana con su
@@ -148,10 +264,20 @@ ApplicationWindow {
     }
 
     FileDialog {
+        id: saveDialog
+        property string sourceUrl
+        title: qsTr("Save the file")
+        fileMode: FileDialog.SaveFile
+        currentFolder: StandardPaths.writableLocation(StandardPaths.DownloadLocation)
+        onAccepted: chat.saveSource(sourceUrl, selectedFile)
+    }
+
+    FileDialog {
         id: imageDialog
-        title: qsTr("Choose images")
+        title: qsTr("Choose files")
         fileMode: FileDialog.OpenFiles
-        nameFilters: [qsTr("Images") + " (*.png *.jpg *.jpeg *.bmp *.gif)"]
+        nameFilters: (chat.vision ? [qsTr("Images") + " (*.png *.jpg *.jpeg *.bmp *.gif *.webp)"] : [])
+            .concat([qsTr("Documents") + " (*.pdf *.txt *.md *.csv *.json *.log)", qsTr("All files") + " (*)"])
         onAccepted: window.attach(selectedFiles)
     }
 
@@ -479,10 +605,9 @@ ApplicationWindow {
                 onContentHeightChanged: if (chat.state === ChatSession.Generating) positionViewAtEnd()
                 ScrollBar.vertical: ScrollBar {}
 
-                // Soltar ficheros de imagen sobre la conversación los adjunta.
+                // Soltar ficheros sobre la conversación los adjunta.
                 DropArea {
                     anchors.fill: parent
-                    enabled: chat.vision
                     onDropped: drop => {
                         if (drop.hasUrls && drop.urls.length > 0) {
                             window.attach(drop.urls)
@@ -506,6 +631,9 @@ ApplicationWindow {
                     required property string text
                     required property string note
                     required property var images
+                    required property var documents
+                    required property string activity
+                    required property var sources
                     required property string thinking
                     required property int index
                     width: ListView.view.width
@@ -538,6 +666,22 @@ ApplicationWindow {
                                     sourceSize.width: 720
                                     width: Math.min(entry.images.length > 1 ? 220 : 360, body.width, implicitWidth)
                                     height: implicitWidth > 0 ? width * implicitHeight / implicitWidth : 0
+                                }
+                            }
+                        }
+                        // Los documentos que acompañan al mensaje: solo su nombre.
+                        Flow {
+                            width: parent.width
+                            spacing: 6
+                            visible: entry.documents.length > 0
+                            layoutDirection: Qt.RightToLeft
+                            Repeater {
+                                model: entry.documents
+                                DocumentChip {
+                                    required property var modelData
+                                    objectName: "messageDocument"
+                                    name: modelData.name
+                                    truncated: modelData.truncated
                                 }
                             }
                         }
@@ -616,6 +760,16 @@ ApplicationWindow {
                                 selectedTextColor: Theme.accentText
                             }
                         }
+                        // Lo que se hace antes de contestar: buscar, leer.
+                        Label {
+                            objectName: "activity"
+                            visible: !body.mine && entry.activity !== ""
+                            text: entry.activity
+                            font.pixelSize: Theme.fontSmall
+                            color: Theme.textMuted
+                            elide: Text.ElideRight
+                            width: parent.width
+                        }
                         TextEdit {
                             objectName: "modelMessage"
                             width: parent.width
@@ -630,6 +784,57 @@ ApplicationWindow {
                             color: Theme.text
                             selectionColor: Theme.accent
                             selectedTextColor: Theme.accentText
+                        }
+                        // Las páginas de la web con las que se contestó. Pulsar una la
+                        // abre en el navegador; un PDF se puede guardar.
+                        Column {
+                            objectName: "sources"
+                            visible: !body.mine && entry.sources.length > 0
+                            width: parent.width
+                            topPadding: 6
+                            spacing: 0
+                            Label {
+                                text: qsTr("Sources")
+                                font.pixelSize: Theme.fontSmall
+                                color: Theme.textDim
+                                bottomPadding: 2
+                            }
+                            Repeater {
+                                model: entry.sources
+                                Row {
+                                    id: source
+                                    required property var modelData
+                                    required property int index
+                                    spacing: 4
+                                    HxButton {
+                                        objectName: "sourceLink"
+                                        x: -8
+                                        kind: "quiet"
+                                        padding: 3
+                                        leftPadding: 8
+                                        rightPadding: 8
+                                        font.pixelSize: Theme.fontSmall
+                                        text: "[" + (source.index + 1) + "]  "
+                                              + (source.modelData.title.length > 70
+                                                 ? source.modelData.title.substring(0, 69) + "…" : source.modelData.title)
+                                              + "  ·  " + source.modelData.host
+                                        hint: source.modelData.url
+                                        onClicked: Qt.openUrlExternally(source.modelData.url)
+                                    }
+                                    HxButton {
+                                        objectName: "saveSource"
+                                        visible: source.modelData.pdf
+                                        kind: "quiet"
+                                        padding: 3
+                                        leftPadding: 8
+                                        rightPadding: 8
+                                        font.pixelSize: Theme.fontSmall
+                                        text: qsTr("Save PDF…")
+                                        hint: qsTr("Download this file from %1 and save it where you choose").arg(source.modelData.host)
+                                        onClicked: window.askToSave(source.modelData.url)
+                                    }
+                                }
+                            }
                         }
                         Label {
                             visible: entry.note !== ""
@@ -754,7 +959,7 @@ ApplicationWindow {
                                 Label {
                                     objectName: "attachmentName"
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: decodeURIComponent(chosen.modelData.split("/").pop())
+                                    text: window.fileName(chosen.modelData)
                                     elide: Text.ElideMiddle
                                     font.pixelSize: Theme.fontSmall
                                     color: Theme.textSoft
@@ -772,6 +977,26 @@ ApplicationWindow {
                                     hint: qsTr("Remove image")
                                     onClicked: window.detach(chosen.index)
                                 }
+                            }
+                        }
+                    }
+
+                    // Y los documentos.
+                    Flow {
+                        visible: window.attachedDocuments.length > 0
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 4
+                        spacing: 8
+                        Repeater {
+                            model: window.attachedDocuments
+                            DocumentChip {
+                                required property string modelData
+                                required property int index
+                                objectName: "attachedDocument"
+                                color: Theme.window
+                                name: window.fileName(modelData)
+                                removable: true
+                                onRemoved: window.detachDocument(index)
                             }
                         }
                     }
@@ -803,12 +1028,31 @@ ApplicationWindow {
                         spacing: 8
                         HxButton {
                             objectName: "attach"
-                            // Solo con un modelo que ve.
-                            visible: chat.vision
+                            // Documentos siempre; imágenes, solo con un modelo que ve.
                             kind: "quiet"
-                            text: qsTr("Attach images")
+                            text: qsTr("Attach")
+                            hint: chat.vision ? qsTr("Attach images or documents (text, PDF)")
+                                              : qsTr("Attach documents (text, PDF)")
                             enabled: chat.state === ChatSession.Ready
                             onClicked: imageDialog.open()
+                        }
+                        HxButton {
+                            objectName: "web"
+                            visible: chat.webAvailable
+                            kind: "quiet"
+                            checked: window.webOn
+                            text: qsTr("Web")
+                            hint: qsTr("Search the web before answering. What is searched is sent to the search engine.")
+                            onClicked: window.webOn = !window.webOn
+                        }
+                        Label {
+                            objectName: "downloadNote"
+                            visible: text !== ""
+                            text: window.downloadNote
+                            font.pixelSize: Theme.fontSmall
+                            color: Theme.textMuted
+                            elide: Text.ElideMiddle
+                            Layout.maximumWidth: 360
                         }
                         Item { Layout.fillWidth: true }
                         HxButton {
@@ -843,7 +1087,8 @@ ApplicationWindow {
                             kind: "accent"
                             text: qsTr("Send")
                             enabled: chat.state === ChatSession.Ready
-                                     && (input.text.trim() !== "" || window.attachedImages.length > 0)
+                                     && (input.text.trim() !== "" || window.attachedImages.length > 0
+                                         || window.attachedDocuments.length > 0)
                             onClicked: window.submit()
                         }
                         HxButton {

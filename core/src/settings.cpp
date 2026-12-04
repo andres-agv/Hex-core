@@ -13,6 +13,7 @@ const QLatin1String kContext("engine/context");
 const QLatin1String kTemperature("chat/temperature");
 const QLatin1String kThinking("chat/thinking");
 const QLatin1String kLanguage("interface/language");
+const QLatin1String kTavilyKey("web/tavily_key");
 
 QString clean(const QString& path) {
     const QString trimmed = path.trimmed();
@@ -31,11 +32,13 @@ void Settings::open(const QString& file) {
     m_temperature = m_file->value(kTemperature, -1.0).toDouble();
     m_thinking = qBound(0, m_file->value(kThinking, 0).toInt(), 3);
     m_language = m_file->value(kLanguage).toString();
+    m_tavilyKey = m_file->value(kTavilyKey).toString().trimmed();
     m_folder = QDir::toNativeSeparators(QFileInfo(file).absolutePath());
     emit engineChanged();
     emit temperatureChanged();
     emit thinkingChanged();
     emit languageChanged();
+    emit tavilyKeyChanged();
     emit dataFolderChanged();
 }
 
@@ -91,6 +94,15 @@ void Settings::setLanguage(const QString& language) {
     m_language = language;
     store(kLanguage, language);
     emit languageChanged();
+}
+
+void Settings::setTavilyKey(const QString& key) {
+    const QString clean = key.trimmed();
+    if (clean == m_tavilyKey)
+        return;
+    m_tavilyKey = clean;
+    store(kTavilyKey, clean);
+    emit tavilyKeyChanged();
 }
 
 QString Settings::localPath(const QUrl& url) {

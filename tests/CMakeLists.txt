@@ -20,6 +20,14 @@ qt_add_executable(test_thinking test_thinking.cpp)
 target_link_libraries(test_thinking PRIVATE Qt6::Test hexcore)
 add_test(NAME ThinkingTest COMMAND test_thinking)
 
+qt_add_executable(test_document test_document.cpp)
+target_link_libraries(test_document PRIVATE Qt6::Test hexcore)
+add_test(NAME DocumentTest COMMAND test_document)
+
+qt_add_executable(test_web test_web.cpp)
+target_link_libraries(test_web PRIVATE Qt6::Test Qt6::Network hexcore)
+add_test(NAME WebTest COMMAND test_web)
+
 qt_add_executable(test_conversation_store test_conversation_store.cpp)
 target_link_libraries(test_conversation_store PRIVATE Qt6::Test Qt6::Sql hexcore)
 add_test(NAME ConversationStoreTest COMMAND test_conversation_store)
@@ -51,5 +59,5 @@ set_tests_properties(RuntimeRealTest MainWindowTest PROPERTIES TIMEOUT 900)
 # Las pruebas necesitan las DLL de Qt a mano.
 get_target_property(_qt_core_location Qt6::Core LOCATION)
 get_filename_component(_qt_bin "${_qt_core_location}" DIRECTORY)
-set_tests_properties(VersionTest RuntimeClientTest ChatTemplateTest ConversationStoreTest ChatSessionTest MainWindowTest RuntimeRealTest PROPERTIES
+set_tests_properties(VersionTest RuntimeClientTest ChatTemplateTest ThinkingTest DocumentTest WebTest SettingsTest ConversationStoreTest ChatSessionTest MainWindowTest RuntimeRealTest PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_qt_bin}")

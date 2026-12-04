@@ -60,8 +60,15 @@ int main(int argc, char* argv[]) {
                                                                   : settings.language();
     hexui::installTranslation(language.isEmpty() ? QLocale() : QLocale(language));
 
+    // La web: solo se usa en los mensajes en que la persona la pide.
+    hexcore::WebClient web;
+    web.setTavilyKey(settings.tavilyKey());
+    QObject::connect(&settings, &hexcore::Settings::tavilyKeyChanged, &web,
+                     [&web, &settings] { web.setTavilyKey(settings.tavilyKey()); });
+
     hexcore::ChatSession chat;
     chat.setStore(&store);
+    chat.setWeb(&web);
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);

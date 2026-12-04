@@ -22,7 +22,8 @@ para reabrirlas, en una ventana aún sin diseño.
 
 ## Compilar
 
-Hace falta Qt 6.8 o posterior, CMake 3.21 y un compilador de C++20.
+Hace falta Qt 6.8 o posterior con el módulo Qt PDF, CMake 3.21 y un compilador
+de C++20.
 
 ```
 cmake -S . -B build -DCMAKE_PREFIX_PATH=<carpeta del kit de Qt>
@@ -32,7 +33,13 @@ ctest --test-dir build -j 1
 
 Al abrirla por primera vez, **Ajustes** (abajo en la barra lateral) deja elegir
 el motor (`helios_runtime`), el modelo `.hnf`, el contexto, la temperatura y el
-idioma; queda guardado para la próxima vez. También se pueden dar para una sola
+idioma; queda guardado para la próxima vez.
+
+A un mensaje se le pueden adjuntar imágenes (si el modelo ve) y documentos de
+texto o PDF. Con el botón **Web** puesto, Hex-core busca en Internet antes de
+contestar y enseña las fuentes bajo la respuesta; lo que se busca va a
+DuckDuckGo, o a Tavily si pones tu clave en Ajustes. Sin ese botón, nada sale
+del equipo. También se pueden dar para una sola
 ejecución:
 
 ```

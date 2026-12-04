@@ -4,240 +4,310 @@
 <context>
     <name>Main</name>
     <message>
-        <location filename="../Main.qml" line="69"/>
+        <location filename="../Main.qml" line="77"/>
         <source>Loading the model…</source>
         <translation>Cargando el modelo…</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="70"/>
+        <location filename="../Main.qml" line="78"/>
         <source>Ready</source>
         <translation>Listo</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="71"/>
+        <location filename="../Main.qml" line="79"/>
         <source>Answering…</source>
         <translation>Respondiendo…</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="72"/>
-        <location filename="../Main.qml" line="87"/>
+        <location filename="../Main.qml" line="80"/>
+        <location filename="../Main.qml" line="95"/>
         <source>Error: %1</source>
         <translation>Error: %1</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="83"/>
+        <location filename="../Main.qml" line="91"/>
         <source>Stopped.</source>
         <translation>Detenido.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="84"/>
+        <location filename="../Main.qml" line="92"/>
         <source>Cut off: it reached the answer length limit.</source>
         <translation>Cortado: llegó al límite de longitud de la respuesta.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="85"/>
+        <location filename="../Main.qml" line="93"/>
         <source>Cut off: the context is full.</source>
         <translation>Cortado: el contexto está lleno.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="152"/>
-        <source>Choose images</source>
-        <translation>Elige imágenes</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="154"/>
+        <location filename="../Main.qml" line="279"/>
         <source>Images</source>
         <translation>Imágenes</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="430"/>
+        <location filename="../Main.qml" line="556"/>
         <source>%1 · vision</source>
         <translation>%1 · visión</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="430"/>
+        <location filename="../Main.qml" line="556"/>
         <source>%1 · text only</source>
         <translation>%1 · solo texto</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="708"/>
+        <location filename="../Main.qml" line="915"/>
         <source>context %1 / %2</source>
         <translation>contexto %1 / %2</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="715"/>
+        <location filename="../Main.qml" line="922"/>
         <source>%1 tok/s</source>
         <translation>%1 tok/s</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="322"/>
-        <location filename="../Main.qml" line="339"/>
+        <location filename="../Main.qml" line="448"/>
+        <location filename="../Main.qml" line="465"/>
         <source>Settings</source>
         <translation>Ajustes</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="232"/>
+        <location filename="../Main.qml" line="358"/>
         <source>New conversation</source>
         <translation>Conversación nueva</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="163"/>
+        <location filename="../Main.qml" line="289"/>
         <source>Delete conversation</source>
         <translation>Borrar conversación</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="170"/>
+        <location filename="../Main.qml" line="296"/>
         <source>Delete “%1”? This cannot be undone.</source>
         <translation>¿Borrar «%1»? No se puede deshacer.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="177"/>
-        <location filename="../Main.qml" line="301"/>
+        <location filename="../Main.qml" line="303"/>
+        <location filename="../Main.qml" line="427"/>
         <source>Delete</source>
         <translation>Borrar</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="185"/>
+        <location filename="../Main.qml" line="311"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="67"/>
+        <location filename="../Main.qml" line="75"/>
         <source>No engine or model chosen. Open Settings.</source>
         <translation>No hay motor ni modelo elegidos. Abre Ajustes.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="28"/>
+        <location filename="../Main.qml" line="36"/>
         <source>Engine and model</source>
         <translation>Motor y modelo</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="29"/>
+        <location filename="../Main.qml" line="37"/>
         <source>Conversation</source>
         <translation>Conversación</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="30"/>
+        <location filename="../Main.qml" line="38"/>
         <source>Interface</source>
         <translation>Interfaz</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="31"/>
+        <location filename="../Main.qml" line="39"/>
         <source>Data</source>
         <translation>Datos</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="32"/>
+        <location filename="../Main.qml" line="40"/>
         <source>Tools</source>
         <translation>Herramientas</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="33"/>
+        <location filename="../Main.qml" line="41"/>
         <source>External access</source>
         <translation>Acceso externo</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="78"/>
+        <location filename="../Main.qml" line="86"/>
         <source>Off</source>
         <translation>no</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="78"/>
+        <location filename="../Main.qml" line="86"/>
         <source>Low</source>
         <translation>poco</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="78"/>
+        <location filename="../Main.qml" line="86"/>
         <source>Medium</source>
         <translation>medio</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="78"/>
+        <location filename="../Main.qml" line="86"/>
         <source>High</source>
         <translation>mucho</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="216"/>
+        <location filename="../Main.qml" line="149"/>
+        <source>Saved to %1</source>
+        <translation>Guardado en %1</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="150"/>
+        <source>Could not download: %1</source>
+        <translation>No se pudo descargar: %1</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="215"/>
+        <source>trimmed to fit</source>
+        <translation>recortado para caber</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="229"/>
+        <source>Remove document</source>
+        <translation>Quitar el documento</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="269"/>
+        <source>Save the file</source>
+        <translation>Guardar el fichero</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="277"/>
+        <source>Choose files</source>
+        <translation>Elige ficheros</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="280"/>
+        <source>Documents</source>
+        <translation>Documentos</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="280"/>
+        <source>All files</source>
+        <translation>Todos los ficheros</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="342"/>
         <source>Hide the sidebar</source>
         <translation>Ocultar la barra lateral</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="240"/>
+        <location filename="../Main.qml" line="366"/>
         <source>Conversations</source>
         <translation>Conversaciones</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="249"/>
+        <location filename="../Main.qml" line="375"/>
         <source>No saved conversations yet.</source>
         <translation>Todavía no hay conversaciones guardadas.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="341"/>
+        <location filename="../Main.qml" line="467"/>
         <source>Back to the conversation</source>
         <translation>Volver a la conversación</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="448"/>
+        <location filename="../Main.qml" line="574"/>
         <source>Conversations are not being saved: %1</source>
         <translation>Las conversaciones no se están guardando: %1</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="459"/>
+        <location filename="../Main.qml" line="585"/>
         <source>Older messages no longer sent to the model, to fit its context: %1</source>
         <translation>Mensajes antiguos que ya no se envían al modelo, para caber en su contexto: %1</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="567"/>
+        <location filename="../Main.qml" line="711"/>
         <source>Thinking…</source>
         <translation>Pensando…</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="567"/>
+        <location filename="../Main.qml" line="711"/>
         <source>Thought process</source>
         <translation>Razonamiento</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="709"/>
+        <location filename="../Main.qml" line="797"/>
+        <source>Sources</source>
+        <translation>Fuentes</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="832"/>
+        <source>Save PDF…</source>
+        <translation>Guardar PDF…</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="833"/>
+        <source>Download this file from %1 and save it where you choose</source>
+        <translation>Descarga este fichero de %1 y lo guarda donde elijas</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="916"/>
         <source>Times trimmed to fit: %1</source>
         <translation>Veces que se ha recortado para caber: %1</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="770"/>
+        <location filename="../Main.qml" line="977"/>
         <source>Remove image</source>
         <translation>Quitar la imagen</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="807"/>
-        <source>Attach images</source>
-        <translation>Adjuntar imágenes</translation>
+        <location filename="../Main.qml" line="1044"/>
+        <source>Web</source>
+        <translation>Web</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="819"/>
+        <location filename="../Main.qml" line="1045"/>
+        <source>Search the web before answering. What is searched is sent to the search engine.</source>
+        <translation>Buscar en la web antes de contestar. Lo que se busca se envía al buscador.</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="1065"/>
         <source>Thinking: %1</source>
         <translation>Pensar: %1</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="820"/>
+        <location filename="../Main.qml" line="1066"/>
         <source>How much the model reasons before it answers</source>
         <translation>Cuánto razona el modelo antes de contestar</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="865"/>
+        <location filename="../Main.qml" line="1112"/>
         <source>Show the sidebar</source>
         <translation>Mostrar la barra lateral</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="783"/>
+        <location filename="../Main.qml" line="1010"/>
         <source>Write a message. Enter sends, Shift+Enter adds a line.</source>
         <translation>Escribe un mensaje. Intro envía, Mayús+Intro añade una línea.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="842"/>
+        <location filename="../Main.qml" line="1033"/>
+        <source>Attach</source>
+        <translation>Adjuntar</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="1034"/>
+        <source>Attach images or documents (text, PDF)</source>
+        <translation>Adjuntar imágenes o documentos (texto, PDF)</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="1035"/>
+        <source>Attach documents (text, PDF)</source>
+        <translation>Adjuntar documentos (texto, PDF)</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="1088"/>
         <source>Send</source>
         <translation>Enviar</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="850"/>
+        <location filename="../Main.qml" line="1097"/>
         <source>Stop</source>
         <translation>Parar</translation>
     </message>
@@ -386,32 +456,52 @@
         <translation>Más baja, más previsible; más alta, más variada. Se aplica desde el mensaje siguiente.</translation>
     </message>
     <message>
+        <location filename="../SettingsView.qml" line="209"/>
+        <source>Web search</source>
+        <translation>Búsqueda en la web</translation>
+    </message>
+    <message>
         <location filename="../SettingsView.qml" line="213"/>
+        <source>With the Web button on, Hex-core searches before answering: the model writes the query, the first pages are read and given to it as sources. Searches go to DuckDuckGo, or to Tavily if you put your own key here. The key is kept in the settings file on this computer.</source>
+        <translation>Con el botón Web puesto, Hex-core busca antes de contestar: el modelo escribe la consulta, se leen las primeras páginas y se le dan como fuentes. Las búsquedas van a DuckDuckGo, o a Tavily si pones aquí tu clave. La clave se guarda en el fichero de ajustes de este equipo.</translation>
+    </message>
+    <message>
+        <location filename="../SettingsView.qml" line="217"/>
+        <source>Tavily key</source>
+        <translation>Clave de Tavily</translation>
+    </message>
+    <message>
+        <location filename="../SettingsView.qml" line="223"/>
+        <source>None: DuckDuckGo</source>
+        <translation>Sin clave: DuckDuckGo</translation>
+    </message>
+    <message>
+        <location filename="../SettingsView.qml" line="234"/>
         <source>Interface</source>
         <translation>Interfaz</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="216"/>
+        <location filename="../SettingsView.qml" line="237"/>
         <source>Language</source>
         <translation>Idioma</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="219"/>
+        <location filename="../SettingsView.qml" line="240"/>
         <source>System</source>
         <translation>El del sistema</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="243"/>
+        <location filename="../SettingsView.qml" line="264"/>
         <source>Data</source>
         <translation>Datos</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="249"/>
+        <location filename="../SettingsView.qml" line="270"/>
         <source>Nothing is being saved to disk in this session.</source>
         <translation>En esta sesión no se guarda nada en disco.</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="250"/>
+        <location filename="../SettingsView.qml" line="271"/>
         <source>Conversations, their images and these settings are kept in:</source>
         <translation>Las conversaciones, sus imágenes y estos ajustes se guardan en:</translation>
     </message>
@@ -423,18 +513,93 @@
         <source>Could not read the image: %1</source>
         <translation>No se pudo leer la imagen: %1</translation>
     </message>
+    <message>
+        <location filename="../../core/src/document.cpp" line="39"/>
+        <source>The PDF is protected with a password.</source>
+        <translation>El PDF está protegido con contraseña.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/document.cpp" line="41"/>
+        <source>Could not read the PDF.</source>
+        <translation>No se pudo leer el PDF.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/document.cpp" line="52"/>
+        <source>The PDF has no text: it may be a scan.</source>
+        <translation>El PDF no tiene texto: puede que sea un escaneado.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/document.cpp" line="66"/>
+        <source>This file is not a text document.</source>
+        <translation>Este fichero no es un documento de texto.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/document.cpp" line="74"/>
+        <source>The document is empty.</source>
+        <translation>El documento está vacío.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/document.cpp" line="85"/>
+        <source>Could not open the document: %1</source>
+        <translation>No se pudo abrir el documento: %1</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_text.cpp" line="223"/>
+        <source>Only public http and https addresses can be read.</source>
+        <translation>Solo se leen direcciones públicas http y https.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_text.cpp" line="225"/>
+        <source>Addresses with credentials in them are not read.</source>
+        <translation>No se leen direcciones que llevan credenciales.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_text.cpp" line="227"/>
+        <source>Only the web ports 80 and 443 are read.</source>
+        <translation>Solo se leen los puertos web 80 y 443.</translation>
+    </message>
 </context>
 <context>
     <name>hexcore::ChatSession</name>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="217"/>
+        <location filename="../../core/src/chat_session.cpp" line="344"/>
         <source>The engine stopped.</source>
         <translation>El motor se ha detenido.</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="344"/>
+        <location filename="../../core/src/chat_session.cpp" line="518"/>
         <source>Image</source>
         <translation>Imagen</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/chat_session.cpp" line="559"/>
+        <source>The search returned nothing.</source>
+        <translation>La búsqueda no devolvió nada.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/chat_session.cpp" line="592"/>
+        <source>Searching the web…</source>
+        <translation>Buscando en la web…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/chat_session.cpp" line="634"/>
+        <source>Searching the web: %1</source>
+        <translation>Buscando en la web: %1</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/chat_session.cpp" line="648"/>
+        <source>Reading pages: %1</source>
+        <translation>Leyendo páginas: %1</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/chat_session.cpp" line="684"/>
+        <source>None of the pages could be read.</source>
+        <translation>No se pudo leer ninguna de las páginas.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/chat_session.cpp" line="690"/>
+        <source>Reading the sources…</source>
+        <translation>Leyendo las fuentes…</translation>
     </message>
 </context>
 <context>
@@ -453,6 +618,94 @@
         <location filename="../../core/src/runtime_client.cpp" line="154"/>
         <source>The engine speaks protocol %1 and this client speaks %2.</source>
         <translation>El motor habla el protocolo %1 y este cliente el %2.</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::WebClient</name>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="40"/>
+        <source>The site asks to sign in (HTTP 401).</source>
+        <translation>El sitio pide identificarse (HTTP 401).</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="41"/>
+        <source>The site refuses automated reading (HTTP 403).</source>
+        <translation>El sitio rechaza la lectura automática (HTTP 403).</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="42"/>
+        <source>The site limits automated reading (HTTP 429).</source>
+        <translation>El sitio limita las lecturas automáticas (HTTP 429).</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="43"/>
+        <source>The site is not available for legal reasons (HTTP 451).</source>
+        <translation>El sitio no está disponible por motivos legales (HTTP 451).</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="45"/>
+        <source>The site answered HTTP %1.</source>
+        <translation>El sitio respondió HTTP %1.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="83"/>
+        <source>Too many redirections.</source>
+        <translation>Demasiadas redirecciones.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="100"/>
+        <source>Could not find the site %1.</source>
+        <translation>No se encontró el sitio %1.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="106"/>
+        <source>Addresses on this computer or on the home network are not read.</source>
+        <translation>No se leen direcciones de este equipo ni de la red de casa.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="143"/>
+        <source>The site did not answer: %1</source>
+        <translation>El sitio no respondió: %1</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="191"/>
+        <source>The PDF is too large to read here.</source>
+        <translation>El PDF es demasiado grande para leerlo aquí.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="200"/>
+        <source>The site answered with an anti-bot check instead of its content.</source>
+        <translation>El sitio respondió con una comprobación antirrobots en vez de su contenido.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="204"/>
+        <source>This kind of file cannot be read as text (%1).</source>
+        <translation>Este tipo de fichero no se puede leer como texto (%1).</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="207"/>
+        <source>The page has no readable text.</source>
+        <translation>La página no tiene texto legible.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="241"/>
+        <source>Tavily did not accept the key.</source>
+        <translation>Tavily no aceptó la clave.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="242"/>
+        <source>The search engine did not answer.</source>
+        <translation>El buscador no respondió.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="258"/>
+        <source>The search returned no readable results.</source>
+        <translation>La búsqueda no devolvió resultados legibles.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="266"/>
+        <source>The file is too large to download.</source>
+        <translation>El fichero es demasiado grande para descargarlo.</translation>
     </message>
 </context>
 </TS>

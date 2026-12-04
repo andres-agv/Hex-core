@@ -1,6 +1,6 @@
 // Runtime de mentira para las pruebas: habla el mismo NDJSON que helios_runtime
 // sin modelo ni GPU. Opciones: --protocol N, --bos TOKEN (o `null`), --ctx N, --reply TEXTO,
-// --block N, --die, --no-template, --no-vision, --noise, --think, --think-inline. Cada carácter cuenta como un token, y
+// --block N, --die, --no-template, --no-vision, --noise, --think, --think-inline, --query TEXTO. Cada carácter cuenta como un token, y
 // lo que no cabe en el contexto se rechaza con `context_full`. Con --block la respuesta de
 // --reply sale en tramos de N caracteres que acaban en `max_tokens`, y un prompt que termina
 // con el principio de esa respuesta la continúa.
@@ -19,6 +19,8 @@
 // con --think-inline lo abre el propio modelo. En los dos casos razona
 // «cavilo{tope=N abierto=si|no}» con lo que recibió en `generation`, y luego contesta lo de
 // siempre. La marca que cierra sale partida en dos trozos. En el eco «<think>» sale «(think)».
+// Búsqueda: a un prompt que pide una consulta para la web («Reply with only the query»)
+// contesta lo de --query, o «consulta de prueba».
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -94,6 +96,8 @@ int main(int argc, char* argv[]) {
         g_maxSeqLen = args.value(ctxAt + 1).toInt();
     const int replyAt = args.indexOf("--reply");
     const QString fixedReply = replyAt >= 0 ? args.value(replyAt + 1) : QString();
+    const int queryAt = args.indexOf("--query");
+    const QString queryReply = queryAt >= 0 ? args.value(queryAt + 1) : QStringLiteral("consulta de prueba");
     const int blockAt = args.indexOf("--block");
     const int block = blockAt >= 0 ? args.value(blockAt + 1).toInt() : 0;
 
@@ -230,6 +234,9 @@ int main(int argc, char* argv[]) {
                 emitEvent({{"type", "result"}, {"request_id", next.value("request_id")},
                            {"ok", mine}, {"model_state", state()}});
                 finish = mine ? "cancelled" : "eos";
+            } else if (preformatted && text.contains(QStringLiteral("Reply with only the query"))) {
+                visible = queryReply;
+                emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible}});
             } else if (!fixedReply.isEmpty()) {
                 // Si el prompt acaba con el principio de la respuesta, se sigue desde ahí
                 // (una respuesta cortada que el cliente manda continuar).

@@ -17,6 +17,16 @@ struct ConversationSummary {
     QDateTime updatedAt;
 };
 
+// Un documento adjunto a un mensaje: el texto que se le sacó, tal como se le dio
+// al modelo. `truncated`: no cabía entero y se le dio solo el principio. Con
+// `url` es una fuente de la web leída para ese mensaje, y `name` su título.
+struct StoredDocument {
+    QString name;
+    QString text;
+    bool truncated = false;
+    QString url;
+};
+
 struct StoredMessage {
     qint64 id = 0;
     QString role;        // "user" o "assistant"
@@ -30,6 +40,7 @@ struct StoredMessage {
     QDateTime createdAt;
     // Nombres de las imágenes adjuntas dentro del almacén (ver `imagePath`), en su orden.
     QStringList images;
+    QList<StoredDocument> documents;
 };
 
 // Las conversaciones en disco, en un fichero SQLite. Guarda todo lo que se dijo,
@@ -37,7 +48,8 @@ struct StoredMessage {
 // más adelante, así que aquí no se resume ni se recorta nada.
 //
 // Las imágenes adjuntas se copian a la carpeta `attachments`, junto al fichero,
-// con el nombre sacado de su contenido: la misma imagen se guarda una vez.
+// con el nombre sacado de su contenido: la misma imagen se guarda una vez. De un
+// documento adjunto se guarda el texto, dentro del propio fichero SQLite.
 class ConversationStore {
 public:
     ConversationStore();
@@ -59,8 +71,11 @@ public:
     // Devuelve el id del mensaje, o 0 si no se pudo guardar. `images` son nombres
     // devueltos por `importImage`.
     qint64 appendMessage(qint64 conversation, const QString& role, const QString& text,
-                         const QStringList& images = {});
+                         const QStringList& images = {}, const QList<StoredDocument>& documents = {});
     void updateMessage(qint64 message, const QString& text, const QString& note, bool inContext);
+    // Añade documentos a un mensaje ya guardado, detrás de los que tenga: las
+    // fuentes de la web llegan después de escribirlo.
+    void addDocuments(qint64 message, const QList<StoredDocument>& documents);
 
     // Copia una imagen al almacén y devuelve el nombre con el que queda, o vacío
     // si no se pudo.

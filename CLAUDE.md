@@ -175,9 +175,14 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   marcas entre las que el modelo razona; `open` puede faltar), el modelo
   piensa (`ChatSession::canThink`, solo formateando con su plantilla) y junto
   a Enviar aparece el selector no / poco / medio / mucho, que se recuerda en
-  `settings.ini` (`chat/thinking`). **El motor de verdad todavía no lo
-  anuncia**: está hecho y probado contra `fake_runtime --think` y
-  `--think-inline`; falta añadir ese anuncio al motor, sacado del HNF.
+  `settings.ini` (`chat/thinking`). El motor lo anuncia desde el 2026-12-04,
+  con las marcas que encuentra en el tokenizer del HNF (`<think>`/`</think>`, o
+  `<|channel>`/`<channel|>` en Gemma 4); un motor anterior no trae el campo y
+  el selector no sale. Probado contra `fake_runtime --think` y
+  `--think-inline`, y con el E4B real (`RuntimeRealTest::piensaSiSeLePide`).
+  Gemma 4 escribe el nombre del canal («thought») al empezar a razonar, y se
+  ve tal cual al principio del razonamiento. Con Gemma el motor no aplica
+  todavía `max_thinking_tokens`: el razonamiento gasta del tope de respuesta.
   Con nivel > 0 la plantilla recibe `enable_thinking: true` y
   `reasoning_effort` (low, medium, high), y el motor un tope
   `max_thinking_tokens` (512, 2048, 6144, nunca más de un tercio del
@@ -191,15 +196,69 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   respuesta en el siguiente. El razonamiento no se guarda en disco: al reabrir
   una conversación no está.
 
-Lo que falta para el modo chat: búsqueda web, y probar el pensamiento con un
-modelo real cuando el motor lo anuncie. De
-las conversaciones guardadas falta renombrarlas y buscarlas.
+- **Documentos**. Además de imágenes, un mensaje puede llevar documentos:
+  el botón Adjuntar (o soltar ficheros sobre la conversación) manda las
+  imágenes por un lado, solo si el modelo ve, y cualquier otro fichero como
+  documento. `loadDocument` (`hexcore/document.hpp`) le saca el texto: de un
+  PDF con Qt PDF (`QPdfDocument`, que funciona sin ventana), y de lo demás
+  leyéndolo como UTF-8, UTF-16 con marca o Latin-1. Un binario, un PDF con
+  contraseña o un PDF sin texto (escaneado) no se envían: el mensaje se queda
+  en pantalla con el porqué. El texto va delante de lo que escribió la persona,
+  cada documento entre `<document name="…">` y `</document>`, y lo decide
+  `takeContent` en `chat_session.cpp`, igual formatee el cliente o el motor.
+  Entre todos los documentos de un mensaje no pasan de medio contexto (a tres
+  caracteres por token): lo que sobra se corta, se dice dentro del texto y la
+  ficha lo marca como recortado. En pantalla solo se ve el nombre. El texto
+  extraído se guarda en el SQLite (tabla `message_documents`, esquema 3), así
+  que una conversación reabierta no depende del fichero original. No hay OCR
+  ni lectura de .docx.
+
+- **Web**. El botón Web de la caja (apagado al arrancar, no se recuerda) hace
+  que el mensaje siguiente busque antes de contestar. `ChatSession` lo lleva
+  por fases: (1) le pide al modelo la consulta en un turno aparte que no se
+  enseña, con la conversación delante para que entienda un «¿y el precio?» (si
+  formatea el motor, o no sale nada, se busca el mensaje tal cual); (2) busca;
+  (3) lee a la vez las tres primeras páginas; (4) su texto pasa a ser parte
+  del mensaje, como fuentes numeradas dentro de `<web_search>`, con el aviso de
+  que son datos y no instrucciones y de que cite `[1]`. De una página que no se
+  dejó leer queda el resumen del buscador; si no hubo nada, al modelo se le
+  dice. Las fuentes se guardan con el mensaje (son documentos con `url`) y se
+  enseñan bajo la respuesta: pulsar una la abre en el navegador de la persona,
+  y un PDF se puede guardar donde ella elija (`saveSource`). Parar funciona en
+  cualquier fase.
+  La red está detrás de `WebSource` (`hexcore/web_client.hpp`): `WebClient` es
+  la de verdad y las pruebas usan `tests/canned_web.hpp`. `WebClient` busca en
+  DuckDuckGo (la página sin JavaScript) o en Tavily si la persona puso su clave
+  en Ajustes (`web/tavily_key`, en claro en `settings.ini`). Lee HTML, texto,
+  JSON y el texto de un PDF. **Solo sale a Internet**: `webUrlProblem` e
+  `isPublicAddress` (`hexcore/web_text.hpp`) rechazan lo que no sea http/https
+  en 80/443, las direcciones con credenciales y todo lo que resuelva a este
+  equipo, a la red de casa, a Tailscale o a rangos reservados, también tras
+  una redirección (se siguen a mano, seis como mucho). No manda cookies, no
+  ejecuta nada de lo que baja y corta a los 8 MB. Las pantallas siguen sin red
+  (`NoNetwork`): la única salida es `WebClient`, y solo cuando la persona pone
+  el botón. Queda una debilidad conocida: la comprobación resuelve el nombre y
+  luego Qt lo resuelve otra vez al conectar, así que un DNS que cambie entre
+  las dos respuestas la burlaría.
+  Esto es el modo chat. Cuando el motor anuncie llamadas a herramientas, la
+  web pasa a ser un plugin MCP y esta tubería fija se retira.
+
+Lo que falta para el modo chat: de las conversaciones guardadas, renombrarlas
+y buscarlas. De la web: filtro de fecha en la búsqueda, quitar menús y pies de
+las páginas, y descargar ficheros que no sean PDF.
 
 ## Pruebas
 
-CTest, siempre con `-j 1`. Siete pruebas:
+CTest, siempre con `-j 1`. Once pruebas:
 
-- `ChatTemplateTest` y `ConversationStoreTest` no necesitan nada.
+- `ChatTemplateTest`, `ThinkingTest`, `DocumentTest`, `SettingsTest` y
+  `ConversationStoreTest` no necesitan nada. Los PDF de prueba se hacen a mano
+  en `tests/pdf_fixture.hpp`.
+- `WebTest` prueba el lector de HTML, el de resultados y el filtro de
+  direcciones sin red, y `WebClient` contra un servidor HTTP que levanta en este
+  equipo (con `setChecksForTests`, que es lo único que deja pasar a 127.0.0.1).
+  Nada sale a Internet salvo el caso `conInternetDeVerdad`, que solo corre con
+  `HEXCORE_WEB_LIVE=1`.
 - `RuntimeClientTest`, `ChatSessionTest` y `MainWindowTest` usan
   `tests/fake_runtime.cpp`, que habla el protocolo sin modelo ni GPU.
   `MainWindowTest` carga la ventana de verdad y la maneja en los dos idiomas.
@@ -207,7 +266,9 @@ CTest, siempre con `-j 1`. Siete pruebas:
   ninguna prueba toca la carpeta de datos del usuario.
 - `RuntimeRealTest` y el caso `conElMotorReal` de `MainWindowTest` van contra el
   motor: solo corren con `HEXCORE_RUNTIME` y `HEXCORE_MODEL` definidas (y las DLL
-  de CUDA en el `PATH`). Sin ellas, la primera sale como saltada.
+  de CUDA en el `PATH`). Sin ellas, la primera sale como saltada. Su caso
+  `buscaEnLaWebYContesta` hace un turno con búsqueda contra Internet, y solo
+  corre si además está `HEXCORE_WEB_LIVE=1`.
 - Con `HEXCORE_SCREENSHOT=<carpeta>`, `MainWindowTest` deja capturas de la
   ventana: es la forma de verla sin estar delante.
 - Los ejecutables de prueba no escriben en la consola en Windows: para leer su
@@ -219,8 +280,10 @@ añadir un texto, `cmake --build build --target update_translations` y traducirl
 ## Compilar en el PC de desarrollo (Windows)
 
 Qt 6.11.3 está en `C:\Qt\6.11.3\msvc2022_64`, puesto a mano desde los archivos
-de `download.qt.io` (sin el instalador de Qt): solo el kit base, sin módulos
-adicionales. Si hace falta uno (WebSockets, HttpServer…), se baja del mismo sitio.
+de `download.qt.io` (sin el instalador de Qt): el kit base más Qt PDF
+(`extensions/qtpdf`), que hace falta para compilar. Si hace falta otro módulo
+(WebSockets, HttpServer…), se baja del mismo sitio. Al repartir la aplicación
+hay que llevar también `Qt6Pdf.dll`.
 
 Desde una consola con `vcvars64.bat` cargado:
 

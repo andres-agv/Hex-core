@@ -6,10 +6,13 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QUrl>
+#include <QVariantList>
 
 #include "hexcore/chat_template.hpp"
 #include "hexcore/conversation_store.hpp"
 #include "hexcore/runtime_client.hpp"
+#include "hexcore/web_client.hpp"
 
 namespace hexcore {
 
@@ -17,7 +20,7 @@ namespace hexcore {
 class MessageModel : public QAbstractListModel {
     Q_OBJECT
 public:
-    enum Roles { RoleRole = Qt::UserRole + 1, TextRole, NoteRole, ImagesRole, ThinkingRole };
+    enum Roles { RoleRole = Qt::UserRole + 1, TextRole, NoteRole, ImagesRole, ThinkingRole, DocumentsRole, ActivityRole, SourcesRole };
 
     using QAbstractListModel::QAbstractListModel;
 
@@ -25,13 +28,19 @@ public:
     QVariant data(const QModelIndex& index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
 
-    // `images`: rutas de los ficheros de las imágenes adjuntas.
+    // `images`: rutas de los ficheros de las imágenes adjuntas. `documents`: los
+    // documentos adjuntos, cada uno con su nombre (`name`) y si se recortó (`truncated`).
     int append(const QString& role, const QString& text, const QString& note = {},
-               const QStringList& images = {});
+               const QStringList& images = {}, const QVariantList& documents = {});
     QString text(int row) const;
     void setText(int row, const QString& text);
     // El razonamiento del modelo antes de contestar, aparte de la respuesta.
     void setThinking(int row, const QString& thinking);
+    // Lo que se está haciendo antes de contestar («buscando en la web…»), y las
+    // fuentes de la web con las que se contestó: cada una con `title`, `url`,
+    // `host` y `pdf`.
+    void setActivity(int row, const QString& activity);
+    void setSources(int row, const QVariantList& sources);
     // Cómo acabó un mensaje cuando no fue de la forma normal: "cancelled",
     // "max_tokens", "context_full" o el texto de un error.
     void setNote(int row, const QString& note);
@@ -44,6 +53,9 @@ private:
         QString note;
         QStringList images;
         QString thinking;
+        QVariantList documents;
+        QString activity;
+        QVariantList sources;
     };
     QList<Message> m_messages;
 };
@@ -78,6 +90,16 @@ private:
 // en el KV; si deja de tenerlas (conversación reabierta, recorte, motor nuevo), el
 // turno siguiente se las vuelve a adjuntar todas.
 //
+// Un mensaje puede llevar también documentos (texto, PDF): se les saca el texto y
+// va delante del mensaje, cada uno entre marcas con su nombre. Lo que no quepa en
+// medio contexto se recorta y se dice. En pantalla se ve solo el nombre.
+//
+// Con una fuente web (`setWeb`) un mensaje puede pedir que se busque antes de
+// contestar: el modelo dice qué buscar, se leen las primeras páginas y su texto
+// va con el mensaje como fuentes numeradas, igual que un documento. Lo que viene
+// de la web son datos, y así se le dice al modelo; las direcciones se enseñan a
+// la persona junto a la respuesta.
+//
 // Con un almacén (`setStore`) cada mensaje se guarda en disco según ocurre y una
 // conversación guardada se puede reabrir y continuar. Sin él no se guarda nada.
 class ChatSession : public QObject {
@@ -95,6 +117,7 @@ class ChatSession : public QObject {
     Q_PROPERTY(int trimmedMessages READ trimmedMessages NOTIFY statsChanged)
     Q_PROPERTY(int compactions READ compactions NOTIFY statsChanged)
     Q_PROPERTY(QAbstractItemModel* messages READ messages CONSTANT)
+    Q_PROPERTY(bool webAvailable READ webAvailable NOTIFY webChanged)
     Q_PROPERTY(bool persistent READ persistent NOTIFY storeChanged)
     Q_PROPERTY(QAbstractItemModel* conversations READ conversations CONSTANT)
     Q_PROPERTY(qint64 currentConversation READ currentConversation NOTIFY conversationChanged)
@@ -134,6 +157,10 @@ public:
     void setStore(ConversationStore* store);
     bool persistent() const { return m_store && m_store->isOpen(); }
     ConversationListModel* conversations() { return &m_conversations; }
+    // De dónde se busca y se lee en la web. Es de quien llama y debe vivir más
+    // que la sesión. nullptr: no hay web.
+    void setWeb(WebSource* web);
+    bool webAvailable() const { return m_web != nullptr; }
     // La conversación guardada que hay en pantalla; 0 si aún no se ha guardado.
     qint64 currentConversation() const { return m_conversation; }
 
@@ -158,8 +185,14 @@ public:
     void setTemperature(double temperature) { m_temperature = temperature; }
     // Envía un mensaje de la persona. No hace nada si el modelo no está libre.
     // `images`: rutas o URL `file:` de las imágenes que acompañan al mensaje;
-    // solo si el modelo cargado ve (`vision`).
-    Q_INVOKABLE void send(const QString& text, const QStringList& images = {});
+    // solo si el modelo cargado ve (`vision`). `documents`: lo mismo para los
+    // documentos; si alguno no se puede leer, el mensaje no se envía y se dice por qué.
+    // `web`: buscar antes en la web lo que haga falta para contestar.
+    Q_INVOKABLE void send(const QString& text, const QStringList& images = {},
+                          const QStringList& documents = {}, bool web = false);
+    // Guarda en el disco una fuente de la web (un PDF), donde la persona diga.
+    // El resultado llega en `sourceSaved`.
+    Q_INVOKABLE void saveSource(const QString& url, const QUrl& target);
     // Corta la respuesta en curso; lo ya generado se conserva.
     Q_INVOKABLE void stop();
     // Vacía la conversación y el KV del motor.
@@ -177,6 +210,8 @@ signals:
     void storeChanged();
     void conversationChanged();
     void thinkingLevelChanged();
+    void webChanged();
+    void sourceSaved(const QString& url, const QString& path, const QString& error);
 
 private:
     void setState(State state, const QString& error = {});
@@ -191,6 +226,11 @@ private:
     void resetEngine();
     void saveTurn(const QString& answer, const QString& note, bool accepted);
     void showAnswer(const QString& raw, bool final);
+    void abandonTurn(const QString& why);
+    void askForQuery();
+    void searchWeb(const QString& query);
+    void readWeb(const QList<WebResult>& results);
+    void answerWithWeb(const QString& problem);
 
     RuntimeClient m_runtime;
     MessageModel m_messages;
@@ -239,6 +279,17 @@ private:
     int m_contextUsed = 0;
     int m_lastPrefillReused = 0;
     double m_tokensPerSecond = 0;
+
+    // Un turno con búsqueda pasa por estas fases antes de la respuesta de siempre.
+    enum class Phase { None, Query, Search, Read };
+    WebSource* m_web = nullptr;
+    Phase m_phase = Phase::None;
+    QString m_queryTurn;             // el turno en el que el modelo dice qué buscar
+    QString m_webQuery;
+    QList<WebResult> m_webResults;   // los que se leen
+    QList<WebPage> m_webPages;       // lo leído de cada uno; sin texto si falló
+    QStringList m_webWaiting;        // direcciones que faltan por llegar
+    qsizetype m_webRoom = 0;         // caracteres que quedan para las fuentes
 
     ConversationStore* m_store = nullptr;
     ConversationListModel m_conversations;

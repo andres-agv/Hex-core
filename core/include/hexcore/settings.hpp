@@ -26,6 +26,7 @@ class Settings : public QObject {
     Q_PROPERTY(double temperature READ temperature WRITE setTemperature NOTIFY temperatureChanged)
     Q_PROPERTY(int thinking READ thinking WRITE setThinking NOTIFY thinkingChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
+    Q_PROPERTY(QString tavilyKey READ tavilyKey WRITE setTavilyKey NOTIFY tavilyKeyChanged)
     Q_PROPERTY(QString dataFolder READ dataFolder NOTIFY dataFolderChanged)
 public:
     explicit Settings(QObject* parent = nullptr);
@@ -63,6 +64,11 @@ public:
     QString language() const { return m_language; }
     void setLanguage(const QString& language);
 
+    // La clave de Tavily de la persona, para buscar con él en vez de con
+    // DuckDuckGo. Vacía: sin clave. Se guarda tal cual en el fichero de ajustes.
+    QString tavilyKey() const { return m_tavilyKey; }
+    void setTavilyKey(const QString& key);
+
     // La carpeta donde está el fichero de ajustes, para enseñarla; vacía si no
     // se guarda nada.
     QString dataFolder() const { return m_folder; }
@@ -75,6 +81,7 @@ signals:
     void temperatureChanged();
     void thinkingChanged();
     void languageChanged();
+    void tavilyKeyChanged();
     void dataFolderChanged();
 
 private:
@@ -87,6 +94,7 @@ private:
     double m_temperature = -1;
     int m_thinking = 0;
     QString m_language;
+    QString m_tavilyKey;
     QString m_folder;
 };
 

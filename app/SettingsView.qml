@@ -204,6 +204,27 @@ Item {
                 Layout.fillWidth: true
                 text: qsTr("Lower is more predictable, higher more varied. It applies from the next message.")
             }
+            Heading {
+                Layout.topMargin: 14
+                text: qsTr("Web search")
+            }
+            Note {
+                Layout.fillWidth: true
+                text: qsTr("With the Web button on, Hex-core searches before answering: the model writes the query, the first pages are read and given to it as sources. Searches go to DuckDuckGo, or to Tavily if you put your own key here. The key is kept in the settings file on this computer.")
+            }
+            RowLayout {
+                spacing: 8
+                Caption { text: qsTr("Tavily key") }
+                HxField {
+                    objectName: "settingsTavilyKey"
+                    Layout.preferredWidth: 340
+                    echoMode: TextInput.Password
+                    text: view.settings.tavilyKey
+                    placeholderText: qsTr("None: DuckDuckGo")
+                    onTextEdited: view.settings.tavilyKey = text
+                }
+                Item { Layout.fillWidth: true }
+            }
             Item { Layout.fillHeight: true }
         }
 

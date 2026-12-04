@@ -35,6 +35,8 @@ private slots:
             settings.setTemperature(0.3);
             settings.setThinking(2);
             settings.setLanguage("es");
+            QVERIFY(settings.tavilyKey().isEmpty());
+            settings.setTavilyKey("  clave-de-prueba ");
         }
         Settings again;
         again.open(file);
@@ -42,6 +44,7 @@ private slots:
         QCOMPARE(again.runtimePath(), QStringLiteral("C:/motor/helios_runtime.exe"));
         QCOMPARE(again.modelPath(), QStringLiteral("D:/modelos/uno.hnf"));
         QCOMPARE(again.contextTokens(), 8192);
+        QCOMPARE(again.tavilyKey(), QStringLiteral("clave-de-prueba"));
         QCOMPARE(again.temperature(), 0.3);
         QCOMPARE(again.thinking(), 2);
         QCOMPARE(again.language(), QStringLiteral("es"));

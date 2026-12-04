@@ -18,7 +18,7 @@ namespace {
 
 // Versión del esquema, en `PRAGMA user_version`. Al cambiar las tablas se sube
 // y se escribe aquí el paso de la anterior a la nueva.
-const int kSchema = 2;
+const int kSchema = 3;
 
 const char* kCreate[] = {
     "CREATE TABLE conversations ("
@@ -41,6 +41,14 @@ const char* kCreate[] = {
     " position INTEGER NOT NULL,"
     " name TEXT NOT NULL,"
     " PRIMARY KEY (message_id, position))",
+    "CREATE TABLE message_documents ("
+    " message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,"
+    " position INTEGER NOT NULL,"
+    " name TEXT NOT NULL,"
+    " text TEXT NOT NULL,"
+    " truncated INTEGER NOT NULL DEFAULT 0,"
+    " url TEXT NOT NULL DEFAULT '',"
+    " PRIMARY KEY (message_id, position))",
 };
 
 // De la versión 1 a la 2: los mensajes pueden llevar imágenes.
@@ -49,6 +57,17 @@ const char* kFrom1 =
     " message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,"
     " position INTEGER NOT NULL,"
     " name TEXT NOT NULL,"
+    " PRIMARY KEY (message_id, position))";
+
+// De la versión 2 a la 3: los mensajes pueden llevar documentos.
+const char* kFrom2 =
+    "CREATE TABLE message_documents ("
+    " message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,"
+    " position INTEGER NOT NULL,"
+    " name TEXT NOT NULL,"
+    " text TEXT NOT NULL,"
+    " truncated INTEGER NOT NULL DEFAULT 0,"
+    " url TEXT NOT NULL DEFAULT '',"
     " PRIMARY KEY (message_id, position))";
 
 QString now() {
@@ -143,13 +162,16 @@ bool ConversationStore::open(const QString& path, QString* error) {
         }
         if (!query.exec(QStringLiteral("PRAGMA user_version = %1").arg(kSchema)) || !db.commit())
             return fail(db.lastError().text());
-    } else if (version == 1) {
+    } else if (version < kSchema) {
         if (!db.transaction())
             return fail(db.lastError().text());
-        if (!query.exec(QString::fromLatin1(kFrom1))) {
-            const QString why = query.lastError().text();
-            db.rollback();
-            return fail(why);
+        // Cada paso que falte, en orden.
+        for (const char* step : {version < 2 ? kFrom1 : nullptr, kFrom2}) {
+            if (step && !query.exec(QString::fromLatin1(step))) {
+                const QString why = query.lastError().text();
+                db.rollback();
+                return fail(why);
+            }
         }
         if (!query.exec(QStringLiteral("PRAGMA user_version = %1").arg(kSchema)) || !db.commit())
             return fail(db.lastError().text());
@@ -219,6 +241,21 @@ QList<StoredMessage> ConversationStore::messages(qint64 conversation) const {
         if (at < list.size())
             list[at].images.append(query.value(1).toString());
     }
+    query.prepare(QStringLiteral(
+        "SELECT d.message_id, d.name, d.text, d.truncated, d.url FROM message_documents d"
+        " JOIN messages m ON m.id = d.message_id"
+        " WHERE m.conversation_id = ? ORDER BY d.message_id, d.position"));
+    query.addBindValue(conversation);
+    query.exec();
+    at = 0;
+    while (query.next()) {
+        const qint64 message = query.value(0).toLongLong();
+        while (at < list.size() && list.at(at).id != message)
+            ++at;
+        if (at < list.size())
+            list[at].documents.append({query.value(1).toString(), query.value(2).toString(),
+                                       query.value(3).toBool(), query.value(4).toString()});
+    }
     return list;
 }
 
@@ -247,7 +284,7 @@ void ConversationStore::removeConversation(qint64 conversation) {
 }
 
 qint64 ConversationStore::appendMessage(qint64 conversation, const QString& role, const QString& text,
-                                        const QStringList& images) {
+                                        const QStringList& images, const QList<StoredDocument>& documents) {
     if (!isOpen())
         return 0;
     QSqlDatabase db = QSqlDatabase::database(m_connection, false);
@@ -269,12 +306,34 @@ qint64 ConversationStore::appendMessage(qint64 conversation, const QString& role
         query.addBindValue(images.at(i));
         query.exec();
     }
+    addDocuments(id, documents);
     // La conversación sube a lo alto de la lista.
     query.prepare(QStringLiteral("UPDATE conversations SET updated_at = ? WHERE id = ?"));
     query.addBindValue(stamp);
     query.addBindValue(conversation);
     query.exec();
     return id;
+}
+
+void ConversationStore::addDocuments(qint64 message, const QList<StoredDocument>& documents) {
+    if (!isOpen() || documents.isEmpty())
+        return;
+    QSqlQuery query(QSqlDatabase::database(m_connection, false));
+    query.prepare(QStringLiteral("SELECT COALESCE(MAX(position) + 1, 0) FROM message_documents WHERE message_id = ?"));
+    query.addBindValue(message);
+    const int first = query.exec() && query.next() ? query.value(0).toInt() : 0;
+    for (qsizetype i = 0; i < documents.size(); ++i) {
+        query.prepare(QStringLiteral(
+            "INSERT INTO message_documents(message_id, position, name, text, truncated, url)"
+            " VALUES (?, ?, ?, ?, ?, ?)"));
+        query.addBindValue(message);
+        query.addBindValue(first + i);
+        query.addBindValue(hexcore::text(documents.at(i).name));
+        query.addBindValue(hexcore::text(documents.at(i).text));
+        query.addBindValue(documents.at(i).truncated);
+        query.addBindValue(hexcore::text(documents.at(i).url));
+        query.exec();
+    }
 }
 
 void ConversationStore::updateMessage(qint64 message, const QString& text, const QString& note, bool inContext) {

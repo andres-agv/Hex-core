@@ -181,10 +181,35 @@ private slots:
         const QList<hexcore::StoredMessage> after = store.messages(1);
         QCOMPARE(after.at(after.size() - 2).images, (QStringList{"abc.png", "def.png", "abc.png"}));
         QVERIFY(after.last().images.isEmpty());
+        // También documentos, que llegaron dos versiones después.
+        QVERIFY(store.appendMessage(1, "user", "lee esto", {}, {{"a.pdf", "texto de a", false}}) > 0);
+        QCOMPARE(store.messages(1).last().documents.size(), 1);
         // Y al abrirlo otra vez ya no hay nada que actualizar.
         ConversationStore again;
         QVERIFY(again.open(path));
-        QCOMPARE(again.messages(1).size(), 3);
+        QCOMPARE(again.messages(1).size(), 4);
+    }
+
+    // Los documentos de un mensaje: su texto se guarda entero, en su orden, y
+    // se va con la conversación.
+    void losDocumentosSeGuardanConSuTexto() {
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        const qint64 id = store.createConversation("con papeles", "m");
+        QVERIFY(store.appendMessage(id, "user", "resume",
+                                    {}, {{"uno.txt", "primero\ncon dos líneas", false}, {"dos.pdf", "segundo", true}}) > 0);
+        QVERIFY(store.appendMessage(id, "assistant", "hecho") > 0);
+        const QList<hexcore::StoredMessage> messages = store.messages(id);
+        QCOMPARE(messages.size(), 2);
+        QCOMPARE(messages[0].documents.size(), 2);
+        QCOMPARE(messages[0].documents[0].name, QStringLiteral("uno.txt"));
+        QCOMPARE(messages[0].documents[0].text, QStringLiteral("primero\ncon dos líneas"));
+        QVERIFY(!messages[0].documents[0].truncated);
+        QCOMPARE(messages[0].documents[1].name, QStringLiteral("dos.pdf"));
+        QVERIFY(messages[0].documents[1].truncated);
+        QVERIFY(messages[1].documents.isEmpty());
+        store.removeConversation(id);
+        QVERIFY(store.messages(id).isEmpty());
     }
 };
 

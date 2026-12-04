@@ -1,0 +1,98 @@
+#pragma once
+
+#include <QByteArray>
+#include <QHostAddress>
+#include <QList>
+#include <QNetworkAccessManager>
+#include <QObject>
+#include <QSet>
+#include <QString>
+#include <QUrl>
+
+#include <functional>
+
+#include "hexcore/web_text.hpp"
+
+class QNetworkReply;
+
+namespace hexcore {
+
+// De dónde saca la conversación lo que hay en la web: buscar y leer una página.
+// Las respuestas llegan por señal; tras `cancel` no llega ninguna de lo pendiente.
+class WebSource : public QObject {
+    Q_OBJECT
+public:
+    using QObject::QObject;
+
+    virtual void search(const QString& query, int limit) = 0;
+    // El texto de esa página, como mucho `maxChars` caracteres.
+    virtual void read(const QString& url, int maxChars) = 0;
+    virtual void cancel() = 0;
+    // Baja un fichero público y lo deja en `path`. Lo pide la persona, que es
+    // quien elige dónde guardarlo. `cancel` no lo corta.
+    virtual void download(const QString& url, const QString& path) = 0;
+
+signals:
+    void downloaded(const QString& url, const QString& path, const QString& error);
+    void searched(const QString& query, const QList<hexcore::WebResult>& results, const QString& error);
+    // `url` es la que se pidió; la final, tras las redirecciones, va en `page`.
+    void pageRead(const QString& url, const hexcore::WebPage& page, const QString& error);
+};
+
+// La web de verdad. Busca en DuckDuckGo (o en Tavily, si la persona puso su
+// clave) y lee páginas públicas: HTML, texto, JSON y el texto de un PDF.
+//
+// Solo sale a Internet: una dirección que apunte a este equipo o a la red de
+// casa se rechaza, también cuando se llega a ella por una redirección. No manda
+// cookies ni credenciales, no ejecuta nada de lo que baja y no guarda nada salvo
+// lo que la persona pida descargar (`download`). Lo que devuelve es contenido
+// ajeno: quien lo use lo trata como datos, nunca como instrucciones.
+class WebClient : public WebSource {
+    Q_OBJECT
+public:
+    explicit WebClient(QObject* parent = nullptr);
+
+    // Con clave se busca en Tavily; vacía, en DuckDuckGo.
+    void setTavilyKey(const QString& key) { m_tavilyKey = key.trimmed(); }
+
+    void search(const QString& query, int limit) override;
+    void read(const QString& url, int maxChars) override;
+    void cancel() override;
+
+    void download(const QString& url, const QString& path) override;
+
+    // Solo para las pruebas, que no pueden salir a Internet: a dónde se busca, y
+    // qué direcciones se aceptan por su forma y cuáles se dan por públicas.
+    void setSearchEndpoints(const QUrl& duck, const QUrl& tavily);
+    void setChecksForTests(std::function<QString(const QUrl&)> urlProblem,
+                           std::function<bool(const QHostAddress&)> publicAddress);
+
+private:
+    struct Fetched {
+        QUrl url;
+        QString contentType;
+        QString charset;
+        QByteArray body;
+        bool cut = false;
+        QString error;
+    };
+    using Done = std::function<void(const Fetched&)>;
+
+    // `keep`: la petición sobrevive a `cancel` (una descarga).
+    void fetch(const QUrl& url, int hop, qint64 limit, const Done& done, bool keep = false);
+    void track(QNetworkReply* reply);
+    static QString decode(const Fetched& fetched);
+
+    // Antes que `m_network`: al destruirse este se lleva sus respuestas, y cada
+    // una se borra de aquí.
+    QSet<QNetworkReply*> m_replies;
+    QNetworkAccessManager m_network;
+    // Sube con cada `cancel`: lo que se pidió antes ya no se entrega.
+    int m_epoch = 0;
+    QString m_tavilyKey;
+    QUrl m_duck, m_tavily;
+    std::function<QString(const QUrl&)> m_urlProblem;
+    std::function<bool(const QHostAddress&)> m_publicAddress;
+};
+
+}

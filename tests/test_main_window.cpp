@@ -3,6 +3,8 @@
 #include <QColor>
 #include <QDir>
 #include <QImage>
+#include "pdf_fixture.hpp"
+#include "canned_web.hpp"
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -292,7 +294,7 @@ private slots:
         QObject* sendButton = window->findChild<QObject*>("send");
         QObject* attach = window->findChild<QObject*>("attach");
         QVERIFY(sendButton && attach);
-        QCOMPARE(attach->property("text").toString(), QStringLiteral("Adjuntar imágenes"));
+        QCOMPARE(attach->property("text").toString(), QStringLiteral("Adjuntar"));
         QVERIFY(attach->property("visible").toBool());
         QVERIFY(!sendButton->property("enabled").toBool());
 
@@ -343,7 +345,144 @@ private slots:
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
         chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), {"--no-vision"});
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
-        QVERIFY(!window->findChild<QObject*>("attach")->property("visible").toBool());
+        // Documentos sí se pueden adjuntar; una imagen se ignora.
+        QVERIFY(window->findChild<QObject*>("attach")->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(window, "attach",
+                                          Q_ARG(QVariant, QStringList{QStringLiteral("file:///C:/x/foto.PNG")})));
+        QVERIFY(window->property("attachedImages").toStringList().isEmpty());
+        QVERIFY(window->property("attachedDocuments").toStringList().isEmpty());
+    }
+
+    // El botón Web: con él puesto se busca antes de contestar, y las fuentes se
+    // ven bajo la respuesta. Un PDF se puede guardar donde la persona diga.
+    void conWebSeVenLasFuentes() {
+        hexui::installTranslation(QLocale("es"));
+        CannedWeb web;
+        web.results = {{"Precios del café", "https://example.org/precios", "resumen"},
+                       {"Informe anual", "https://example.net/docs/informe.pdf", "resumen"}};
+        web.pages["https://example.org/precios"] = {{"https://example.org/precios", "Precios del café", "El kilo está a 9 €.", false}, {}};
+        web.pages["https://example.net/docs/informe.pdf"] = {{"https://example.net/docs/informe.pdf", "informe.pdf", "Subió un 4 %.", true}, {}};
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--reply", "El kilo está a **9 €** [1] y subió un 4 % [2]."});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+
+        // Sin fuente web no hay botón; con ella está, apagado.
+        QObject* button = window->findChild<QObject*>("web");
+        QVERIFY(button && !button->property("visible").toBool());
+        chat.setWeb(&web);
+        QVERIFY(button->property("visible").toBool());
+        QVERIFY(!window->property("webOn").toBool());
+        // Apagado, un mensaje no toca la web.
+        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("hola"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(web.asked.isEmpty());
+
+        QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+        QVERIFY(window->property("webOn").toBool());
+        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("¿cuánto cuesta el café?"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(web.asked.size(), 1);
+        QTRY_VERIFY_WITH_TIMEOUT(paintsIn(window->contentItem(), QStringLiteral("sourceLink"),
+                                          QStringLiteral("Precios del café")), 5000);
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("sourceLink"), QStringLiteral("example.net")));
+        QVERIFY(paints(window->contentItem(), QStringLiteral("Fuentes")));
+        // Sigue puesto para el mensaje siguiente.
+        QVERIFY(window->property("webOn").toBool());
+
+        // Guardar el PDF: va a donde se elija, y se dice cómo acabó.
+        QVERIFY(chat.metaObject()->indexOfMethod("saveSource(QString,QUrl)") >= 0);
+        chat.saveSource(QStringLiteral("https://example.net/docs/informe.pdf"),
+                        QUrl::fromLocalFile(QStringLiteral("C:/tmp/informe.pdf")));
+        QCOMPARE(web.downloads, QStringList{"https://example.net/docs/informe.pdf -> C:/tmp/informe.pdf"});
+        QCOMPARE(textOf(window, "downloadNote"), QStringLiteral("Guardado en C:/tmp/informe.pdf"));
+        web.downloadError = QStringLiteral("no está");
+        chat.saveSource(QStringLiteral("https://example.net/docs/informe.pdf"),
+                        QUrl::fromLocalFile(QStringLiteral("C:/tmp/informe.pdf")));
+        QCOMPARE(textOf(window, "downloadNote"), QStringLiteral("No se pudo descargar: no está"));
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_web.png")));
+        }
+    }
+
+    // Adjuntar documentos: se ven con su nombre en la caja y en el mensaje, y su
+    // texto le llega al modelo.
+    void unMensajeConDocumentos() {
+        hexui::installTranslation(QLocale("es"));
+        QTemporaryDir dir;
+        const auto write = [&](const QString& name, const QByteArray& bytes) {
+            QFile file(dir.filePath(name));
+            return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size()
+                       ? QUrl::fromLocalFile(file.fileName()).toString() : QString();
+        };
+        const QString pdf = write("informe anual.pdf", pdfWithPages({"Ventas: 42"}));
+        const QString notes = write("notas.md", "# Apuntes");
+        QImage picture(40, 30, QImage::Format_RGB888);
+        picture.fill(QColor(200, 60, 40));
+        QVERIFY(picture.save(dir.filePath("foto.png")));
+        const QString photo = QUrl::fromLocalFile(dir.filePath("foto.png")).toString();
+
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), {"--bos", "<bos>"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QObject* sendButton = window->findChild<QObject*>("send");
+        QVERIFY(!sendButton->property("enabled").toBool());
+
+        // Cada fichero va a su sitio: la imagen con las imágenes, lo demás como documento.
+        QVERIFY(QMetaObject::invokeMethod(window, "attach", Q_ARG(QVariant, (QStringList{pdf, photo, notes, pdf}))));
+        QCOMPARE(window->property("attachedImages").toStringList(), QStringList{photo});
+        QCOMPARE(window->property("attachedDocuments").toStringList(), (QStringList{pdf, notes}));
+        QVERIFY(paints(window->contentItem(), QStringLiteral("informe anual.pdf")));
+        QVERIFY(paints(window->contentItem(), QStringLiteral("PDF")));
+        QVERIFY(paints(window->contentItem(), QStringLiteral("notas.md")));
+        QVERIFY(sendButton->property("enabled").toBool());
+        // Quitar uno deja el otro.
+        QQuickItem* remove = painted(window->contentItem(), "removeDocument");
+        QVERIFY(remove);
+        QVERIFY(QMetaObject::invokeMethod(remove, "clicked"));
+        QCOMPARE(window->property("attachedDocuments").toStringList(), QStringList{notes});
+        QVERIFY(QMetaObject::invokeMethod(window, "detach", Q_ARG(QVariant, 0)));
+        QVERIFY(QMetaObject::invokeMethod(window, "attach", Q_ARG(QVariant, QStringList{pdf})));
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("¿cuánto se vendió?"));
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_documentos_caja.png")));
+        }
+        QVERIFY(QMetaObject::invokeMethod(sendButton, "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(window->property("attachedDocuments").toStringList().isEmpty());
+        QCOMPARE(chat.messages()->data(chat.messages()->index(1), hexcore::MessageModel::TextRole).toString(),
+                 QStringLiteral("pre: <bos><user><document name=\"notas.md\">\n# Apuntes\n</document>\n\n"
+                                "<document name=\"informe anual.pdf\">\nVentas: 42\n</document>\n\n"
+                                "¿cuánto se vendió?\nñ"));
+        // En el mensaje se ven los nombres, no el texto de los documentos.
+        QQuickItem* shown = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((shown = painted(window->contentItem(), "messageDocument")), 5000);
+        QVERIFY(paints(window->contentItem(), QStringLiteral("informe anual.pdf")));
+        QVERIFY(paints(window->contentItem(), QStringLiteral("¿cuánto se vendió?")));
+        if (!folder.isEmpty()) {
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_documentos.png")));
+        }
     }
 
     void siNoSePuedeGuardarLoDice() {
