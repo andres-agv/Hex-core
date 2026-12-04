@@ -8,6 +8,7 @@
 #include <QStringList>
 
 #include "hexcore/chat_template.hpp"
+#include "hexcore/conversation_store.hpp"
 #include "hexcore/runtime_client.hpp"
 
 namespace hexcore {
@@ -24,7 +25,8 @@ public:
     QVariant data(const QModelIndex& index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
 
-    int append(const QString& role, const QString& text);
+    int append(const QString& role, const QString& text, const QString& note = {});
+    QString text(int row) const;
     void appendText(int row, const QString& text);
     // Cómo acabó un mensaje cuando no fue de la forma normal: "cancelled",
     // "max_tokens", "context_full" o el texto de un error.
@@ -40,6 +42,24 @@ private:
     QList<Message> m_messages;
 };
 
+// Las conversaciones guardadas, de la más reciente a la más antigua.
+class ConversationListModel : public QAbstractListModel {
+    Q_OBJECT
+public:
+    enum Roles { IdRole = Qt::UserRole + 1, TitleRole, UpdatedRole };
+
+    using QAbstractListModel::QAbstractListModel;
+
+    int rowCount(const QModelIndex& parent = {}) const override;
+    QVariant data(const QModelIndex& index, int role) const override;
+    QHash<int, QByteArray> roleNames() const override;
+
+    void reload(const QList<ConversationSummary>& conversations);
+
+private:
+    QList<ConversationSummary> m_conversations;
+};
+
 // Una conversación con el modelo cargado. Es lo que la interfaz ve del núcleo:
 // arranca el motor, manda los mensajes y va publicando la respuesta.
 //
@@ -47,6 +67,9 @@ private:
 // plantilla necesita, el prompt lo formatea este cliente con ella: en cada turno se envía la
 // conversación entera ya formateada y el motor reutiliza del KV la parte que
 // coincide. Si no, se envía solo el mensaje nuevo y formatea el motor.
+//
+// Con un almacén (`setStore`) cada mensaje se guarda en disco según ocurre y una
+// conversación guardada se puede reabrir y continuar. Sin él no se guarda nada.
 class ChatSession : public QObject {
     Q_OBJECT
     Q_PROPERTY(State state READ state NOTIFY stateChanged)
@@ -59,6 +82,9 @@ class ChatSession : public QObject {
     Q_PROPERTY(double tokensPerSecond READ tokensPerSecond NOTIFY statsChanged)
     Q_PROPERTY(int trimmedMessages READ trimmedMessages NOTIFY statsChanged)
     Q_PROPERTY(QAbstractItemModel* messages READ messages CONSTANT)
+    Q_PROPERTY(bool persistent READ persistent NOTIFY storeChanged)
+    Q_PROPERTY(QAbstractItemModel* conversations READ conversations CONSTANT)
+    Q_PROPERTY(qint64 currentConversation READ currentConversation NOTIFY conversationChanged)
 public:
     enum class State { Idle, Loading, Ready, Generating, Failed };
     Q_ENUM(State)
@@ -84,6 +110,14 @@ public:
     MessageModel* messages() { return &m_messages; }
     RuntimeClient& runtime() { return m_runtime; }
 
+    // Dónde se guardan las conversaciones. El almacén es de quien llama y debe
+    // vivir más que la sesión. nullptr: no se guarda nada.
+    void setStore(ConversationStore* store);
+    bool persistent() const { return m_store && m_store->isOpen(); }
+    ConversationListModel* conversations() { return &m_conversations; }
+    // La conversación guardada que hay en pantalla; 0 si aún no se ha guardado.
+    qint64 currentConversation() const { return m_conversation; }
+
     // Lanza `runtimePath --model modelPath` más los argumentos extra.
     Q_INVOKABLE void start(const QString& runtimePath, const QString& modelPath,
                            const QStringList& extraArguments = {});
@@ -93,11 +127,18 @@ public:
     Q_INVOKABLE void stop();
     // Vacía la conversación y el KV del motor.
     Q_INVOKABLE void newConversation();
+    // Pone en pantalla una conversación guardada, para leerla o continuarla.
+    // No hace nada mientras el modelo carga o responde.
+    Q_INVOKABLE void openConversation(qint64 conversation);
+    // Borra del disco una conversación guardada. No se puede deshacer.
+    Q_INVOKABLE void deleteConversation(qint64 conversation);
 
 signals:
     void stateChanged();
     void modelChanged();
     void statsChanged();
+    void storeChanged();
+    void conversationChanged();
 
 private:
     void setState(State state, const QString& error = {});
@@ -105,6 +146,9 @@ private:
     void finishTurn(const QString& note, const QString& answer, bool failed);
     void dispatchTurn();
     bool dropOldest();
+    void clearConversation();
+    void resetEngine();
+    void saveTurn(const QString& answer, const QString& note, bool accepted);
 
     RuntimeClient m_runtime;
     MessageModel m_messages;
@@ -115,9 +159,11 @@ private:
     bool m_useTemplate = false;
     QString m_templateNote;
     QString m_templateRequest;
-    // Lo que se envía al modelo: los turnos terminados que aún caben. Solo se
-    // lleva cuando formatea este cliente.
+    // Lo que se envía al modelo: los turnos terminados que aún caben.
     QJsonArray m_history;
+    // Cuando formatea el motor: si su KV contiene exactamente `m_history`. Si no,
+    // el turno siguiente lo vacía y le reenvía la conversación entera.
+    bool m_synced = true;
     QJsonObject m_pendingUser;   // el mensaje del turno en curso
     int m_trimmed = 0;
 
@@ -127,6 +173,12 @@ private:
     int m_contextUsed = 0;
     int m_lastPrefillReused = 0;
     double m_tokensPerSecond = 0;
+
+    ConversationStore* m_store = nullptr;
+    ConversationListModel m_conversations;
+    qint64 m_conversation = 0;
+    qint64 m_userMessage = 0;     // filas del turno en curso en el almacén
+    qint64 m_answerMessage = 0;
 };
 
 }

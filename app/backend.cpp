@@ -1,6 +1,7 @@
 #include "backend.hpp"
 
 #include <QCoreApplication>
+#include <QQuickStyle>
 #include <QTranslator>
 #include <QtQml>
 
@@ -23,11 +24,21 @@ bool installTranslation(const QLocale& locale) {
     return true;
 }
 
-void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, bool configured) {
+void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, bool configured,
+                    const QString& storageError) {
+    // Un estilo fijo, el mismo en Windows y en Linux, que sigue entero el tema
+    // claro u oscuro del sistema. El que Qt elige por defecto en Windows mezclaba
+    // fondo oscuro con texto negro. Solo se puede elegir antes de cargar QML.
+    static bool styled = false;
+    if (!styled) {
+        QQuickStyle::setStyle(QStringLiteral("Fusion"));
+        styled = true;
+    }
     qmlRegisterUncreatableType<hexcore::ChatSession>("HexCore.Backend", 1, 0, "ChatSession",
                                                      QStringLiteral("la crea la aplicación"));
     engine.setInitialProperties({{QStringLiteral("chat"), QVariant::fromValue(&chat)},
-                                 {QStringLiteral("configured"), configured}});
+                                 {QStringLiteral("configured"), configured},
+                                 {QStringLiteral("storageError"), storageError}});
     engine.loadFromModule("HexCore", "Main");
 }
 

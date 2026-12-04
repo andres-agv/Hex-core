@@ -1,7 +1,9 @@
 // Runtime de mentira para las pruebas: habla el mismo NDJSON que helios_runtime
 // sin modelo ni GPU. Opciones: --protocol N, --bos TOKEN (o `null`), --ctx N, --reply TEXTO,
-// --die, --no-template, --noise. Con un prompt preformateado cada carácter cuenta
-// como un token, y lo que no cabe en el contexto se rechaza con `context_full`.
+// --die, --no-template, --noise. Cada carácter cuenta como un token, y lo que no
+// cabe en el contexto se rechaza con `context_full`.
+// Un turno sin preformatear se contesta con «eco: » y el último mensaje; si trae
+// varios mensajes (una conversación reenviada entera), con «eco[N]: ».
 // Un turno preformateado se contesta con «pre: » y el prompt recibido, para que
 // las pruebas vean exactamente qué formateó el cliente.
 #include <QCoreApplication>
@@ -93,8 +95,11 @@ int main(int argc, char* argv[]) {
             continue;
         }
         if (type == "turn") {
-            const QString text = request.value("messages").toArray().last().toObject()
-                                     .value("content").toString();
+            const QJsonArray messages = request.value("messages").toArray();
+            const QString text = messages.last().toObject().value("content").toString();
+            qsizetype received = 0;
+            for (const QJsonValue& m : messages)
+                received += m.toObject().value("content").toString().size();
             const QJsonObject generation = request.value("generation").toObject();
             const bool preformatted = generation.value("preformatted").toBool();
             if (preformatted && (!generation.value("reuse_prefix").toBool() ||
@@ -104,7 +109,7 @@ int main(int argc, char* argv[]) {
                            {"model_state", state()}});
                 continue;
             }
-            if (preformatted && text.size() + 8 >= g_maxSeqLen) {
+            if ((preformatted ? 0 : g_position) + received + 8 >= g_maxSeqLen) {
                 emitEvent({{"type", "error"}, {"request_id", id}, {"code", "context_full"},
                            {"message", "el turno no cabe en el contexto restante"},
                            {"model_state", state()}});
@@ -129,13 +134,15 @@ int main(int argc, char* argv[]) {
                 emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", fixedReply}});
                 visible = fixedReply;
             } else {
-                for (const QString& piece : {QString(preformatted ? "pre: " : "eco: "), text}) {
+                const QString head = preformatted ? QStringLiteral("pre: ")
+                                     : messages.size() > 1 ? QStringLiteral("eco[%1]: ").arg(messages.size())
+                                     : QStringLiteral("eco: ");
+                for (const QString& piece : {head, text}) {
                     emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", piece}});
                     visible += piece;
                 }
             }
-            if (preformatted)
-                g_position = int(text.size() + visible.size());
+            g_position = int((preformatted ? 0 : g_position) + received + visible.size());
             emitEvent({{"type", "completed"}, {"request_id", id}, {"visible_text", visible},
                        {"finish_reason", finish},
                        {"usage", QJsonObject{{"prefill_tokens", 4}, {"prefill_reused", preformatted ? 7 : 0},

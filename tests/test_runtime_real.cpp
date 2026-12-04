@@ -3,10 +3,12 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include "hexcore/chat_session.hpp"
 #include "hexcore/chat_template.hpp"
+#include "hexcore/conversation_store.hpp"
 #include "hexcore/runtime_client.hpp"
 
 using hexcore::RuntimeClient;
@@ -170,6 +172,53 @@ private slots:
         // par de tokens en la costura con el cierre del turno.
         QVERIFY2(chat.lastPrefillReused() >= afterStop - 2,
                  qPrintable(QStringLiteral("reutilizados %1 de %2").arg(chat.lastPrefillReused()).arg(afterStop)));
+    }
+    // Guardar, cerrar el motor, volver a abrir y continuar: el modelo tiene que
+    // acordarse de lo que se dijo en la conversación guardada, y solo de eso.
+    void guardarCerrarReabrirYSeguir() {
+        using hexcore::ChatSession;
+        using hexcore::MessageModel;
+        QTemporaryDir dir;
+        const QString path = dir.filePath("conversations.db");
+        qint64 saved = 0;
+        {
+            hexcore::ConversationStore store;
+            QVERIFY(store.open(path));
+            ChatSession chat;
+            chat.setStore(&store);
+            chat.start(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"));
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+            chat.send(QStringLiteral("Mi número secreto es el 7391. Responde solo: entendido."));
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
+            saved = chat.currentConversation();
+            QVERIFY(saved > 0);
+        }
+        hexcore::ConversationStore store;
+        QVERIFY(store.open(path));
+        ChatSession chat;
+        chat.setStore(&store);
+        QCOMPARE(chat.conversations()->rowCount(), 1);
+        chat.start(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+        const auto text = [&](int row) {
+            return chat.messages()->data(chat.messages()->index(row), MessageModel::TextRole).toString();
+        };
+        // Otra conversación por medio, con otro número, para que el KV no esté vacío.
+        chat.send(QStringLiteral("Mi número secreto es el 1024. Responde solo: entendido."));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
+        QVERIFY(chat.currentConversation() != saved);
+
+        chat.openConversation(saved);
+        QCOMPARE(chat.messages()->rowCount(), 2);
+        chat.send(QStringLiteral("¿Cuál era mi número secreto? Responde solo con el número."));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
+        qInfo().noquote() << "guardada:" << text(1) << "; al reabrir:" << text(3)
+                          << "; plantilla del modelo:" << chat.usesModelTemplate()
+                          << "; contexto" << chat.contextUsed();
+        QVERIFY(text(3).contains(QStringLiteral("7391")));
+        QVERIFY(!text(3).contains(QStringLiteral("1024")));
+        QCOMPARE(store.messages(saved).size(), 4);
+        QCOMPARE(store.conversations().size(), 2);
     }
 };
 

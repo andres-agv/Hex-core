@@ -2,7 +2,8 @@
 
 Cliente de escritorio para modelos servidos por el motor
 [Héctor](https://github.com/andres-agv/Hector-engine-v1.1). Está empezando: hoy
-conversa en texto con un modelo cargado, en una ventana aún sin diseño.
+conversa en texto con un modelo cargado y guarda las conversaciones en disco
+para reabrirlas, en una ventana aún sin diseño.
 
 ## Qué va a ser
 

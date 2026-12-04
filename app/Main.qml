@@ -9,6 +9,8 @@ ApplicationWindow {
 
     required property ChatSession chat
     required property bool configured
+    // Por qué no se guardan las conversaciones, si no se pudo abrir el fichero.
+    required property string storageError
 
     width: 960
     height: 640
@@ -72,96 +74,208 @@ ApplicationWindow {
         }
     }
 
-    ColumnLayout {
+    Dialog {
+        id: confirmDelete
+        objectName: "confirmDelete"
+        property var target: 0
+        property string targetTitle: ""
+        title: qsTr("Delete conversation")
+        modal: true
+        anchors.centerIn: parent
+        width: Math.min(420, window.width - 48)
+
+        Label {
+            width: confirmDelete.availableWidth
+            text: qsTr("Delete “%1”? This cannot be undone.").arg(confirmDelete.targetTitle)
+            wrapMode: Text.Wrap
+        }
+
+        footer: DialogButtonBox {
+            Button {
+                objectName: "confirmDeleteButton"
+                text: qsTr("Delete")
+                DialogButtonBox.buttonRole: DialogButtonBox.DestructiveRole
+                onClicked: {
+                    chat.deleteConversation(confirmDelete.target)
+                    confirmDelete.close()
+                }
+            }
+            Button {
+                text: qsTr("Cancel")
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+                onClicked: confirmDelete.close()
+            }
+        }
+    }
+
+    RowLayout {
         anchors.fill: parent
         anchors.margins: 12
         spacing: 12
 
-        Label {
-            objectName: "trimmed"
-            visible: chat.trimmedMessages > 0
-            text: qsTr("Older messages no longer sent to the model, to fit its context: %1").arg(chat.trimmedMessages)
-            font.italic: true
-            wrapMode: Text.Wrap
-            Layout.fillWidth: true
+        // Las conversaciones guardadas. Sin almacén no se enseña.
+        ColumnLayout {
+            visible: chat.persistent
+            Layout.preferredWidth: 240
+            Layout.maximumWidth: 240
+            Layout.fillHeight: true
+            spacing: 6
+
+            Label {
+                text: qsTr("Conversations")
+                font.bold: true
+            }
+            Label {
+                visible: saved.count === 0
+                text: qsTr("No saved conversations yet.")
+                font.italic: true
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+            }
+            ListView {
+                id: saved
+                objectName: "conversations"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: chat.conversations
+                ScrollBar.vertical: ScrollBar {}
+
+                delegate: ItemDelegate {
+                    id: row
+                    objectName: "conversationRow"
+                    required property var conversationId
+                    required property string title
+                    width: ListView.view.width
+                    highlighted: conversationId === chat.currentConversation
+                    // Mientras carga o responde no se cambia de conversación.
+                    enabled: chat.state !== ChatSession.Loading && chat.state !== ChatSession.Generating
+                    onClicked: chat.openConversation(conversationId)
+
+                    contentItem: RowLayout {
+                        spacing: 4
+                        Label {
+                            text: row.title
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+                        ToolButton {
+                            objectName: "deleteConversation"
+                            text: "\u2715"
+                            Accessible.name: qsTr("Delete")
+                            ToolTip.text: qsTr("Delete")
+                            ToolTip.visible: hovered
+                            onClicked: {
+                                confirmDelete.target = row.conversationId
+                                confirmDelete.targetTitle = row.title
+                                confirmDelete.open()
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        ListView {
-            id: list
-            objectName: "messages"
+        ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            spacing: 10
-            model: chat.messages
-            onCountChanged: positionViewAtEnd()
-            onContentHeightChanged: if (chat.state === ChatSession.Generating) positionViewAtEnd()
-            ScrollBar.vertical: ScrollBar {}
+            spacing: 12
 
-            delegate: Column {
-                id: entry
-                required property string role
-                required property string text
-                required property string note
-                width: ListView.view.width - 16
-                spacing: 2
-
-                Label {
-                    id: who
-                    text: entry.role === "user" ? qsTr("You") : qsTr("Model")
-                    font.bold: true
-                }
-                TextEdit {
-                    width: parent.width
-                    text: entry.text
-                    wrapMode: TextEdit.Wrap
-                    readOnly: true
-                    selectByMouse: true
-                    textFormat: TextEdit.PlainText
-                    color: who.color
-                }
-                Label {
-                    visible: entry.note !== ""
-                    text: window.noteText(entry.note)
-                    font.italic: true
-                    wrapMode: Text.Wrap
-                    width: parent.width
-                }
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
-
-            ScrollView {
+            Label {
+                objectName: "storageError"
+                visible: window.storageError !== ""
+                text: qsTr("Conversations are not being saved: %1").arg(window.storageError)
+                font.italic: true
+                wrapMode: Text.Wrap
                 Layout.fillWidth: true
-                Layout.maximumHeight: 140
-                TextArea {
-                    id: input
-                    objectName: "input"
-                    placeholderText: qsTr("Write a message. Enter sends, Shift+Enter adds a line.")
-                    wrapMode: TextEdit.Wrap
-                    enabled: chat.state === ChatSession.Ready || chat.state === ChatSession.Generating
-                    Keys.onReturnPressed: event => {
-                        if (event.modifiers & Qt.ShiftModifier) event.accepted = false
-                        else window.submit()
+            }
+
+            Label {
+                objectName: "trimmed"
+                visible: chat.trimmedMessages > 0
+                text: qsTr("Older messages no longer sent to the model, to fit its context: %1").arg(chat.trimmedMessages)
+                font.italic: true
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+            }
+
+            ListView {
+                id: list
+                objectName: "messages"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: 10
+                model: chat.messages
+                onCountChanged: positionViewAtEnd()
+                onContentHeightChanged: if (chat.state === ChatSession.Generating) positionViewAtEnd()
+                ScrollBar.vertical: ScrollBar {}
+
+                delegate: Column {
+                    id: entry
+                    required property string role
+                    required property string text
+                    required property string note
+                    width: ListView.view.width - 16
+                    spacing: 2
+
+                    Label {
+                        id: who
+                        text: entry.role === "user" ? qsTr("You") : qsTr("Model")
+                        font.bold: true
                     }
-                    Keys.onEnterPressed: window.submit()
+                    TextEdit {
+                        width: parent.width
+                        text: entry.text
+                        wrapMode: TextEdit.Wrap
+                        readOnly: true
+                        selectByMouse: true
+                        textFormat: TextEdit.PlainText
+                        color: who.color
+                    }
+                    Label {
+                        visible: entry.note !== ""
+                        text: window.noteText(entry.note)
+                        font.italic: true
+                        wrapMode: Text.Wrap
+                        width: parent.width
+                    }
                 }
             }
-            Button {
-                objectName: "send"
-                visible: chat.state !== ChatSession.Generating
-                text: qsTr("Send")
-                enabled: chat.state === ChatSession.Ready && input.text.trim() !== ""
-                onClicked: window.submit()
-            }
-            Button {
-                objectName: "stop"
-                visible: chat.state === ChatSession.Generating
-                text: qsTr("Stop")
-                onClicked: chat.stop()
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                ScrollView {
+                    Layout.fillWidth: true
+                    Layout.maximumHeight: 140
+                    TextArea {
+                        id: input
+                        objectName: "input"
+                        placeholderText: qsTr("Write a message. Enter sends, Shift+Enter adds a line.")
+                        wrapMode: TextEdit.Wrap
+                        enabled: chat.state === ChatSession.Ready || chat.state === ChatSession.Generating
+                        Keys.onReturnPressed: event => {
+                            if (event.modifiers & Qt.ShiftModifier) event.accepted = false
+                            else window.submit()
+                        }
+                        Keys.onEnterPressed: window.submit()
+                    }
+                }
+                Button {
+                    objectName: "send"
+                    visible: chat.state !== ChatSession.Generating
+                    text: qsTr("Send")
+                    enabled: chat.state === ChatSession.Ready && input.text.trim() !== ""
+                    onClicked: window.submit()
+                }
+                Button {
+                    objectName: "stop"
+                    visible: chat.state === ChatSession.Generating
+                    text: qsTr("Stop")
+                    onClicked: chat.stop()
+                }
             }
         }
     }

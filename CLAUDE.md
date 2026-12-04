@@ -51,6 +51,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   plantilla, turno, cancelación, cierre). `ChatTemplate` interpreta la plantilla
   Jinja del HNF (con minja, en `third_party/`). `ChatSession` lleva una
   conversación encima: lista de mensajes, estado, parar, conversación nueva.
+  `ConversationStore` guarda las conversaciones en un fichero SQLite.
 - **El prompt lo formatea el cliente con la plantilla del HNF.** En cada turno se
   envía la conversación entera ya formateada (`preformatted`, `reuse_prefix`,
   `close_turn=false`) y el motor salta lo que ya tiene en el KV. Comprobado con
@@ -65,9 +66,26 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   en la mitad del contexto, con la misma regla que `helios_server`: antes de
   enviar si queda poco sitio, y repitiendo el turno si el motor responde
   `context_full`. Los mensajes soltados siguen en pantalla (`trimmedMessages`).
-  Solo ocurre cuando formatea el cliente; si formatea el motor, el turno falla.
+  Cuando formatea el motor también: se le vacía el KV y se le reenvía lo que
+  queda como mensajes (comprobado solo con el motor de mentira).
 - **Parar una respuesta** conserva el texto cortado como turno del modelo.
   Comprobado con el E4B: el turno siguiente reutiliza todo el KV.
+- **Las conversaciones se guardan en disco** (`conversations.db` en la carpeta
+  de datos del usuario, `%APPDATA%Hex-core` en Windows; `--data <carpeta>` la
+  cambia). Cada mensaje se escribe según ocurre, entero y con su fecha; nada se
+  resume ni se recorta ahí, porque es lo que leerá la memoria más adelante. La
+  conversación se crea con su primer mensaje y toma de él el título. Un turno
+  que el modelo rechazó se guarda con `in_context = 0`: se enseña al reabrir,
+  pero no se le vuelve a enviar. Lo recortado por contexto no se marca: al
+  reabrir se envía todo y se recorta otra vez si hace falta.
+- **Reabrir y continuar.** Con plantilla, el turno siguiente lleva la
+  conversación guardada y el motor reprocesa lo que no coincida con su KV.
+  Comprobado con el E4B cerrando el motor por medio: recuerda lo guardado y no
+  lo de otra conversación. Cuando formatea el motor se le vacía el KV y se le
+  da entera una vez (`m_synced`); lo mismo tras un turno fallido o si el motor
+  muere y se vuelve a arrancar. Una conversación guardada se puede leer sin
+  motor. El esquema lleva versión en `PRAGMA user_version`; al cambiar tablas
+  hay que escribir el paso de una a otra.
 - **Nada escrito por familia en el cliente.** El token inicial y el final para la
   plantilla los anuncia el motor en `ready` (`bos_token`, `eos_token`), leídos
   del tokenizer del HNF. Con un motor anterior a ese cambio no llegan y formatea
@@ -77,22 +95,28 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   sin haberse probado nunca: verificarlo con `RuntimeRealTest` antes de fiarse.
 - `app/`: la biblioteca `hexui` (pantallas en QML, traducción) y el ejecutable.
   La ventana es un chat mínimo sin diseño: sirve para ejercitar el núcleo.
+  A la izquierda, la lista de conversaciones guardadas (abrir, borrar con
+  confirmación). El estilo de los controles está fijado a Fusion en
+  `backend.cpp`: el que Qt elige por defecto en Windows pintaba texto negro
+  sobre fondo oscuro con el tema oscuro del sistema.
 - El motor y el modelo se dan al lanzar (`--runtime`, `--model`, o las variables
   `HEXCORE_RUNTIME` y `HEXCORE_MODEL`). No hay pantalla de ajustes.
 
 Lo que falta para el modo chat: imágenes, búsqueda web, pensamiento visible
 (hoy se pide sin pensamiento; con él habrá que separar del texto las marcas de
-canal, que en modo preformateado llegan tal cual), guardar las conversaciones en
-disco y la pantalla de ajustes.
+canal, que en modo preformateado llegan tal cual) y la pantalla de ajustes. De
+las conversaciones guardadas falta renombrarlas y buscarlas.
 
 ## Pruebas
 
-CTest, siempre con `-j 1`. Seis pruebas:
+CTest, siempre con `-j 1`. Siete pruebas:
 
-- `ChatTemplateTest` no necesita nada.
+- `ChatTemplateTest` y `ConversationStoreTest` no necesitan nada.
 - `RuntimeClientTest`, `ChatSessionTest` y `MainWindowTest` usan
   `tests/fake_runtime.cpp`, que habla el protocolo sin modelo ni GPU.
   `MainWindowTest` carga la ventana de verdad y la maneja en los dos idiomas.
+  Las que guardan conversaciones usan un almacén en memoria (`:memory:`):
+  ninguna prueba toca la carpeta de datos del usuario.
 - `RuntimeRealTest` y el caso `conElMotorReal` de `MainWindowTest` van contra el
   motor: solo corren con `HEXCORE_RUNTIME` y `HEXCORE_MODEL` definidas (y las DLL
   de CUDA en el `PATH`). Sin ellas, la primera sale como saltada.
