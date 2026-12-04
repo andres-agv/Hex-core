@@ -1,5 +1,7 @@
 #include "hexcore/chat_session.hpp"
 
+#include "hexcore/thinking.hpp"
+
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QUrl>
@@ -94,6 +96,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
     case RoleRole: return m.role;
     case TextRole: return m.text;
     case NoteRole: return m.note;
+    case ThinkingRole: return m.thinking;
     case ImagesRole: {
         QStringList urls;
         for (const QString& image : m.images)
@@ -105,13 +108,14 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
 }
 
 QHash<int, QByteArray> MessageModel::roleNames() const {
-    return {{RoleRole, "role"}, {TextRole, "text"}, {NoteRole, "note"}, {ImagesRole, "images"}};
+    return {{RoleRole, "role"}, {TextRole, "text"}, {NoteRole, "note"}, {ImagesRole, "images"},
+            {ThinkingRole, "thinking"}};
 }
 
 int MessageModel::append(const QString& role, const QString& text, const QString& note, const QStringList& images) {
     const int row = int(m_messages.size());
     beginInsertRows({}, row, row);
-    m_messages.append({role, text, note, images});
+    m_messages.append({role, text, note, images, {}});
     endInsertRows();
     return row;
 }
@@ -120,11 +124,18 @@ QString MessageModel::text(int row) const {
     return row >= 0 && row < m_messages.size() ? m_messages.at(row).text : QString();
 }
 
-void MessageModel::appendText(int row, const QString& text) {
-    if (row < 0 || row >= m_messages.size())
+void MessageModel::setText(int row, const QString& text) {
+    if (row < 0 || row >= m_messages.size() || m_messages.at(row).text == text)
         return;
-    m_messages[row].text += text;
+    m_messages[row].text = text;
     emit dataChanged(index(row), index(row), {TextRole});
+}
+
+void MessageModel::setThinking(int row, const QString& thinking) {
+    if (row < 0 || row >= m_messages.size() || m_messages.at(row).thinking == thinking)
+        return;
+    m_messages[row].thinking = thinking;
+    emit dataChanged(index(row), index(row), {ThinkingRole});
 }
 
 void MessageModel::setNote(int row, const QString& note) {
@@ -205,10 +216,8 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
         const bool midTurn = m_state == State::Generating;
         setState(State::Failed, tr("The engine stopped."));
         // El turno que estaba en curso se cierra con lo que llegó a decir.
-        if (midTurn) {
-            m_answerPrefix.clear();   // el texto en pantalla ya lo incluye
-            finishTurn(m_error, m_messages.text(m_answerRow), true);
-        }
+        if (midTurn)
+            finishTurn(m_error, m_rawBlock, true);
     });
     connect(&m_runtime, &RuntimeClient::turnStarted, this, [this](const QString& id) {
         // La cancelación solo vale sobre el turno activo: si se pidió antes de
@@ -217,8 +226,10 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
             m_runtime.cancel(id);
     });
     connect(&m_runtime, &RuntimeClient::textDelta, this, [this](const QString& id, const QString& text) {
-        if (id == m_turnId)
-            m_messages.appendText(m_answerRow, text);
+        if (id != m_turnId)
+            return;
+        m_rawBlock += text;
+        showAnswer(m_answerPrefix + m_rawBlock, false);
     });
     connect(&m_runtime, &RuntimeClient::turnCompleted, this,
             [this](const QString& id, const QJsonObject& event) {
@@ -322,6 +333,7 @@ void ChatSession::send(const QString& text, const QStringList& images) {
     m_answerRow = m_messages.append(QStringLiteral("assistant"), {});
     m_stopRequested = false;
     m_imagesRetried = false;
+    m_turnLevel = canThink() ? m_thinkingLevel : 0;
     m_answerPrefix.clear();
     m_blocks = 1;
     m_rebuilt = false;
@@ -373,9 +385,32 @@ bool ChatSession::continueAnswer(const QString& reason, const QString& visible) 
     return true;
 }
 
+void ChatSession::setThinkingLevel(int level) {
+    level = qBound(0, level, 3);
+    if (level == m_thinkingLevel)
+        return;
+    m_thinkingLevel = level;
+    emit thinkingLevelChanged();
+}
+
+// Pone en pantalla lo generado hasta ahora, con el razonamiento aparte.
+void ChatSession::showAnswer(const QString& raw, bool final) {
+    const ModelInfo& model = m_runtime.model();
+    const ThinkingSplit parts = splitThinking(raw, model.thinkOpen, model.thinkClose, m_startsOpen, final);
+    m_messages.setThinking(m_answerRow, parts.thinking);
+    m_messages.setText(m_answerRow, parts.answer);
+}
+
 void ChatSession::dispatchTurn() {
-    // Sin pensamiento visible todavía: se le pide a la plantilla y al motor.
-    QJsonObject generation{{QStringLiteral("max_thinking_tokens"), 0},
+    // Cuánto puede razonar: un tope de tokens según el nivel, sin comerse más de
+    // un tercio del contexto. Con nivel 0 se le pide que no piense.
+    static const int kBudget[] = {0, 512, 2048, 6144};
+    static const char* const kEffort[] = {"", "low", "medium", "high"};
+    const bool think = m_turnLevel > 0;
+    m_rawBlock.clear();
+    m_startsOpen = false;
+    QJsonObject generation{{QStringLiteral("max_thinking_tokens"),
+                            think ? qMin(kBudget[m_turnLevel], contextLength() / 3) : 0},
                            {QStringLiteral("max_visible_tokens"), m_blockTokens}};
     if (m_temperature >= 0)
         generation.insert(QStringLiteral("temperature"), m_temperature);
@@ -442,13 +477,23 @@ void ChatSession::dispatchTurn() {
         inputs.messages.append(forTemplate({m_pendingUser}).first());
         inputs.bosToken = m_runtime.model().bosToken;
         inputs.eosToken = m_runtime.model().eosToken;
-        inputs.extra = {{QStringLiteral("enable_thinking"), false}};
+        inputs.extra = {{QStringLiteral("enable_thinking"), think}};
+        // Para las plantillas que gradúan el razonamiento; las demás lo ignoran.
+        if (think)
+            inputs.extra.insert(QStringLiteral("reasoning_effort"), QLatin1String(kEffort[m_turnLevel]));
         QString prompt, renderError;
         if (!m_template.render(inputs, &prompt, &renderError)) {
             // La plantilla rechazó esta conversación: se dice, no se envía otra cosa.
             reject(renderError);
             return;
         }
+        // Si la plantilla acaba con la marca que abre el razonamiento, lo que se
+        // genere empieza dentro de él; el motor tiene que saberlo para contarlo,
+        // salvo que al seguir una respuesta cortada ya lo hubiera cerrado.
+        const ModelInfo& model = m_runtime.model();
+        m_startsOpen = think && !model.thinkOpen.isEmpty() && prompt.trimmed().endsWith(model.thinkOpen);
+        if (splitThinking(m_answerPrefix, model.thinkOpen, model.thinkClose, m_startsOpen, true).open)
+            generation.insert(QStringLiteral("thinking_open"), true);
         // Lo que el modelo llevaba dicho de esta respuesta, si se está siguiendo.
         payload = {chatMessage(QStringLiteral("user"), prompt + m_answerPrefix)};
         generation.insert(QStringLiteral("preformatted"), true);
@@ -510,6 +555,7 @@ bool ChatSession::dropOldest() {
     for (int i = 0; i < count; ++i)
         m_history.removeAt(sys);
     m_trimmed += count;
+    ++m_compactions;
     m_synced = false;
     // El principio del prompt cambia: el motor reprocesa todo, imágenes incluidas.
     m_engineImages = 0;
@@ -587,6 +633,7 @@ void ChatSession::clearConversation() {
     m_synced = true;
     m_engineImages = 0;
     m_trimmed = 0;
+    m_compactions = 0;
     m_contextUsed = 0;
     m_lastPrefillReused = 0;
     m_tokensPerSecond = 0;
@@ -626,12 +673,18 @@ void ChatSession::becomeReady(bool useTemplate, const QString& note) {
 }
 
 void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool failed) {
-    const QString answer = std::exchange(m_answerPrefix, {}) + lastBlock;
+    // Lo generado, tal cual; a la conversación va solo la respuesta, sin el
+    // razonamiento: es lo que las plantillas esperan de un turno anterior.
+    const QString raw = std::exchange(m_answerPrefix, {}) + lastBlock;
+    const ModelInfo& model = m_runtime.model();
+    const QString answer = splitThinking(raw, model.thinkOpen, model.thinkClose, m_startsOpen, true).answer;
+    if (!raw.isEmpty())
+        showAnswer(raw, true);
     if (!note.isEmpty())
         m_messages.setNote(m_answerRow, note);
     // Si el motor no llegó a procesar nada, ese mensaje no forma parte de la
     // conversación que tiene en el KV. Una respuesta cortada sí: la conserva.
-    const bool accepted = !(failed && answer.isEmpty());
+    const bool accepted = !(failed && raw.isEmpty());
     if (accepted) {
         m_history.append(m_pendingUser);
         m_history.append(chatMessage(QStringLiteral("assistant"), answer));

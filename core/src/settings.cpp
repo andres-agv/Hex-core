@@ -11,6 +11,7 @@ const QLatin1String kRuntime("engine/runtime");
 const QLatin1String kModel("engine/model");
 const QLatin1String kContext("engine/context");
 const QLatin1String kTemperature("chat/temperature");
+const QLatin1String kThinking("chat/thinking");
 const QLatin1String kLanguage("interface/language");
 
 QString clean(const QString& path) {
@@ -28,10 +29,12 @@ void Settings::open(const QString& file) {
     m_model = clean(m_file->value(kModel).toString());
     m_context = qMax(0, m_file->value(kContext, 0).toInt());
     m_temperature = m_file->value(kTemperature, -1.0).toDouble();
+    m_thinking = qBound(0, m_file->value(kThinking, 0).toInt(), 3);
     m_language = m_file->value(kLanguage).toString();
     m_folder = QDir::toNativeSeparators(QFileInfo(file).absolutePath());
     emit engineChanged();
     emit temperatureChanged();
+    emit thinkingChanged();
     emit languageChanged();
     emit dataFolderChanged();
 }
@@ -61,6 +64,15 @@ void Settings::overrideEngine(const QString& runtimePath, const QString& modelPa
     m_model = clean(modelPath);
     m_context = qMax(0, contextTokens);
     emit engineChanged();
+}
+
+void Settings::setThinking(int level) {
+    level = qBound(0, level, 3);
+    if (level == m_thinking)
+        return;
+    m_thinking = level;
+    store(kThinking, level);
+    emit thinkingChanged();
 }
 
 void Settings::setTemperature(double temperature) {

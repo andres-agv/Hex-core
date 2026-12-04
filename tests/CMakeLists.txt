@@ -16,6 +16,10 @@ qt_add_executable(test_chat_template test_chat_template.cpp)
 target_link_libraries(test_chat_template PRIVATE Qt6::Test hexcore)
 add_test(NAME ChatTemplateTest COMMAND test_chat_template)
 
+qt_add_executable(test_thinking test_thinking.cpp)
+target_link_libraries(test_thinking PRIVATE Qt6::Test hexcore)
+add_test(NAME ThinkingTest COMMAND test_thinking)
+
 qt_add_executable(test_conversation_store test_conversation_store.cpp)
 target_link_libraries(test_conversation_store PRIVATE Qt6::Test Qt6::Sql hexcore)
 add_test(NAME ConversationStoreTest COMMAND test_conversation_store)

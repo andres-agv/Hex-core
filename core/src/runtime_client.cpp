@@ -165,6 +165,9 @@ void RuntimeClient::handle(const QJsonObject& event) {
         m_model.announcesTokens = m.contains(QStringLiteral("bos_token"));
         m_model.bosToken = m.value(QStringLiteral("bos_token")).toString();
         m_model.eosToken = m.value(QStringLiteral("eos_token")).toString();
+        const QJsonObject thinking = m.value(QStringLiteral("thinking")).toObject();
+        m_model.thinkOpen = thinking.value(QStringLiteral("open")).toString();
+        m_model.thinkClose = thinking.value(QStringLiteral("close")).toString();
         m_state = State::Ready;
         emit ready();
     } else if (type == QLatin1String("turn_started")) {

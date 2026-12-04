@@ -1,6 +1,6 @@
 // Runtime de mentira para las pruebas: habla el mismo NDJSON que helios_runtime
 // sin modelo ni GPU. Opciones: --protocol N, --bos TOKEN (o `null`), --ctx N, --reply TEXTO,
-// --block N, --die, --no-template, --no-vision, --noise. Cada carácter cuenta como un token, y
+// --block N, --die, --no-template, --no-vision, --noise, --think, --think-inline. Cada carácter cuenta como un token, y
 // lo que no cabe en el contexto se rechaza con `context_full`. Con --block la respuesta de
 // --reply sale en tramos de N caracteres que acaban en `max_tokens`, y un prompt que termina
 // con el principio de esa respuesta la continúa.
@@ -13,6 +13,12 @@
 // los tiene, y los demás tienen que venir como adjuntos, o es `image_marker_mismatch`.
 // Un turno con adjunto añade a la cabecera de su respuesta «{ANCHOxALTO #rrggbb}»,
 // con el color del primer píxel recibido. En el eco los «[img]» salen como «(img)».
+// Pensamiento: con --think o --think-inline anuncia las marcas «<think>» y «</think>», y la
+// plantilla, si se le pide pensar, añade al final «<effort=NIVEL>». Con --think además deja
+// abierto el pensamiento («<think>» al final del prompt) y la respuesta empieza dentro de él;
+// con --think-inline lo abre el propio modelo. En los dos casos razona
+// «cavilo{tope=N abierto=si|no}» con lo que recibió en `generation`, y luego contesta lo de
+// siempre. La marca que cierra sale partida en dos trozos. En el eco «<think>» sale «(think)».
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -35,6 +41,10 @@ const char* kTemplate =
     "{% else %}{% for p in m.content %}{% if p.type == 'image' %}[img]{% else %}{{ p.text }}{% endif %}{% endfor %}"
     // El salto de línea va como expresión: suelto detrás de un bloque se lo come trim_blocks.
     "{% endif %}{{ '\n' }}{% endfor %}ñ";
+const char* kThinkTail = "{% if enable_thinking %}<effort={{ reasoning_effort }}><think>{{ '\n' }}{% endif %}";
+const char* kThinkInlineTail = "{% if enable_thinking %}<effort={{ reasoning_effort }}>{% endif %}";
+const QString kThinkOpen = QStringLiteral("<think>");
+const QString kThinkClose = QStringLiteral("</think>");
 const QString kMarker = QStringLiteral("[img]");
 
 void emitEvent(const QJsonObject& event) {
@@ -87,13 +97,20 @@ int main(int argc, char* argv[]) {
     const int blockAt = args.indexOf("--block");
     const int block = blockAt >= 0 ? args.value(blockAt + 1).toInt() : 0;
 
+    const bool thinkInline = args.contains("--think-inline");
+    const bool thinks = thinkInline || args.contains("--think");
+    const QString chatTemplate = QString::fromUtf8(kTemplate) +
+                                 QString::fromUtf8(!thinks ? "" : thinkInline ? kThinkInlineTail : kThinkTail);
+
     std::cerr << "cargando modelo de mentira\n" << std::flush;
     if (args.contains("--noise"))
         std::cout << "esto no es JSON\n" << std::flush;
     QJsonObject model{{"architecture", "fake"}, {"max_seq_len", g_maxSeqLen},
                       {"multimodal", !args.contains("--no-vision")}, {"vision_dropped", false},
                       {"vision_adapter", QJsonValue()},
-                      {"chat_template_bytes", hasTemplate ? int(qstrlen(kTemplate)) : 0}};
+                      {"chat_template_bytes", hasTemplate ? int(chatTemplate.toUtf8().size()) : 0}};
+    if (thinks)
+        model.insert("thinking", QJsonObject{{"open", kThinkOpen}, {"close", kThinkClose}});
     if (bosAt >= 0) {
         const QString bos = args.value(bosAt + 1);
         model.insert("bos_token", bos == "null" ? QJsonValue() : QJsonValue(bos));
@@ -144,7 +161,7 @@ int main(int argc, char* argv[]) {
         if (type == "chat_template") {
             if (hasTemplate)
                 emitEvent({{"type", "result"}, {"request_id", id}, {"ok", true},
-                           {"chat_template", QString::fromUtf8(kTemplate)}, {"model_state", state()}});
+                           {"chat_template", chatTemplate}, {"model_state", state()}});
             else
                 emitEvent({{"type", "error"}, {"request_id", id}, {"code", "no_chat_template"},
                            {"message", "este HNF no trae plantilla de chat"}, {"model_state", state()}});
@@ -238,8 +255,21 @@ int main(int argc, char* argv[]) {
                 if (!attached.isEmpty())
                     head += QLatin1Char('{') + attached.join(QStringLiteral(", ")) + QLatin1Char('}');
                 head += QStringLiteral(": ");
-                // El eco no repite el marcador: en el turno siguiente contaría como otra imagen.
-                for (const QString& piece : {head, QString(text).replace(kMarker, QStringLiteral("(img)"))}) {
+                QStringList pieces;
+                // Si se le pidió pensar, razona antes de contestar.
+                const bool opened = text.endsWith(kThinkOpen + QLatin1Char('\n'));
+                if (preformatted && thinks && (opened || text.endsWith(QLatin1Char('>')))) {
+                    const QString thought = QStringLiteral("cavilo{tope=%1 abierto=%2}")
+                        .arg(generation.value("max_thinking_tokens").toInt())
+                        .arg(generation.value("thinking_open").toBool() ? "si" : "no");
+                    if (!opened)
+                        pieces << QStringLiteral("<thi") << QStringLiteral("nk>");
+                    pieces << thought << QStringLiteral("</thi") << QStringLiteral("nk>\n\n");
+                }
+                // El eco no repite los marcadores: contarían como otra imagen u otro pensamiento.
+                pieces << head << QString(text).replace(kMarker, QStringLiteral("(img)"))
+                                                .replace(kThinkOpen, QStringLiteral("(think)"));
+                for (const QString& piece : std::as_const(pieces)) {
                     emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", piece}});
                     visible += piece;
                 }

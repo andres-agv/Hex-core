@@ -7,6 +7,8 @@ qt_add_library(hexcore STATIC
     src/runtime_client.cpp
     include/hexcore/chat_template.hpp
     src/chat_template.cpp
+    include/hexcore/thinking.hpp
+    src/thinking.cpp
     include/hexcore/image.hpp
     src/image.cpp
     include/hexcore/conversation_store.hpp

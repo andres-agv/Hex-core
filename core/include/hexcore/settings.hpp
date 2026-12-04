@@ -24,6 +24,7 @@ class Settings : public QObject {
     Q_PROPERTY(int contextTokens READ contextTokens NOTIFY engineChanged)
     Q_PROPERTY(bool configured READ configured NOTIFY engineChanged)
     Q_PROPERTY(double temperature READ temperature WRITE setTemperature NOTIFY temperatureChanged)
+    Q_PROPERTY(int thinking READ thinking WRITE setThinking NOTIFY thinkingChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(QString dataFolder READ dataFolder NOTIFY dataFolderChanged)
 public:
@@ -53,6 +54,11 @@ public:
     double temperature() const { return m_temperature; }
     void setTemperature(double temperature);
 
+    // Cuánto se deja pensar al modelo antes de contestar: 0 nada, 1 poco,
+    // 2 medio, 3 mucho. Solo cuenta con un modelo que piense.
+    int thinking() const { return m_thinking; }
+    void setThinking(int level);
+
     // Idioma de la interfaz: "en", "es" o vacío para el del sistema.
     QString language() const { return m_language; }
     void setLanguage(const QString& language);
@@ -67,6 +73,7 @@ public:
 signals:
     void engineChanged();
     void temperatureChanged();
+    void thinkingChanged();
     void languageChanged();
     void dataFolderChanged();
 
@@ -78,6 +85,7 @@ private:
     QString m_model;
     int m_context = 0;
     double m_temperature = -1;
+    int m_thinking = 0;
     QString m_language;
     QString m_folder;
 };

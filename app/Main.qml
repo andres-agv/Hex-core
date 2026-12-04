@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
+import QtQuick.Shapes
 import HexCore.Backend
 
 // La ventana: una barra lateral y, a su derecha, la conversación o los ajustes.
@@ -72,6 +73,9 @@ ApplicationWindow {
         }
         return ""
     }
+
+    // Cuánto se deja pensar al modelo, de nada a mucho: el índice es el nivel.
+    readonly property var thinkingLevels: [qsTr("Off"), qsTr("Low"), qsTr("Medium"), qsTr("High")]
 
     function noteText(note) {
         switch (note) {
@@ -380,6 +384,64 @@ ApplicationWindow {
             // La columna de lectura: el mismo ancho para mensajes, avisos y escritura.
             readonly property int column: Math.max(200, Math.min(width - 48, Theme.readingWidth))
 
+            // ---- Motor y modelo ----
+            // El icono de Héctor late mientras carga el modelo y se queda fijo, con
+            // el nombre del modelo al lado, cuando está listo.
+            RowLayout {
+                Layout.fillWidth: true
+                // Con la barra plegada, en la esquina está su botón.
+                Layout.leftMargin: window.sidebarOpen ? 14 : 54
+                Layout.rightMargin: 14
+                Layout.topMargin: 10
+                spacing: 10
+
+                Rectangle {
+                    id: engineIcon
+                    objectName: "engineIcon"
+                    readonly property bool loading: chat.state === ChatSession.Loading
+                    width: 34
+                    height: 34
+                    radius: 17
+                    color: "#000000"
+                    opacity: chat.state === ChatSession.Ready || chat.state === ChatSession.Generating ? 1 : 0.4
+                    Image {
+                        anchors.centerIn: parent
+                        width: 28
+                        height: 28
+                        source: "assets/hector.png"
+                        sourceSize.width: 96
+                        sourceSize.height: 96
+                        smooth: true
+                        mipmap: true
+                    }
+                    SequentialAnimation on opacity {
+                        running: engineIcon.loading
+                        loops: Animation.Infinite
+                        alwaysRunToEnd: true
+                        NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutSine }
+                        NumberAnimation { to: 0.3; duration: 900; easing.type: Easing.InOutSine }
+                    }
+                }
+                Label {
+                    objectName: "modelInfo"
+                    visible: chat.architecture !== "" && chat.state !== ChatSession.Loading
+                    font.pixelSize: Theme.fontSize
+                    color: Theme.textSoft
+                    text: (chat.vision ? qsTr("%1 · vision") : qsTr("%1 · text only")).arg(chat.architecture)
+                }
+                Label {
+                    objectName: "status"
+                    // Listo no hace falta decirlo: lo dice el icono.
+                    visible: chat.state !== ChatSession.Ready || !window.settings.configured
+                    text: window.statusText()
+                    font.pixelSize: Theme.fontSmall
+                    color: chat.state === ChatSession.Failed ? Theme.danger : Theme.textDim
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
+                Item { Layout.fillWidth: true }
+            }
+
             Label {
                 objectName: "storageError"
                 visible: window.storageError !== ""
@@ -444,6 +506,8 @@ ApplicationWindow {
                     required property string text
                     required property string note
                     required property var images
+                    required property string thinking
+                    required property int index
                     width: ListView.view.width
                     height: body.height
 
@@ -474,6 +538,57 @@ ApplicationWindow {
                                     sourceSize.width: 720
                                     width: Math.min(entry.images.length > 1 ? 220 : 360, body.width, implicitWidth)
                                     height: implicitWidth > 0 ? width * implicitHeight / implicitWidth : 0
+                                }
+                            }
+                        }
+                        // El razonamiento del modelo, plegado: se abre al pulsarlo.
+                        Column {
+                            id: thought
+                            objectName: "thinkingBlock"
+                            property bool open: false
+                            // Aún no ha empezado a contestar: está razonando.
+                            readonly property bool busy: chat.state === ChatSession.Generating
+                                                         && entry.index === list.count - 1 && entry.text === ""
+                            property string text: entry.thinking
+                            visible: !body.mine && entry.thinking !== ""
+                            width: parent.width
+                            spacing: 4
+                            bottomPadding: 6
+
+                            HxButton {
+                                objectName: "thinkingToggle"
+                                kind: "quiet"
+                                x: -8
+                                padding: 4
+                                leftPadding: 8
+                                rightPadding: 8
+                                font.pixelSize: Theme.fontSmall
+                                text: (thought.open ? "▾  " : "▸  ")
+                                      + (thought.busy ? qsTr("Thinking…") : qsTr("Thought process"))
+                                onClicked: thought.open = !thought.open
+                            }
+                            Row {
+                                visible: thought.open
+                                width: parent.width
+                                spacing: 12
+                                Rectangle {
+                                    width: 2
+                                    height: thoughtText.height
+                                    radius: 1
+                                    color: Theme.hairline
+                                }
+                                TextEdit {
+                                    id: thoughtText
+                                    width: parent.width - 14
+                                    text: thought.open ? entry.thinking : ""
+                                    wrapMode: TextEdit.Wrap
+                                    readOnly: true
+                                    selectByMouse: true
+                                    textFormat: TextEdit.PlainText
+                                    font.pixelSize: 13
+                                    color: Theme.textMuted
+                                    selectionColor: Theme.accent
+                                    selectedTextColor: Theme.accentText
                                 }
                             }
                         }
@@ -530,10 +645,80 @@ ApplicationWindow {
 
             // ---- Escritura ----
             Rectangle {
+                id: composerBox
+                // El rosco va a su derecha: en el margen si cabe; si no, la caja
+                // le cede el sitio.
+                readonly property int gaugeRoom: gauge.visible ? gauge.width + 14 : 0
+                readonly property bool gaugeFits: (conversation.width - conversation.column) / 2 >= gaugeRoom + 10
                 Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: conversation.column
+                Layout.preferredWidth: conversation.column - (gaugeFits ? 0 : gaugeRoom)
+                Layout.rightMargin: gaugeFits ? 0 : gaugeRoom
                 Layout.preferredHeight: composer.implicitHeight + 16
-                Layout.bottomMargin: 10
+                Layout.bottomMargin: 14
+
+                // Cuánto contexto lleva usado la conversación (el rosco), cuántas
+                // veces se ha recortado para caber (el número) y a qué velocidad
+                // salió la última respuesta.
+                Row {
+                    id: gauge
+                    objectName: "contextGauge"
+                    readonly property real used: chat.contextLength > 0
+                                                 ? Math.min(1, chat.contextUsed / chat.contextLength) : 0
+                    visible: chat.architecture !== ""
+                    anchors.left: parent.right
+                    anchors.leftMargin: 14
+                    // Abajo, a la altura de la fila de botones de la caja.
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 8
+                    spacing: 9
+
+                    Item {
+                        width: 34
+                        height: 34
+                        anchors.verticalCenter: parent.verticalCenter
+                        Shape {
+                            anchors.fill: parent
+                            preferredRendererType: Shape.CurveRenderer
+                            ShapePath {
+                                strokeColor: Theme.surfaceHover
+                                strokeWidth: 3.2
+                                fillColor: "transparent"
+                                PathAngleArc { centerX: 17; centerY: 17; radiusX: 14.4; radiusY: 14.4; startAngle: 0; sweepAngle: 360 }
+                            }
+                            ShapePath {
+                                strokeColor: gauge.used > 0.9 ? Theme.danger : Theme.accent
+                                strokeWidth: 3.2
+                                capStyle: ShapePath.RoundCap
+                                fillColor: "transparent"
+                                PathAngleArc {
+                                    centerX: 17; centerY: 17; radiusX: 14.4; radiusY: 14.4
+                                    startAngle: -90
+                                    sweepAngle: 360 * gauge.used
+                                }
+                            }
+                        }
+                        Label {
+                            objectName: "compactions"
+                            anchors.centerIn: parent
+                            text: chat.compactions
+                            font.pixelSize: Theme.fontSmall
+                            color: chat.compactions > 0 ? Theme.text : Theme.textDim
+                        }
+                        HoverHandler { id: gaugeHover }
+                        ToolTip.visible: gaugeHover.hovered
+                        ToolTip.delay: 300
+                        ToolTip.text: qsTr("context %1 / %2").arg(chat.contextUsed).arg(chat.contextLength)
+                                      + "\n" + qsTr("Times trimmed to fit: %1").arg(chat.compactions)
+                    }
+                    Label {
+                        objectName: "speed"
+                        visible: chat.tokensPerSecond > 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: qsTr("%1 tok/s").arg(chat.tokensPerSecond.toFixed(1))
+                        font.pixelSize: Theme.fontSmall
+                        color: Theme.textMuted
+                    }
+                }
                 radius: 14
                 color: Theme.surface
                 border.width: input.activeFocus ? 1 : 0
@@ -627,6 +812,32 @@ ApplicationWindow {
                         }
                         Item { Layout.fillWidth: true }
                         HxButton {
+                            id: thinkingButton
+                            objectName: "thinking"
+                            // Solo con un modelo que piensa: lo anuncia el motor.
+                            visible: chat.canThink
+                            kind: "quiet"
+                            checked: settings.thinking > 0
+                            text: qsTr("Thinking: %1").arg(window.thinkingLevels[settings.thinking])
+                            hint: qsTr("How much the model reasons before it answers")
+                            onClicked: thinkingMenu.popup(thinkingButton, 0, -thinkingMenu.height - 4)
+                            Menu {
+                                id: thinkingMenu
+                                objectName: "thinkingMenu"
+                                Repeater {
+                                    model: window.thinkingLevels
+                                    MenuItem {
+                                        required property string modelData
+                                        required property int index
+                                        text: modelData
+                                        checkable: true
+                                        checked: settings.thinking === index
+                                        onTriggered: settings.thinking = index
+                                    }
+                                }
+                            }
+                        }
+                        HxButton {
                             objectName: "send"
                             visible: chat.state !== ChatSession.Generating
                             kind: "accent"
@@ -642,35 +853,6 @@ ApplicationWindow {
                             onClicked: chat.stop()
                         }
                     }
-                }
-            }
-
-            // ---- Estado ----
-            Rectangle { Layout.fillWidth: true; height: 1; color: Theme.hairline }
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.leftMargin: 14
-                Layout.rightMargin: 14
-                Layout.topMargin: 5
-                Layout.bottomMargin: 6
-                spacing: 16
-                Label {
-                    objectName: "status"
-                    text: window.statusText()
-                    font.pixelSize: Theme.fontSmall
-                    color: chat.state === ChatSession.Failed ? Theme.danger : Theme.textMuted
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                }
-                Label {
-                    objectName: "modelInfo"
-                    visible: chat.architecture !== ""
-                    font.pixelSize: Theme.fontSmall
-                    color: Theme.textDim
-                    text: (chat.vision ? qsTr("%1 · vision") : qsTr("%1 · text only")).arg(chat.architecture)
-                          + " · " + qsTr("context %1 / %2").arg(chat.contextUsed).arg(chat.contextLength)
-                          + (chat.tokensPerSecond > 0
-                             ? " · " + qsTr("%1 tok/s").arg(chat.tokensPerSecond.toFixed(1)) : "")
                 }
             }
         }

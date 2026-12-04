@@ -1,0 +1,24 @@
+#pragma once
+
+#include <QString>
+
+namespace hexcore {
+
+// El texto que genera un modelo que piensa trae el razonamiento mezclado con la
+// respuesta, entre dos marcas que el motor anuncia (p. ej. «<think>» y
+// «</think>»). Esto lo parte en las dos cosas.
+struct ThinkingSplit {
+    QString thinking;
+    QString answer;
+    // El texto acaba dentro del pensamiento: la marca de cierre no ha llegado.
+    bool open = false;
+};
+
+// `startsOpen`: el prompt ya dejó el pensamiento abierto, así que el texto
+// empieza dentro de él. `final` false: el texto sigue llegando, y si acaba con
+// el principio de una marca ese trozo se retiene hasta saber si lo es.
+// Sin marca de cierre no hay nada que partir: todo es respuesta.
+ThinkingSplit splitThinking(const QString& raw, const QString& openMark, const QString& closeMark,
+                            bool startsOpen, bool final);
+
+}

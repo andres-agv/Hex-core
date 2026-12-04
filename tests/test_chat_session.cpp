@@ -192,6 +192,7 @@ private slots:
         // En pantalla sigue todo; al modelo ya no le llegan los primeros.
         QCOMPARE(chat.messages()->rowCount(), 24);
         QVERIFY(chat.trimmedMessages() > 0);
+        QVERIFY(chat.compactions() > 0);
         QCOMPARE(chat.trimmedMessages() % 2, 0);
     }
 
@@ -205,6 +206,7 @@ private slots:
             QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         }
         QCOMPARE(chat.trimmedMessages(), 0);
+        QCOMPARE(chat.compactions(), 0);
         chat.send(QString(200, QLatin1Char('b')));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QCOMPARE(textAt(chat, 5), QStringLiteral("vale"));
@@ -894,6 +896,84 @@ private slots:
             mismatches += failure.at(1).toString() == QLatin1String("image_marker_mismatch") ? 1 : 0;
         QCOMPARE(mismatches, 1);
     }
+
+    // ---- Pensamiento ----
+
+    // Si el motor no anuncia que el modelo piensa, no se le pide aunque se quiera.
+    void sinAnuncioNoSePidePensar() {
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        QVERIFY(!chat.canThink());
+        chat.setThinkingLevel(2);
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(textAt(chat, 1).startsWith(QStringLiteral("pre: ")));
+        QVERIFY(!textAt(chat, 1).contains(QStringLiteral("effort")));
+        QVERIFY(textAt(chat, 1, MessageModel::ThinkingRole).isEmpty());
+    }
+
+    // La plantilla deja el razonamiento abierto: lo que llega hasta la marca de
+    // cierre va aparte, el motor recibe el tope y el aviso, y a la conversación
+    // solo pasa la respuesta.
+    void piensaYElRazonamientoVaAparte() {
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--think", "--ctx", "30000"}));
+        QVERIFY(chat.canThink());
+        chat.setThinkingLevel(2);
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1, MessageModel::ThinkingRole), QStringLiteral("cavilo{tope=2048 abierto=si}"));
+        QCOMPARE(textAt(chat, 1), QStringLiteral("pre: <bos><user>hola\nñ<effort=medium>(think)\n"));
+
+        // El turno siguiente no le devuelve su razonamiento, y con más nivel hay más tope.
+        chat.setThinkingLevel(3);
+        chat.send(QStringLiteral("otra"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 3, MessageModel::ThinkingRole), QStringLiteral("cavilo{tope=6144 abierto=si}"));
+        QVERIFY(!textAt(chat, 3).contains(QStringLiteral("cavilo")));
+        QVERIFY(textAt(chat, 3).contains(QStringLiteral("<effort=high>")));
+
+        // Con nivel 0 se le pide que no piense.
+        chat.setThinkingLevel(0);
+        chat.send(QStringLiteral("sin pensar"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(textAt(chat, 5, MessageModel::ThinkingRole).isEmpty());
+        QVERIFY(textAt(chat, 5).endsWith(QStringLiteral("sin pensar\nñ")));
+    }
+
+    // El tope de razonamiento no se come más de un tercio del contexto.
+    void elTopeDePensarCabeEnElContexto() {
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--think", "--ctx", "3000"}));
+        chat.setThinkingLevel(3);
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1, MessageModel::ThinkingRole), QStringLiteral("cavilo{tope=1000 abierto=si}"));
+    }
+
+    // El razonamiento lo abre el propio modelo: el prompt no lo deja abierto.
+    void elModeloAbreElRazonamiento() {
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--think-inline", "--ctx", "30000"}));
+        QVERIFY(chat.canThink());
+        chat.setThinkingLevel(1);
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1, MessageModel::ThinkingRole), QStringLiteral("cavilo{tope=512 abierto=no}"));
+        QCOMPARE(textAt(chat, 1), QStringLiteral("pre: <bos><user>hola\nñ<effort=low>"));
+    }
+
+    void elNivelDePensarSeAcota() {
+        ChatSession chat;
+        QSignalSpy changed(&chat, &ChatSession::thinkingLevelChanged);
+        chat.setThinkingLevel(9);
+        QCOMPARE(chat.thinkingLevel(), 3);
+        chat.setThinkingLevel(3);
+        chat.setThinkingLevel(-4);
+        QCOMPARE(chat.thinkingLevel(), 0);
+        QCOMPARE(changed.count(), 2);
+    }
+
 };
 
 QTEST_GUILESS_MAIN(ChatSessionTest)

@@ -132,7 +132,12 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   conversación en una columna de lectura centrada (lo de la persona a la
   derecha en una burbuja, como texto llano; lo del modelo suelto y pintado como
   Markdown, que `hexui::Markdown` pasa a texto con formato fijando la
-  separación de párrafos y listas y sin interpretar HTML incrustado), la caja de escritura y una línea de estado al pie. Las pantallas
+  separación de párrafos y listas y sin interpretar HTML incrustado), la caja de escritura. Arriba a la izquierda, el icono de Héctor
+  (`app/assets/hector.png`, copia del del motor): late mientras carga el
+  modelo y se queda fijo con el nombre del modelo al lado; el texto de estado
+  solo se enseña cuando no está listo. A la derecha de la caja, un rosco con
+  el contexto usado, dentro el número de recortes de la conversación
+  (`ChatSession::compactions`) y al lado la velocidad de la última respuesta. Las pantallas
   no salen a la red (`NoNetwork` en `backend.cpp`): sin eso, una imagen
   enlazada en la respuesta del modelo haría una petición a donde él dijera. En la barra, las
   conversaciones guardadas (abrir, borrar con confirmación) y Ajustes; se
@@ -162,12 +167,32 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   guardado, sin escribirse; si la persona pulsa «Guardar y recargar» con ellos
   puestos, entonces sí quedan guardados.
 - En Ajustes no va nada que describa al modelo (eso lo anuncia el motor). Faltan
-  ahí, para cuando toque: tamaño de respuesta, pensamiento, cambiar la carpeta
+  ahí, para cuando toque: tamaño de respuesta, cambiar la carpeta
   de datos (hoy solo se enseña) y el acceso externo.
 
-Lo que falta para el modo chat: búsqueda web, pensamiento visible
-(hoy se pide sin pensamiento; con él habrá que separar del texto las marcas de
-canal, que en modo preformateado llegan tal cual). De
+- **Pensamiento**. Lo decide el anuncio del motor, no la familia del modelo:
+  si `ready.model` trae `"thinking": {"open": "...", "close": "..."}` (las
+  marcas entre las que el modelo razona; `open` puede faltar), el modelo
+  piensa (`ChatSession::canThink`, solo formateando con su plantilla) y junto
+  a Enviar aparece el selector no / poco / medio / mucho, que se recuerda en
+  `settings.ini` (`chat/thinking`). **El motor de verdad todavía no lo
+  anuncia**: está hecho y probado contra `fake_runtime --think` y
+  `--think-inline`; falta añadir ese anuncio al motor, sacado del HNF.
+  Con nivel > 0 la plantilla recibe `enable_thinking: true` y
+  `reasoning_effort` (low, medium, high), y el motor un tope
+  `max_thinking_tokens` (512, 2048, 6144, nunca más de un tercio del
+  contexto). Si el prompt acaba con la marca de apertura, la respuesta empieza
+  dentro del razonamiento y al motor se le dice con `thinking_open`.
+  `splitThinking` (`hexcore/thinking.hpp`) parte lo generado en razonamiento
+  y respuesta, también a medias (retiene media marca). El razonamiento va en
+  su papel del modelo de mensajes (`thinking`) y la pantalla lo enseña plegado
+  encima de la respuesta. A la conversación que se reenvía al modelo solo pasa
+  la respuesta, así que tras un turno con razonamiento el motor reprocesa esa
+  respuesta en el siguiente. El razonamiento no se guarda en disco: al reabrir
+  una conversación no está.
+
+Lo que falta para el modo chat: búsqueda web, y probar el pensamiento con un
+modelo real cuando el motor lo anuncie. De
 las conversaciones guardadas falta renombrarlas y buscarlas.
 
 ## Pruebas

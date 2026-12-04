@@ -33,6 +33,7 @@ private slots:
             QVERIFY(!settings.configured());
             settings.setEngine("  C:\\motor\\helios_runtime.exe ", "D:/modelos/uno.hnf", 8192);
             settings.setTemperature(0.3);
+            settings.setThinking(2);
             settings.setLanguage("es");
         }
         Settings again;
@@ -42,6 +43,7 @@ private slots:
         QCOMPARE(again.modelPath(), QStringLiteral("D:/modelos/uno.hnf"));
         QCOMPARE(again.contextTokens(), 8192);
         QCOMPARE(again.temperature(), 0.3);
+        QCOMPARE(again.thinking(), 2);
         QCOMPARE(again.language(), QStringLiteral("es"));
     }
 
@@ -91,6 +93,19 @@ private slots:
         settings.setLanguage("en");
         QCOMPARE(language.count(), 1);
         QCOMPARE(engine.count(), 2);
+    }
+
+    // El nivel de pensar va de 0 a 3 y solo avisa cuando cambia.
+    void elNivelDePensarTieneRango() {
+        Settings settings;
+        QCOMPARE(settings.thinking(), 0);
+        QSignalSpy changed(&settings, &Settings::thinkingChanged);
+        settings.setThinking(8);
+        QCOMPARE(settings.thinking(), 3);
+        settings.setThinking(3);
+        settings.setThinking(-1);
+        QCOMPARE(settings.thinking(), 0);
+        QCOMPARE(changed.count(), 2);
     }
 
     // Una temperatura fuera de rango o ilegible deja la del motor.

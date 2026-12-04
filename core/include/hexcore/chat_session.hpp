@@ -17,7 +17,7 @@ namespace hexcore {
 class MessageModel : public QAbstractListModel {
     Q_OBJECT
 public:
-    enum Roles { RoleRole = Qt::UserRole + 1, TextRole, NoteRole, ImagesRole };
+    enum Roles { RoleRole = Qt::UserRole + 1, TextRole, NoteRole, ImagesRole, ThinkingRole };
 
     using QAbstractListModel::QAbstractListModel;
 
@@ -29,7 +29,9 @@ public:
     int append(const QString& role, const QString& text, const QString& note = {},
                const QStringList& images = {});
     QString text(int row) const;
-    void appendText(int row, const QString& text);
+    void setText(int row, const QString& text);
+    // El razonamiento del modelo antes de contestar, aparte de la respuesta.
+    void setThinking(int row, const QString& thinking);
     // Cómo acabó un mensaje cuando no fue de la forma normal: "cancelled",
     // "max_tokens", "context_full" o el texto de un error.
     void setNote(int row, const QString& note);
@@ -41,6 +43,7 @@ private:
         QString text;
         QString note;
         QStringList images;
+        QString thinking;
     };
     QList<Message> m_messages;
 };
@@ -85,9 +88,12 @@ class ChatSession : public QObject {
     Q_PROPERTY(int contextLength READ contextLength NOTIFY modelChanged)
     Q_PROPERTY(bool vision READ vision NOTIFY modelChanged)
     Q_PROPERTY(bool usesModelTemplate READ usesModelTemplate NOTIFY modelChanged)
+    Q_PROPERTY(bool canThink READ canThink NOTIFY modelChanged)
+    Q_PROPERTY(int thinkingLevel READ thinkingLevel WRITE setThinkingLevel NOTIFY thinkingLevelChanged)
     Q_PROPERTY(int contextUsed READ contextUsed NOTIFY statsChanged)
     Q_PROPERTY(double tokensPerSecond READ tokensPerSecond NOTIFY statsChanged)
     Q_PROPERTY(int trimmedMessages READ trimmedMessages NOTIFY statsChanged)
+    Q_PROPERTY(int compactions READ compactions NOTIFY statsChanged)
     Q_PROPERTY(QAbstractItemModel* messages READ messages CONSTANT)
     Q_PROPERTY(bool persistent READ persistent NOTIFY storeChanged)
     Q_PROPERTY(QAbstractItemModel* conversations READ conversations CONSTANT)
@@ -112,6 +118,8 @@ public:
     // Mensajes antiguos que siguen en pantalla pero ya no se envían al modelo:
     // se recortan cuando la conversación no cabe en el contexto.
     int trimmedMessages() const { return m_trimmed; }
+    // Cuántas veces se ha recortado esta conversación para que siguiera cabiendo.
+    int compactions() const { return m_compactions; }
     // Tokens visibles que se le piden al motor de una vez. Una respuesta más larga
     // se sigue sola, tramo a tramo (ver `continueAnswer`).
     int answerBlockTokens() const { return m_blockTokens; }
@@ -137,6 +145,14 @@ public:
     // respuesta.
     Q_INVOKABLE void restart(const QString& runtimePath, const QString& modelPath,
                              const QStringList& extraArguments = {});
+    // El modelo cargado piensa antes de contestar si se le pide: lo anuncia el
+    // motor, con las marcas que separan el razonamiento de la respuesta.
+    bool canThink() const { return m_useTemplate && m_runtime.model().thinks(); }
+    // Cuánto se le deja pensar en los turnos siguientes: 0 nada, 1 poco, 2 medio,
+    // 3 mucho. Es un tope de tokens de razonamiento y el esfuerzo que se le pasa a
+    // la plantilla.
+    int thinkingLevel() const { return m_thinkingLevel; }
+    void setThinkingLevel(int level);
     // Temperatura de muestreo de los turnos siguientes; negativa: la del motor.
     double temperature() const { return m_temperature; }
     void setTemperature(double temperature) { m_temperature = temperature; }
@@ -160,6 +176,7 @@ signals:
     void statsChanged();
     void storeChanged();
     void conversationChanged();
+    void thinkingLevelChanged();
 
 private:
     void setState(State state, const QString& error = {});
@@ -173,6 +190,7 @@ private:
     void clearConversation();
     void resetEngine();
     void saveTurn(const QString& answer, const QString& note, bool accepted);
+    void showAnswer(const QString& raw, bool final);
 
     RuntimeClient m_runtime;
     MessageModel m_messages;
@@ -190,6 +208,7 @@ private:
     bool m_synced = true;
     QJsonObject m_pendingUser;   // el mensaje del turno en curso
     int m_trimmed = 0;
+    int m_compactions = 0;
 
     QString m_turnId;
     // Cuántas imágenes de `m_history`, en orden, se da por hecho que el motor
@@ -202,6 +221,13 @@ private:
     int m_blocks = 1;
     int m_blockTokens = 1024;
     double m_temperature = -1;
+    int m_thinkingLevel = 0;
+    // Del turno en curso: con qué nivel se pidió, si el prompt dejó el
+    // pensamiento abierto y lo que el motor lleva generado en este tramo, tal
+    // cual llega (razonamiento y marcas incluidos).
+    int m_turnLevel = 0;
+    bool m_startsOpen = false;
+    QString m_rawBlock;
     // Con qué arrancar cuando termine de cerrarse el motor anterior (`restart`).
     bool m_restarting = false;
     QString m_nextRuntime, m_nextModel;

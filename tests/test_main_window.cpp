@@ -38,13 +38,16 @@ class MainWindowTest : public QObject {
     }
 
     // Hay pintado un elemento con ese nombre cuyo texto contiene eso.
-    static bool paintsIn(QQuickItem* item, const QString& name, const QString& fragment) {
+    static QQuickItem* paintedWith(QQuickItem* item, const QString& name, const QString& fragment) {
         if (item->objectName() == name && item->property("text").toString().contains(fragment))
-            return true;
+            return item;
         for (QQuickItem* child : item->childItems())
-            if (paintsIn(child, name, fragment))
-                return true;
-        return false;
+            if (QQuickItem* found = paintedWith(child, name, fragment))
+                return found;
+        return nullptr;
+    }
+    static bool paintsIn(QQuickItem* item, const QString& name, const QString& fragment) {
+        return paintedWith(item, name, fragment) != nullptr;
     }
 
     // Un elemento pintado con ese nombre y, si se pide, ese título.
@@ -70,6 +73,10 @@ class MainWindowTest : public QObject {
         QTRY_COMPARE_WITH_TIMEOUT(textOf(window, "status"), ready, 5000);
         QCOMPARE(textOf(window, "send"), send);
         QVERIFY(textOf(window, "modelInfo").startsWith(QStringLiteral("fake")));
+        // Listo lo dice el icono; el rosco del contexto lleva dentro los recortes.
+        QVERIFY(!window->findChild<QObject*>("status")->property("visible").toBool());
+        QVERIFY(window->findChild<QObject*>("engineIcon"));
+        QCOMPARE(textOf(window, "compactions"), QStringLiteral("0"));
 
         QObject* input = window->findChild<QObject*>("input");
         QObject* sendButton = window->findChild<QObject*>("send");
@@ -129,6 +136,7 @@ private slots:
     void init() {
         m_settings.overrideEngine(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), 0);
         m_settings.setTemperature(-1);
+        m_settings.setThinking(0);
         m_settings.setLanguage(QString());
     }
 
@@ -496,6 +504,50 @@ private slots:
             QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("messages"), "positionViewAtEnd"));
             QTest::qWait(200);
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_markdown.png")));
+        }
+    }
+
+    // Con un modelo que piensa aparece el selector junto a Enviar, y el
+    // razonamiento sale plegado encima de la respuesta.
+    void elPensamientoSeEligeYSeVeAparte() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QObject* selector = window->findChild<QObject*>("thinking");
+        QVERIFY(selector && !selector->property("visible").toBool());
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), {"--bos", "<bos>", "--think", "--ctx", "30000"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(selector->property("visible").toBool());
+        QCOMPARE(selector->property("text").toString(), QStringLiteral("Pensar: no"));
+        m_settings.setThinking(2);
+        QCOMPARE(selector->property("text").toString(), QStringLiteral("Pensar: medio"));
+        QCOMPARE(chat.thinkingLevel(), 2);
+
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(
+            paintsIn(window->contentItem(), QStringLiteral("thinkingBlock"), QStringLiteral("cavilo{tope=2048")), 5000);
+        QVERIFY(paints(window->contentItem(), QStringLiteral("▸  Razonamiento")));
+        // La respuesta no lleva el razonamiento.
+        QVERIFY(!paintsIn(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("cavilo")));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("pre:")));
+
+        // Se despliega al pulsarlo.
+        QQuickItem* block =
+            paintedWith(window->contentItem(), QStringLiteral("thinkingBlock"), QStringLiteral("cavilo"));
+        QVERIFY(block && !block->property("open").toBool());
+        QQuickItem* toggle = painted(block, QStringLiteral("thinkingToggle"));
+        QVERIFY(toggle && QMetaObject::invokeMethod(toggle, "clicked"));
+        QVERIFY(block->property("open").toBool());
+        QVERIFY(paints(window->contentItem(), QStringLiteral("▾  Razonamiento")));
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_pensamiento.png")));
         }
     }
 

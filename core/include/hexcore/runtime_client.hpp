@@ -23,6 +23,11 @@ struct ModelInfo {
     bool announcesTokens = false;
     QString bosToken;
     QString eosToken;
+    // Las marcas entre las que el modelo escribe su razonamiento, si piensa.
+    // Sin marca de cierre, el modelo cargado no piensa (o el motor no lo dice).
+    QString thinkOpen;
+    QString thinkClose;
+    bool thinks() const { return !thinkClose.isEmpty(); }
 };
 
 // Cliente de `helios_runtime`: lanza el proceso y habla con él por NDJSON

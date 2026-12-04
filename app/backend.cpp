@@ -70,6 +70,9 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     chat.setTemperature(settings.temperature());
     QObject::connect(&settings, &hexcore::Settings::temperatureChanged, &chat,
                      [&chat, &settings] { chat.setTemperature(settings.temperature()); });
+    chat.setThinkingLevel(settings.thinking());
+    QObject::connect(&settings, &hexcore::Settings::thinkingChanged, &chat,
+                     [&chat, &settings] { chat.setThinkingLevel(settings.thinking()); });
     QObject::connect(&settings, &hexcore::Settings::engineChanged, &chat, [&chat, &settings] {
         if (settings.configured())
             chat.restart(settings.runtimePath(), settings.modelPath(), settings.engineArguments());
