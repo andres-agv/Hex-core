@@ -6,6 +6,7 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
 #include <QUrl>
 #include <QVariantList>
 
@@ -134,6 +135,9 @@ class ChatSession : public QObject {
     Q_PROPERTY(qint64 currentConversation READ currentConversation NOTIFY conversationChanged)
     Q_PROPERTY(QString conversationFilter READ conversationFilter WRITE setConversationFilter
                    NOTIFY conversationFilterChanged)
+    // El motor se cerró por llevar un rato sin uso: la sesión sigue en Ready y
+    // el mensaje siguiente lo vuelve a cargar.
+    Q_PROPERTY(bool asleep READ asleep NOTIFY asleepChanged)
 public:
     enum class State { Idle, Loading, Ready, Generating, Failed };
     Q_ENUM(State)
@@ -188,6 +192,14 @@ public:
     // respuesta.
     Q_INVOKABLE void restart(const QString& runtimePath, const QString& modelPath,
                              const QStringList& extraArguments = {});
+    // Tras cuántos minutos sin uso se cierra el motor para soltar la VRAM y la
+    // RAM; 0, nunca. Cuenta desde que la sesión queda lista (al cargar o al
+    // acabar una respuesta). La conversación se queda en pantalla y el mensaje
+    // siguiente lanza el mismo motor otra vez y se la lleva entera.
+    void setUnloadAfter(int minutes) { setUnloadAfterMs(qint64(qMax(0, minutes)) * 60000); }
+    // Lo mismo en milisegundos, para las pruebas.
+    void setUnloadAfterMs(qint64 ms);
+    bool asleep() const { return m_asleep; }
     // El modelo cargado piensa antes de contestar si se le pide: lo anuncia el
     // motor, con las marcas que separan el razonamiento de la respuesta.
     bool canThink() const { return m_useTemplate && m_runtime.model().thinks(); }
@@ -242,10 +254,14 @@ signals:
     void conversationFilterChanged();
     void thinkingLevelChanged();
     void webChanged();
+    void asleepChanged();
     void sourceSaved(const QString& url, const QString& path, const QString& error);
 
 private:
     void setState(State state, const QString& error = {});
+    void launch(const QString& runtimePath, const QString& modelPath, const QStringList& extraArguments);
+    void unload();
+    void setAsleep(bool asleep);
     void becomeReady(bool useTemplate, const QString& note);
     void finishTurn(const QString& note, const QString& lastBlock, bool failed);
     void dispatchTurn();
@@ -306,6 +322,16 @@ private:
     bool m_restarting = false;
     QString m_nextRuntime, m_nextModel;
     QStringList m_nextArguments;
+    // Con qué se lanzó el motor de ahora, para volver a cargarlo tras soltarlo.
+    QString m_runtimePath, m_modelPath;
+    QStringList m_arguments;
+    // Soltar el modelo sin uso: el reloj, si se está cerrando por eso, si ya
+    // está cerrado y si hay un turno esperando a que vuelva a cargarse.
+    QTimer m_idleTimer;
+    qint64 m_unloadMs = 0;
+    bool m_unloading = false;
+    bool m_asleep = false;
+    bool m_wakeTurn = false;
     bool m_rebuilt = false;
     QStringList m_attachments;   // ids de los adjuntos subidos para el turno en curso
     int m_answerRow = -1;

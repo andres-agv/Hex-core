@@ -26,6 +26,7 @@ class Settings : public QObject {
     Q_PROPERTY(bool configured READ configured NOTIFY engineChanged)
     Q_PROPERTY(double temperature READ temperature WRITE setTemperature NOTIFY temperatureChanged)
     Q_PROPERTY(int thinking READ thinking WRITE setThinking NOTIFY thinkingChanged)
+    Q_PROPERTY(int unloadMinutes READ unloadMinutes WRITE setUnloadMinutes NOTIFY unloadMinutesChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY themeChanged)
     Q_PROPERTY(QString accent READ accent WRITE setAccent NOTIFY accentChanged)
@@ -68,6 +69,12 @@ public:
     // 2 medio, 3 mucho. Solo cuenta con un modelo que piense.
     int thinking() const { return m_thinking; }
     void setThinking(int level);
+
+    // Tras cuántos minutos sin uso se suelta el modelo (se cierra el motor y se
+    // libera la memoria): 5, 10, 30 o 60; 0, nunca. De entrada, 10.
+    int unloadMinutes() const { return m_unloadMinutes; }
+    void setUnloadMinutes(int minutes);
+    static const int kDefaultUnloadMinutes = 10;
 
     // Idioma de la interfaz: "en", "es" o vacío para el del sistema.
     QString language() const { return m_language; }
@@ -138,6 +145,7 @@ signals:
     void engineChanged();
     void temperatureChanged();
     void thinkingChanged();
+    void unloadMinutesChanged();
     void languageChanged();
     void themeChanged();
     void accentChanged();
@@ -158,6 +166,7 @@ private:
     int m_context = 0;
     double m_temperature = -1;
     int m_thinking = 0;
+    int m_unloadMinutes = kDefaultUnloadMinutes;
     QString m_language;
     QString m_theme = QStringLiteral("graphite");
     QString m_accent = QStringLiteral("mint");

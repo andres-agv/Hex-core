@@ -35,12 +35,19 @@ que portar.
   forma que la memoria pueda leerlo luego.
 - **Todo texto visible va en español e inglés**, con el sistema de traducción de
   Qt (`qsTr`) desde el principio.
-- **Soltar el modelo tras un rato sin uso** (decidido el 2026-12-05, sin
-  implementar). Hoy el motor se arranca una vez y el modelo se queda cargado
-  mientras la aplicación está abierta: no hay temporizador. Lo decidido: tras
-  10 minutos sin actividad se cierra `helios_runtime` y se libera la VRAM y la
-  RAM; el mensaje siguiente lo vuelve a cargar. En Ajustes se elige entre 5,
-  10, 30 o 60 minutos, o «siempre cargado»; 10 minutos por defecto.
+- **Soltar el modelo tras un rato sin uso** (decidido y hecho el 2026-12-05).
+  Tras N minutos en Ready sin uso, `ChatSession` cierra `helios_runtime` y
+  libera la VRAM y la RAM (`unload`); la sesión sigue en Ready con la
+  conversación y lo que se sabe del modelo, y `asleep` lo dice (la barra de
+  arriba lo enseña y atenúa el icono). El mensaje siguiente sale en pantalla al
+  momento, `dispatchTurn` vuelve a lanzar el mismo motor con los mismos
+  argumentos (estado Loading) y, al estar listo, envía el turno con la
+  conversación entera, igual que tras un `restart`. Si llega un mensaje
+  mientras se cierra, se espera al cierre y se vuelve a cargar. El reloj cuenta
+  desde que la sesión queda lista (al cargar o al acabar una respuesta); no
+  corre mientras responde. Se elige en Ajustes › Motor y modelo › Memoria:
+  5, 10, 30 o 60 minutos, o Nunca (`engine/unload_minutes`, 0 = nunca); 10 de
+  entrada, y se aplica al momento sin recargar.
 
 ## Reglas
 

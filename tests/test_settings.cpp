@@ -202,6 +202,33 @@ private slots:
         QCOMPARE(changed.count(), 2);
     }
 
+    // Soltar el modelo: 10 minutos de entrada; solo valen 0, 5, 10, 30 y 60, y se guarda.
+    void soltarElModelo() {
+        QTemporaryDir dir;
+        const QString file = dir.filePath("settings.ini");
+        {
+            Settings settings;
+            settings.open(file);
+            QCOMPARE(settings.unloadMinutes(), 10);
+            QSignalSpy changed(&settings, &Settings::unloadMinutesChanged);
+            settings.setUnloadMinutes(7);
+            settings.setUnloadMinutes(-1);
+            settings.setUnloadMinutes(10);
+            QCOMPARE(changed.count(), 0);
+            settings.setUnloadMinutes(0);
+            QCOMPARE(settings.unloadMinutes(), 0);
+            QCOMPARE(changed.count(), 1);
+        }
+        Settings again;
+        again.open(file);
+        QCOMPARE(again.unloadMinutes(), 0);
+        // Un valor que no es de los que se eligen vuelve al de entrada.
+        QSettings(file, QSettings::IniFormat).setValue("engine/unload_minutes", 17);
+        Settings odd;
+        odd.open(file);
+        QCOMPARE(odd.unloadMinutes(), 10);
+    }
+
     // Una temperatura fuera de rango o ilegible deja la del motor.
     void laTemperaturaTieneRango() {
         Settings settings;

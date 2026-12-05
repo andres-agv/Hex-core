@@ -201,6 +201,7 @@ private slots:
         m_settings.overrideEngine(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), 0);
         m_settings.setTemperature(-1);
         m_settings.setThinking(0);
+        m_settings.setUnloadMinutes(hexcore::Settings::kDefaultUnloadMinutes);
         m_settings.setLanguage(QString());
         m_settings.setWebAllowed(true);
         m_settings.setTheme(QStringLiteral("graphite"));
@@ -1177,6 +1178,34 @@ private slots:
         QTRY_COMPARE(m_settings.modelPath(), QDir::fromNativeSeparators(path));
         QTRY_COMPARE(shownText(QStringLiteral("catalogUse")), QStringLiteral("En uso"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+    }
+
+    // Soltar el modelo: se elige en Ajustes › Motor y modelo, y arriba se dice
+    // cuándo está soltado.
+    void soltarElModeloDesdeAjustes() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QQuickItem* root = window->contentItem();
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        window->setProperty("showSettings", true);
+        window->setProperty("settingsSection", 0);
+        QTRY_VERIFY(painted(root, QStringLiteral("unloadAfter30")));
+        QVERIFY(painted(root, QStringLiteral("unloadAfter10"))->property("checked").toBool());
+        QCOMPARE(painted(root, QStringLiteral("unloadAfter0"))->property("text").toString(), QStringLiteral("Nunca"));
+        QVERIFY(QMetaObject::invokeMethod(painted(root, QStringLiteral("unloadAfter30")), "clicked"));
+        QCOMPARE(m_settings.unloadMinutes(), 30);
+        QTRY_VERIFY(painted(root, QStringLiteral("unloadAfter30"))->property("checked").toBool());
+        // Soltado: la barra de arriba lo dice.
+        window->setProperty("showSettings", false);
+        chat.setUnloadAfterMs(100);
+        QTRY_VERIFY_WITH_TIMEOUT(chat.asleep(), 5000);
+        QTRY_VERIFY(paintsIn(root, QStringLiteral("status"), QStringLiteral("liberar memoria")));
+        QVERIFY(painted(root, QStringLiteral("status"))->isVisible());
     }
 
     // Un modelo con variantes: se recomienda la que cabe en la tarjeta, se puede

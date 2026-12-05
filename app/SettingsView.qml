@@ -649,6 +649,30 @@ Item {
                     }
                 }
             }
+            // Soltar el modelo sin uso: se aplica al momento, sin recargar.
+            Group {
+                title: qsTr("Memory")
+                SettingRow {
+                    title: qsTr("Release the model when unused")
+                    description: view.settings.unloadMinutes === 0
+                        ? qsTr("The model stays loaded while Hex-core is open.")
+                        : qsTr("After this long without use the engine closes and frees the VRAM and RAM. Your next message loads it again; the conversation is kept.")
+                    SegmentBar {
+                        Repeater {
+                            model: [5, 10, 30, 60, 0]
+                            Segment {
+                                required property int modelData
+                                objectName: "unloadAfter" + modelData
+                                text: modelData === 0 ? qsTr("Never")
+                                    : modelData === 60 ? qsTr("1 h")
+                                    : qsTr("%1 min").arg(modelData)
+                                checked: view.settings.unloadMinutes === modelData
+                                onClicked: view.settings.unloadMinutes = modelData
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // ---- Modelos ----

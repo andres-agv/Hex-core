@@ -108,7 +108,8 @@ ApplicationWindow {
             return qsTr("No engine or model chosen. Open Settings.")
         switch (chat.state) {
         case ChatSession.Loading: return qsTr("Loading the model…")
-        case ChatSession.Ready: return qsTr("Ready")
+        case ChatSession.Ready:
+            return chat.asleep ? qsTr("Released to free memory; your next message loads it again.") : qsTr("Ready")
         case ChatSession.Generating: return qsTr("Answering…")
         case ChatSession.Failed: return qsTr("Error: %1").arg(chat.error)
         }
@@ -1217,7 +1218,7 @@ ApplicationWindow {
                     // El icono ya es un círculo negro; el fondo no se pinta para
                     // que no asome nada alrededor en el tema claro.
                     color: "transparent"
-                    opacity: chat.state === ChatSession.Ready || chat.state === ChatSession.Generating ? 1 : 0.4
+                    opacity: (chat.state === ChatSession.Ready && !chat.asleep) || chat.state === ChatSession.Generating ? 1 : 0.4
                     Image {
                         anchors.fill: parent
                         source: "assets/hector.png"
@@ -1246,7 +1247,7 @@ ApplicationWindow {
                 Label {
                     objectName: "status"
                     // Listo no hace falta decirlo: lo dice el icono.
-                    visible: chat.state !== ChatSession.Ready || !window.settings.configured
+                    visible: chat.state !== ChatSession.Ready || chat.asleep || !window.settings.configured
                     text: window.statusText()
                     font.pixelSize: Theme.fontSmall
                     color: chat.state === ChatSession.Failed ? Theme.danger : Theme.textDim

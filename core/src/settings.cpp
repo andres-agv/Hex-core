@@ -16,6 +16,9 @@ const QLatin1String kModel("engine/model");
 const QLatin1String kContext("engine/context");
 const QLatin1String kTemperature("chat/temperature");
 const QLatin1String kThinking("chat/thinking");
+const QLatin1String kUnload("engine/unload_minutes");
+// Lo que se puede elegir para soltar el modelo; 0 es «siempre cargado».
+const QList<int> kUnloadChoices{0, 5, 10, 30, 60};
 const QLatin1String kLanguage("interface/language");
 const QLatin1String kTheme("interface/theme");
 const QStringList kThemes = {QStringLiteral("graphite"), QStringLiteral("black"), QStringLiteral("light")};
@@ -59,6 +62,9 @@ void Settings::open(const QString& file) {
     m_context = qMax(0, m_file->value(kContext, 0).toInt());
     m_temperature = m_file->value(kTemperature, -1.0).toDouble();
     m_thinking = qBound(0, m_file->value(kThinking, 0).toInt(), 3);
+    m_unloadMinutes = m_file->value(kUnload, kDefaultUnloadMinutes).toInt();
+    if (!kUnloadChoices.contains(m_unloadMinutes))
+        m_unloadMinutes = kDefaultUnloadMinutes;
     m_language = m_file->value(kLanguage).toString();
     m_theme = m_file->value(kTheme).toString();
     if (!kThemes.contains(m_theme))
@@ -96,6 +102,7 @@ void Settings::open(const QString& file) {
     emit engineChanged();
     emit temperatureChanged();
     emit thinkingChanged();
+    emit unloadMinutesChanged();
     emit languageChanged();
     emit themeChanged();
     emit accentChanged();
@@ -177,6 +184,14 @@ void Settings::setThinking(int level) {
     m_thinking = level;
     store(kThinking, level);
     emit thinkingChanged();
+}
+
+void Settings::setUnloadMinutes(int minutes) {
+    if (!kUnloadChoices.contains(minutes) || minutes == m_unloadMinutes)
+        return;
+    m_unloadMinutes = minutes;
+    store(kUnload, minutes);
+    emit unloadMinutesChanged();
 }
 
 void Settings::setTemperature(double temperature) {
