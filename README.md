@@ -41,8 +41,8 @@ leer páginas cuando le hace falta para contestar (lo decide él; el motor dice 
 el modelo cargado sabe usar herramientas) y las páginas que leyó se ven con la
 respuesta. Si le pides un archivo (un manual en PDF, un ZIP…), lo busca y te lo
 deja debajo de la respuesta con un botón para descargarlo donde elijas; no se
-baja nada hasta que lo pulsas. Lo que se busca va a DuckDuckGo, o a Tavily si pones tu clave en
-Ajustes. Sin ese botón, nada sale del equipo. También se pueden dar para una sola
+baja nada hasta que lo pulsas. Lo que se busca va a DuckDuckGo, o al buscador que elijas en
+Ajustes › Web: Tavily o Brave con tu clave, o tu propio SearXNG. Sin ese botón, nada sale del equipo. También se pueden dar para una sola
 ejecución:
 
 ```

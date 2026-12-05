@@ -51,6 +51,17 @@ bool installTranslation(const QLocale& locale) {
     return true;
 }
 
+void connectWebSettings(hexcore::WebClient& web, hexcore::Settings& settings) {
+    const auto follow = [&web, &settings] {
+        const QString engine = settings.activeSearchEngine();
+        web.setSearchEngine(engine, settings.searchCredential(engine));
+    };
+    follow();
+    QObject::connect(&settings, &hexcore::Settings::searchChanged, &web, follow);
+    QObject::connect(&settings, &hexcore::Settings::searchTestRequested, &web, &hexcore::WebClient::trySearch);
+    QObject::connect(&web, &hexcore::WebClient::tried, &settings, &hexcore::Settings::reportSearchTest);
+}
+
 void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, hexcore::Settings& settings,
                     const QString& storageError) {
     // Un estilo fijo, el mismo en Windows y en Linux, que sigue entero el tema

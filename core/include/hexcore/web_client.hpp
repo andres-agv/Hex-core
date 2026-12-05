@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QHash>
 #include <QHostAddress>
 #include <QList>
 #include <QNetworkAccessManager>
@@ -44,8 +45,9 @@ signals:
     void pageRead(const QString& url, const hexcore::WebPage& page, const QString& error);
 };
 
-// La web de verdad. Busca en DuckDuckGo (o en Tavily, si la persona puso su
-// clave) y lee páginas públicas: HTML, texto, JSON y el texto de un PDF.
+// La web de verdad. Busca con el buscador que elija la persona (DuckDuckGo, sin
+// clave; Tavily o Brave, con la suya; o su propio SearXNG) y lee páginas
+// públicas: HTML, texto, JSON y el texto de un PDF.
 //
 // Solo sale a Internet: una dirección que apunte a este equipo o a la red de
 // casa se rechaza, también cuando se llega a ella por una redirección. No manda
@@ -57,8 +59,15 @@ class WebClient : public WebSource {
 public:
     explicit WebClient(QObject* parent = nullptr);
 
-    // Con clave se busca en Tavily; vacía, en DuckDuckGo.
-    void setTavilyKey(const QString& key) { m_tavilyKey = key.trimmed(); }
+    // Con qué se busca: "duckduckgo", "tavily", "brave" o "searxng", y lo que
+    // ese buscador necesita (la clave; en SearXNG, la dirección del servidor).
+    // Uno que no se conoce, o sin lo que necesita, busca en DuckDuckGo.
+    void setSearchEngine(const QString& engine, const QString& credential);
+    // El buscador que se está usando de verdad.
+    QString searchEngine() const { return m_engine; }
+    // Una búsqueda de prueba con ese buscador y esa clave, para saber si
+    // funcionan antes de usarlos; no cambia el que se usa. Contesta `tried`.
+    void trySearch(const QString& engine, const QString& credential);
 
     void search(const QString& query, int limit) override;
     void read(const QString& url, int maxChars) override;
@@ -70,6 +79,13 @@ public:
     // Solo para las pruebas, que no pueden salir a Internet: a dónde se busca, y
     // qué direcciones se aceptan por su forma y cuáles se dan por públicas.
     void setSearchEndpoints(const QUrl& duck, const QUrl& tavily);
+    void setSearchEndpoint(const QString& engine, const QUrl& url);
+
+signals:
+    // Lo que dio `trySearch`: cuántos resultados, o por qué falló.
+    void tried(const QString& engine, int results, const QString& error);
+
+public:
     void setChecksForTests(std::function<QString(const QUrl&)> urlProblem,
                            std::function<bool(const QHostAddress&)> publicAddress);
 
@@ -85,6 +101,11 @@ private:
         QString error;
     };
     using Done = std::function<void(const Fetched&)>;
+    using Found = std::function<void(const QList<WebResult>&, const QString&)>;
+
+    // `keep`: la búsqueda sobrevive a `cancel` (una prueba desde los ajustes).
+    void runSearch(const QString& engine, const QString& credential, const QString& query, int limit,
+                   const Found& found, bool keep);
 
     // `keep`: la petición sobrevive a `cancel` (una descarga).
     void fetch(const QUrl& url, int hop, qint64 limit, const Done& done, bool keep = false);
@@ -97,8 +118,9 @@ private:
     QNetworkAccessManager m_network;
     // Sube con cada `cancel`: lo que se pidió antes ya no se entrega.
     int m_epoch = 0;
-    QString m_tavilyKey;
-    QUrl m_duck, m_tavily;
+    QString m_engine = QStringLiteral("duckduckgo");
+    QString m_credential;
+    QHash<QString, QUrl> m_endpoints;
     std::function<QString(const QUrl&)> m_urlProblem;
     std::function<bool(const QHostAddress&)> m_publicAddress;
 };

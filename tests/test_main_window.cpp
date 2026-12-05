@@ -503,7 +503,8 @@ private slots:
         QQuickItem* answer = paintedWith(toggle->parentItem()->parentItem(), QStringLiteral("modelMessage"), QStringLiteral("subió"));
         QQuickItem* link = paintedWith(window->contentItem(), QStringLiteral("sourceLink"), QStringLiteral("example.net"));
         QVERIFY(answer && link);
-        QVERIFY(toggle->mapToScene({0, 0}).y() < answer->mapToScene({0, 0}).y());
+        // La respuesta va en trozos que se colocan un instante después.
+        QTRY_VERIFY(toggle->mapToScene({0, 0}).y() < answer->mapToScene({0, 0}).y());
         QVERIFY(!link->isVisible());
         QVERIFY(QMetaObject::invokeMethod(toggle, "clicked"));
         QVERIFY(link->isVisible());
@@ -777,6 +778,55 @@ private slots:
         QCOMPARE(textOf(window, "openSettings"), QStringLiteral("Settings"));
         QCOMPARE(m_settings.language(), QStringLiteral("en"));
         QCOMPARE(states.count(), 0);
+    }
+
+    // En Ajustes › Web se elige el buscador y se guarda su clave: la que no
+    // tiene forma se rechaza diciendo por qué, la buena se enseña solo por su
+    // final y se puede probar y quitar.
+    void enAjustesSeEligeElBuscador() {
+        hexui::installTranslation(QLocale("es"));
+        hexcore::Settings settings;
+        QObject::connect(&settings, &hexcore::Settings::searchTestRequested, &settings,
+                         [&settings](const QString& engine) { settings.reportSearchTest(engine, 3, {}); });
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("openSettings"), "clicked"));
+        window->setProperty("settingsSection", 2);
+        QTRY_VERIFY(painted(window->contentItem(), QStringLiteral("settingsSearch_tavily")));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("settingsSearchActive"), QStringLiteral("DuckDuckGo")));
+
+        QVERIFY(QMetaObject::invokeMethod(painted(window->contentItem(), QStringLiteral("settingsSearch_tavily")), "clicked"));
+        QCOMPARE(settings.searchEngine(), QStringLiteral("tavily"));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("settingsSearchActive"), QStringLiteral("hasta que")));
+        QObject* field = window->findChild<QObject*>("settingsSearchCredential");
+        QVERIFY(field && field->property("visible").toBool());
+        field->setProperty("text", QStringLiteral("no-es-de-tavily"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("settingsSearchSave"), "clicked"));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("settingsSearchNote"), QStringLiteral("tvly-")));
+        QVERIFY(!settings.hasSearchCredential("tavily"));
+
+        field->setProperty("text", QStringLiteral("tvly-de-prueba-9876"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("settingsSearchSave"), "clicked"));
+        QCOMPARE(settings.activeSearchEngine(), QStringLiteral("tavily"));
+        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("settingsSearchSaved"), QStringLiteral("…9876")));
+        QVERIFY(!field->property("visible").toBool());
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("settingsSearchActive"), QStringLiteral("Tavily")));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("settingsSearchTest"), "clicked"));
+        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("settingsSearchNote"), QStringLiteral("3")));
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_ajustes_web.png")));
+        }
+
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("settingsSearchRemove"), "clicked"));
+        QCOMPARE(settings.activeSearchEngine(), QStringLiteral("duckduckgo"));
+        QTRY_VERIFY(field->property("visible").toBool());
     }
 
     // Sin motor ni modelo, la ventana lo dice y desde ajustes se arregla.

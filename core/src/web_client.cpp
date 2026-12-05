@@ -10,6 +10,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStringDecoder>
+#include <QUrlQuery>
 
 #include <memory>
 
@@ -45,6 +46,32 @@ QString httpProblem(int status) {
     return WebClient::tr("The site answered HTTP %1.").arg(status);
 }
 
+// Por qué no contestó un buscador, dicho para la persona y para el modelo:
+// reintentar no arregla una clave mala ni un cupo agotado.
+QString searchProblem(const QString& engine, int status) {
+    if (engine == QLatin1String("tavily")) {
+        if (status == 401 || status == 403)
+            return WebClient::tr("Tavily did not accept the key.");
+        if (status == 429 || status == 432 || status == 433)
+            return WebClient::tr("Tavily: the plan's searches are used up, or too many at once.");
+    } else if (engine == QLatin1String("brave")) {
+        if (status == 401 || status == 403 || status == 422)
+            return WebClient::tr("Brave did not accept the key.");
+        if (status == 402 || status == 429)
+            return WebClient::tr("Brave: the plan's searches are used up, or too many at once.");
+    } else if (engine == QLatin1String("searxng")) {
+        if (status == 0)
+            return WebClient::tr("The SearXNG server did not answer at that address.");
+        if (status == 403)
+            return WebClient::tr("SearXNG refused the search: the JSON format must be enabled on the server "
+                                 "(search: formats: json).");
+        if (status == 429)
+            return WebClient::tr("SearXNG limits automated searches.");
+        return WebClient::tr("SearXNG answered HTTP %1.").arg(status);
+    }
+    return WebClient::tr("The search engine did not answer.");
+}
+
 // El nombre de archivo que da el servidor: `filename*=UTF-8''…` o `filename="…"`.
 // Sin carpetas: solo el nombre.
 QString dispositionName(const QByteArray& header) {
@@ -69,8 +96,9 @@ QString dispositionName(const QByteArray& header) {
 
 WebClient::WebClient(QObject* parent)
     : WebSource(parent),
-      m_duck(QStringLiteral("https://html.duckduckgo.com/html/")),
-      m_tavily(QStringLiteral("https://api.tavily.com/search")),
+      m_endpoints{{QStringLiteral("duckduckgo"), QUrl(QStringLiteral("https://html.duckduckgo.com/html/"))},
+                  {QStringLiteral("tavily"), QUrl(QStringLiteral("https://api.tavily.com/search"))},
+                  {QStringLiteral("brave"), QUrl(QStringLiteral("https://api.search.brave.com/res/v1/web/search"))}},
       m_urlProblem(webUrlProblem),
       m_publicAddress(isPublicAddress) {}
 
@@ -81,8 +109,12 @@ void WebClient::setChecksForTests(std::function<QString(const QUrl&)> urlProblem
 }
 
 void WebClient::setSearchEndpoints(const QUrl& duck, const QUrl& tavily) {
-    m_duck = duck;
-    m_tavily = tavily;
+    setSearchEndpoint(QStringLiteral("duckduckgo"), duck);
+    setSearchEndpoint(QStringLiteral("tavily"), tavily);
+}
+
+void WebClient::setSearchEndpoint(const QString& engine, const QUrl& url) {
+    m_endpoints[engine] = url;
 }
 
 void WebClient::track(QNetworkReply* reply) {
@@ -241,49 +273,108 @@ void WebClient::read(const QString& address, int maxChars) {
     });
 }
 
+void WebClient::setSearchEngine(const QString& engine, const QString& credential) {
+    const QString clean = credential.trimmed();
+    const bool known = engine == QLatin1String("tavily") || engine == QLatin1String("brave")
+                       || engine == QLatin1String("searxng");
+    m_engine = known && !clean.isEmpty() ? engine : QStringLiteral("duckduckgo");
+    m_credential = m_engine == QLatin1String("duckduckgo") ? QString() : clean;
+}
+
 void WebClient::search(const QString& query, int limit) {
+    runSearch(m_engine, m_credential, query, limit,
+              [this, query](const QList<WebResult>& results, const QString& error) {
+                  emit searched(query, results, error);
+              },
+              false);
+}
+
+void WebClient::trySearch(const QString& engine, const QString& credential) {
+    runSearch(engine, credential.trimmed(), QStringLiteral("Wikipedia"), 3,
+              [this, engine](const QList<WebResult>& results, const QString& error) {
+                  emit tried(engine, results.size(), error);
+              },
+              true);
+}
+
+void WebClient::runSearch(const QString& engine, const QString& credential, const QString& query, int limit,
+                          const Found& found, bool keep) {
     const QString asked = query.simplified();
-    const bool tavily = !m_tavilyKey.isEmpty();
-    QNetworkRequest ask = request(tavily ? m_tavily : m_duck);
-    QByteArray body;
-    if (tavily) {
+    QNetworkReply* reply = nullptr;
+    if (engine == QLatin1String("tavily")) {
+        QNetworkRequest ask = request(m_endpoints.value(engine));
         ask.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/json"));
-        ask.setRawHeader("Authorization", "Bearer " + m_tavilyKey.toUtf8());
-        body = QJsonDocument(QJsonObject{{QStringLiteral("query"), asked}, {QStringLiteral("max_results"), limit}})
-                   .toJson(QJsonDocument::Compact);
-    } else {
-        ask.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/x-www-form-urlencoded"));
-        body = "q=" + QUrl::toPercentEncoding(asked);
-    }
-    QNetworkReply* reply = m_network.post(ask, body);
-    track(reply);
-    const int epoch = m_epoch;
-    connect(reply, &QNetworkReply::finished, this, [this, reply, query, limit, tavily, epoch] {
-        reply->deleteLater();
-        if (epoch != m_epoch)
+        ask.setRawHeader("Authorization", "Bearer " + credential.toUtf8());
+        reply = m_network.post(ask, QJsonDocument(QJsonObject{{QStringLiteral("query"), asked},
+                                                               {QStringLiteral("max_results"), limit}})
+                                        .toJson(QJsonDocument::Compact));
+    } else if (engine == QLatin1String("brave")) {
+        QUrl url = m_endpoints.value(engine);
+        url.setQuery(QUrlQuery{{QStringLiteral("q"), QString::fromLatin1(QUrl::toPercentEncoding(asked))},
+                               {QStringLiteral("count"), QString::number(qBound(1, limit, 20))}});
+        QNetworkRequest ask = request(url);
+        ask.setRawHeader("Accept", "application/json");
+        ask.setRawHeader("X-Subscription-Token", credential.toUtf8());
+        reply = m_network.get(ask);
+    } else if (engine == QLatin1String("searxng")) {
+        QUrl url(credential);
+        if (!url.isValid() || url.host().isEmpty()
+            || (url.scheme() != QLatin1String("http") && url.scheme() != QLatin1String("https"))) {
+            found({}, tr("The SearXNG address is not valid."));
             return;
-        QList<WebResult> results;
+        }
+        QString path = url.path();
+        while (path.endsWith(QLatin1Char('/')))
+            path.chop(1);
+        url.setPath(path + QStringLiteral("/search"));
+        url.setQuery(QUrlQuery{{QStringLiteral("q"), QString::fromLatin1(QUrl::toPercentEncoding(asked))},
+                               {QStringLiteral("format"), QStringLiteral("json")}});
+        QNetworkRequest ask = request(url);
+        ask.setRawHeader("Accept", "application/json");
+        reply = m_network.get(ask);
+    } else {
+        QNetworkRequest ask = request(m_endpoints.value(QStringLiteral("duckduckgo")));
+        ask.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/x-www-form-urlencoded"));
+        reply = m_network.post(ask, "q=" + QUrl::toPercentEncoding(asked));
+    }
+    // Una prueba no la corta `cancel`: no es de la conversación.
+    if (!keep)
+        track(reply);
+    const int epoch = m_epoch;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, engine, limit, found, epoch, keep] {
+        reply->deleteLater();
+        if (epoch != m_epoch && !keep)
+            return;
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (reply->error() != QNetworkReply::NoError || status != 200) {
-            emit searched(query, {}, tavily && (status == 401 || status == 403)
-                                         ? tr("Tavily did not accept the key.")
-                                         : tr("The search engine did not answer."));
+            found({}, searchProblem(engine, status));
             return;
         }
         const QByteArray body = reply->read(kMaxPage);
-        if (tavily) {
-            for (const QJsonValue& item : QJsonDocument::fromJson(body).object()[QLatin1String("results")].toArray()) {
-                const QUrl url(item[QLatin1String("url")].toString());
-                if (results.size() < limit && webUrlProblem(url).isEmpty())
-                    results.append({item[QLatin1String("title")].toString().simplified(), url.toString(),
-                                    item[QLatin1String("content")].toString().simplified()});
-            }
-        } else {
+        QList<WebResult> results;
+        auto add = [&](const QString& title, const QString& address, const QString& snippet) {
+            const QUrl url(address);
+            if (results.size() < limit && webUrlProblem(url).isEmpty())
+                results.append({title.simplified(), url.toString(), snippet.simplified()});
+        };
+        if (engine == QLatin1String("duckduckgo")) {
             for (const WebResult& result : parseDuckResults(QString::fromUtf8(body), limit))
-                if (webUrlProblem(QUrl(result.url)).isEmpty())
-                    results.append(result);
+                add(result.title, result.url, result.snippet);
+        } else {
+            const QJsonObject json = QJsonDocument::fromJson(body).object();
+            // Brave las trae en web.results, con <strong> en el resumen.
+            const QJsonArray items = engine == QLatin1String("brave")
+                                         ? json[QLatin1String("web")][QLatin1String("results")].toArray()
+                                         : json[QLatin1String("results")].toArray();
+            for (const QJsonValue& item : items) {
+                QString snippet = item[QLatin1String(engine == QLatin1String("brave") ? "description" : "content")].toString();
+                if (engine == QLatin1String("brave"))
+                    snippet = htmlToText(snippet).text;
+                add(htmlToText(item[QLatin1String("title")].toString()).text, item[QLatin1String("url")].toString(),
+                    snippet);
+            }
         }
-        emit searched(query, results, results.isEmpty() ? tr("The search returned no readable results.") : QString());
+        found(results, results.isEmpty() ? tr("The search returned no readable results.") : QString());
     });
 }
 

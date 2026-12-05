@@ -301,9 +301,15 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   reabrir. Probado con el E4B: pide el manual del Apple I o la guía del C64 y
   acaba ofreciendo el PDF (`RuntimeRealTest::consigueUnArchivo`).
   La red está detrás de `WebSource` (`hexcore/web_client.hpp`): `WebClient` es
-  la de verdad y las pruebas usan `tests/canned_web.hpp`. `WebClient` busca en
-  DuckDuckGo (la página sin JavaScript) o en Tavily si la persona puso su clave
-  en Ajustes (`web/tavily_key`, en claro en `settings.ini`). Lee HTML, texto,
+  la de verdad y las pruebas usan `tests/canned_web.hpp`. `WebClient` busca con
+  el buscador elegido en Ajustes › Web: DuckDuckGo (la página sin JavaScript,
+  sin clave), Tavily o Brave (con la clave de la persona) o su propio SearXNG
+  (su dirección; necesita `formats: json`). Sin lo que necesita el elegido se
+  busca en DuckDuckGo (`Settings::activeSearchEngine`). Las claves van en
+  `search-keys.ini`, aparte de `settings.ini` (la vieja `web/tavily_key` se muda
+  sola), y la pantalla solo ve su final; Tavily exige el prefijo `tvly-`. El
+  botón Probar hace una búsqueda real (`WebClient::trySearch`, que `cancel` no
+  corta) y dice si la clave es mala o el cupo se acabó. Lee HTML, texto,
   JSON y el texto de un PDF. **Solo sale a Internet**: `webUrlProblem` e
   `isPublicAddress` (`hexcore/web_text.hpp`) rechazan lo que no sea http/https
   en 80/443, las direcciones con credenciales y todo lo que resuelva a este

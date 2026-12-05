@@ -5,6 +5,7 @@
 
 #include "hexcore/chat_session.hpp"
 #include "hexcore/settings.hpp"
+#include "hexcore/web_client.hpp"
 
 namespace hexui {
 
@@ -16,6 +17,10 @@ bool installTranslation(const QLocale& locale);
 // conectado lo que un cambio de ajustes provoca: recargar el modelo, cambiar la
 // temperatura o el idioma. `storageError`: por qué no se pudo abrir el fichero
 // de conversaciones, si falló.
+// Deja la web siguiendo a los ajustes: con qué buscador y con qué clave, y las
+// búsquedas de prueba que se piden desde la pantalla de ajustes.
+void connectWebSettings(hexcore::WebClient& web, hexcore::Settings& settings);
+
 void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, hexcore::Settings& settings,
                     const QString& storageError = {});
 

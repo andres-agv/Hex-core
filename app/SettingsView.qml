@@ -37,6 +37,55 @@ Item {
         return text !== "" && isFinite(value) && value >= 0 && value <= 2 ? value : -1
     }
 
+    // Los buscadores, en el orden en que se enseñan.
+    readonly property var engines: [
+        { id: "duckduckgo", name: "DuckDuckGo", site: "", placeholder: "",
+          about: qsTr("Free and without a key. Sometimes it answers with an anti-robot check, and then searches fail for a while.") },
+        { id: "tavily", name: "Tavily", site: "https://app.tavily.com", placeholder: "tvly-…",
+          about: qsTr("A search service made for AI models. Its free plan gives 1,000 searches a month, without a card.") },
+        { id: "brave", name: "Brave", site: "https://api-dashboard.search.brave.com", placeholder: "BSA…",
+          about: qsTr("Brave's own index of the web, through its Search API. It has a free plan with a monthly limit; the key is in its dashboard.") },
+        { id: "searxng", name: "SearXNG", site: "", placeholder: "https://searx.example.org",
+          about: qsTr("A metasearch engine you run yourself, or one you trust. Give the address of the server; it must have the JSON format enabled (formats: json, under search, in its settings.yml).") }
+    ]
+    readonly property var engine: engines.find(e => e.id === settings.searchEngine) || engines[0]
+    // Lo guardado del buscador elegido. `credentialTick` cambia con cada cambio
+    // de los ajustes de búsqueda, para que se vuelva a leer.
+    property int searchRevision: 0
+    readonly property string credentialTick: searchRevision < 0 ? "x" : ""
+    readonly property bool saved: searchRevision >= 0 && settings.searchEngine !== "duckduckgo"
+                                  && settings.hasSearchCredential(settings.searchEngine)
+    property string searchNote: ""
+    property bool searchNoteBad: false
+    property string testing: ""
+
+    function engineName(id) {
+        const found = engines.find(e => e.id === id)
+        return found ? found.name : id
+    }
+
+    function saveCredential() {
+        const error = settings.setSearchCredential(settings.searchEngine, credentialField.text)
+        searchNote = error
+        searchNoteBad = error !== ""
+        if (error === "")
+            credentialField.text = ""
+    }
+
+    Connections {
+        target: view.settings
+        function onSearchChanged() {
+            view.searchRevision++
+        }
+        function onSearchTested(engine, results, error) {
+            view.testing = ""
+            if (engine !== view.settings.searchEngine)
+                return
+            view.searchNoteBad = error !== ""
+            view.searchNote = error !== "" ? error : qsTr("It works: the test search gave %1 results.").arg(results)
+        }
+    }
+
     onVisibleChanged: if (visible) load()
     Component.onCompleted: load()
 
@@ -204,26 +253,127 @@ Item {
                 Layout.fillWidth: true
                 text: qsTr("Lower is more predictable, higher more varied. It applies from the next message.")
             }
+            Item { Layout.fillHeight: true }
+        }
+
+        // ---- Web ----
+        ColumnLayout {
+            spacing: 12
             Heading {
-                Layout.topMargin: 14
                 text: qsTr("Web search")
             }
             Note {
                 Layout.fillWidth: true
-                text: qsTr("With the Web button on, Hex-core searches before answering: the model writes the query, the first pages are read and given to it as sources. Searches go to DuckDuckGo, or to Tavily if you put your own key here. The key is kept in the settings file on this computer.")
+                text: qsTr("With the Web button on, the model can search and read pages before answering. Choose the search engine: DuckDuckGo needs nothing, the others need your key or your own server. Keys are kept in a separate file on this computer and are not shown again.")
             }
             RowLayout {
                 spacing: 8
-                Caption { text: qsTr("Tavily key") }
-                HxField {
-                    objectName: "settingsTavilyKey"
-                    Layout.preferredWidth: 340
-                    echoMode: TextInput.Password
-                    text: view.settings.tavilyKey
-                    placeholderText: qsTr("None: DuckDuckGo")
-                    onTextEdited: view.settings.tavilyKey = text
+                Caption { text: qsTr("Search with") }
+                Repeater {
+                    model: view.engines
+                    HxButton {
+                        required property var modelData
+                        objectName: "settingsSearch_" + modelData.id
+                        text: modelData.name
+                        checked: view.settings.searchEngine === modelData.id
+                        onClicked: {
+                            view.searchNote = ""
+                            view.settings.searchEngine = modelData.id
+                        }
+                    }
                 }
                 Item { Layout.fillWidth: true }
+            }
+            Note {
+                objectName: "settingsSearchActive"
+                Layout.fillWidth: true
+                font.pixelSize: Theme.fontSize
+                color: Theme.textMuted
+                text: view.settings.activeSearchEngine === view.settings.searchEngine
+                      ? qsTr("Searching now with %1.").arg(view.engineName(view.settings.activeSearchEngine))
+                      : qsTr("Searching with DuckDuckGo until you save the %1 %2.")
+                            .arg(view.engineName(view.settings.searchEngine))
+                            .arg(view.settings.searchEngine === "searxng" ? qsTr("server address") : qsTr("key"))
+            }
+            Note {
+                Layout.fillWidth: true
+                text: view.engine.about
+            }
+            HxButton {
+                objectName: "settingsSearchSite"
+                visible: view.engine.site !== ""
+                kind: "quiet"
+                padding: 3
+                leftPadding: 8
+                rightPadding: 8
+                font.pixelSize: Theme.fontSmall
+                text: qsTr("Get a key at %1").arg(view.engine.site.replace("https://", ""))
+                hint: view.engine.site
+                onClicked: Qt.openUrlExternally(view.engine.site)
+            }
+            RowLayout {
+                spacing: 8
+                Caption {
+                    text: view.settings.searchEngine === "searxng" ? qsTr("Server") : qsTr("Key")
+                    visible: view.settings.searchEngine !== "duckduckgo"
+                }
+                // Lo guardado: cómo acaba la clave (o la dirección), probar y quitar.
+                Label {
+                    objectName: "settingsSearchSaved"
+                    visible: view.saved
+                    text: view.settings.searchCredentialHint(view.settings.searchEngine) + view.credentialTick
+                    font.pixelSize: Theme.fontSize
+                    color: Theme.text
+                    elide: Text.ElideMiddle
+                    Layout.maximumWidth: 340
+                }
+                HxField {
+                    id: credentialField
+                    objectName: "settingsSearchCredential"
+                    visible: view.settings.searchEngine !== "duckduckgo" && !view.saved
+                    Layout.preferredWidth: 340
+                    echoMode: view.settings.searchEngine === "searxng" ? TextInput.Normal : TextInput.Password
+                    placeholderText: view.engine.placeholder
+                    onAccepted: view.saveCredential()
+                }
+                HxButton {
+                    objectName: "settingsSearchSave"
+                    visible: credentialField.visible
+                    enabled: credentialField.text.trim() !== ""
+                    text: qsTr("Save")
+                    onClicked: view.saveCredential()
+                }
+                HxButton {
+                    objectName: "settingsSearchTest"
+                    visible: view.saved || view.settings.searchEngine === "duckduckgo"
+                    enabled: view.testing === ""
+                    text: view.testing === "" ? qsTr("Test") : qsTr("Testing…")
+                    hint: qsTr("Make one real search to see that it works")
+                    onClicked: {
+                        view.searchNote = ""
+                        view.testing = view.settings.searchEngine
+                        view.settings.testSearch(view.settings.searchEngine)
+                    }
+                }
+                HxButton {
+                    objectName: "settingsSearchRemove"
+                    visible: view.saved
+                    kind: "quiet"
+                    text: qsTr("Remove")
+                    onClicked: {
+                        view.searchNote = ""
+                        view.settings.setSearchCredential(view.settings.searchEngine, "")
+                    }
+                }
+                Item { Layout.fillWidth: true }
+            }
+            Note {
+                objectName: "settingsSearchNote"
+                visible: view.searchNote !== ""
+                Layout.fillWidth: true
+                font.pixelSize: Theme.fontSize
+                color: view.searchNoteBad ? Theme.danger : Theme.textMuted
+                text: view.searchNote
             }
             Item { Layout.fillHeight: true }
         }

@@ -41,6 +41,7 @@ ApplicationWindow {
     readonly property var sections: [
         { name: qsTr("Engine and model"), ready: true },
         { name: qsTr("Conversation"), ready: true },
+        { name: qsTr("Web"), ready: true },
         { name: qsTr("Interface"), ready: true },
         { name: qsTr("Data"), ready: true },
         { name: qsTr("Tools"), ready: false },

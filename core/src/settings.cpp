@@ -1,6 +1,8 @@
 #include "hexcore/settings.hpp"
 
 #include <QDir>
+#include <QFile>
+#include <QRegularExpression>
 #include <QFileInfo>
 #include <QSettings>
 
@@ -13,7 +15,17 @@ const QLatin1String kContext("engine/context");
 const QLatin1String kTemperature("chat/temperature");
 const QLatin1String kThinking("chat/thinking");
 const QLatin1String kLanguage("interface/language");
-const QLatin1String kTavilyKey("web/tavily_key");
+const QLatin1String kSearchEngine("web/search_engine");
+// Donde estaba la clave de Tavily antes de tener su propio fichero.
+const QLatin1String kOldTavilyKey("web/tavily_key");
+const QStringList kEngines = {QStringLiteral("duckduckgo"), QStringLiteral("tavily"), QStringLiteral("brave"),
+                              QStringLiteral("searxng")};
+// Cómo empiezan las claves de cada servicio: una que no empieza así se rechaza
+// al guardarla, no cuando falla la primera búsqueda.
+const QHash<QString, QString> kPrefixes = {{QStringLiteral("tavily"), QStringLiteral("tvly-")}};
+const QHash<QString, QString> kNames = {{QStringLiteral("tavily"), QStringLiteral("Tavily")},
+                                        {QStringLiteral("brave"), QStringLiteral("Brave")},
+                                        {QStringLiteral("searxng"), QStringLiteral("SearXNG")}};
 
 QString clean(const QString& path) {
     const QString trimmed = path.trimmed();
@@ -32,13 +44,34 @@ void Settings::open(const QString& file) {
     m_temperature = m_file->value(kTemperature, -1.0).toDouble();
     m_thinking = qBound(0, m_file->value(kThinking, 0).toInt(), 3);
     m_language = m_file->value(kLanguage).toString();
-    m_tavilyKey = m_file->value(kTavilyKey).toString().trimmed();
     m_folder = QDir::toNativeSeparators(QFileInfo(file).absolutePath());
+    m_keysFile = QFileInfo(file).absoluteDir().filePath(QStringLiteral("search-keys.ini"));
+    m_credentials.clear();
+    {
+        QSettings keys(m_keysFile, QSettings::IniFormat);
+        for (const QString& engine : kEngines)
+            if (const QString value = keys.value(engine).toString().trimmed(); !value.isEmpty())
+                m_credentials.insert(engine, value);
+    }
+    m_searchEngine = m_file->value(kSearchEngine).toString();
+    // La clave de Tavily que estaba en los ajustes pasa a su fichero, y con ella
+    // se sigue buscando en Tavily.
+    if (const QString old = m_file->value(kOldTavilyKey).toString().trimmed(); !old.isEmpty()) {
+        if (!m_credentials.contains(QStringLiteral("tavily"))) {
+            m_credentials.insert(QStringLiteral("tavily"), old);
+            storeCredentials();
+        }
+        if (m_searchEngine.isEmpty())
+            store(kSearchEngine, m_searchEngine = QStringLiteral("tavily"));
+        m_file->remove(kOldTavilyKey);
+    }
+    if (!kEngines.contains(m_searchEngine))
+        m_searchEngine = QStringLiteral("duckduckgo");
     emit engineChanged();
     emit temperatureChanged();
     emit thinkingChanged();
     emit languageChanged();
-    emit tavilyKeyChanged();
+    emit searchChanged();
     emit dataFolderChanged();
 }
 
@@ -96,13 +129,79 @@ void Settings::setLanguage(const QString& language) {
     emit languageChanged();
 }
 
-void Settings::setTavilyKey(const QString& key) {
-    const QString clean = key.trimmed();
-    if (clean == m_tavilyKey)
+void Settings::setSearchEngine(const QString& engine) {
+    if (!kEngines.contains(engine) || engine == m_searchEngine)
         return;
-    m_tavilyKey = clean;
-    store(kTavilyKey, clean);
-    emit tavilyKeyChanged();
+    m_searchEngine = engine;
+    store(kSearchEngine, engine);
+    emit searchChanged();
+}
+
+QString Settings::activeSearchEngine() const {
+    return m_credentials.contains(m_searchEngine) ? m_searchEngine : QStringLiteral("duckduckgo");
+}
+
+QString Settings::setSearchCredential(const QString& engine, const QString& credential) {
+    if (!kNames.contains(engine))
+        return tr("Unknown search engine.");
+    const QString clean = credential.trimmed();
+    if (clean.isEmpty()) {
+        if (m_credentials.remove(engine) == 0)
+            return {};
+    } else if (engine == QLatin1String("searxng")) {
+        const QUrl url(clean);
+        if (!url.isValid() || url.host().isEmpty()
+            || (url.scheme() != QLatin1String("http") && url.scheme() != QLatin1String("https")))
+            return tr("That is not a server address: it should look like https://searx.example.org or "
+                      "http://192.168.1.20:8888.");
+        m_credentials.insert(engine, clean);
+    } else {
+        // Sin espacios ni caracteres de control: una clave pegada con un salto de
+        // línea rompería la cabecera en la que viaja.
+        static const QRegularExpression shape(QStringLiteral("^[\\x21-\\x7e]{8,512}$"));
+        if (!shape.match(clean).hasMatch())
+            return tr("That does not look like a key: between 8 and 512 characters, without spaces.");
+        const QString prefix = kPrefixes.value(engine);
+        if (!prefix.isEmpty() && !clean.startsWith(prefix))
+            return tr("That does not look like a %1 key: theirs start with “%2”. It was not saved.")
+                .arg(kNames.value(engine), prefix);
+        m_credentials.insert(engine, clean);
+    }
+    storeCredentials();
+    emit searchChanged();
+    return {};
+}
+
+QString Settings::searchCredentialHint(const QString& engine) const {
+    const QString value = m_credentials.value(engine);
+    if (value.isEmpty() || engine == QLatin1String("searxng"))
+        return value;
+    return QStringLiteral("…") + value.right(4);
+}
+
+void Settings::testSearch(const QString& engine) {
+    if (engine != QLatin1String("duckduckgo") && !m_credentials.contains(engine)) {
+        emit searchTested(engine, 0, tr("There is nothing saved for it yet."));
+        return;
+    }
+    emit searchTestRequested(engine, m_credentials.value(engine));
+}
+
+void Settings::reportSearchTest(const QString& engine, int results, const QString& error) {
+    emit searchTested(engine, results, error);
+}
+
+void Settings::storeCredentials() {
+    if (m_keysFile.isEmpty())
+        return;
+    {
+        QSettings keys(m_keysFile, QSettings::IniFormat);
+        keys.clear();
+        for (auto it = m_credentials.cbegin(); it != m_credentials.cend(); ++it)
+            keys.setValue(it.key(), it.value());
+    }
+    // Solo la persona: en Linux, nadie más puede leerlo.
+    QFile::setPermissions(m_keysFile, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
 }
 
 QString Settings::localPath(const QUrl& url) {

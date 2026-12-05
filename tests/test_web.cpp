@@ -456,7 +456,8 @@ private slots:
                                  "{\"title\":\"Dos\",\"url\":\"https://example.org/b\",\"content\":\"otro\"}]}", {}};
         WebClient web;
         web.setSearchEndpoints({}, QUrl(site.url("/search")));
-        web.setTavilyKey(QStringLiteral(" clave-de-prueba "));
+        web.setSearchEngine(QStringLiteral("tavily"), QStringLiteral(" clave-de-prueba "));
+        QCOMPARE(web.searchEngine(), QStringLiteral("tavily"));
         QSignalSpy spy(&web, &WebClient::searched);
         web.search(QStringLiteral("algo"), 1);
         QVERIFY(spy.wait(5000));
@@ -467,6 +468,83 @@ private slots:
         QVERIFY(sent.startsWith("POST /search "));
         QVERIFY(sent.contains("Authorization: Bearer clave-de-prueba\r\n"));
         QVERIFY(sent.endsWith("{\"max_results\":1,\"query\":\"algo\"}"));
+    }
+
+    // Brave: GET con la clave en su cabecera; el resumen llega con <strong>.
+    void conClaveBuscaEnBrave() {
+        Site site;
+        site.pages["/brave?q=caf%C3%A9%20%26%20t%C3%A9&count=2"] = {
+            200, "application/json",
+            "{\"web\":{\"results\":[{\"title\":\"Uno\",\"url\":\"https://example.org/a\","
+            "\"description\":\"el <strong>caf&eacute;</strong> bueno\"}]}}", {}};
+        WebClient web;
+        web.setSearchEndpoint(QStringLiteral("brave"), QUrl(site.url("/brave")));
+        web.setSearchEngine(QStringLiteral("brave"), QStringLiteral("BSAclave"));
+        QSignalSpy spy(&web, &WebClient::searched);
+        web.search(QStringLiteral("café & té"), 2);
+        QVERIFY(spy.wait(5000));
+        QCOMPARE(spy.first().at(2).toString(), QString());
+        const auto results = spy.first().at(1).value<QList<WebResult>>();
+        QCOMPARE(results.size(), 1);
+        QCOMPARE(results.first().snippet, QStringLiteral("el café bueno"));
+        QVERIFY(site.requests.first().startsWith("GET /brave?"));
+        QVERIFY(site.requests.first().contains("X-Subscription-Token: BSAclave\r\n"));
+    }
+
+    // SearXNG: la dirección del servidor de la persona, con /search y formato JSON.
+    void conSearxngBuscaEnSuServidor() {
+        Site site;
+        site.pages["/sx/search?q=algo&format=json"] = {
+            200, "application/json",
+            "{\"results\":[{\"title\":\"Uno\",\"url\":\"https://example.org/a\",\"content\":\"resumen\"}]}", {}};
+        WebClient web;
+        web.setSearchEngine(QStringLiteral("searxng"), site.url("/sx/"));
+        QSignalSpy spy(&web, &WebClient::searched);
+        web.search(QStringLiteral("algo"), 5);
+        QVERIFY(spy.wait(5000));
+        QCOMPARE(spy.first().at(1).value<QList<WebResult>>().size(), 1);
+        // Sin el formato JSON activado, el servidor dice 403: se explica.
+        site.pages["/sx/search?q=algo&format=json"] = {403, "text/html", "no", {}};
+        web.search(QStringLiteral("algo"), 5);
+        QVERIFY(spy.wait(5000));
+        QVERIFY(spy.last().at(2).toString().contains("JSON"));
+    }
+
+    // Una clave mala o el cupo agotado se dicen como lo que son.
+    void laClaveMalaYElCupoSeDicen() {
+        Site site;
+        site.pages["/search"] = {401, "application/json", "{}", {}};
+        WebClient web;
+        web.setSearchEndpoints({}, QUrl(site.url("/search")));
+        web.setSearchEngine(QStringLiteral("tavily"), QStringLiteral("tvly-mala"));
+        QSignalSpy spy(&web, &WebClient::searched);
+        web.search(QStringLiteral("algo"), 1);
+        QVERIFY(spy.wait(5000));
+        QVERIFY(spy.last().at(2).toString().contains("key"));
+        site.pages["/search"] = {432, "application/json", "{}", {}};
+        web.search(QStringLiteral("algo"), 1);
+        QVERIFY(spy.wait(5000));
+        QVERIFY(spy.last().at(2).toString().contains("used up"));
+    }
+
+    // Sin clave no se puede buscar con Tavily: se busca en DuckDuckGo. Y la prueba
+    // de los ajustes no cambia el buscador en uso ni la corta `cancel`.
+    void sinClaveYLaPrueba() {
+        Site site;
+        site.pages["/search"] = {200, "application/json",
+                                 "{\"results\":[{\"title\":\"Uno\",\"url\":\"https://example.org/a\",\"content\":\"x\"}]}", {}};
+        WebClient web;
+        web.setSearchEndpoints({}, QUrl(site.url("/search")));
+        web.setSearchEngine(QStringLiteral("tavily"), QStringLiteral("  "));
+        QCOMPARE(web.searchEngine(), QStringLiteral("duckduckgo"));
+        QSignalSpy tried(&web, &WebClient::tried);
+        web.trySearch(QStringLiteral("tavily"), QStringLiteral("tvly-buena"));
+        web.cancel();
+        QVERIFY(tried.wait(5000));
+        QCOMPARE(tried.first().at(0).toString(), QStringLiteral("tavily"));
+        QCOMPARE(tried.first().at(1).toInt(), 1);
+        QCOMPARE(tried.first().at(2).toString(), QString());
+        QCOMPARE(web.searchEngine(), QStringLiteral("duckduckgo"));
     }
 
     void cancelarCallaLoPendiente() {

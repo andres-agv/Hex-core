@@ -65,9 +65,7 @@ int main(int argc, char* argv[]) {
 
     // La web: solo se usa en los mensajes en que la persona la pide.
     hexcore::WebClient web;
-    web.setTavilyKey(settings.tavilyKey());
-    QObject::connect(&settings, &hexcore::Settings::tavilyKeyChanged, &web,
-                     [&web, &settings] { web.setTavilyKey(settings.tavilyKey()); });
+    hexui::connectWebSettings(web, settings);
 
     hexcore::ChatSession chat;
     chat.setStore(&store);

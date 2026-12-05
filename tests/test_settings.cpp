@@ -2,6 +2,8 @@
 #include <QDir>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QSettings>
+#include <QFile>
 #include <QTest>
 
 #include "hexcore/settings.hpp"
@@ -46,8 +48,9 @@ private slots:
             settings.setTemperature(0.3);
             settings.setThinking(2);
             settings.setLanguage("es");
-            QVERIFY(settings.tavilyKey().isEmpty());
-            settings.setTavilyKey("  clave-de-prueba ");
+            QCOMPARE(settings.searchEngine(), QStringLiteral("duckduckgo"));
+            QCOMPARE(settings.setSearchCredential("brave", "  BSAclave-de-prueba "), QString());
+            settings.setSearchEngine("brave");
         }
         Settings again;
         again.open(file);
@@ -55,10 +58,73 @@ private slots:
         QCOMPARE(again.runtimePath(), absolute("motor/helios_runtime.exe"));
         QCOMPARE(again.modelPath(), absolute("modelos/uno.hnf"));
         QCOMPARE(again.contextTokens(), 8192);
-        QCOMPARE(again.tavilyKey(), QStringLiteral("clave-de-prueba"));
+        QCOMPARE(again.searchEngine(), QStringLiteral("brave"));
+        QCOMPARE(again.searchCredential("brave"), QStringLiteral("BSAclave-de-prueba"));
+        // La clave no está en el fichero de ajustes, sino en el suyo.
+        QFile ini(file);
+        QVERIFY(ini.open(QIODevice::ReadOnly));
+        QVERIFY(!ini.readAll().contains("BSAclave"));
+        QVERIFY(QFile::exists(dir.filePath("search-keys.ini")));
         QCOMPARE(again.temperature(), 0.3);
         QCOMPARE(again.thinking(), 2);
         QCOMPARE(again.language(), QStringLiteral("es"));
+    }
+
+    // Cada buscador con lo suyo: lo que no tiene forma de clave (o de dirección)
+    // no se guarda y se dice por qué; sin lo que necesita, se busca en DuckDuckGo.
+    void losBuscadores() {
+        Settings settings;
+        QSignalSpy changed(&settings, &Settings::searchChanged);
+        settings.setSearchEngine("tavily");
+        QCOMPARE(settings.searchEngine(), QStringLiteral("tavily"));
+        QCOMPARE(settings.activeSearchEngine(), QStringLiteral("duckduckgo"));
+        settings.setSearchEngine("otro");
+        QCOMPARE(settings.searchEngine(), QStringLiteral("tavily"));
+
+        QVERIFY(settings.setSearchCredential("tavily", "corta").contains("8"));
+        QVERIFY(settings.setSearchCredential("tavily", "con espacios dentro").contains("8"));
+        QVERIFY(settings.setSearchCredential("tavily", "abcdefghijkl").contains("tvly-"));
+        QVERIFY(!settings.hasSearchCredential("tavily"));
+        QCOMPARE(settings.setSearchCredential("tavily", "tvly-abcdefgh1234"), QString());
+        QCOMPARE(settings.activeSearchEngine(), QStringLiteral("tavily"));
+        QCOMPARE(settings.searchCredentialHint("tavily"), QStringLiteral("…1234"));
+
+        QVERIFY(!settings.setSearchCredential("searxng", "searx.example.org").isEmpty());
+        QCOMPARE(settings.setSearchCredential("searxng", "http://192.168.1.20:8888"), QString());
+        QCOMPARE(settings.searchCredentialHint("searxng"), QStringLiteral("http://192.168.1.20:8888"));
+
+        // Quitar la clave vuelve a DuckDuckGo.
+        QCOMPARE(settings.setSearchCredential("tavily", ""), QString());
+        QCOMPARE(settings.activeSearchEngine(), QStringLiteral("duckduckgo"));
+        QVERIFY(changed.count() >= 4);
+
+        // Probar sin nada guardado lo dice sin salir a la red.
+        QSignalSpy asked(&settings, &Settings::searchTestRequested);
+        QSignalSpy tested(&settings, &Settings::searchTested);
+        settings.testSearch("tavily");
+        QCOMPARE(asked.count(), 0);
+        QCOMPARE(tested.count(), 1);
+        settings.testSearch("searxng");
+        QCOMPARE(asked.count(), 1);
+        QCOMPARE(asked.first().at(1).toString(), QStringLiteral("http://192.168.1.20:8888"));
+    }
+
+    // La clave de Tavily que estaba en los ajustes pasa a su fichero y se sigue
+    // buscando con Tavily.
+    void laClaveViejaDeTavilySeMuda() {
+        QTemporaryDir dir;
+        const QString file = dir.filePath("settings.ini");
+        {
+            QSettings old(file, QSettings::IniFormat);
+            old.setValue("web/tavily_key", "tvly-vieja1234");
+        }
+        Settings settings;
+        settings.open(file);
+        QCOMPARE(settings.searchEngine(), QStringLiteral("tavily"));
+        QCOMPARE(settings.activeSearchEngine(), QStringLiteral("tavily"));
+        QCOMPARE(settings.searchCredential("tavily"), QStringLiteral("tvly-vieja1234"));
+        QSettings after(file, QSettings::IniFormat);
+        QVERIFY(!after.contains("web/tavily_key"));
     }
 
     // Lo que se da por línea de comandos vale para esa ejecución y no se guarda,

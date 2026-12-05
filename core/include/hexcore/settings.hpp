@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QHash>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -26,7 +27,8 @@ class Settings : public QObject {
     Q_PROPERTY(double temperature READ temperature WRITE setTemperature NOTIFY temperatureChanged)
     Q_PROPERTY(int thinking READ thinking WRITE setThinking NOTIFY thinkingChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
-    Q_PROPERTY(QString tavilyKey READ tavilyKey WRITE setTavilyKey NOTIFY tavilyKeyChanged)
+    Q_PROPERTY(QString searchEngine READ searchEngine WRITE setSearchEngine NOTIFY searchChanged)
+    Q_PROPERTY(QString activeSearchEngine READ activeSearchEngine NOTIFY searchChanged)
     Q_PROPERTY(QString dataFolder READ dataFolder NOTIFY dataFolderChanged)
 public:
     explicit Settings(QObject* parent = nullptr);
@@ -64,10 +66,28 @@ public:
     QString language() const { return m_language; }
     void setLanguage(const QString& language);
 
-    // La clave de Tavily de la persona, para buscar con él en vez de con
-    // DuckDuckGo. Vacía: sin clave. Se guarda tal cual en el fichero de ajustes.
-    QString tavilyKey() const { return m_tavilyKey; }
-    void setTavilyKey(const QString& key);
+    // El buscador elegido: "duckduckgo", "tavily", "brave" o "searxng".
+    QString searchEngine() const { return m_searchEngine; }
+    void setSearchEngine(const QString& engine);
+    // El que se usa de verdad: el elegido si tiene lo que necesita (su clave o,
+    // en SearXNG, la dirección del servidor); si no, DuckDuckGo.
+    QString activeSearchEngine() const;
+
+    // Lo que necesita cada buscador. Las claves van en un fichero aparte de los
+    // ajustes (`search-keys.ini`, junto a ellos y solo para esta persona) y no
+    // vuelven a la pantalla: de ellas solo se enseña cómo acaban.
+    QString searchCredential(const QString& engine) const { return m_credentials.value(engine); }
+    // Guarda la clave (o la dirección) de ese buscador; vacía, la quita.
+    // Devuelve vacío si se guardó y, si no, por qué no.
+    Q_INVOKABLE QString setSearchCredential(const QString& engine, const QString& credential);
+    Q_INVOKABLE bool hasSearchCredential(const QString& engine) const { return m_credentials.contains(engine); }
+    // Para enseñar: el final de una clave («…a1b2») o la dirección de SearXNG entera.
+    Q_INVOKABLE QString searchCredentialHint(const QString& engine) const;
+    // Pide una búsqueda de prueba con lo guardado de ese buscador: sale por
+    // `searchTestRequested` (quien busca la hace) y el resultado vuelve con
+    // `reportSearchTest`, que lo anuncia en `searchTested`.
+    Q_INVOKABLE void testSearch(const QString& engine);
+    void reportSearchTest(const QString& engine, int results, const QString& error);
 
     // La carpeta donde está el fichero de ajustes, para enseñarla; vacía si no
     // se guarda nada.
@@ -81,7 +101,9 @@ signals:
     void temperatureChanged();
     void thinkingChanged();
     void languageChanged();
-    void tavilyKeyChanged();
+    void searchChanged();
+    void searchTestRequested(const QString& engine, const QString& credential);
+    void searchTested(const QString& engine, int results, const QString& error);
     void dataFolderChanged();
 
 private:
@@ -94,7 +116,11 @@ private:
     double m_temperature = -1;
     int m_thinking = 0;
     QString m_language;
-    QString m_tavilyKey;
+    void storeCredentials();
+
+    QString m_searchEngine = QStringLiteral("duckduckgo");
+    QHash<QString, QString> m_credentials;
+    QString m_keysFile;
     QString m_folder;
 };
 
