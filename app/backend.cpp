@@ -3,11 +3,14 @@
 #include "markdown.hpp"
 
 #include "hexcore/engine_manager.hpp"
+#include "hexcore/gpu_info.hpp"
 #include "hexcore/model_library.hpp"
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QNetworkAccessManager>
+#include <QPointer>
+#include <QThread>
 #include <QNetworkRequest>
 #include <QQmlNetworkAccessManagerFactory>
 #include <QQuickStyle>
@@ -90,6 +93,24 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     };
     followModels();
     QObject::connect(&settings, &hexcore::Settings::modelsChanged, models, followModels);
+    // La tarjeta, para recomendar variantes. `HEXCORE_VRAM_GB` la finge (pruebas, o
+    // para ver qué se recomendaría en otro equipo); si no, se pregunta en otro
+    // hilo, porque en Linux puede tardar lo que tarde `nvidia-smi`.
+    if (qEnvironmentVariableIsSet("HEXCORE_VRAM_GB")) {
+        const double gb = qEnvironmentVariable("HEXCORE_VRAM_GB").toDouble();
+        models->setGpu(QStringLiteral("HEXCORE_VRAM_GB"), qint64(gb * 1024 * 1024 * 1024));
+    } else {
+        QPointer<hexcore::ModelLibrary> target(models);
+        QThread* probe = QThread::create([target] {
+            const hexcore::GpuInfo gpu = hexcore::detectGpu();
+            QMetaObject::invokeMethod(qApp, [target, gpu] {
+                if (target)
+                    target->setGpu(gpu.name, gpu.vramBytes);
+            });
+        });
+        QObject::connect(probe, &QThread::finished, probe, &QObject::deleteLater);
+        probe->start();
+    }
     // El motor: el instalado en la carpeta de datos y el publicado.
     qmlRegisterUncreatableType<hexcore::EngineManager>("HexCore.Backend", 1, 0, "EngineManager",
                                                        QStringLiteral("lo crea la aplicación"));

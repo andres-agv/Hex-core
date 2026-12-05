@@ -146,17 +146,54 @@ Item {
         const clean = p => String(p).replace(/\\/g, "/").toLowerCase()
         return a !== "" && b !== "" && clean(a) === clean(b)
     }
-    function modelFacts(m) {
+    // Lo que se dice de un modelo con la variante `v` elegida.
+    function modelFacts(m, v) {
         let facts = []
         if (m.parameters !== "") facts.push(m.parameters)
-        if (m.quantization !== "") facts.push(m.quantization)
+        if (v.quantization !== "") facts.push(v.quantization)
         facts.push(m.vision ? qsTr("vision") : qsTr("text only"))
         if (m.tools) facts.push(qsTr("tools"))
         if (m.thinking) facts.push(qsTr("thinks"))
-        facts.push(gigabytes(m.size))
-        if (m.memoryGb > 0) facts.push(qsTr("needs about %1 GB of memory").arg(m.memoryGb.toLocaleString(Qt.locale(), "f", 1)))
-        if (m.minEngine !== "") facts.push(qsTr("engine %1 or later").arg(m.minEngine))
+        facts.push(gigabytes(v.size))
+        if (v.vramGb > 0) facts.push(qsTr("made for %1 GB of VRAM").arg(number(v.vramGb)))
+        if (v.memoryGb > 0) facts.push(qsTr("needs about %1 GB of memory").arg(number(v.memoryGb)))
+        if (v.minEngine !== "") facts.push(qsTr("engine %1 or later").arg(v.minEngine))
         return facts.join(" · ")
+    }
+    function number(x) {
+        return Number.isInteger(x) ? x.toLocaleString(Qt.locale(), "f", 0) : x.toLocaleString(Qt.locale(), "f", 1)
+    }
+    // La variante elegida de cada modelo (id del modelo → clave). La lista del
+    // catálogo se rehace con cada aviso de progreso, así que se guarda aquí.
+    property var variantChoice: ({})
+    function chosenVariant(m) {
+        const key = variantChoice[m.id]
+        for (const v of m.variants)
+            if (v.key === key)
+                return v
+        for (const v of m.variants)
+            if (v.key === m.preferred)
+                return v
+        return m.variants[0]
+    }
+    function chooseVariant(m, key) {
+        let choice = Object.assign({}, variantChoice)
+        choice[m.id] = key
+        variantChoice = choice
+    }
+    // Lo que se dice de la VRAM de la tarjeta frente a las variantes del modelo.
+    function fitNote(m) {
+        if (models.vramGb <= 0 || !m.variants.some(v => v.vramGb > 0))
+            return ""
+        const vram = number(Math.round(models.vramGb * 10) / 10)
+        if (!m.fits)
+            return m.variants.length > 1
+                ? qsTr("None of its versions fits in your graphics card (%1 GB): the smallest may run slowly or not load.").arg(vram)
+                : qsTr("It does not fit in your graphics card (%1 GB): it may run slowly or not load.").arg(vram)
+        if (m.variants.length < 2)
+            return ""
+        const best = m.variants.find(v => v.recommended)
+        return qsTr("Recommended for your graphics card (%1 GB): %2.").arg(vram).arg(spanish ? best.nameEs : best.nameEn)
     }
     // Carga ese modelo con el motor y el contexto de ahora.
     function useModel(path) {
@@ -651,7 +688,9 @@ Item {
                         required property var modelData
                         readonly property bool inUse: view.samePath(modelData.path, view.settings.modelPath)
                         objectName: "installedModel"
-                        title: modelData.catalogName !== "" ? modelData.catalogName : modelData.file
+                        title: modelData.catalogName === "" ? modelData.file
+                             : (view.spanish ? modelData.variantEs : modelData.variantEn) === "" ? modelData.catalogName
+                             : modelData.catalogName + " · " + (view.spanish ? modelData.variantEs : modelData.variantEn)
                         description: modelData.file + " · " + view.gigabytes(modelData.size)
                                      + (inUse ? " · " + qsTr("in use") : "")
                         SettingsButton {
@@ -689,6 +728,13 @@ Item {
                     onClicked: view.models.refreshCatalog()
                 }
                 SettingRow {
+                    descriptionName: "gpuNote"
+                    description: view.models.vramGb > 0
+                        ? qsTr("Your graphics card: %1, %2 GB of VRAM. The catalog recommends the version of each model that fits.")
+                          .arg(view.models.gpuName).arg(view.number(Math.round(view.models.vramGb * 10) / 10))
+                        : qsTr("The VRAM of your graphics card is not known: choose the version of each model yourself.")
+                }
+                SettingRow {
                     visible: description !== ""
                     descriptionName: "catalogNote"
                     descriptionColor: view.models.catalogState === "error" ? Theme.danger : Theme.textMuted
@@ -704,31 +750,33 @@ Item {
                         id: card
                         required property var modelData
                         readonly property var m: modelData
-                        readonly property bool busy: m.state === "downloading" || m.state === "verifying"
+                        // La variante elegida: los botones y el progreso son de ella.
+                        readonly property var v: view.chosenVariant(m)
+                        readonly property bool busy: v.state === "downloading" || v.state === "verifying"
                         objectName: "catalogModel"
                         title: m.name
-                        description: view.modelFacts(m)
+                        description: view.modelFacts(m, v)
 
                         SettingsButton {
                             objectName: "catalogAction"
-                            visible: card.m.state !== "installed"
+                            visible: card.v.state !== "installed"
                             kind: card.busy ? "plain" : "accent"
                             text: card.busy ? qsTr("Pause")
-                                : card.m.state === "paused" ? qsTr("Resume")
-                                : card.m.state === "failed" ? qsTr("Try again")
+                                : card.v.state === "paused" ? qsTr("Resume")
+                                : card.v.state === "failed" ? qsTr("Try again")
                                 : qsTr("Download")
                             enabled: view.models.folder !== ""
-                            onClicked: card.busy ? view.models.pause(card.m.id) : view.models.download(card.m.id)
+                            onClicked: card.busy ? view.models.pause(card.v.key) : view.models.download(card.v.key)
                         }
                         SettingsButton {
-                            visible: card.m.state === "paused"
+                            visible: card.v.state === "paused"
                             text: qsTr("Discard")
-                            onClicked: view.models.discard(card.m.id)
+                            onClicked: view.models.discard(card.v.key)
                         }
                         SettingsButton {
                             objectName: "catalogUse"
-                            visible: card.m.state === "installed"
-                            readonly property string path: view.models.pathOf(card.m.file)
+                            visible: card.v.state === "installed"
+                            readonly property string path: view.models.pathOf(card.v.file)
                             readonly property bool inUse: view.samePath(path, view.settings.modelPath)
                             text: inUse ? qsTr("In use") : qsTr("Use")
                             enabled: !inUse && view.chat.state !== ChatSession.Generating
@@ -742,24 +790,58 @@ Item {
                                 color: Theme.textSoft
                                 text: view.spanish ? card.m.aboutEs : card.m.aboutEn
                             },
+                            // Las variantes del modelo, si tiene más de una.
+                            Flow {
+                                Layout.fillWidth: true
+                                visible: card.m.variants.length > 1
+                                spacing: 6
+                                SegmentBar {
+                                    Repeater {
+                                        model: card.m.variants
+                                        Segment {
+                                            required property var modelData
+                                            objectName: "catalogVariant"
+                                            text: (view.spanish ? modelData.nameEs : modelData.nameEn)
+                                                  + " · " + view.gigabytes(modelData.size)
+                                                  + (modelData.recommended ? " · " + qsTr("recommended") : "")
+                                                  + (modelData.state === "installed" ? " · " + qsTr("downloaded") : "")
+                                            hint: modelData.recipe
+                                            checked: modelData.key === card.v.key
+                                            onClicked: view.chooseVariant(card.m, modelData.key)
+                                        }
+                                    }
+                                }
+                            },
+                            Note {
+                                objectName: "catalogFit"
+                                Layout.fillWidth: true
+                                visible: text !== ""
+                                color: card.m.fits ? Theme.textDim : Theme.danger
+                                text: view.fitNote(card.m)
+                            },
+                            Note {
+                                Layout.fillWidth: true
+                                visible: card.v.recipe !== ""
+                                text: qsTr("Converted with: %1").arg(card.v.recipe)
+                            },
                             // El progreso de la descarga.
                             Progress {
-                                visible: card.busy || card.m.state === "paused"
-                                fraction: card.m.received / Math.max(1, card.m.size)
+                                visible: card.busy || card.v.state === "paused"
+                                fraction: card.v.received / Math.max(1, card.v.size)
                             },
                             Note {
                                 objectName: "catalogProgress"
                                 Layout.fillWidth: true
                                 visible: text !== ""
-                                color: card.m.error !== "" ? Theme.danger : Theme.textDim
-                                text: card.m.state === "verifying"
-                                      ? qsTr("Checking what was already downloaded… %1 of %2").arg(view.gigabytes(card.m.received)).arg(view.gigabytes(card.m.size))
-                                    : card.m.state === "downloading"
-                                      ? qsTr("Downloading… %1 of %2").arg(view.gigabytes(card.m.received)).arg(view.gigabytes(card.m.size))
-                                    : card.m.error !== "" ? card.m.error
-                                    : card.m.state === "paused"
-                                      ? qsTr("Paused at %1 of %2.").arg(view.gigabytes(card.m.received)).arg(view.gigabytes(card.m.size))
-                                    : card.m.state === "installed" ? qsTr("Downloaded.") : ""
+                                color: card.v.error !== "" ? Theme.danger : Theme.textDim
+                                text: card.v.state === "verifying"
+                                      ? qsTr("Checking what was already downloaded… %1 of %2").arg(view.gigabytes(card.v.received)).arg(view.gigabytes(card.v.size))
+                                    : card.v.state === "downloading"
+                                      ? qsTr("Downloading… %1 of %2").arg(view.gigabytes(card.v.received)).arg(view.gigabytes(card.v.size))
+                                    : card.v.error !== "" ? card.v.error
+                                    : card.v.state === "paused"
+                                      ? qsTr("Paused at %1 of %2.").arg(view.gigabytes(card.v.received)).arg(view.gigabytes(card.v.size))
+                                    : card.v.state === "installed" ? qsTr("Downloaded.") : ""
                             }
                         ]
                     }

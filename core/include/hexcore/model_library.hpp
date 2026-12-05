@@ -18,19 +18,16 @@ class QNetworkReply;
 
 namespace hexcore {
 
-// Un modelo del catálogo: qué es y de dónde se baja. Un modelo es un solo
-// fichero `.hnf`.
-struct CatalogModel {
-    QString id;
-    QString name;
-    QString family;
-    QString aboutEn;
-    QString aboutEs;
-    QString parameters;     // «4B», «12B»…: tal cual lo pone el catálogo
-    QString quantization;
-    bool vision = false;
-    bool tools = false;
-    bool thinking = false;
+// Una variante de un modelo: el mismo modelo cuantizado de una manera, en su
+// propio fichero `.hnf`. Un modelo del catálogo sin `variants` tiene una sola,
+// sin `id`, hecha con los datos del propio modelo.
+struct CatalogVariant {
+    QString id;             // único dentro del modelo; vacío en la variante implícita
+    QString nameEn;
+    QString nameEs;
+    QString quantization;   // la etiqueta corta, ya abreviada (`shortQuantization`)
+    QString recipe;         // las opciones del conversor, ya abreviadas
+    double vramGb = 0;      // la VRAM para la que está hecha, si lo dice
     double memoryGb = 0;    // lo que pide para cargar, si lo dice
     QString minEngine;      // versión mínima del motor, si la pide
     QString file;           // nombre del .hnf, sin carpetas
@@ -39,8 +36,38 @@ struct CatalogModel {
     QUrl url;
 };
 
+// Un modelo del catálogo: qué es y sus variantes (al menos una).
+struct CatalogModel {
+    QString id;
+    QString name;
+    QString family;
+    QString aboutEn;
+    QString aboutEs;
+    QString parameters;     // «4B», «12B»…: tal cual lo pone el catálogo
+    bool vision = false;
+    bool tools = false;
+    bool thinking = false;
+    QList<CatalogVariant> variants;
+};
+
+// La clave con la que se baja, pausa o tira una variante: el id del modelo y,
+// si la variante tiene id, «modelo/variante».
+QString variantKey(const CatalogModel& model, const CatalogVariant& variant);
+
+// Los escalones del conversor como se le enseñan a la persona: hq8, hq5, hq4.
+// «hq8k» es hq8 (la k sobra) y en «hq44» o «hq54» la segunda cifra es la
+// versión del formato, así que quedan hq4 y hq5.
+QString shortQuantization(const QString& text);
+
+// La variante que conviene con esa VRAM (en bytes): la hecha para más VRAM
+// que quepa (con medio GB de holgura, porque las tarjetas anuncian algo menos
+// de lo que dicen). `fits` dice si cabe alguna; si ninguna cabe, la que pide
+// menos. Sin VRAM conocida o sin variantes que digan la suya, -1.
+int recommendedVariant(const CatalogModel& model, qint64 vramBytes, bool* fits = nullptr);
+
 // Lee un catálogo (JSON, formato «hex-catalog» versión 1). Las entradas mal
-// hechas se saltan y se cuentan en `skipped`. Las direcciones relativas se
+// hechas se saltan y se cuentan en `skipped`; una variante mal hecha se salta
+// sola y el modelo se queda si le queda alguna. Las direcciones relativas se
 // resuelven contra `base`, la del propio catálogo, así que en un repositorio
 // de Hugging Face basta con poner el nombre del fichero. Si el catálogo entero
 // no vale, devuelve vacío y dice por qué en `error`.
@@ -65,8 +92,11 @@ class ModelLibrary : public QObject {
     // «idle» (sin pedir), «loading», «ready» o «error».
     Q_PROPERTY(QString catalogState READ catalogState NOTIFY catalogChanged)
     Q_PROPERTY(QString catalogError READ catalogError NOTIFY catalogChanged)
-    // Cada modelo del catálogo, con su estado aquí: ver `entries`.
+    // Cada modelo del catálogo con sus variantes y su estado aquí: ver `catalog`.
     Q_PROPERTY(QVariantList catalog READ catalog NOTIFY catalogChanged)
+    // La tarjeta gráfica de este equipo, si se sabe: nombre y VRAM en GB (0 si no).
+    Q_PROPERTY(QString gpuName READ gpuName NOTIFY gpuChanged)
+    Q_PROPERTY(double vramGb READ vramGb NOTIFY gpuChanged)
     // Los .hnf de la carpeta: {file, path, size, catalogName}.
     Q_PROPERTY(QVariantList installed READ installed NOTIFY installedChanged)
 public:
@@ -79,10 +109,19 @@ public:
     QString catalogUrl() const { return m_catalogUrl.toString(); }
     void setCatalogUrl(const QUrl& url);
 
+    // La tarjeta con la que se recomiendan variantes.
+    void setGpu(const QString& name, qint64 vramBytes);
+    QString gpuName() const { return m_gpuName; }
+    double vramGb() const { return double(m_vramBytes) / (1024.0 * 1024 * 1024); }
+
     QString catalogState() const { return m_catalogState; }
     QString catalogError() const { return m_catalogError; }
-    // Cada entrada: los datos del modelo y `state` («available», «downloading»,
-    // «verifying», «paused», «installed», «failed»), `received`, `error`.
+    // Cada entrada: los datos del modelo; `variants`, cada una con sus datos,
+    // `key`, `state` («available», «downloading», «verifying», «paused»,
+    // «installed», «failed»), `received`, `error` y `recommended`; `fits` (si
+    // alguna cabe en la VRAM conocida) y `preferred`, la clave de la variante que
+    // enseñar de entrada (la que se está bajando o ya está, si no la recomendada,
+    // si no la primera).
     QVariantList catalog() const;
     QVariantList installed() const { return m_installed; }
 
@@ -90,12 +129,12 @@ public:
     Q_INVOKABLE void refreshCatalog();
     // Vuelve a mirar qué .hnf hay en la carpeta.
     Q_INVOKABLE void refreshInstalled();
-    // Baja (o sigue bajando) ese modelo del catálogo.
-    Q_INVOKABLE void download(const QString& id);
+    // Baja (o sigue bajando) esa variante del catálogo (por su clave, `variantKey`).
+    Q_INVOKABLE void download(const QString& key);
     // Para la descarga y guarda lo bajado para seguir luego.
-    Q_INVOKABLE void pause(const QString& id);
+    Q_INVOKABLE void pause(const QString& key);
     // Para la descarga y tira lo bajado.
-    Q_INVOKABLE void discard(const QString& id);
+    Q_INVOKABLE void discard(const QString& key);
     // Borra un modelo de la carpeta. Devuelve vacío si se borró y, si no, por qué.
     Q_INVOKABLE QString remove(const QString& file);
     // La ruta completa de un fichero de la carpeta.
@@ -108,12 +147,13 @@ signals:
     void folderChanged();
     void catalogChanged();
     void installedChanged();
-    // Un modelo acabó de bajarse y ya está en la carpeta.
-    void downloaded(const QString& id, const QString& path);
+    void gpuChanged();
+    // Una variante (por su clave) acabó de bajarse y ya está en la carpeta.
+    void downloaded(const QString& key, const QString& path);
 
 private:
     struct Job {
-        QString id;
+        QString key;
         QString state;       // como en `catalog`
         qint64 received = 0;
         qint64 total = 0;
@@ -124,11 +164,11 @@ private:
         bool sawBody = false;
     };
 
-    const CatalogModel* find(const QString& id) const;
-    QString partPath(const CatalogModel& model) const;
-    void start(Job& job, const CatalogModel& model);
-    void hashExisting(const QString& id, qint64 offset);
-    void request(Job& job, const CatalogModel& model);
+    const CatalogVariant* find(const QString& key) const;
+    QString partPath(const CatalogVariant& variant) const;
+    void start(Job& job, const CatalogVariant& variant);
+    void hashExisting(const QString& key, qint64 offset);
+    void request(Job& job, const CatalogVariant& variant);
     void finish(const QString& id);
     void fail(Job& job, const QString& error, bool keepPart);
     void stop(Job& job);
@@ -141,6 +181,8 @@ private:
     QString m_catalogError;
     QList<CatalogModel> m_models;
     QNetworkReply* m_catalogReply = nullptr;
+    QString m_gpuName;
+    qint64 m_vramBytes = 0;
     QVariantList m_installed;
     QHash<QString, std::shared_ptr<Job>> m_jobs;
     QElapsedTimer m_lastProgress;

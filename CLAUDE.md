@@ -222,13 +222,34 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   funciona salvo la búsqueda web, el catálogo y las actualizaciones.
   El catálogo es un JSON:
   `{"format": "hex-catalog", "version": 1, "models": [{"id", "name", "family",
-  "about": {"en", "es"} (o un texto), "parameters", "quantization", "vision",
-  "tools", "thinking", "memory_gb", "min_engine", "file", "size", "sha256",
-  "url"}]}`. Obligatorios: `id` (único), `name`, `file` (un nombre `.hnf` sin
-  carpetas), `size` y `sha256`. `url` es opcional y relativa al catálogo, así
-  que en un repositorio de Hugging Face basta con dejar `catalog.json` junto a
-  los `.hnf` y apuntar a `…/resolve/main/catalog.json`. Las entradas mal hechas
-  se saltan.
+  "about": {"en", "es"} (o un texto), "parameters", "quantization", "recipe",
+  "vram_gb", "vision", "tools", "thinking", "memory_gb", "min_engine", "file",
+  "size", "sha256", "url", "variants"}]}`. Obligatorios: `id` (único, sin `/`),
+  `name` y, sin `variants`, `file` (un nombre `.hnf` sin carpetas), `size` y
+  `sha256`. `url` es opcional y relativa al catálogo, así que en un repositorio
+  de Hugging Face basta con dejar `catalog.json` junto a los `.hnf` y apuntar a
+  `…/resolve/main/catalog.json`. Las entradas mal hechas se saltan.
+  **Variantes** (2026-12-05): un modelo puede venir en varias cuantizaciones,
+  cada una su `.hnf`: `"variants": [{"id", "name" ({"en","es"} o texto),
+  "quantization", "recipe", "vram_gb", "memory_gb", "min_engine", "file", "size",
+  "sha256", "url"}]`. Lo que no ponga la variante lo hereda del modelo; una
+  variante mal hecha se salta sola, y un fichero no puede salir en dos. `recipe`
+  son las opciones del conversor tal cual (`todo=hq8k,head=hq44`) y `vram_gb` la
+  VRAM para la que está hecha. Sin `variants`, el modelo es una variante sin
+  `id` (como antes). Con `variants`, el `file` de arriba no cuenta aquí: sirve
+  para que la v0.1.0, que no las conoce, siga viendo una. Las descargas van por
+  clave (`variantKey`: el id del modelo o `modelo/variante`). **Los escalones se
+  enseñan como hq8, hq5, hq4** (`shortQuantization`): «hq8k» es un nombre mal
+  puesto del conversor y en hq44/hq54 la segunda cifra es la versión.
+  La VRAM la mira `detectGpu` (`hexcore/gpu_info.hpp`: DXGI en Windows,
+  `nvidia-smi` o el sysfs de amdgpu en Linux) en otro hilo al abrir la ventana;
+  `HEXCORE_VRAM_GB` la finge. `recommendedVariant` elige la hecha para más VRAM
+  que quepa (con medio GB de holgura: la RTX 5070 Laptop anuncia 7,7 GB); si no
+  cabe ninguna, la más pequeña con aviso. En Ajustes › Modelos cada modelo
+  enseña sus variantes en una píldora (la recomendada marcada y elegida de
+  entrada, salvo que otra ya esté bajada o bajándose) y los botones son de la
+  elegida; la elección se guarda en `variantChoice` de la vista, porque la lista
+  se rehace con cada aviso de progreso.
 - **Motor Héctor** (Ajustes › Motor y modelo). `EngineManager` lee el
   manifiesto de `Settings::engineManifest` (de entrada
   `defaultEngineManifest()`: `engine-<plataforma>.json` de la última release de

@@ -1179,6 +1179,70 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
     }
 
+    // Un modelo con variantes: se recomienda la que cabe en la tarjeta, se puede
+    // elegir otra y se baja la elegida.
+    void lasVariantesDelCatalogo() {
+        hexui::installTranslation(QLocale("es"));
+        QTemporaryDir dir;
+        const QByteArray small(100000, 's');
+        const QByteArray big(150000, 'b');
+        auto fields = [](const QByteArray& file, const QByteArray& data) {
+            return "\"file\": \"" + file + "\", \"size\": " + QByteArray::number(data.size()) + ", \"sha256\": \""
+                   + QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex() + "\"";
+        };
+        ModelSite site;
+        site.files.insert("/c/catalog.json",
+                          "{\"format\": \"hex-catalog\", \"version\": 1, \"models\": [{\"id\": \"q9\", "
+                          "\"name\": \"Qwen 3.5 9B\", \"parameters\": \"9B\", \"variants\": ["
+                          "{\"id\": \"8gb\", \"name\": {\"en\": \"For 8 GB\", \"es\": \"Para 8 GB\"}, \"vram_gb\": 8, "
+                          "\"quantization\": \"hq44\", \"recipe\": \"todo=hq44\", " + fields("q9-8.hnf", small) + "}, "
+                          "{\"id\": \"12gb\", \"name\": {\"en\": \"For 12 GB\", \"es\": \"Para 12 GB\"}, \"vram_gb\": 12, "
+                          "\"quantization\": \"hq8k\", \"recipe\": \"todo=hq8k\", " + fields("q9-12.hnf", big) + "}]}]}");
+        site.files.insert("/c/q9-8.hnf", small);
+        site.files.insert("/c/q9-12.hnf", big);
+        m_settings.setModelsFolder(dir.filePath(QStringLiteral("modelos")));
+        m_settings.setCatalogUrl(site.url(QStringLiteral("/c/catalog.json")));
+        qputenv("HEXCORE_VRAM_GB", "12");
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        qunsetenv("HEXCORE_VRAM_GB");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QQuickItem* root = window->contentItem();
+        window->setProperty("showSettings", true);
+        window->setProperty("settingsSection", 1);
+        QTRY_VERIFY(painted(root, QStringLiteral("catalogModel")));
+        QTRY_VERIFY(paintsIn(root, QStringLiteral("gpuNote"), QStringLiteral("12 GB de VRAM")));
+        // La de 12 GB sale recomendada y elegida.
+        QQuickItem* twelve = paintedWith(root, QStringLiteral("catalogVariant"), QStringLiteral("Para 12 GB"));
+        QQuickItem* eight = paintedWith(root, QStringLiteral("catalogVariant"), QStringLiteral("Para 8 GB"));
+        QVERIFY(twelve && eight);
+        QVERIFY(twelve->property("text").toString().contains(QStringLiteral("recomendada")));
+        QVERIFY(twelve->property("checked").toBool());
+        QVERIFY(!eight->property("checked").toBool());
+        QVERIFY(paintsIn(root, QStringLiteral("catalogFit"), QStringLiteral("Recomendada para tu tarjeta (12 GB): Para 12 GB.")));
+        QQuickItem* card = painted(root, QStringLiteral("catalogModel"));
+        QVERIFY(card->property("description").toString().contains(QStringLiteral("hq8")));
+        QVERIFY(card->property("description").toString().contains(QStringLiteral("12 GB de VRAM")));
+        // Se elige la de 8 GB y se baja esa.
+        QVERIFY(QMetaObject::invokeMethod(eight, "clicked"));
+        QTRY_VERIFY(painted(root, QStringLiteral("catalogModel"))->property("description").toString().contains(QStringLiteral("hq4")));
+        QVERIFY(QMetaObject::invokeMethod(painted(root, QStringLiteral("catalogAction")), "clicked"));
+        QTRY_VERIFY_WITH_TIMEOUT(painted(root, QStringLiteral("installedModel"), QStringLiteral("Qwen 3.5 9B · Para 8 GB")), 5000);
+        QVERIFY(QFile::exists(dir.filePath(QStringLiteral("modelos/q9-8.hnf"))));
+        QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("modelos/q9-12.hnf"))));
+        // Sigue elegida la bajada aunque la lista se rehaga.
+        QTRY_VERIFY(paintedWith(root, QStringLiteral("catalogVariant"), QStringLiteral("Para 8 GB"))->property("checked").toBool());
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            window->resize(1280, 800);
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_variantes.png")));
+        }
+    }
+
     // El motor se baja e instala desde Ajustes › Motor y modelo.
     void elMotorSeInstalaDesdeAjustes() {
         hexui::installTranslation(QLocale("es"));

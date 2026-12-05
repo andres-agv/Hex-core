@@ -41,6 +41,67 @@ bool isModelFileName(const QString& name) {
     return shape.match(name).hasMatch() && !name.contains(QLatin1String(".."));
 }
 
+QString variantKey(const CatalogModel& model, const CatalogVariant& variant) {
+    return variant.id.isEmpty() ? model.id : model.id + QLatin1Char('/') + variant.id;
+}
+
+QString shortQuantization(const QString& text) {
+    // hq8k → hq8; hq44, hq54, hq52 → hq4, hq5 (la segunda cifra es la versión).
+    static const QRegularExpression step(QStringLiteral("\\bhq([0-9])(?:k|[0-9])?\\b"),
+                                         QRegularExpression::CaseInsensitiveOption);
+    QString out = text;
+    out.replace(step, QStringLiteral("hq\\1"));
+    return out;
+}
+
+int recommendedVariant(const CatalogModel& model, qint64 vramBytes, bool* fits) {
+    if (fits)
+        *fits = false;
+    if (vramBytes <= 0)
+        return -1;
+    const double have = double(vramBytes) / (1024.0 * 1024 * 1024) + 0.5;
+    int best = -1;
+    int smallest = -1;
+    for (int i = 0; i < model.variants.size(); ++i) {
+        const double need = model.variants[i].vramGb;
+        if (need <= 0)
+            continue;
+        if (smallest < 0 || need < model.variants[smallest].vramGb)
+            smallest = i;
+        if (need <= have && (best < 0 || need > model.variants[best].vramGb))
+            best = i;
+    }
+    if (best >= 0) {
+        if (fits)
+            *fits = true;
+        return best;
+    }
+    return smallest;
+}
+
+namespace {
+
+// Los datos de un fichero, de una variante o del propio modelo. Vacío si están mal.
+bool readFile(const QJsonObject& entry, const QUrl& base, CatalogVariant& variant) {
+    static const QRegularExpression hex64(QStringLiteral("^[0-9a-f]{64}$"));
+    variant.file = text(entry.value(QLatin1String("file")));
+    variant.size = entry.value(QLatin1String("size")).toInteger();
+    variant.sha256 = text(entry.value(QLatin1String("sha256"))).toLower().toLatin1();
+    const QString url = text(entry.value(QLatin1String("url")));
+    variant.url = base.resolved(QUrl(url.isEmpty() ? variant.file : url));
+    const bool web = variant.url.scheme() == QLatin1String("https") || variant.url.scheme() == QLatin1String("http")
+                     || variant.url.isLocalFile();
+    return isModelFileName(variant.file) && variant.size > 0
+           && hex64.match(QString::fromLatin1(variant.sha256)).hasMatch() && variant.url.isValid() && web;
+}
+
+void readText(const QJsonValue& value, QString& en, QString& es) {
+    en = value.isString() ? text(value) : text(value.toObject().value(QLatin1String("en")));
+    es = value.isString() ? text(value) : text(value.toObject().value(QLatin1String("es")));
+}
+
+}
+
 QList<CatalogModel> parseCatalog(const QByteArray& json, const QUrl& base, QString* error, int* skipped) {
     QList<CatalogModel> models;
     int bad = 0;
@@ -59,36 +120,78 @@ QList<CatalogModel> parseCatalog(const QByteArray& json, const QUrl& base, QStri
         return {};
     }
     QStringList ids;
-    static const QRegularExpression hex64(QStringLiteral("^[0-9a-f]{64}$"));
+    QStringList files;   // un fichero no puede ser de dos variantes
     for (const QJsonValue& value : root.value(QLatin1String("models")).toArray()) {
         const QJsonObject entry = value.toObject();
         CatalogModel model;
         model.id = text(entry.value(QLatin1String("id")));
         model.name = text(entry.value(QLatin1String("name")));
         model.family = text(entry.value(QLatin1String("family")));
-        const QJsonValue about = entry.value(QLatin1String("about"));
-        model.aboutEn = about.isString() ? text(about) : text(about.toObject().value(QLatin1String("en")));
-        model.aboutEs = about.isString() ? text(about) : text(about.toObject().value(QLatin1String("es")));
+        readText(entry.value(QLatin1String("about")), model.aboutEn, model.aboutEs);
         model.parameters = text(entry.value(QLatin1String("parameters")));
-        model.quantization = text(entry.value(QLatin1String("quantization")));
         model.vision = entry.value(QLatin1String("vision")).toBool();
         model.tools = entry.value(QLatin1String("tools")).toBool();
         model.thinking = entry.value(QLatin1String("thinking")).toBool();
-        model.memoryGb = qMax(0.0, entry.value(QLatin1String("memory_gb")).toDouble());
-        model.minEngine = text(entry.value(QLatin1String("min_engine")));
-        model.file = text(entry.value(QLatin1String("file")));
-        model.size = entry.value(QLatin1String("size")).toInteger();
-        model.sha256 = text(entry.value(QLatin1String("sha256"))).toLower().toLatin1();
-        const QString url = text(entry.value(QLatin1String("url")));
-        model.url = base.resolved(QUrl(url.isEmpty() ? model.file : url));
-        const bool web = model.url.scheme() == QLatin1String("https") || model.url.scheme() == QLatin1String("http")
-                         || model.url.isLocalFile();
-        if (model.id.isEmpty() || ids.contains(model.id) || model.name.isEmpty() || !isModelFileName(model.file)
-            || model.size <= 0 || !hex64.match(QString::fromLatin1(model.sha256)).hasMatch() || !model.url.isValid()
-            || !web) {
+        if (model.id.isEmpty() || model.id.contains(QLatin1Char('/')) || ids.contains(model.id)
+            || model.name.isEmpty()) {
             ++bad;
             continue;
         }
+        // Lo del modelo vale de entrada para cada variante.
+        CatalogVariant common;
+        common.quantization = shortQuantization(text(entry.value(QLatin1String("quantization"))));
+        common.recipe = shortQuantization(text(entry.value(QLatin1String("recipe"))));
+        common.vramGb = qMax(0.0, entry.value(QLatin1String("vram_gb")).toDouble());
+        common.memoryGb = qMax(0.0, entry.value(QLatin1String("memory_gb")).toDouble());
+        common.minEngine = text(entry.value(QLatin1String("min_engine")));
+        QStringList mine = files;
+        if (entry.contains(QLatin1String("variants"))) {
+            // Con variantes, el fichero de arriba (si lo hay) es para los Hex-core
+            // que no las conocen; aquí no cuenta.
+            QStringList variantIds;
+            for (const QJsonValue& item : entry.value(QLatin1String("variants")).toArray()) {
+                const QJsonObject v = item.toObject();
+                CatalogVariant variant = common;
+                variant.id = text(v.value(QLatin1String("id")));
+                readText(v.value(QLatin1String("name")), variant.nameEn, variant.nameEs);
+                if (v.contains(QLatin1String("quantization")))
+                    variant.quantization = shortQuantization(text(v.value(QLatin1String("quantization"))));
+                if (v.contains(QLatin1String("recipe")))
+                    variant.recipe = shortQuantization(text(v.value(QLatin1String("recipe"))));
+                if (v.contains(QLatin1String("vram_gb")))
+                    variant.vramGb = qMax(0.0, v.value(QLatin1String("vram_gb")).toDouble());
+                if (v.contains(QLatin1String("memory_gb")))
+                    variant.memoryGb = qMax(0.0, v.value(QLatin1String("memory_gb")).toDouble());
+                if (v.contains(QLatin1String("min_engine")))
+                    variant.minEngine = text(v.value(QLatin1String("min_engine")));
+                if (variant.nameEn.isEmpty())
+                    variant.nameEn = variant.nameEs.isEmpty() ? variant.quantization : variant.nameEs;
+                if (variant.nameEs.isEmpty())
+                    variant.nameEs = variant.nameEn;
+                if (variant.id.isEmpty() || variant.id.contains(QLatin1Char('/')) || variantIds.contains(variant.id)
+                    || variant.nameEn.isEmpty() || !readFile(v, base, variant)
+                    || mine.contains(variant.file, Qt::CaseInsensitive)) {
+                    ++bad;
+                    continue;
+                }
+                variantIds.append(variant.id);
+                mine.append(variant.file);
+                model.variants.append(variant);
+            }
+            if (model.variants.isEmpty()) {
+                ++bad;
+                continue;
+            }
+        } else {
+            CatalogVariant only = common;
+            if (!readFile(entry, base, only) || mine.contains(only.file, Qt::CaseInsensitive)) {
+                ++bad;
+                continue;
+            }
+            mine.append(only.file);
+            model.variants.append(only);
+        }
+        files = mine;
         ids.append(model.id);
         models.append(model);
     }
@@ -119,6 +222,15 @@ void ModelLibrary::setFolder(const QString& folder) {
     m_folder = clean;
     emit folderChanged();
     refreshInstalled();
+    changed(true);
+}
+
+void ModelLibrary::setGpu(const QString& name, qint64 vramBytes) {
+    if (name == m_gpuName && vramBytes == m_vramBytes)
+        return;
+    m_gpuName = name;
+    m_vramBytes = qMax<qint64>(0, vramBytes);
+    emit gpuChanged();
     changed(true);
 }
 
@@ -185,14 +297,25 @@ void ModelLibrary::refreshInstalled() {
     if (!m_folder.isEmpty()) {
         const QFileInfoList files = QDir(m_folder).entryInfoList({QStringLiteral("*.hnf")}, QDir::Files, QDir::Name);
         for (const QFileInfo& info : files) {
+            // El nombre del catálogo y, si el modelo tiene varias, el de la variante.
             QString catalogName;
+            QString variantEn;
+            QString variantEs;
             for (const CatalogModel& model : std::as_const(m_models))
-                if (model.file == info.fileName())
-                    catalogName = model.name;
+                for (const CatalogVariant& variant : model.variants)
+                    if (variant.file == info.fileName()) {
+                        catalogName = model.name;
+                        if (model.variants.size() > 1) {
+                            variantEn = variant.nameEn;
+                            variantEs = variant.nameEs;
+                        }
+                    }
             list.append(QVariantMap{{QStringLiteral("file"), info.fileName()},
                                     {QStringLiteral("path"), QDir::toNativeSeparators(info.absoluteFilePath())},
                                     {QStringLiteral("size"), info.size()},
-                                    {QStringLiteral("catalogName"), catalogName}});
+                                    {QStringLiteral("catalogName"), catalogName},
+                                    {QStringLiteral("variantEn"), variantEn},
+                                    {QStringLiteral("variantEs"), variantEs}});
         }
     }
     if (list == m_installed)
@@ -204,24 +327,58 @@ void ModelLibrary::refreshInstalled() {
 QVariantList ModelLibrary::catalog() const {
     QVariantList list;
     for (const CatalogModel& model : m_models) {
-        QString state = QStringLiteral("available");
-        qint64 received = 0;
-        QString error;
-        if (const auto job = m_jobs.value(model.id)) {
-            state = job->state;
-            received = job->received;
-            error = job->error;
-        } else if (!m_folder.isEmpty()) {
-            const QFileInfo done(QDir(m_folder).filePath(model.file));
-            const QFileInfo part(partPath(model));
-            if (done.exists() && done.size() == model.size) {
-                state = QStringLiteral("installed");
-                received = model.size;
-            } else if (part.exists()) {
-                state = QStringLiteral("paused");
-                received = part.size();
+        bool fits = false;
+        const int recommended = recommendedVariant(model, m_vramBytes, &fits);
+        QString preferred;
+        QString busy;
+        QVariantList variants;
+        for (int i = 0; i < model.variants.size(); ++i) {
+            const CatalogVariant& variant = model.variants[i];
+            const QString key = variantKey(model, variant);
+            QString state = QStringLiteral("available");
+            qint64 received = 0;
+            QString error;
+            if (const auto job = m_jobs.value(key)) {
+                state = job->state;
+                received = job->received;
+                error = job->error;
+            } else if (!m_folder.isEmpty()) {
+                const QFileInfo done(QDir(m_folder).filePath(variant.file));
+                const QFileInfo part(partPath(variant));
+                if (done.exists() && done.size() == variant.size) {
+                    state = QStringLiteral("installed");
+                    received = variant.size;
+                } else if (part.exists()) {
+                    state = QStringLiteral("paused");
+                    received = part.size();
+                }
             }
+            if (busy.isEmpty() && state != QLatin1String("available"))
+                busy = key;
+            if (i == recommended)
+                preferred = key;
+            variants.append(QVariantMap{
+                {QStringLiteral("key"), key},
+                {QStringLiteral("id"), variant.id},
+                {QStringLiteral("nameEn"), variant.nameEn},
+                {QStringLiteral("nameEs"), variant.nameEs},
+                {QStringLiteral("quantization"), variant.quantization},
+                {QStringLiteral("recipe"), variant.recipe},
+                {QStringLiteral("vramGb"), variant.vramGb},
+                {QStringLiteral("memoryGb"), variant.memoryGb},
+                {QStringLiteral("minEngine"), variant.minEngine},
+                {QStringLiteral("file"), variant.file},
+                {QStringLiteral("size"), variant.size},
+                {QStringLiteral("state"), state},
+                {QStringLiteral("received"), received},
+                {QStringLiteral("error"), error},
+                {QStringLiteral("recommended"), i == recommended},
+            });
         }
+        if (!busy.isEmpty())
+            preferred = busy;
+        if (preferred.isEmpty())
+            preferred = variantKey(model, model.variants.first());
         list.append(QVariantMap{
             {QStringLiteral("id"), model.id},
             {QStringLiteral("name"), model.name},
@@ -229,31 +386,27 @@ QVariantList ModelLibrary::catalog() const {
             {QStringLiteral("aboutEn"), model.aboutEn},
             {QStringLiteral("aboutEs"), model.aboutEs},
             {QStringLiteral("parameters"), model.parameters},
-            {QStringLiteral("quantization"), model.quantization},
             {QStringLiteral("vision"), model.vision},
             {QStringLiteral("tools"), model.tools},
             {QStringLiteral("thinking"), model.thinking},
-            {QStringLiteral("memoryGb"), model.memoryGb},
-            {QStringLiteral("minEngine"), model.minEngine},
-            {QStringLiteral("file"), model.file},
-            {QStringLiteral("size"), model.size},
-            {QStringLiteral("state"), state},
-            {QStringLiteral("received"), received},
-            {QStringLiteral("error"), error},
+            {QStringLiteral("variants"), variants},
+            {QStringLiteral("fits"), fits},
+            {QStringLiteral("preferred"), preferred},
         });
     }
     return list;
 }
 
-const CatalogModel* ModelLibrary::find(const QString& id) const {
+const CatalogVariant* ModelLibrary::find(const QString& key) const {
     for (const CatalogModel& model : m_models)
-        if (model.id == id)
-            return &model;
+        for (const CatalogVariant& variant : model.variants)
+            if (variantKey(model, variant) == key)
+                return &variant;
     return nullptr;
 }
 
-QString ModelLibrary::partPath(const CatalogModel& model) const {
-    return QDir(m_folder).filePath(model.file + QStringLiteral(".part"));
+QString ModelLibrary::partPath(const CatalogVariant& variant) const {
+    return QDir(m_folder).filePath(variant.file + QStringLiteral(".part"));
 }
 
 QString ModelLibrary::pathOf(const QString& file) const {
@@ -262,17 +415,17 @@ QString ModelLibrary::pathOf(const QString& file) const {
     return QDir::toNativeSeparators(QDir(m_folder).filePath(file));
 }
 
-void ModelLibrary::download(const QString& id) {
-    const CatalogModel* model = find(id);
+void ModelLibrary::download(const QString& key) {
+    const CatalogVariant* model = find(key);
     if (!model)
         return;
-    if (const auto running = m_jobs.value(id);
+    if (const auto running = m_jobs.value(key);
         running && (running->state == QLatin1String("downloading") || running->state == QLatin1String("verifying")))
         return;
     auto job = std::make_shared<Job>();
-    job->id = id;
+    job->key = key;
     job->total = model->size;
-    m_jobs.insert(id, job);
+    m_jobs.insert(key, job);
     if (m_folder.isEmpty() || !QDir().mkpath(m_folder)) {
         fail(*job, tr("The models folder cannot be used."), false);
         return;
@@ -280,7 +433,7 @@ void ModelLibrary::download(const QString& id) {
     start(*job, *model);
 }
 
-void ModelLibrary::start(Job& job, const CatalogModel& model) {
+void ModelLibrary::start(Job& job, const CatalogVariant& model) {
     const QString part = partPath(model);
     qint64 have = QFileInfo(part).size();
     if (have > model.size) {
@@ -306,14 +459,14 @@ void ModelLibrary::start(Job& job, const CatalogModel& model) {
     job.state = have > 0 ? QStringLiteral("verifying") : QStringLiteral("downloading");
     changed(true);
     if (have > 0)
-        hashExisting(job.id, have);
+        hashExisting(job.key, have);
     else
         request(job, model);
 }
 
-void ModelLibrary::hashExisting(const QString& id, qint64 have) {
-    const auto job = m_jobs.value(id);
-    const CatalogModel* model = find(id);
+void ModelLibrary::hashExisting(const QString& key, qint64 have) {
+    const auto job = m_jobs.value(key);
+    const CatalogVariant* model = find(key);
     if (!job || !model || job->state != QLatin1String("verifying") || !job->file)
         return;
     const QByteArray chunk = job->file->read(qMin(kHashChunk, have - job->received));
@@ -325,7 +478,7 @@ void ModelLibrary::hashExisting(const QString& id, qint64 have) {
     job->received += chunk.size();
     changed();
     if (job->received < have) {
-        QTimer::singleShot(0, this, [this, id, have] { hashExisting(id, have); });
+        QTimer::singleShot(0, this, [this, key, have] { hashExisting(key, have); });
         return;
     }
     job->state = QStringLiteral("downloading");
@@ -333,9 +486,9 @@ void ModelLibrary::hashExisting(const QString& id, qint64 have) {
     request(*job, *model);
 }
 
-void ModelLibrary::request(Job& job, const CatalogModel& model) {
+void ModelLibrary::request(Job& job, const CatalogVariant& model) {
     if (job.received >= model.size) {
-        finish(job.id);
+        finish(job.key);
         return;
     }
     QNetworkRequest request(model.url);
@@ -346,9 +499,9 @@ void ModelLibrary::request(Job& job, const CatalogModel& model) {
     job.sawBody = false;
     QNetworkReply* reply = m_network.get(request);
     job.reply = reply;
-    const QString id = job.id;
-    connect(reply, &QNetworkReply::readyRead, this, [this, id, reply] {
-        const auto job = m_jobs.value(id);
+    const QString key = job.key;
+    connect(reply, &QNetworkReply::readyRead, this, [this, key, reply] {
+        const auto job = m_jobs.value(key);
         if (!job || job->reply != reply)
             return;
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
@@ -380,16 +533,16 @@ void ModelLibrary::request(Job& job, const CatalogModel& model) {
         }
         changed();
     });
-    connect(reply, &QNetworkReply::finished, this, [this, id, reply] {
+    connect(reply, &QNetworkReply::finished, this, [this, key, reply] {
         reply->deleteLater();
-        const auto job = m_jobs.value(id);
+        const auto job = m_jobs.value(key);
         if (!job || job->reply != reply)
             return;
         job->reply = nullptr;
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         // Se pidió desde el final: ya estaba entero.
         if (status == 416 && job->received == job->total) {
-            finish(id);
+            finish(key);
             return;
         }
         if (reply->error() != QNetworkReply::NoError || status >= 400) {
@@ -402,13 +555,13 @@ void ModelLibrary::request(Job& job, const CatalogModel& model) {
             fail(*job, tr("The download ended early. What was downloaded is kept; it can go on later."), true);
             return;
         }
-        finish(id);
+        finish(key);
     });
 }
 
-void ModelLibrary::finish(const QString& id) {
-    const auto job = m_jobs.value(id);
-    const CatalogModel* model = find(id);
+void ModelLibrary::finish(const QString& key) {
+    const auto job = m_jobs.value(key);
+    const CatalogVariant* model = find(key);
     if (!job || !model)
         return;
     const QByteArray sum = job->hash->result().toHex();
@@ -425,16 +578,16 @@ void ModelLibrary::finish(const QString& id) {
     }
     job->file.reset();
     job->hash.reset();
-    m_jobs.remove(id);
+    m_jobs.remove(key);
     refreshInstalled();
     changed(true);
-    emit downloaded(id, QDir::toNativeSeparators(target));
+    emit downloaded(key, QDir::toNativeSeparators(target));
 }
 
 void ModelLibrary::fail(Job& job, const QString& error, bool keepPart) {
     stop(job);
     if (!keepPart) {
-        if (const CatalogModel* model = find(job.id))
+        if (const CatalogVariant* model = find(job.key))
             QFile::remove(partPath(*model));
         job.received = 0;
     }
@@ -454,21 +607,21 @@ void ModelLibrary::stop(Job& job) {
     job.hash.reset();
 }
 
-void ModelLibrary::pause(const QString& id) {
-    const auto job = m_jobs.value(id);
+void ModelLibrary::pause(const QString& key) {
+    const auto job = m_jobs.value(key);
     if (!job)
         return;
     stop(*job);
     // Sin el trabajo, el estado sale del .part que hay en la carpeta.
-    m_jobs.remove(id);
+    m_jobs.remove(key);
     changed(true);
 }
 
-void ModelLibrary::discard(const QString& id) {
-    if (const auto job = m_jobs.value(id))
+void ModelLibrary::discard(const QString& key) {
+    if (const auto job = m_jobs.value(key))
         stop(*job);
-    m_jobs.remove(id);
-    if (const CatalogModel* model = find(id))
+    m_jobs.remove(key);
+    if (const CatalogVariant* model = find(key))
         QFile::remove(partPath(*model));
     changed(true);
 }

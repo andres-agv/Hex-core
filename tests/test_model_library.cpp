@@ -36,12 +36,35 @@ QByteArray catalog(const QByteArray& file, qint64 size, const QByteArray& sum) {
         "         \"file\": \"" + file + "\", \"size\": " + QByteArray::number(size) + ", \"sha256\": \"" + sum + "\"}]}";
 }
 
-QVariantMap entry(const ModelLibrary& library, const QString& id) {
+// Una variante (por su clave) con los datos de su modelo encima.
+QVariantMap entry(const ModelLibrary& library, const QString& key) {
+    for (const QVariant& value : library.catalog()) {
+        const QVariantMap model = value.toMap();
+        for (const QVariant& item : model.value(QStringLiteral("variants")).toList()) {
+            QVariantMap variant = item.toMap();
+            if (variant.value(QStringLiteral("key")).toString() != key)
+                continue;
+            QVariantMap merged = model;
+            for (auto it = variant.cbegin(); it != variant.cend(); ++it)
+                merged.insert(it.key(), it.value());
+            return merged;
+        }
+    }
+    return {};
+}
+
+QVariantMap modelEntry(const ModelLibrary& library, const QString& id) {
     for (const QVariant& value : library.catalog())
         if (value.toMap().value(QStringLiteral("id")).toString() == id)
             return value.toMap();
     return {};
 }
+
+QByteArray fileFields(const QByteArray& file, qint64 size, const QByteArray& sum) {
+    return "\"file\": \"" + file + "\", \"size\": " + QByteArray::number(size) + ", \"sha256\": \"" + sum + "\"";
+}
+
+const qint64 GB = 1024LL * 1024 * 1024;
 
 }
 
@@ -90,9 +113,132 @@ private slots:
         QVERIFY(error.isEmpty());
         QCOMPARE(skipped, 4);
         QCOMPARE(models.size(), 2);
-        QCOMPARE(models[0].url, QUrl("https://huggingface.co/x/y/resolve/main/a.hnf"));
-        QCOMPARE(models[1].url, QUrl("https://cdn.example.org/e.hnf"));
+        QCOMPARE(models[0].variants.size(), 1);
+        QVERIFY(models[0].variants.first().id.isEmpty());
+        QCOMPARE(models[0].variants.first().url, QUrl("https://huggingface.co/x/y/resolve/main/a.hnf"));
+        QCOMPARE(models[1].variants.first().url, QUrl("https://cdn.example.org/e.hnf"));
         QCOMPARE(models[1].aboutEs, QStringLiteral("Igual en los dos"));
+    }
+
+    // Un modelo con variantes: cada una con su fichero; lo común se hereda y
+    // una variante mal hecha se salta sola.
+    void leeLasVariantes() {
+        const QByteArray a = QByteArray(64, 'a');
+        const QByteArray json = "{\"format\": \"hex-catalog\", \"version\": 1, \"models\": [\n"
+            "  {\"id\": \"q9\", \"name\": \"Qwen 3.5 9B\", \"quantization\": \"HQ44\", \"memory_gb\": 9,\n"
+            "   " + fileFields("viejo.hnf", 7, a) + ",\n"
+            "   \"variants\": [\n"
+            "    {\"id\": \"8gb\", \"name\": {\"en\": \"For 8 GB\", \"es\": \"Para 8 GB\"}, \"vram_gb\": 8,\n"
+            "     \"recipe\": \"todo=hq44,head=hq44\", " + fileFields("q9-hq4.hnf", 10, a) + "},\n"
+            "    {\"id\": \"12gb\", \"name\": \"12 GB\", \"vram_gb\": 12, \"quantization\": \"HQ8K + HQ54\",\n"
+            "     \"recipe\": \"todo=hq8k,experts=hq54\", \"url\": \"https://cdn.example.org/q9.hnf\", " + fileFields("q9-hq8.hnf", 20, a) + "},\n"
+            "    {\"id\": \"8gb\", \"name\": \"Repetida\", " + fileFields("q9-otra.hnf", 10, a) + "},\n"
+            "    {\"id\": \"mismo\", \"name\": \"Mismo fichero\", " + fileFields("q9-hq4.hnf", 10, a) + "},\n"
+            "    {\"id\": \"a/b\", \"name\": \"Con barra\", " + fileFields("q9-barra.hnf", 10, a) + "},\n"
+            "    {\"id\": \"sin\", \"name\": \"Sin huella\", \"file\": \"q9-sin.hnf\", \"size\": 10}]},\n"
+            "  {\"id\": \"vacio\", \"name\": \"Sin variantes buenas\", \"variants\": [{\"id\": \"x\"}]},\n"
+            "  {\"id\": \"otro\", \"name\": \"Otro con el mismo fichero\", " + fileFields("q9-hq8.hnf", 20, a) + "},\n"
+            "  {\"id\": \"viejo\", \"name\": \"Como antes\", \"quantization\": \"hq8k\", \"vram_gb\": 6, " + fileFields("viejo.hnf", 7, a) + "}]}";
+        QString error;
+        int skipped = -1;
+        const QList<CatalogModel> models =
+            hexcore::parseCatalog(json, QUrl("https://huggingface.co/x/y/resolve/main/catalog.json"), &error, &skipped);
+        QVERIFY(error.isEmpty());
+        QCOMPARE(skipped, 7);
+        QCOMPARE(models.size(), 2);
+        const CatalogModel& q9 = models[0];
+        QCOMPARE(q9.variants.size(), 2);
+        QCOMPARE(hexcore::variantKey(q9, q9.variants[0]), QStringLiteral("q9/8gb"));
+        QCOMPARE(q9.variants[0].nameEs, QStringLiteral("Para 8 GB"));
+        QCOMPARE(q9.variants[0].quantization, QStringLiteral("hq4"));   // heredada y abreviada
+        QCOMPARE(q9.variants[0].recipe, QStringLiteral("todo=hq4,head=hq4"));
+        QCOMPARE(q9.variants[0].memoryGb, 9.0);
+        QCOMPARE(q9.variants[0].url, QUrl("https://huggingface.co/x/y/resolve/main/q9-hq4.hnf"));
+        QCOMPARE(q9.variants[1].nameEs, QStringLiteral("12 GB"));
+        QCOMPARE(q9.variants[1].quantization, QStringLiteral("hq8 + hq5"));
+        QCOMPARE(q9.variants[1].recipe, QStringLiteral("todo=hq8,experts=hq5"));
+        QCOMPARE(q9.variants[1].url, QUrl("https://cdn.example.org/q9.hnf"));
+        // El de antes, sin variantes, sigue valiendo con el fichero de arriba.
+        QCOMPARE(models[1].id, QStringLiteral("viejo"));
+        QCOMPARE(models[1].variants.size(), 1);
+        QCOMPARE(hexcore::variantKey(models[1], models[1].variants[0]), QStringLiteral("viejo"));
+        QCOMPARE(models[1].variants[0].quantization, QStringLiteral("hq8"));
+        QCOMPARE(models[1].variants[0].vramGb, 6.0);
+    }
+
+    void abreviaLosEscalones() {
+        QCOMPARE(hexcore::shortQuantization(QStringLiteral("HQ44 + HQ8K")), QStringLiteral("hq4 + hq8"));
+        QCOMPARE(hexcore::shortQuantization(QStringLiteral("hq54")), QStringLiteral("hq5"));
+        QCOMPARE(hexcore::shortQuantization(QStringLiteral("hq52")), QStringLiteral("hq5"));
+        QCOMPARE(hexcore::shortQuantization(QStringLiteral("hq8 GPTQ")), QStringLiteral("hq8 GPTQ"));
+        QCOMPARE(hexcore::shortQuantization(QStringLiteral("todo=hq8k,head=hq44,experts=hq44,ple=iq4nl")),
+                 QStringLiteral("todo=hq8,head=hq4,experts=hq4,ple=iq4nl"));
+        QCOMPARE(hexcore::shortQuantization(QStringLiteral("compacto")), QStringLiteral("compacto"));
+    }
+
+    void recomiendaSegunLaVram() {
+        CatalogModel model;
+        model.id = QStringLiteral("m");
+        for (double gb : {12.0, 8.0, 24.0}) {
+            hexcore::CatalogVariant v;
+            v.vramGb = gb;
+            model.variants.append(v);
+        }
+        bool fits = true;
+        QCOMPARE(hexcore::recommendedVariant(model, 0, &fits), -1);
+        QVERIFY(!fits);
+        // Una tarjeta de 8 GB anuncia algo menos: cuenta como de 8.
+        QCOMPARE(hexcore::recommendedVariant(model, 8188LL * 1024 * 1024, &fits), 1);
+        QVERIFY(fits);
+        QCOMPARE(hexcore::recommendedVariant(model, 12 * GB, &fits), 0);
+        QCOMPARE(hexcore::recommendedVariant(model, 16 * GB, &fits), 0);
+        QCOMPARE(hexcore::recommendedVariant(model, 32 * GB, &fits), 2);
+        // Ninguna cabe: la más pequeña, avisando.
+        QCOMPARE(hexcore::recommendedVariant(model, 6 * GB, &fits), 1);
+        QVERIFY(!fits);
+        // Sin VRAM en las variantes no se recomienda nada.
+        for (auto& v : model.variants)
+            v.vramGb = 0;
+        QCOMPARE(hexcore::recommendedVariant(model, 8 * GB, &fits), -1);
+    }
+
+    // Con variantes se baja la elegida, a su fichero; la recomendada sale marcada.
+    void bajaUnaVariante() {
+        const QByteArray small = body(1000);
+        const QByteArray big = body(2000);
+        m_server.files.insert("/repo/resolve/main/catalog.json",
+            "{\"format\": \"hex-catalog\", \"version\": 1, \"models\": [{\"id\": \"q9\", \"name\": \"Q9\", \"variants\": [\n"
+            "  {\"id\": \"8gb\", \"name\": {\"en\": \"For 8 GB\", \"es\": \"Para 8 GB\"}, \"vram_gb\": 8, " + fileFields("q9-8.hnf", small.size(), sha(small)) + "},\n"
+            "  {\"id\": \"12gb\", \"name\": {\"en\": \"For 12 GB\", \"es\": \"Para 12 GB\"}, \"vram_gb\": 12, " + fileFields("q9-12.hnf", big.size(), sha(big)) + "}]}]}");
+        m_server.files.insert("/repo/resolve/main/q9-8.hnf", small);
+        m_server.files.insert("/repo/resolve/main/q9-12.hnf", big);
+        auto lib = library(QStringLiteral("variantes"));
+        QCOMPARE(modelEntry(*lib, "q9").value("preferred").toString(), QStringLiteral("q9/8gb"));
+        QVERIFY(!entry(*lib, "q9/12gb").value("recommended").toBool());
+        QSignalSpy gpu(lib.get(), &ModelLibrary::gpuChanged);
+        lib->setGpu(QStringLiteral("Tarjeta"), 12 * GB);
+        QCOMPARE(gpu.size(), 1);
+        QCOMPARE(lib->vramGb(), 12.0);
+        QVERIFY(entry(*lib, "q9/12gb").value("recommended").toBool());
+        QVERIFY(modelEntry(*lib, "q9").value("fits").toBool());
+        QCOMPARE(modelEntry(*lib, "q9").value("preferred").toString(), QStringLiteral("q9/12gb"));
+        // Se baja la otra: pasa a ser la que se enseña, y solo ella está bajada.
+        QSignalSpy done(lib.get(), &ModelLibrary::downloaded);
+        lib->download(QStringLiteral("q9/8gb"));
+        QTRY_COMPARE(done.size(), 1);
+        QCOMPARE(done.first().at(0).toString(), QStringLiteral("q9/8gb"));
+        QVERIFY(done.first().at(1).toString().endsWith(QStringLiteral("q9-8.hnf")));
+        QCOMPARE(entry(*lib, "q9/8gb").value("state").toString(), QStringLiteral("installed"));
+        QCOMPARE(entry(*lib, "q9/12gb").value("state").toString(), QStringLiteral("available"));
+        QCOMPARE(modelEntry(*lib, "q9").value("preferred").toString(), QStringLiteral("q9/8gb"));
+        QCOMPARE(lib->installed().size(), 1);
+        const QVariantMap installed = lib->installed().first().toMap();
+        QCOMPARE(installed.value("catalogName").toString(), QStringLiteral("Q9"));
+        QCOMPARE(installed.value("variantEs").toString(), QStringLiteral("Para 8 GB"));
+        // Una clave que no es del catálogo no hace nada.
+        lib->download(QStringLiteral("q9"));
+        lib->download(QStringLiteral("q9/16gb"));
+        QCOMPARE(entry(*lib, "q9/12gb").value("state").toString(), QStringLiteral("available"));
     }
 
     void unCatalogoQueNoLoEs() {

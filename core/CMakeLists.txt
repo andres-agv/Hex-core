@@ -33,6 +33,8 @@ qt_add_library(hexcore STATIC
     src/engine_manager.cpp
     include/hexcore/model_library.hpp
     src/model_library.cpp
+    include/hexcore/gpu_info.hpp
+    src/gpu_info.cpp
     include/hexcore/settings.hpp
     src/settings.cpp
     include/hexcore/chat_session.hpp
@@ -43,6 +45,10 @@ target_include_directories(hexcore PUBLIC include)
 target_include_directories(hexcore SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
 target_compile_definitions(hexcore PRIVATE HEXCORE_VERSION="${PROJECT_VERSION}")
 target_link_libraries(hexcore PUBLIC Qt6::Core Qt6::Network PRIVATE Qt6::Gui Qt6::Pdf Qt6::Sql)
+if(WIN32)
+    # gpu_info lee la VRAM de la tarjeta con DXGI.
+    target_link_libraries(hexcore PRIVATE dxgi)
+endif()
 if(MSVC)
     set_source_files_properties(src/chat_template.cpp PROPERTIES COMPILE_OPTIONS "/bigobj")
 endif()
