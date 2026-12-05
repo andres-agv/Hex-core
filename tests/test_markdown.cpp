@@ -1,0 +1,111 @@
+// Cómo se parte y se colorea lo que escribe el modelo.
+#include <QGuiApplication>
+#include <QClipboard>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include "markdown.hpp"
+
+using hexui::Markdown;
+
+class MarkdownTest : public QObject {
+    Q_OBJECT
+
+    static QVariantMap at(const QVariantList& pieces, int i) { return pieces.value(i).toMap(); }
+
+private slots:
+    // Texto, código, texto: tres trozos en orden, el código tal cual.
+    void partePorLosBloquesDeCodigo() {
+        const QVariantList pieces = Markdown::pieces(QStringLiteral(
+            "Así:\n\n```python\ndef hola():\n    return 'hola'\n```\n\nY ya está."));
+        QCOMPARE(pieces.size(), 3);
+        QCOMPARE(at(pieces, 0).value("code").toBool(), false);
+        QVERIFY(at(pieces, 0).value("html").toString().contains("Así:"));
+        QCOMPARE(at(pieces, 1).value("code").toBool(), true);
+        QCOMPARE(at(pieces, 1).value("language").toString(), QStringLiteral("python"));
+        QCOMPARE(at(pieces, 1).value("text").toString(), QStringLiteral("def hola():\n    return 'hola'"));
+        QVERIFY(at(pieces, 2).value("html").toString().contains("Y ya está."));
+    }
+
+    // Sin texto alrededor, solo el código; sin lenguaje, vacío.
+    void soloCodigoSinLenguaje() {
+        const QVariantList pieces = Markdown::pieces(QStringLiteral("```\nint x = 1;\n```"));
+        QCOMPARE(pieces.size(), 1);
+        QCOMPARE(at(pieces, 0).value("language").toString(), QString());
+        QCOMPARE(at(pieces, 0).value("text").toString(), QStringLiteral("int x = 1;"));
+    }
+
+    // Mientras sale la respuesta el bloque aún no se ha cerrado: ya es código, y
+    // media valla de cierre no se cuela en él.
+    void unBloqueSinCerrarYaEsCodigo() {
+        QVariantList pieces = Markdown::pieces(QStringLiteral("Mira:\n```js\nlet a = 1;\n"));
+        QCOMPARE(pieces.size(), 2);
+        QCOMPARE(at(pieces, 1).value("text").toString(), QStringLiteral("let a = 1;"));
+        pieces = Markdown::pieces(QStringLiteral("Mira:\n```js\nlet a = 1;\n``"));
+        QCOMPARE(at(pieces, 1).value("text").toString(), QStringLiteral("let a = 1;"));
+    }
+
+    // Un bloque dentro de una lista: sin la sangría de la lista.
+    void unBloqueEnUnaListaPierdeLaSangria() {
+        const QVariantList pieces = Markdown::pieces(QStringLiteral(
+            "1. Instala:\n   ```bash\n   pip install x\n     --user\n   ```\n2. Listo"));
+        QCOMPARE(pieces.size(), 3);
+        QCOMPARE(at(pieces, 1).value("text").toString(), QStringLiteral("pip install x\n  --user"));
+    }
+
+    // Las palabras clave, las cadenas, los números y los comentarios llevan su
+    // color; lo de dentro de una cadena o un comentario no se colorea aparte, y
+    // lo que va entre ángulos se ve tal cual.
+    void colorea() {
+        const QString html = Markdown::highlight(
+            QStringLiteral("#include <cstdio>\nint main() { // if\n    return printf(\"if 1\") + 42;\n}"),
+            QStringLiteral("cpp"));
+        QVERIFY(html.contains(QStringLiteral("color:#d39bb0;\">#include &lt;cstdio&gt;</span>")));
+        QVERIFY(html.contains(QStringLiteral("color:#86c3d6;\">int</span>")));
+        QVERIFY(html.contains(QStringLiteral("color:#dcc08f;\">main</span>")));
+        QVERIFY(html.contains(QStringLiteral("font-style:italic;\">// if</span>")));
+        QVERIFY(html.contains(QStringLiteral("color:#c3a6e0;\">return</span>")));
+        QVERIFY(html.contains(QStringLiteral("color:#a7cc8e;\">\"if 1\"</span>")));
+        QVERIFY(html.contains(QStringLiteral("color:#e0a37f;\">42</span>")));
+        // Una línea por párrafo, con los espacios del principio.
+        QCOMPARE(html.count(QStringLiteral("<p ")), 4);
+        QVERIFY(html.contains(QStringLiteral(">    <span")));
+    }
+
+    void coloreaPython() {
+        const QString html = Markdown::highlight(
+            QStringLiteral("@dataclass\nclass A:\n    \"\"\"Doc\nmás\"\"\"\n    x = None  # nada"), QStringLiteral("py"));
+        QVERIFY(html.contains(QStringLiteral(">@dataclass</span>")));
+        QVERIFY(html.contains(QStringLiteral("color:#c3a6e0;\">class</span>")));
+        QVERIFY(html.contains(QStringLiteral("color:#a7cc8e;\">\"\"\"Doc</span>")));
+        QVERIFY(html.contains(QStringLiteral("color:#a7cc8e;\">más\"\"\"</span>")));
+        QVERIFY(html.contains(QStringLiteral("color:#c3a6e0;\">None</span>")));
+        QVERIFY(html.contains(QStringLiteral("italic;\"># nada</span>")));
+    }
+
+    // Texto sin lenguaje de programación: sin colores.
+    void elTextoPlanoNoSeColorea() {
+        QVERIFY(!Markdown::highlight(QStringLiteral("return 1 \"hola\""), QStringLiteral("text")).contains("span"));
+    }
+
+    void extensionDelLenguaje() {
+        QCOMPARE(Markdown::suffix(QStringLiteral("Python")), QStringLiteral("py"));
+        QCOMPARE(Markdown::suffix(QStringLiteral("c++")), QStringLiteral("cpp"));
+        QCOMPARE(Markdown::suffix(QString()), QStringLiteral("txt"));
+    }
+
+    void copiaYGuarda() {
+        Markdown::copy(QStringLiteral("print(1)"));
+        QCOMPARE(QGuiApplication::clipboard()->text(), QStringLiteral("print(1)"));
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("a.py"));
+        QCOMPARE(Markdown::saveText(QUrl::fromLocalFile(path), QStringLiteral("print(1)")), QString());
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), QByteArray("print(1)\n"));
+        QVERIFY(!Markdown::saveText(QUrl::fromLocalFile(dir.filePath("no/existe/a.py")), QStringLiteral("x")).isEmpty());
+    }
+};
+
+QTEST_MAIN(MarkdownTest)
+#include "test_markdown.moc"

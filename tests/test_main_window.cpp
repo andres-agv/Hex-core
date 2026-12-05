@@ -1,6 +1,8 @@
 // La ventana principal de verdad, manejada desde fuera sobre el runtime de mentira.
 // Con HEXCORE_SCREENSHOT=<carpeta> deja una captura de cada idioma.
+#include <QClipboard>
 #include <QColor>
+#include <QGuiApplication>
 #include <QDir>
 #include <QImage>
 #include "pdf_fixture.hpp"
@@ -829,6 +831,48 @@ private slots:
             QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("messages"), "positionViewAtEnd"));
             QTest::qWait(200);
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_markdown.png")));
+        }
+    }
+
+    // El código va en su recuadro, con el lenguaje, sus colores y para copiarlo;
+    // el texto de alrededor, aparte.
+    void elCodigoVaEnSuRecuadro() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        chat.send(QStringLiteral("Un ejemplo:\n\n```python\n# Saluda\ndef saluda(nombre):\n    return f\"Hola, {nombre}\" * 2\n"
+                                 "```\n\nY en C:\n\n```c\n#include <stdio.h>\nint main(void) {\n    printf(\"%d\\n\", 42);\n"
+                                 "    return 0;\n}\n```\n\nEso es todo."));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(painted(window->contentItem(), QStringLiteral("codeBlock")), 5000);
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("Un ejemplo:")));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("Eso es todo.")));
+        QVERIFY(!paintsIn(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("saluda")));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("codeLanguage"), QStringLiteral("python")));
+        QQuickItem* code = paintedWith(window->contentItem(), QStringLiteral("codeText"), QStringLiteral("saluda"));
+        QVERIFY(code);
+        QVERIFY(code->property("text").toString().contains(QStringLiteral("color:#c3a6e0;\">def</span>")));
+
+        QQuickItem* block = code->parentItem()->parentItem();
+        QQuickItem* copy = painted(block, QStringLiteral("copyCode"));
+        QVERIFY(copy);
+        QVERIFY(QMetaObject::invokeMethod(copy, "clicked"));
+        QCOMPARE(QGuiApplication::clipboard()->text(),
+                 QStringLiteral("# Saluda\ndef saluda(nombre):\n    return f\"Hola, {nombre}\" * 2"));
+        QVERIFY(paintsIn(block, QStringLiteral("codeNote"), QStringLiteral("Copiado")));
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("messages"), "positionViewAtEnd"));
+            QTest::qWait(200);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_codigo.png")));
         }
     }
 

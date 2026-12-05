@@ -10,6 +10,8 @@ QtObject {
     readonly property color surface: "#22242a"
     readonly property color surfaceHover: "#2b2e35"
     readonly property color hairline: "#24262b"
+    // El fondo de los bloques de código: un poco más hondo que la ventana.
+    readonly property color codeBackground: "#0f1012"
 
     // Texto, de más a menos presente.
     readonly property color text: "#e6e6e3"

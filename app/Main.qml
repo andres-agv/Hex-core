@@ -150,6 +150,15 @@ ApplicationWindow {
         saveDialog.open()
     }
 
+    // Guardar un bloque de código: la persona elige dónde; se propone un nombre
+    // con la extensión de su lenguaje.
+    function askToSaveCode(block) {
+        codeSaveDialog.block = block
+        codeSaveDialog.code = block.piece.text
+        codeSaveDialog.selectedFile = codeSaveDialog.currentFolder + "/code." + Markdown.suffix(block.piece.language || "")
+        codeSaveDialog.open()
+    }
+
     // La dirección `file:` de una ruta del equipo.
     function localFile(path) {
         const slashed = path.replace(/\\/g, "/")
@@ -326,6 +335,135 @@ ApplicationWindow {
     // Un archivo de la web que el modelo le ofrece a la persona: qué es, cuánto
     // ocupa y de dónde viene, y el botón para guardarlo. No se baja hasta que
     // ella lo pulsa y elige dónde.
+    FontMetrics {
+        id: codeMetrics
+        font.family: Qt.platform.os === "windows" ? "Consolas" : "DejaVu Sans Mono"
+        font.pixelSize: 14
+    }
+
+    // Un trozo de texto de la respuesta.
+    Component {
+        id: textPiece
+        TextEdit {
+            objectName: "modelMessage"
+            readonly property var piece: parent ? parent.piece : ({})
+            text: piece.html || ""
+            wrapMode: TextEdit.Wrap
+            readOnly: true
+            selectByMouse: true
+            textFormat: TextEdit.RichText
+            font.pixelSize: 15
+            color: Theme.text
+            selectionColor: Theme.accent
+            selectedTextColor: Theme.accentText
+        }
+    }
+
+    // Un bloque de código de la respuesta: en un recuadro algo más hondo que la
+    // ventana, sin borde, con sus colores, el lenguaje y para copiarlo o guardarlo.
+    Component {
+        id: codePiece
+        Rectangle {
+            id: block
+            objectName: "codeBlock"
+            readonly property var piece: parent ? parent.piece : ({})
+            property string note: ""
+            color: Theme.codeBackground
+            radius: Theme.radius
+            // Tan ancho como su línea más larga, sin pasar de la columna; nunca
+            // tan estrecho que no quepa la cabecera.
+            implicitWidth: Math.min(parent ? parent.maxWidth : 0,
+                                    Math.max(400, Math.ceil(codeMetrics.advanceWidth("0") * (piece.columns || 0)) + 34))
+            implicitHeight: blockColumn.implicitHeight
+
+            Timer {
+                id: noteTimer
+                interval: 2500
+                onTriggered: block.note = ""
+            }
+            function say(text) {
+                note = text
+                noteTimer.restart()
+            }
+
+            Column {
+                id: blockColumn
+                width: parent.width
+                Item {
+                    width: parent.width
+                    height: 34
+                    Label {
+                        objectName: "codeLanguage"
+                        anchors.left: parent.left
+                        anchors.leftMargin: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: block.piece.language || ""
+                        font.pixelSize: Theme.fontSmall
+                        color: Theme.textDim
+                    }
+                    Row {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
+                        Label {
+                            objectName: "codeNote"
+                            visible: block.note !== ""
+                            anchors.verticalCenter: parent.verticalCenter
+                            rightPadding: 6
+                            text: block.note
+                            font.pixelSize: Theme.fontSmall
+                            color: Theme.textMuted
+                            elide: Text.ElideMiddle
+                            width: Math.min(implicitWidth, block.width - 220)
+                        }
+                        HxButton {
+                            objectName: "copyCode"
+                            kind: "quiet"
+                            padding: 3
+                            leftPadding: 8
+                            rightPadding: 8
+                            font.pixelSize: Theme.fontSmall
+                            text: qsTr("Copy")
+                            hint: qsTr("Copy this code")
+                            onClicked: {
+                                Markdown.copy(block.piece.text)
+                                block.say(qsTr("Copied"))
+                            }
+                        }
+                        HxButton {
+                            objectName: "saveCode"
+                            kind: "quiet"
+                            padding: 3
+                            leftPadding: 8
+                            rightPadding: 8
+                            font.pixelSize: Theme.fontSmall
+                            text: qsTr("Save…")
+                            hint: qsTr("Save this code to a file")
+                            onClicked: window.askToSaveCode(block)
+                        }
+                    }
+                }
+                TextEdit {
+                    objectName: "codeText"
+                    width: parent.width
+                    leftPadding: 14
+                    rightPadding: 14
+                    bottomPadding: 12
+                    text: block.piece.html || ""
+                    wrapMode: TextEdit.Wrap
+                    readOnly: true
+                    selectByMouse: true
+                    textFormat: TextEdit.RichText
+                    font: codeMetrics.font
+                    color: Theme.text
+                    selectionColor: Theme.accent
+                    selectedTextColor: Theme.accentText
+                }
+            }
+        }
+    }
+
     component FileCard: Rectangle {
         id: card
         property var file: ({})
@@ -447,6 +585,21 @@ ApplicationWindow {
         fileMode: FileDialog.SaveFile
         currentFolder: StandardPaths.writableLocation(StandardPaths.DownloadLocation)
         onAccepted: chat.saveSource(sourceUrl, selectedFile)
+    }
+
+    FileDialog {
+        id: codeSaveDialog
+        property var block: null
+        property string code
+        title: qsTr("Save the code")
+        fileMode: FileDialog.SaveFile
+        currentFolder: StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
+        onAccepted: {
+            const error = Markdown.saveText(selectedFile, code)
+            const path = decodeURIComponent(selectedFile.toString().replace(/^file:\/{2,3}/, ""))
+            if (block)
+                block.say(error === "" ? qsTr("Saved to %1").arg(path) : qsTr("Could not save: %1").arg(error))
+        }
     }
 
     FileDialog {
@@ -1095,20 +1248,28 @@ ApplicationWindow {
                                 }
                             }
                         }
-                        TextEdit {
-                            objectName: "modelMessage"
-                            width: parent.width
+                        // El modelo escribe en Markdown: negritas, listas, código.
+                        // Se pinta a trozos: el texto, y cada bloque de código en
+                        // su recuadro, con sus colores y para copiarlo o guardarlo.
+                        Column {
+                            id: answer
+                            readonly property var pieces: body.mine ? [] : Markdown.pieces(entry.text)
                             visible: !body.mine
-                            // El modelo escribe en Markdown: negritas, listas, código.
-                            text: body.mine ? "" : Markdown.toHtml(entry.text)
-                            wrapMode: TextEdit.Wrap
-                            readOnly: true
-                            selectByMouse: true
-                            textFormat: TextEdit.RichText
-                            font.pixelSize: 15
-                            color: Theme.text
-                            selectionColor: Theme.accent
-                            selectedTextColor: Theme.accentText
+                            width: parent.width
+                            spacing: 12
+                            Repeater {
+                                model: answer.pieces.length
+                                Loader {
+                                    required property int index
+                                    readonly property var piece: answer.pieces[index] || ({})
+                                    readonly property real maxWidth: answer.width
+                                    // El texto ocupa la columna; el código, lo que mida,
+                                    // centrado en la columna.
+                                    width: piece.code ? implicitWidth : answer.width
+                                    x: piece.code ? Math.round((answer.width - width) / 2) : 0
+                                    sourceComponent: piece.code ? codePiece : textPiece
+                                }
+                            }
                         }
                         // Los archivos que el modelo le ofrece, debajo de la respuesta.
                         Column {

@@ -46,6 +46,10 @@ target_compile_definitions(test_chat_session PRIVATE FAKE_RUNTIME="$<TARGET_FILE
 add_dependencies(test_chat_session fake_runtime)
 add_test(NAME ChatSessionTest COMMAND test_chat_session)
 
+qt_add_executable(test_markdown test_markdown.cpp)
+target_link_libraries(test_markdown PRIVATE Qt6::Test hexui)
+add_test(NAME MarkdownTest COMMAND test_markdown)
+
 # La ventana de verdad sobre el runtime de mentira.
 qt_add_executable(test_main_window test_main_window.cpp)
 target_link_libraries(test_main_window PRIVATE Qt6::Test Qt6::Network hexui hexuiplugin)
