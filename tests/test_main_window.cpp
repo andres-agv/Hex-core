@@ -787,6 +787,8 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
 
         QCOMPARE(textOf(window, "openSettings"), QStringLiteral("Ajustes"));
+        auto* gear = window->findChild<QQuickItem*>("settingsGear");
+        QVERIFY(gear && gear->isVisible() && gear->width() > 0);
         QObject* model = window->findChild<QObject*>("settingsModel");
         QObject* contextAuto = window->findChild<QObject*>("settingsContextAuto");
         QObject* contextFixed = window->findChild<QObject*>("settingsContextFixed");
