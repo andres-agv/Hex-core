@@ -505,11 +505,11 @@ private slots:
         chat.saveSource(QStringLiteral("https://example.net/docs/informe.pdf"),
                         QUrl::fromLocalFile(QStringLiteral("C:/tmp/informe.pdf")));
         QCOMPARE(web.downloads, QStringList{"https://example.net/docs/informe.pdf -> C:/tmp/informe.pdf"});
-        QCOMPARE(textOf(window, "downloadNote"), QStringLiteral("Guardado en C:/tmp/informe.pdf"));
+        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("downloadNote"), QStringLiteral("Guardado en C:/tmp/informe.pdf")));
         web.downloadError = QStringLiteral("no está");
         chat.saveSource(QStringLiteral("https://example.net/docs/informe.pdf"),
                         QUrl::fromLocalFile(QStringLiteral("C:/tmp/informe.pdf")));
-        QCOMPARE(textOf(window, "downloadNote"), QStringLiteral("No se pudo descargar: no está"));
+        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("downloadNote"), QStringLiteral("No se pudo descargar: no está")));
 
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
         if (!folder.isEmpty()) {
@@ -554,8 +554,28 @@ private slots:
         QQuickItem* answer = paintedWith(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("Aquí tienes"));
         QVERIFY(answer);
         QVERIFY(save->mapToScene({0, 0}).y() > answer->mapToScene({0, 0}).y());
-        // Nada se ha bajado todavía.
+        // Nada se ha bajado todavía, y no hay nada que abrir.
         QVERIFY(web.downloads.isEmpty());
+        QQuickItem* open = paintedWith(window->contentItem(), QStringLiteral("openFile"), QStringLiteral("Abrir"));
+        QVERIFY(open && !open->isVisible());
+        // Descargado, se puede abrir desde la misma ficha.
+        chat.saveSource(QStringLiteral("https://archivo.org/download/manual/Apple%20I%20manual.pdf"),
+                        QUrl::fromLocalFile(QStringLiteral("C:/tmp/Apple I manual.pdf")));
+        QCOMPARE(web.downloads.size(), 1);
+        QTRY_VERIFY(open->isVisible());
+        // Cómo acabó, debajo de la ficha y no en la caja de escritura.
+        QQuickItem* note = paintedWith(window->contentItem(), QStringLiteral("downloadNote"),
+                                       QStringLiteral("Guardado en C:/tmp/Apple I manual.pdf"));
+        QVERIFY(note && note->isVisible());
+        QTRY_VERIFY(note->mapToScene({0, 0}).y() > save->mapToScene({0, 0}).y() + save->height());
+        QVERIFY(note->mapToScene({0, 0}).y() < window->findChild<QQuickItem*>("input")->mapToScene({0, 0}).y());
+        QCOMPARE(open->property("hint").toString(), QStringLiteral("C:/tmp/Apple I manual.pdf"));
+        QVERIFY(!open->property("runnable").toBool());
+        QVariant address;
+        QVERIFY(QMetaObject::invokeMethod(window, "localFile", Q_RETURN_ARG(QVariant, address),
+                                          Q_ARG(QVariant, QStringLiteral("C:\\tmp\\a b#1.pdf"))));
+        QCOMPARE(address.toString(), QStringLiteral("file:///C:/tmp/a%20b%231.pdf"));
+        QCOMPARE(QUrl(address.toString()).toLocalFile(), QStringLiteral("C:/tmp/a b#1.pdf"));
 
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
         if (!folder.isEmpty()) {

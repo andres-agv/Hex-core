@@ -274,7 +274,13 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   debajo de la respuesta (rol `files` del modelo, ficha `FileCard`: tipo,
   nombre, tamaño, sitio y «Descargar…»); el botón pregunta dónde guardarlo
   (por defecto en Descargas, con su nombre) y lo baja con `saveSource` (hasta
-  200 MB). Se guarda en la vuelta (`file` en `messages.tools`) y vuelve al
+  200 MB). Ya guardado, la ficha añade «Abrir» (con el programa del equipo
+  para ese tipo); si es algo que se ejecutaría (`runnableSuffixes`: exe, msi,
+  bat, ps1…), «Abrir carpeta» en su lugar. Dónde se guardó cada uno se recuerda
+  solo mientras la app sigue abierta (`savedFiles`). Cómo acabó la descarga
+  («Guardado en …», o el error) sale debajo de la ficha, o al lado del
+  «Guardar PDF…» de una fuente (`downloadNotes`), no en la caja de escritura.
+  Se guarda en la vuelta (`file` en `messages.tools`) y vuelve al
   reabrir. Probado con el E4B: pide el manual del Apple I o la guía del C64 y
   acaba ofreciendo el PDF (`RuntimeRealTest::consigueUnArchivo`).
   La red está detrás de `WebSource` (`hexcore/web_client.hpp`): `WebClient` es

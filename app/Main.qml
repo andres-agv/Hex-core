@@ -20,8 +20,14 @@ ApplicationWindow {
     property var attachedDocuments: []
     // Buscar en la web antes de contestar. No se recuerda entre arranques.
     property bool webOn: false
-    // Cómo acabó la última descarga pedida.
-    property string downloadNote: ""
+    // Cómo acabó la descarga de cada dirección pedida en esta sesión; se
+    // enseña debajo de lo que se descargó.
+    property var downloadNotes: ({})
+    // Dónde se guardó cada archivo descargado en esta sesión, por su dirección.
+    property var savedFiles: ({})
+    // Lo que no se abre con un clic porque se ejecutaría: de esos se abre la carpeta.
+    readonly property var runnableSuffixes: ["exe", "msi", "bat", "cmd", "com", "scr", "ps1", "vbs", "js",
+        "jse", "wsf", "hta", "lnk", "jar", "appimage", "sh", "deb", "rpm", "apk", "dmg", "pkg", "reg"]
     // Lo que se adjunta como imagen; cualquier otro fichero va como documento.
     readonly property var imageSuffixes: ["png", "jpg", "jpeg", "bmp", "gif", "webp"]
     // Se enseñan los ajustes en vez de la conversación, y qué sección.
@@ -99,7 +105,6 @@ ApplicationWindow {
         if (chat.state !== ChatSession.Ready
                 || (input.text.trim() === "" && attachedImages.length === 0 && attachedDocuments.length === 0))
             return
-        downloadNote = ""
         chat.send(input.text, attachedImages, attachedDocuments, webOn && chat.webAvailable)
         input.clear()
         attachedImages = []
@@ -145,6 +150,13 @@ ApplicationWindow {
         saveDialog.open()
     }
 
+    // La dirección `file:` de una ruta del equipo.
+    function localFile(path) {
+        const slashed = path.replace(/\\/g, "/")
+        const encoded = slashed.split("/").map(encodeURIComponent).join("/").replace(/^([A-Za-z])%3A/, "$1:")
+        return "file://" + (slashed.startsWith("/") ? "" : "/") + encoded
+    }
+
     // Un tamaño en bytes para la persona; vacío si no se sabe.
     function sizeText(bytes) {
         if (bytes === undefined || bytes < 0)
@@ -161,8 +173,14 @@ ApplicationWindow {
     Connections {
         target: chat
         function onSourceSaved(url, path, error) {
-            window.downloadNote = error === "" ? qsTr("Saved to %1").arg(path)
-                                               : qsTr("Could not download: %1").arg(error)
+            if (error === "") {
+                const saved = Object.assign({}, window.savedFiles)
+                saved[url] = path
+                window.savedFiles = saved
+            }
+            const notes = Object.assign({}, window.downloadNotes)
+            notes[url] = error === "" ? qsTr("Saved to %1").arg(path) : qsTr("Could not download: %1").arg(error)
+            window.downloadNotes = notes
         }
     }
 
@@ -369,6 +387,24 @@ ApplicationWindow {
                 rightPadding: 12
                 hint: qsTr("Download this file from %1 and save it where you choose").arg(card.file.host)
                 onClicked: window.askToSave(card.file.url, card.file.name)
+            }
+            // Ya descargado: se abre con el programa que tenga el equipo para
+            // ese tipo; lo que se ejecutaría, no: se abre su carpeta.
+            HxButton {
+                objectName: "openFile"
+                readonly property string path: window.savedFiles[card.file.url] || ""
+                readonly property bool runnable: window.runnableSuffixes.indexOf(
+                    path.substring(path.lastIndexOf(".") + 1).toLowerCase()) >= 0
+                anchors.verticalCenter: parent.verticalCenter
+                visible: path !== ""
+                kind: "quiet"
+                text: runnable ? qsTr("Open folder") : qsTr("Open")
+                font.pixelSize: Theme.fontSmall
+                padding: 5
+                leftPadding: 12
+                rightPadding: 12
+                hint: path
+                onClicked: Qt.openUrlExternally(window.localFile(runnable ? path.substring(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"))) : path))
             }
         }
     }
@@ -1044,6 +1080,17 @@ ApplicationWindow {
                                             hint: qsTr("Download this file from %1 and save it where you choose").arg(source.modelData.host)
                                             onClicked: window.askToSave(source.modelData.url)
                                         }
+                                        Label {
+                                            objectName: "downloadNote"
+                                            readonly property string note: window.downloadNotes[source.modelData.url] || ""
+                                            visible: note !== ""
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: note
+                                            font.pixelSize: Theme.fontSmall
+                                            color: Theme.textMuted
+                                            elide: Text.ElideMiddle
+                                            width: Math.min(implicitWidth, 320)
+                                        }
                                     }
                                 }
                             }
@@ -1072,10 +1119,24 @@ ApplicationWindow {
                             topPadding: 2
                             Repeater {
                                 model: entry.files
-                                FileCard {
+                                Column {
                                     required property var modelData
-                                    objectName: "offeredFile"
-                                    file: modelData
+                                    spacing: 4
+                                    FileCard {
+                                        objectName: "offeredFile"
+                                        file: parent.modelData
+                                    }
+                                    Label {
+                                        objectName: "downloadNote"
+                                        readonly property string note: window.downloadNotes[parent.modelData.url] || ""
+                                        visible: note !== ""
+                                        text: note
+                                        leftPadding: 2
+                                        font.pixelSize: Theme.fontSmall
+                                        color: Theme.textMuted
+                                        elide: Text.ElideMiddle
+                                        width: Math.min(implicitWidth, body.width)
+                                    }
                                 }
                             }
                         }
@@ -1287,15 +1348,6 @@ ApplicationWindow {
                             text: qsTr("Web")
                             hint: qsTr("Search the web before answering. What is searched is sent to the search engine.")
                             onClicked: window.webOn = !window.webOn
-                        }
-                        Label {
-                            objectName: "downloadNote"
-                            visible: text !== ""
-                            text: window.downloadNote
-                            font.pixelSize: Theme.fontSmall
-                            color: Theme.textMuted
-                            elide: Text.ElideMiddle
-                            Layout.maximumWidth: 360
                         }
                         Item { Layout.fillWidth: true }
                         AbstractButton {
