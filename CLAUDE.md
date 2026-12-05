@@ -35,6 +35,12 @@ que portar.
   forma que la memoria pueda leerlo luego.
 - **Todo texto visible va en español e inglés**, con el sistema de traducción de
   Qt (`qsTr`) desde el principio.
+- **Soltar el modelo tras un rato sin uso** (decidido el 2026-12-05, sin
+  implementar). Hoy el motor se arranca una vez y el modelo se queda cargado
+  mientras la aplicación está abierta: no hay temporizador. Lo decidido: tras
+  10 minutos sin actividad se cierra `helios_runtime` y se libera la VRAM y la
+  RAM; el mensaje siguiente lo vuelve a cargar. En Ajustes se elige entre 5,
+  10, 30 o 60 minutos, o «siempre cargado»; 10 minutos por defecto.
 
 ## Reglas
 
@@ -331,7 +337,10 @@ CTest, siempre con `-j 1`. Doce pruebas:
   ninguna prueba toca la carpeta de datos del usuario.
 - `RuntimeRealTest` y el caso `conElMotorReal` de `MainWindowTest` van contra el
   motor: solo corren con `HEXCORE_RUNTIME` y `HEXCORE_MODEL` definidas (y las DLL
-  de CUDA en el `PATH`). Sin ellas, la primera sale como saltada. Su caso
+  de CUDA en el `PATH`). Sin ellas, la primera sale como saltada. Cada caso
+  arranca su propio `helios_runtime` y carga el modelo de cero, para que ninguno
+  herede el KV de otro: con el E4B son minuto y medio; con el Qwen 3.6 35B,
+  unos 15 minutos (medido en Linux el 2026-12-05), casi todo en cargas. Su caso
   `usaLaWebSiLeHaceFalta` hace varias preguntas con la web puesta contra
   Internet, y solo corre si además está `HEXCORE_WEB_LIVE=1`.
 - Con `HEXCORE_SCREENSHOT=<carpeta>`, `MainWindowTest` deja capturas de la
