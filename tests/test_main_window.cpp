@@ -1222,7 +1222,7 @@ private slots:
         ModelSite site;
         site.files.insert("/c/catalog.json",
                           "{\"format\": \"hex-catalog\", \"version\": 1, \"models\": [{\"id\": \"q9\", "
-                          "\"name\": \"Qwen 3.5 9B\", \"parameters\": \"9B\", \"variants\": ["
+                          "\"name\": \"Qwen 3.5 9B\", \"parameters\": \"9B\", \"vision\": true, \"thinking\": true, \"variants\": ["
                           "{\"id\": \"8gb\", \"name\": {\"en\": \"For 8 GB\", \"es\": \"Para 8 GB\"}, \"vram_gb\": 8, "
                           "\"quantization\": \"hq44\", \"recipe\": \"todo=hq44\", " + fields("q9-8.hnf", small) + "}, "
                           "{\"id\": \"12gb\", \"name\": {\"en\": \"For 12 GB\", \"es\": \"Para 12 GB\"}, \"vram_gb\": 12, "
@@ -1254,6 +1254,12 @@ private slots:
         QQuickItem* card = painted(root, QStringLiteral("catalogModel"));
         QVERIFY(card->property("description").toString().contains(QStringLiteral("hq8")));
         QVERIFY(card->property("description").toString().contains(QStringLiteral("12 GB de VRAM")));
+        // Visión y pensar van como iconos, no en el texto; sin herramientas, sin su icono.
+        QVERIFY(!card->property("description").toString().contains(QStringLiteral("visión")));
+        QVERIFY(painted(card, QStringLiteral("abilityVision"))->isVisible());
+        QVERIFY(painted(card, QStringLiteral("abilityThinking"))->isVisible());
+        QVERIFY(!painted(card, QStringLiteral("abilityTools"))->isVisible());
+        QCOMPARE(painted(card, QStringLiteral("abilityThinking"))->property("tip").toString(), QStringLiteral("Piensa antes de responder"));
         // Se elige la de 8 GB y se baja esa.
         QVERIFY(QMetaObject::invokeMethod(eight, "clicked"));
         QTRY_VERIFY(painted(root, QStringLiteral("catalogModel"))->property("description").toString().contains(QStringLiteral("hq4")));

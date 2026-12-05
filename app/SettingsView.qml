@@ -151,9 +151,8 @@ Item {
         let facts = []
         if (m.parameters !== "") facts.push(m.parameters)
         if (v.quantization !== "") facts.push(v.quantization)
-        facts.push(m.vision ? qsTr("vision") : qsTr("text only"))
-        if (m.tools) facts.push(qsTr("tools"))
-        if (m.thinking) facts.push(qsTr("thinks"))
+        // Visión, herramientas y pensar van como iconos junto al nombre.
+        if (!m.vision) facts.push(qsTr("text only"))
         facts.push(gigabytes(v.size))
         if (v.vramGb > 0) facts.push(qsTr("made for %1 GB of VRAM").arg(number(v.vramGb)))
         if (v.memoryGb > 0) facts.push(qsTr("needs about %1 GB of memory").arg(number(v.memoryGb)))
@@ -323,6 +322,8 @@ Item {
         property string descriptionName: ""
         property color descriptionColor: Theme.textMuted
         default property alias controls: rowControls.data
+        // Lo que va pegado al título, a su derecha (los iconos de un modelo).
+        property alias titleExtras: rowTitleExtras.data
         property alias below: rowBelow.data
         width: parent ? parent.width : 0
         implicitHeight: rowColumn.implicitHeight + 28
@@ -345,13 +346,22 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4
-                    Label {
+                    RowLayout {
                         visible: row.title !== ""
                         Layout.fillWidth: true
-                        text: row.title
-                        wrapMode: Text.Wrap
-                        font.pixelSize: view.fontSize + 1
-                        color: Theme.text
+                        spacing: 8
+                        Label {
+                            Layout.maximumWidth: parent.width - rowTitleExtras.width - 8
+                            text: row.title
+                            wrapMode: Text.Wrap
+                            font.pixelSize: view.fontSize + 1
+                            color: Theme.text
+                        }
+                        Row {
+                            id: rowTitleExtras
+                            spacing: 6
+                        }
+                        Item { Layout.fillWidth: true }
                     }
                     Label {
                         objectName: row.descriptionName
@@ -375,6 +385,25 @@ Item {
                 spacing: 6
             }
         }
+    }
+
+    // Un icono de lo que sabe hacer un modelo, con su nombre al pasar por encima.
+    component Ability: Item {
+        id: ability
+        property string icon: ""
+        property string tip: ""
+        width: 16
+        height: 16
+        HxIcon {
+            anchors.centerIn: parent
+            name: ability.icon
+            size: 14
+            tone: Theme.textMuted
+        }
+        HoverHandler { id: abilityHover }
+        ToolTip.visible: abilityHover.hovered
+        ToolTip.text: ability.tip
+        ToolTip.delay: 300
     }
 
     // Unas opciones de las que se elige una, juntas en una píldora.
@@ -780,6 +809,11 @@ Item {
                         objectName: "catalogModel"
                         title: m.name
                         description: view.modelFacts(m, v)
+                        titleExtras: [
+                            Ability { objectName: "abilityVision"; visible: card.m.vision; icon: "eye"; tip: qsTr("Sees images") },
+                            Ability { objectName: "abilityTools"; visible: card.m.tools; icon: "wrench"; tip: qsTr("Uses tools") },
+                            Ability { objectName: "abilityThinking"; visible: card.m.thinking; icon: "brain"; tip: qsTr("Thinks before answering") }
+                        ]
 
                         SettingsButton {
                             objectName: "catalogAction"
