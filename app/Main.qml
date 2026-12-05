@@ -38,19 +38,25 @@ ApplicationWindow {
     property bool sidebarOpen: true
     property int settingsSection: 0
 
-    // Las secciones de los ajustes, en el orden de SettingsView. Las que aún no
-    // existen se enseñan apagadas, para que se vea adónde irán.
+    // Las secciones de los ajustes, en el orden en que salen en el menú y
+    // agrupadas. `page` es su página en SettingsView (y lo que guarda
+    // `settingsSection`). Las que aún no existen se enseñan apagadas, para que
+    // se vea adónde irán.
     readonly property var sections: [
-        { name: qsTr("Engine and model"), ready: true },
-        { name: qsTr("Models"), ready: true },
-        { name: qsTr("Conversation"), ready: true },
-        { name: qsTr("Web"), ready: true },
-        { name: qsTr("Interface"), ready: true },
-        { name: qsTr("Data"), ready: true },
-        { name: qsTr("Updates"), ready: false },
-        { name: qsTr("Tools"), ready: false },
-        { name: qsTr("External access"), ready: false }
+        { group: qsTr("Model"), name: qsTr("Engine and model"), page: 0, ready: true },
+        { group: qsTr("Model"), name: qsTr("Models"), page: 1, ready: true },
+        { group: qsTr("Assistant"), name: qsTr("Conversation"), page: 2, ready: true },
+        { group: qsTr("Assistant"), name: qsTr("Web"), page: 3, ready: true },
+        { group: qsTr("Assistant"), name: qsTr("Tools"), page: 7, ready: false },
+        { group: qsTr("Application"), name: qsTr("Interface"), page: 4, ready: true },
+        { group: qsTr("Application"), name: qsTr("Data"), page: 5, ready: true },
+        { group: qsTr("Application"), name: qsTr("Updates"), page: 6, ready: false },
+        { group: qsTr("Devices"), name: qsTr("External access"), page: 8, ready: false }
     ]
+    readonly property string settingsTitle: {
+        const found = sections.find(s => s.page === settingsSection)
+        return found ? found.name : ""
+    }
 
     width: 1040
     height: 680
@@ -1082,38 +1088,73 @@ ApplicationWindow {
             }
 
             // Con los ajustes: su menú.
+            // Arriba, volver; debajo, las secciones por grupos, con la elegida
+            // pintada del acento.
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 10
+                anchors.margins: 12
                 spacing: 2
                 visible: window.showSettings
 
                 HxButton {
                     objectName: "closeSettings"
-                    kind: "quiet"
                     align: Text.AlignLeft
-                    text: "←  " + qsTr("Settings")
-                    font.pixelSize: 16
+                    text: "←  " + qsTr("Back to the conversation")
                     hint: qsTr("Back to the conversation")
-                    Layout.fillWidth: true
-                    Layout.bottomMargin: 10
+                    padding: 6
+                    leftPadding: 12
+                    rightPadding: 14
+                    Layout.bottomMargin: 8
                     onClicked: window.showSettings = false
                 }
                 Repeater {
                     model: window.sections
-                    HxButton {
+                    ColumnLayout {
+                        id: sectionEntry
                         required property var modelData
                         required property int index
-                        objectName: "settingsSection"
-                        kind: "quiet"
-                        align: Text.AlignLeft
-                        font.pixelSize: 15
-                        padding: 8
-                        text: modelData.name
-                        enabled: modelData.ready
-                        checked: index === window.settingsSection
+                        // El nombre del grupo, encima de su primera sección.
+                        readonly property bool opensGroup: index === 0
+                                                           || window.sections[index - 1].group !== modelData.group
+                        readonly property bool chosen: modelData.page === window.settingsSection
                         Layout.fillWidth: true
-                        onClicked: window.settingsSection = index
+                        spacing: 2
+                        Label {
+                            visible: sectionEntry.opensGroup
+                            text: sectionEntry.modelData.group
+                            font.pixelSize: Theme.fontSmall + 1
+                            color: Theme.textDim
+                            leftPadding: 10
+                            topPadding: sectionEntry.index === 0 ? 6 : 16
+                            bottomPadding: 4
+                        }
+                        AbstractButton {
+                            id: sectionButton
+                            objectName: "settingsSection"
+                            text: sectionEntry.modelData.name
+                            enabled: sectionEntry.modelData.ready
+                            checked: sectionEntry.chosen
+                            Layout.fillWidth: true
+                            implicitHeight: 36
+                            Accessible.name: text
+                            onClicked: window.settingsSection = sectionEntry.modelData.page
+                            background: Rectangle {
+                                radius: Theme.radius
+                                color: sectionEntry.chosen ? Theme.accent
+                                     : sectionButton.hovered && sectionButton.enabled ? Theme.surface : "transparent"
+                            }
+                            contentItem: Text {
+                                text: sectionButton.text
+                                leftPadding: 10
+                                font.pixelSize: Theme.fontSize + 1
+                                font.weight: sectionEntry.chosen ? Font.Medium : Font.Normal
+                                verticalAlignment: Text.AlignVCenter
+                                elide: Text.ElideRight
+                                color: sectionEntry.chosen ? Theme.accentText
+                                     : !sectionButton.enabled ? Theme.textDim
+                                     : sectionButton.hovered ? Theme.text : Theme.textSoft
+                            }
+                        }
                     }
                 }
                 Item { Layout.fillHeight: true }
@@ -1129,6 +1170,7 @@ ApplicationWindow {
             models: window.models
             engineManager: window.engines
             section: window.settingsSection
+            title: window.settingsTitle
             Layout.fillWidth: true
             Layout.fillHeight: true
         }

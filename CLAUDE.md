@@ -190,10 +190,17 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   y el turno siguiente se la lleva entera al motor nuevo. A media respuesta no
   se puede recargar. El idioma cambia al momento (`engine.retranslate()`). Lo que
   ata ajustes y sesión está en `hexui::loadMainWindow` (`backend.cpp`).
-  Los ajustes crecen un poco con la ventana: `SettingsView.zoom` (ancho/1200,
-  entre 1 y 1,2) escala letra, botones, campos, tarjetas de tema y la columna
-  (hasta 900×zoom); se usa `view.fontSize`/`view.fontSmall`, `SettingsButton` y
-  `SettingsField` en vez de los de `Theme`/`HxButton`/`HxField`.
+  Aspecto de los ajustes (2026-12-05, a imagen de Bionic): el menú lateral va
+  por grupos (Modelo, Asistente, Aplicación, Dispositivos; `group` y `page` en
+  `sections` de `Main.qml`; `settingsSection` es la página, no la posición en
+  el menú) con la sección elegida pintada del acento y «← Volver a la
+  conversación» arriba. La página lleva su nombre en una cabecera y debajo
+  grupos: un título y una tarjeta (`Theme.card`) con filas (`SettingRow`:
+  nombre y explicación a la izquierda, controles a la derecha, `below` para
+  lo que no cabe al lado). Las opciones de una sola elección son
+  `SegmentBar`/`Segment`. Dentro de las tarjetas, `SettingsButton` y
+  `SettingsField` usan `Theme.control`/`controlHover` y `Theme.window`. La
+  letra es fija; la columna se ensancha con la ventana hasta 960 px.
 - **Modelos: catálogo y descargas** (`hexcore/model_library.hpp`, Ajustes ›
   Modelos). `ModelLibrary` lee el catálogo de `Settings::catalogUrl` (de
   entrada `Settings::kDefaultCatalog`, el `catalog.json` público de

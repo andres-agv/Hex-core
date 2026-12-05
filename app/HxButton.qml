@@ -10,6 +10,9 @@ Button {
     property string kind: "plain"
     property string hint: ""
     property int align: Text.AlignHCenter
+    // El fondo de "plain" (y de "quiet" elegido): dentro de una tarjeta va uno más claro.
+    property color fill: Theme.surface
+    property color fillHover: Theme.surfaceHover
 
     flat: true
     padding: 7
@@ -38,7 +41,7 @@ Button {
         color: control.kind === "accent"
                ? (!control.enabled ? Theme.surface : control.hovered ? Theme.accentHover : Theme.accent)
                : control.kind === "quiet"
-                 ? (control.hovered && control.enabled || control.checked ? Theme.surface : "transparent")
-                 : (control.hovered && control.enabled ? Theme.surfaceHover : Theme.surface)
+                 ? (control.hovered && control.enabled || control.checked ? control.fill : "transparent")
+                 : (control.hovered && control.enabled ? control.fillHover : control.fill)
     }
 }

@@ -21,6 +21,7 @@ QtObject {
             light: false,
             sidebar: "#111214", window: "#17181b", surface: "#22242a", surfaceHover: "#2b2e35",
             hairline: "#24262b", codeBackground: "#0f1012",
+            card: "#1d1f23", control: "#292b31", controlHover: "#32353c",
             text: "#e6e6e3", textSoft: "#a9aaa6", textMuted: "#8b8c88", textDim: "#6f706c",
             danger: "#e58a7a"
         },
@@ -28,6 +29,7 @@ QtObject {
             light: false,
             sidebar: "#050505", window: "#0b0b0b", surface: "#171717", surfaceHover: "#222222",
             hairline: "#1c1c1c", codeBackground: "#000000",
+            card: "#131313", control: "#212121", controlHover: "#2b2b2b",
             text: "#ececec", textSoft: "#a8a8a8", textMuted: "#8a8a8a", textDim: "#6a6a6a",
             danger: "#e58a7a"
         },
@@ -35,6 +37,7 @@ QtObject {
             light: true,
             sidebar: "#efefed", window: "#fafaf9", surface: "#ececea", surfaceHover: "#e1e1de",
             hairline: "#e0e0dd", codeBackground: "#f0f0ee",
+            card: "#ffffff", control: "#ececea", controlHover: "#e1e1de",
             text: "#1d1e20", textSoft: "#4a4b4e", textMuted: "#5f6064", textDim: "#86878b",
             danger: "#c2513f"
         }
@@ -87,6 +90,10 @@ QtObject {
     readonly property color hairline: current.hairline
     // El fondo de los bloques de código: un poco más hondo que la ventana.
     readonly property color codeBackground: current.codeBackground
+    // Las tarjetas de los ajustes, y los botones y campos que van dentro.
+    readonly property color card: current.card
+    readonly property color control: current.control
+    readonly property color controlHover: current.controlHover
 
     readonly property color text: current.text
     readonly property color textSoft: current.textSoft

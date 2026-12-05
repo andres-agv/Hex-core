@@ -5,7 +5,12 @@ import QtQuick.Layouts
 import HexCore.Backend
 
 // Los ajustes, a ventana completa: el menú de secciones va en la barra lateral
-// (Main.qml) y aquí se enseña la sección elegida.
+// (Main.qml) y aquí se enseña la sección elegida, con su nombre arriba.
+//
+// Cada sección son grupos: un título y una tarjeta con filas, cada fila con su
+// nombre y lo que hace a la izquierda y el control a la derecha (`Group` y
+// `SettingRow`). Lo que no cabe al lado (miniaturas, progreso, avisos) va
+// debajo de la fila (`below`).
 //
 // Motor, modelo y contexto se editan en borrador y se aplican juntos con su
 // botón, porque recargan el modelo. Lo demás se aplica según se cambia.
@@ -16,20 +21,14 @@ Item {
     required property AppSettings settings
     required property ModelLibrary models
     required property EngineManager engineManager
-    // Qué sección se enseña: el índice dentro de `sections` de Main.qml.
+    // Qué sección se enseña: su página (`page` en `sections` de Main.qml).
     property int section: 0
-    // Los ajustes se leen con calma: letra y controles algo más grandes que
-    // los de la conversación, y con la ventana grande (pantalla completa) todo
-    // crece con ella, hasta un tope, en vez de quedarse en una columna pequeña.
-    // «Interfaz» crece con la ventana (hasta 1,2) para que se vean bien las
-    // miniaturas de los temas; el resto de secciones va a un tamaño fijo, más
-    // pequeño. El ancho de la columna es el mismo en todas.
-    readonly property int interfaceSection: 4
-    readonly property real windowZoom: Math.max(1, Math.min(1.2, width / 1200))
-    readonly property real zoom: section === interfaceSection ? windowZoom : 0.9
-    readonly property int fontSize: Math.round(15 * zoom)
-    readonly property int fontSmall: Math.round(13 * zoom)
-    readonly property int columnWidth: Math.min(width - 64, Math.round(900 * windowZoom))
+    // Su nombre, para la cabecera.
+    property string title: ""
+    readonly property int fontSize: Theme.fontSize
+    readonly property int fontSmall: Theme.fontSmall + 1
+    // La columna de las tarjetas: todo el ancho que haya, hasta 960.
+    readonly property int columnWidth: Math.min(width - 64, 960)
 
     property bool draftAuto: true
     property bool loading: false
@@ -38,6 +37,9 @@ Item {
         loading = true
         runtimeField.text = settings.runtimePath
         modelField.text = settings.modelPath
+        // Las rutas largas se ven por su principio.
+        runtimeField.cursorPosition = 0
+        modelField.cursorPosition = 0
         draftAuto = settings.contextTokens === 0
         contextBox.value = settings.contextTokens > 0 ? settings.contextTokens : 8192
         temperatureField.text = settings.temperature < 0 ? "0.7" : String(settings.temperature)
@@ -123,7 +125,7 @@ Item {
     Component.onCompleted: load()
 
     // ---- Modelos ----
-    // Qué sección es la de modelos (su índice en `sections` de Main.qml).
+    // Qué sección es la de modelos (su página en `sections` de Main.qml).
     readonly property int modelsSection: 1
     property string modelsNote: ""
     readonly property bool spanish: settings.language === "es"
@@ -213,322 +215,445 @@ Item {
         onAccepted: modelField.text = view.settings.localPath(selectedFile)
     }
 
-    component Heading: Label {
-        font.pixelSize: Math.round(21 * view.zoom)
-        font.weight: Font.Medium
-        color: Theme.text
-        bottomPadding: 12
+    // ---- Piezas ----
+
+    // Una página: se desplaza si no cabe y centra su columna.
+    component Page: ScrollView {
+        id: page
+        default property alias content: pageColumn.data
+        contentWidth: availableWidth
+        contentHeight: pageColumn.implicitHeight + 64
+        clip: true
+        ColumnLayout {
+            id: pageColumn
+            objectName: "settingsColumn"
+            y: 24
+            width: Math.min(view.columnWidth, page.availableWidth - 48)
+            x: Math.round((page.availableWidth - width) / 2)
+            spacing: 12
+        }
     }
-    component Caption: Label {
-        font.pixelSize: view.fontSize
-        color: Theme.textMuted
-        Layout.preferredWidth: Math.round(130 * view.zoom)
+
+    // Un grupo: su título (con sitio a la derecha para un botón) y una tarjeta
+    // con sus filas.
+    component Group: ColumnLayout {
+        id: group
+        property string title: ""
+        default property alias rows: groupRows.data
+        property alias actions: groupActions.data
+        Layout.fillWidth: true
+        Layout.topMargin: 10
+        spacing: 10
+        RowLayout {
+            visible: group.title !== ""
+            Layout.fillWidth: true
+            spacing: 8
+            Label {
+                text: group.title
+                Layout.fillWidth: true
+                leftPadding: 2
+                font.pixelSize: view.fontSize + 2
+                font.weight: Font.Medium
+                color: Theme.text
+            }
+            RowLayout {
+                id: groupActions
+                spacing: 8
+            }
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: groupRows.implicitHeight
+            radius: 10
+            color: Theme.card
+            border.width: Theme.light ? 1 : 0
+            border.color: Theme.hairline
+            Column {
+                id: groupRows
+                width: parent.width
+            }
+        }
     }
+
+    // Una fila de una tarjeta: nombre y explicación a la izquierda, los
+    // controles a la derecha, y debajo lo que no cabe al lado. Entre filas,
+    // una raya.
+    component SettingRow: Item {
+        id: row
+        property string title: ""
+        property string description: ""
+        // Para las pruebas: el nombre de la línea de la explicación.
+        property string descriptionName: ""
+        property color descriptionColor: Theme.textMuted
+        default property alias controls: rowControls.data
+        property alias below: rowBelow.data
+        width: parent ? parent.width : 0
+        implicitHeight: rowColumn.implicitHeight + 28
+        Rectangle {
+            visible: !row.Positioner.isFirstItem
+            x: 16
+            width: parent.width - 32
+            height: 1
+            color: Theme.hairline
+        }
+        ColumnLayout {
+            id: rowColumn
+            x: 16
+            y: 14
+            width: parent.width - 32
+            spacing: 0
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 16
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Label {
+                        visible: row.title !== ""
+                        Layout.fillWidth: true
+                        text: row.title
+                        wrapMode: Text.Wrap
+                        font.pixelSize: view.fontSize + 1
+                        color: Theme.text
+                    }
+                    Label {
+                        objectName: row.descriptionName
+                        visible: row.description !== ""
+                        Layout.fillWidth: true
+                        text: row.description
+                        wrapMode: Text.Wrap
+                        font.pixelSize: view.fontSmall
+                        color: row.descriptionColor
+                    }
+                }
+                RowLayout {
+                    id: rowControls
+                    spacing: 8
+                }
+            }
+            ColumnLayout {
+                id: rowBelow
+                Layout.fillWidth: true
+                Layout.topMargin: implicitHeight > 0 ? 10 : 0
+                spacing: 6
+            }
+        }
+    }
+
+    // Unas opciones de las que se elige una, juntas en una píldora.
+    component SegmentBar: Rectangle {
+        default property alias segments: segmentRow.data
+        implicitWidth: segmentRow.implicitWidth + 6
+        implicitHeight: segmentRow.implicitHeight + 6
+        radius: Theme.radius
+        color: Theme.control
+        Row {
+            id: segmentRow
+            anchors.centerIn: parent
+            spacing: 2
+        }
+    }
+    // `checked` dice si es la elegida; no se marca sola al pulsarla.
+    component Segment: AbstractButton {
+        id: segment
+        property string hint: ""
+        implicitWidth: segmentLabel.implicitWidth + 26
+        implicitHeight: 30
+        Accessible.name: text
+        ToolTip.text: hint
+        ToolTip.visible: hint !== "" && hovered
+        ToolTip.delay: 600
+        background: Rectangle {
+            radius: Theme.radius - 2
+            color: segment.checked ? (Theme.light ? Theme.card : Theme.controlHover) : "transparent"
+        }
+        contentItem: Label {
+            id: segmentLabel
+            text: segment.text
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            font.pixelSize: view.fontSmall
+            font.weight: segment.checked ? Font.Medium : Font.Normal
+            color: segment.checked ? Theme.accent : segment.hovered ? Theme.text : Theme.textMuted
+        }
+    }
+
     component SettingsButton: HxButton {
-        font.pixelSize: view.fontSize
-        padding: Math.round(8 * view.zoom)
-        leftPadding: Math.round(13 * view.zoom)
-        rightPadding: Math.round(13 * view.zoom)
+        font.pixelSize: view.fontSmall
+        padding: 6
+        leftPadding: 14
+        rightPadding: 14
+        fill: Theme.control
+        fillHover: Theme.controlHover
     }
     component SettingsField: HxField {
-        font.pixelSize: view.fontSize
-        padding: Math.round(8 * view.zoom)
-        leftPadding: Math.round(11 * view.zoom)
-        rightPadding: Math.round(11 * view.zoom)
+        font.pixelSize: view.fontSmall
+        padding: 6
+        leftPadding: 10
+        rightPadding: 10
+        fill: Theme.window
+        edge: Theme.hairline
     }
     component Note: Label {
         font.pixelSize: view.fontSmall
         color: Theme.textDim
         wrapMode: Text.Wrap
     }
+    // Una ruta que se puede seleccionar y copiar.
+    component PathText: TextEdit {
+        readOnly: true
+        selectByMouse: true
+        wrapMode: TextEdit.WrapAnywhere
+        color: Theme.textMuted
+        font.pixelSize: view.fontSmall
+        selectionColor: Theme.accent
+        selectedTextColor: Theme.accentText
+    }
+    // La barra de progreso de una descarga.
+    component Progress: Rectangle {
+        property real fraction: 0
+        Layout.fillWidth: true
+        height: 4
+        radius: 2
+        color: Theme.hairline
+        Rectangle {
+            width: parent.width * Math.max(0, Math.min(1, parent.fraction))
+            height: parent.height
+            radius: 2
+            color: Theme.accent
+        }
+    }
+
+    // ---- Cabecera ----
+    Rectangle {
+        id: header
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 52
+        color: "transparent"
+        Label {
+            objectName: "settingsTitle"
+            anchors.verticalCenter: parent.verticalCenter
+            x: 24
+            text: view.title
+            font.pixelSize: view.fontSize + 3
+            font.weight: Font.Medium
+            color: Theme.text
+        }
+        Rectangle {
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: 1
+            color: Theme.hairline
+        }
+    }
 
     StackLayout {
-        anchors.top: parent.top
+        anchors.top: header.bottom
         anchors.bottom: parent.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.topMargin: 36
-        // La columna mide 900 como mucho; la página de modelos, que tiene scroll,
-        // ocupa todo el ancho para que su barra vaya pegada al borde, y centra
-        // su contenido por dentro.
-        width: view.section === view.modelsSection ? parent.width : view.columnWidth
+        anchors.left: parent.left
+        anchors.right: parent.right
         currentIndex: view.section
 
         // ---- Motor y modelo ----
-        ColumnLayout {
-            spacing: 18
-            Heading { text: qsTr("Engine and model") }
+        Page {
+            Group {
+                title: qsTr("Héctor engine")
+                SettingRow {
+                    id: engineCard
+                    objectName: "engineCard"
+                    readonly property var release: view.engineManager.available
+                    readonly property bool hasRelease: release.version !== undefined
+                    readonly property bool inUse: view.engineManager.installedRuntime !== ""
+                                                  && view.samePath(view.engineManager.installedRuntime, view.settings.runtimePath)
+                    title: qsTr("Installed version")
+                    descriptionName: "engineInstalled"
+                    description: view.engineManager.installedVersion === ""
+                                 ? qsTr("Not installed on this computer.")
+                                 : qsTr("Installed: version %1").arg(view.engineManager.installedVersion)
+                                   + (engineCard.inUse ? " · " + qsTr("in use") : "")
 
-            // El motor Héctor: el instalado y el publicado.
-            Rectangle {
-                id: engineCard
-                objectName: "engineCard"
-                Layout.fillWidth: true
-                implicitHeight: engineColumn.implicitHeight + 2 * engineColumn.anchors.margins
-                radius: Theme.radius
-                color: Theme.surface
-                readonly property var release: view.engineManager.available
-                readonly property bool hasRelease: release.version !== undefined
-                readonly property bool inUse: view.engineManager.installedRuntime !== ""
-                                              && view.samePath(view.engineManager.installedRuntime, view.settings.runtimePath)
+                    SettingsButton {
+                        objectName: "engineAction"
+                        visible: engineCard.hasRelease && (view.engineManager.updateAvailable || view.engineManager.state === "paused"
+                                                           || view.engineManager.state === "failed" || view.engineBusy)
+                        kind: view.engineBusy ? "plain" : "accent"
+                        text: view.engineBusy ? qsTr("Pause")
+                            : view.engineManager.state === "paused" ? qsTr("Resume")
+                            : view.engineManager.state === "failed" ? qsTr("Try again")
+                            : view.engineManager.installedVersion === "" ? qsTr("Download and install")
+                            : qsTr("Update")
+                        enabled: view.engineManager.folder !== ""
+                        onClicked: view.engineBusy ? view.engineManager.pause() : view.engineManager.install()
+                    }
+                    SettingsButton {
+                        objectName: "engineUse"
+                        visible: view.engineManager.installedRuntime !== "" && !engineCard.inUse && !view.engineBusy
+                        text: qsTr("Use this engine")
+                        enabled: view.chat.state !== ChatSession.Generating
+                        onClicked: view.settings.setEngine(view.engineManager.installedRuntime, view.settings.modelPath,
+                                                           view.settings.contextTokens)
+                    }
+                    SettingsButton {
+                        objectName: "engineCheck"
+                        visible: !view.engineBusy
+                        text: qsTr("Check for updates")
+                        enabled: view.engineManager.manifestState !== "loading" && view.settings.engineManifest !== ""
+                        onClicked: view.engineManager.check()
+                    }
 
-                ColumnLayout {
-                    id: engineColumn
-                    anchors.fill: parent
-                    anchors.margins: Math.round(14 * view.zoom)
-                    spacing: 6
-                    RowLayout {
-                        spacing: 10
-                        Label {
+                    below: [
+                        Note {
+                            objectName: "engineAvailable"
                             Layout.fillWidth: true
-                            text: qsTr("Héctor engine")
-                            font.pixelSize: view.fontSize
-                            font.weight: Font.Medium
-                            color: Theme.text
+                            visible: text !== ""
+                            color: view.engineManager.manifestState === "error" ? Theme.danger : Theme.textDim
+                            text: view.settings.engineManifest === "" ? qsTr("There is no engine published for this computer.")
+                                : view.engineManager.manifestState === "loading" ? qsTr("Looking for the published engine…")
+                                : view.engineManager.manifestState === "error" ? view.engineManager.manifestError
+                                : !engineCard.hasRelease ? ""
+                                : view.engineManager.updateAvailable
+                                  ? qsTr("Version %1 is available (%2).").arg(engineCard.release.version).arg(view.gigabytes(engineCard.release.size))
+                                    + ((view.spanish ? engineCard.release.notesEs : engineCard.release.notesEn) !== ""
+                                       ? " " + (view.spanish ? engineCard.release.notesEs : engineCard.release.notesEn) : "")
+                                : qsTr("It is the latest version.")
+                        },
+                        Progress {
+                            visible: view.engineBusy || view.engineManager.state === "paused"
+                            fraction: view.engineManager.received / Math.max(1, view.engineManager.total)
+                        },
+                        Note {
+                            objectName: "engineProgress"
+                            Layout.fillWidth: true
+                            visible: text !== ""
+                            color: view.engineManager.error !== "" && !view.engineBusy ? Theme.danger : Theme.textDim
+                            text: view.engineManager.state === "verifying"
+                                  ? qsTr("Checking what was already downloaded… %1 of %2").arg(view.gigabytes(view.engineManager.received)).arg(view.gigabytes(view.engineManager.total))
+                                : view.engineManager.state === "downloading"
+                                  ? qsTr("Downloading… %1 of %2").arg(view.gigabytes(view.engineManager.received)).arg(view.gigabytes(view.engineManager.total))
+                                : view.engineManager.error !== "" ? view.engineManager.error
+                                : view.engineManager.state === "paused"
+                                  ? qsTr("Paused at %1 of %2.").arg(view.gigabytes(view.engineManager.received)).arg(view.gigabytes(view.engineManager.total))
+                                : ""
                         }
-                        SettingsButton {
-                            objectName: "engineAction"
-                            visible: engineCard.hasRelease && (view.engineManager.updateAvailable || view.engineManager.state === "paused"
-                                                               || view.engineManager.state === "failed" || view.engineBusy)
-                            kind: view.engineBusy ? "plain" : "accent"
-                            text: view.engineBusy ? qsTr("Pause")
-                                : view.engineManager.state === "paused" ? qsTr("Resume")
-                                : view.engineManager.state === "failed" ? qsTr("Try again")
-                                : view.engineManager.installedVersion === "" ? qsTr("Download and install")
-                                : qsTr("Update")
-                            enabled: view.engineManager.folder !== ""
-                            onClicked: view.engineBusy ? view.engineManager.pause() : view.engineManager.install()
-                        }
-                        SettingsButton {
-                            objectName: "engineUse"
-                            visible: view.engineManager.installedRuntime !== "" && !engineCard.inUse && !view.engineBusy
-                            text: qsTr("Use this engine")
-                            enabled: view.chat.state !== ChatSession.Generating
-                            onClicked: view.settings.setEngine(view.engineManager.installedRuntime, view.settings.modelPath,
-                                                               view.settings.contextTokens)
-                        }
-                        SettingsButton {
-                            objectName: "engineCheck"
-                            visible: !view.engineBusy
-                            text: qsTr("Check for updates")
-                            enabled: view.engineManager.manifestState !== "loading" && view.settings.engineManifest !== ""
-                            onClicked: view.engineManager.check()
-                        }
-                    }
-                    Note {
-                        objectName: "engineInstalled"
-                        Layout.fillWidth: true
-                        text: view.engineManager.installedVersion === ""
-                              ? qsTr("Not installed on this computer.")
-                              : qsTr("Installed: version %1").arg(view.engineManager.installedVersion)
-                                + (engineCard.inUse ? " · " + qsTr("in use") : "")
-                    }
-                    Note {
-                        objectName: "engineAvailable"
-                        Layout.fillWidth: true
-                        visible: text !== ""
-                        color: view.engineManager.manifestState === "error" ? Theme.danger : Theme.textDim
-                        text: view.settings.engineManifest === "" ? qsTr("There is no engine published for this computer.")
-                            : view.engineManager.manifestState === "loading" ? qsTr("Looking for the published engine…")
-                            : view.engineManager.manifestState === "error" ? view.engineManager.manifestError
-                            : !engineCard.hasRelease ? ""
-                            : view.engineManager.updateAvailable
-                              ? qsTr("Version %1 is available (%2).").arg(engineCard.release.version).arg(view.gigabytes(engineCard.release.size))
-                                + ((view.spanish ? engineCard.release.notesEs : engineCard.release.notesEn) !== ""
-                                   ? " " + (view.spanish ? engineCard.release.notesEs : engineCard.release.notesEn) : "")
-                            : qsTr("It is the latest version.")
-                    }
-                    Rectangle {
-                        visible: view.engineBusy || view.engineManager.state === "paused"
-                        Layout.fillWidth: true
-                        Layout.topMargin: 4
-                        height: 4
-                        radius: 2
-                        color: Theme.hairline
-                        Rectangle {
-                            width: parent.width * Math.min(1, view.engineManager.received / Math.max(1, view.engineManager.total))
-                            height: parent.height
-                            radius: 2
-                            color: Theme.accent
-                        }
-                    }
-                    Note {
-                        objectName: "engineProgress"
-                        Layout.fillWidth: true
-                        visible: text !== ""
-                        color: view.engineManager.error !== "" && !view.engineBusy ? Theme.danger : Theme.textDim
-                        text: view.engineManager.state === "verifying"
-                              ? qsTr("Checking what was already downloaded… %1 of %2").arg(view.gigabytes(view.engineManager.received)).arg(view.gigabytes(view.engineManager.total))
-                            : view.engineManager.state === "downloading"
-                              ? qsTr("Downloading… %1 of %2").arg(view.gigabytes(view.engineManager.received)).arg(view.gigabytes(view.engineManager.total))
-                            : view.engineManager.error !== "" ? view.engineManager.error
-                            : view.engineManager.state === "paused"
-                              ? qsTr("Paused at %1 of %2.").arg(view.gigabytes(view.engineManager.received)).arg(view.gigabytes(view.engineManager.total))
-                            : ""
-                    }
+                    ]
                 }
             }
 
-            RowLayout {
-                spacing: 10
-                Caption { text: qsTr("Engine") }
-                SettingsField {
-                    id: runtimeField
-                    objectName: "settingsRuntime"
-                    placeholderText: qsTr("Path to helios_runtime")
-                    Layout.fillWidth: true
+            Group {
+                title: qsTr("What is loaded")
+                SettingRow {
+                    title: qsTr("Engine")
+                    description: qsTr("The helios_runtime program that runs the model.")
+                    SettingsField {
+                        id: runtimeField
+                        objectName: "settingsRuntime"
+                        placeholderText: qsTr("Path to helios_runtime")
+                        Layout.preferredWidth: Math.min(380, view.columnWidth * 0.45)
+                    }
+                    SettingsButton { text: qsTr("Browse…"); onClicked: runtimeDialog.open() }
                 }
-                SettingsButton { text: qsTr("Browse…"); onClicked: runtimeDialog.open() }
-            }
-            RowLayout {
-                spacing: 10
-                Caption { text: qsTr("Model") }
-                SettingsField {
-                    id: modelField
-                    objectName: "settingsModel"
-                    placeholderText: qsTr("Path to the HNF model")
-                    Layout.fillWidth: true
+                SettingRow {
+                    title: qsTr("Model")
+                    description: qsTr("The HNF file with the model's weights.")
+                    SettingsField {
+                        id: modelField
+                        objectName: "settingsModel"
+                        placeholderText: qsTr("Path to the HNF model")
+                        Layout.preferredWidth: Math.min(380, view.columnWidth * 0.45)
+                    }
+                    SettingsButton { text: qsTr("Browse…"); onClicked: modelDialog.open() }
                 }
-                SettingsButton { text: qsTr("Browse…"); onClicked: modelDialog.open() }
-            }
-            RowLayout {
-                spacing: 10
-                Caption { text: qsTr("Context") }
-                SettingsButton {
-                    objectName: "settingsContextAuto"
-                    text: qsTr("Automatic")
-                    checked: view.draftAuto
-                    onClicked: view.draftAuto = true
-                }
-                SettingsButton {
-                    objectName: "settingsContextFixed"
-                    text: qsTr("Fixed")
-                    checked: !view.draftAuto
-                    onClicked: view.draftAuto = false
-                }
-                SpinBox {
-                    id: contextBox
-                    objectName: "settingsContext"
-                    visible: !view.draftAuto
-                    editable: true
-                    from: 1024
-                    to: 1048576
-                    stepSize: 1024
-                    font.pixelSize: view.fontSize
-                }
-                Note {
-                    Layout.fillWidth: true
-                    text: !view.draftAuto ? qsTr("tokens")
+                SettingRow {
+                    title: qsTr("Context")
+                    description: !view.draftAuto ? qsTr("How many tokens of conversation the model keeps in mind.")
                         : view.settings.contextTokens === 0 && view.chat.contextLength > 0
                           ? qsTr("%1 tokens with this model").arg(view.chat.contextLength)
                           : qsTr("The engine chooses it from the free memory.")
+                    SpinBox {
+                        id: contextBox
+                        objectName: "settingsContext"
+                        visible: !view.draftAuto
+                        editable: true
+                        from: 1024
+                        to: 1048576
+                        stepSize: 1024
+                        font.pixelSize: view.fontSmall
+                    }
+                    SegmentBar {
+                        Segment {
+                            objectName: "settingsContextAuto"
+                            text: qsTr("Automatic")
+                            checked: view.draftAuto
+                            onClicked: view.draftAuto = true
+                        }
+                        Segment {
+                            objectName: "settingsContextFixed"
+                            text: qsTr("Fixed")
+                            checked: !view.draftAuto
+                            onClicked: view.draftAuto = false
+                        }
+                    }
+                }
+                SettingRow {
+                    title: view.chat.architecture === "" ? qsTr("Nothing loaded.")
+                        : qsTr("Loaded now: %1").arg(view.chat.architecture)
+                          + " · " + (view.chat.vision ? qsTr("vision") : qsTr("text only"))
+                    description: qsTr("Engine, model and context change together, reloading the model. The conversation on screen is kept.")
+                    SettingsButton {
+                        objectName: "settingsSave"
+                        kind: "accent"
+                        text: qsTr("Save and reload")
+                        // A media respuesta no se cambia de modelo.
+                        enabled: view.chat.state !== ChatSession.Generating
+                        onClicked: view.settings.setEngine(runtimeField.text, modelField.text,
+                                                           view.draftAuto ? 0 : contextBox.value)
+                    }
                 }
             }
-
-            Rectangle { Layout.fillWidth: true; Layout.topMargin: 8; height: 1; color: Theme.hairline }
-
-            Note {
-                Layout.fillWidth: true
-                font.pixelSize: view.fontSize
-                color: Theme.textMuted
-                text: view.chat.architecture === "" ? qsTr("Nothing loaded.")
-                    : qsTr("Loaded now: %1").arg(view.chat.architecture)
-                      + " · " + (view.chat.vision ? qsTr("vision") : qsTr("text only"))
-            }
-            RowLayout {
-                spacing: 12
-                SettingsButton {
-                    objectName: "settingsSave"
-                    kind: "accent"
-                    text: qsTr("Save and reload")
-                    // A media respuesta no se cambia de modelo.
-                    enabled: view.chat.state !== ChatSession.Generating
-                    onClicked: view.settings.setEngine(runtimeField.text, modelField.text,
-                                                       view.draftAuto ? 0 : contextBox.value)
-                }
-                Note {
-                    Layout.fillWidth: true
-                    text: qsTr("The conversation on screen is kept.")
-                }
-            }
-            Item { Layout.fillHeight: true }
         }
 
         // ---- Modelos ----
-        ScrollView {
+        Page {
             id: modelsPage
             objectName: "modelsPage"
-            contentWidth: availableWidth
-            clip: true
 
-            ColumnLayout {
-                width: Math.min(view.columnWidth, modelsPage.availableWidth)
-                x: Math.round((modelsPage.availableWidth - width) / 2)
-                spacing: 18
-                Heading { text: qsTr("Models") }
-                Note {
-                    Layout.fillWidth: true
-                    text: qsTr("Models are downloaded from the catalog only when you ask, and kept in the models folder. Without Internet, the ones already downloaded keep working.")
-                }
-                RowLayout {
-                    spacing: 10
-                    Caption { text: qsTr("Folder") }
-                    TextEdit {
-                        objectName: "modelsFolder"
-                        Layout.fillWidth: true
-                        text: view.models.folder === "" ? qsTr("None: nothing is being saved to disk.") : view.settings.modelsFolder
-                        readOnly: true
-                        selectByMouse: true
-                        wrapMode: TextEdit.WrapAnywhere
-                        color: Theme.text
-                        font.pixelSize: view.fontSize
-                        selectionColor: Theme.accent
-                        selectedTextColor: Theme.accentText
-                    }
+            Note {
+                Layout.fillWidth: true
+                leftPadding: 2
+                text: qsTr("Models are downloaded from the catalog only when you ask, and kept in the models folder. Without Internet, the ones already downloaded keep working.")
+            }
+
+            // Lo que hay en la carpeta.
+            Group {
+                title: qsTr("On this computer")
+                SettingRow {
+                    title: qsTr("Folder")
                     SettingsButton {
                         text: qsTr("Change…")
                         onClicked: modelsFolderDialog.open()
                     }
+                    below: PathText {
+                        objectName: "modelsFolder"
+                        Layout.fillWidth: true
+                        text: view.models.folder === "" ? qsTr("None: nothing is being saved to disk.") : view.settings.modelsFolder
+                    }
                 }
-
-                // Lo que hay en la carpeta.
-                Label {
-                    text: qsTr("On this computer")
-                    font.pixelSize: view.fontSize
-                    font.weight: Font.Medium
-                    color: Theme.text
-                    Layout.topMargin: 6
-                }
-                Note {
+                SettingRow {
                     visible: view.models.installed.length === 0
-                    Layout.fillWidth: true
-                    text: qsTr("There are no models in this folder yet.")
+                    description: qsTr("There are no models in this folder yet.")
                 }
                 Repeater {
                     model: view.models.installed
-                    RowLayout {
+                    SettingRow {
                         id: installedRow
                         required property var modelData
                         readonly property bool inUse: view.samePath(modelData.path, view.settings.modelPath)
                         objectName: "installedModel"
-                        Layout.fillWidth: true
-                        spacing: 10
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            Label {
-                                Layout.fillWidth: true
-                                text: installedRow.modelData.catalogName !== "" ? installedRow.modelData.catalogName
-                                                                               : installedRow.modelData.file
-                                font.pixelSize: view.fontSize
-                                color: Theme.text
-                                elide: Text.ElideRight
-                            }
-                            Note {
-                                Layout.fillWidth: true
-                                text: installedRow.modelData.file + " · " + view.gigabytes(installedRow.modelData.size)
-                                      + (installedRow.inUse ? " · " + qsTr("in use") : "")
-                            }
-                        }
+                        title: modelData.catalogName !== "" ? modelData.catalogName : modelData.file
+                        description: modelData.file + " · " + view.gigabytes(modelData.size)
+                                     + (inUse ? " · " + qsTr("in use") : "")
                         SettingsButton {
                             objectName: "useModel"
                             text: installedRow.inUse ? qsTr("In use") : qsTr("Use")
@@ -546,38 +671,28 @@ Item {
                         }
                     }
                 }
-                Note {
-                    visible: view.modelsNote !== ""
-                    Layout.fillWidth: true
-                    color: Theme.danger
-                    text: view.modelsNote
-                }
+            }
+            Note {
+                visible: view.modelsNote !== ""
+                Layout.fillWidth: true
+                color: Theme.danger
+                text: view.modelsNote
+            }
 
-                Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; height: 1; color: Theme.hairline }
-
-                // El catálogo.
-                RowLayout {
-                    spacing: 10
-                    Label {
-                        text: qsTr("Catalog")
-                        font.pixelSize: view.fontSize
-                        font.weight: Font.Medium
-                        color: Theme.text
-                        Layout.fillWidth: true
-                    }
-                    SettingsButton {
-                        objectName: "refreshCatalog"
-                        text: qsTr("Refresh")
-                        enabled: view.models.catalogState !== "loading" && view.settings.catalogUrl !== ""
-                        onClicked: view.models.refreshCatalog()
-                    }
+            // El catálogo.
+            Group {
+                title: qsTr("Catalog")
+                actions: SettingsButton {
+                    objectName: "refreshCatalog"
+                    text: qsTr("Refresh")
+                    enabled: view.models.catalogState !== "loading" && view.settings.catalogUrl !== ""
+                    onClicked: view.models.refreshCatalog()
                 }
-                Note {
-                    objectName: "catalogNote"
-                    Layout.fillWidth: true
-                    visible: text !== ""
-                    color: view.models.catalogState === "error" ? Theme.danger : Theme.textDim
-                    text: view.settings.catalogUrl === "" ? qsTr("There is no published catalog yet.")
+                SettingRow {
+                    visible: description !== ""
+                    descriptionName: "catalogNote"
+                    descriptionColor: view.models.catalogState === "error" ? Theme.danger : Theme.textMuted
+                    description: view.settings.catalogUrl === "" ? qsTr("There is no published catalog yet.")
                         : view.models.catalogState === "loading" ? qsTr("Getting the catalog…")
                         : view.models.catalogState === "error" ? view.models.catalogError
                         : view.models.catalogState === "ready" && view.models.catalog.length === 0
@@ -585,83 +700,53 @@ Item {
                 }
                 Repeater {
                     model: view.models.catalog
-                    Rectangle {
+                    SettingRow {
                         id: card
                         required property var modelData
                         readonly property var m: modelData
                         readonly property bool busy: m.state === "downloading" || m.state === "verifying"
                         objectName: "catalogModel"
-                        Layout.fillWidth: true
-                        implicitHeight: cardColumn.implicitHeight + 2 * cardColumn.anchors.margins
-                        radius: Theme.radius
-                        color: Theme.surface
+                        title: m.name
+                        description: view.modelFacts(m)
 
-                        ColumnLayout {
-                            id: cardColumn
-                            anchors.fill: parent
-                            anchors.margins: Math.round(14 * view.zoom)
-                            spacing: 6
-                            RowLayout {
-                                spacing: 10
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: card.m.name
-                                    font.pixelSize: view.fontSize
-                                    font.weight: Font.Medium
-                                    color: Theme.text
-                                    elide: Text.ElideRight
-                                }
-                                SettingsButton {
-                                    objectName: "catalogAction"
-                                    visible: card.m.state !== "installed"
-                                    kind: card.busy ? "plain" : "accent"
-                                    text: card.busy ? qsTr("Pause")
-                                        : card.m.state === "paused" ? qsTr("Resume")
-                                        : card.m.state === "failed" ? qsTr("Try again")
-                                        : qsTr("Download")
-                                    enabled: view.models.folder !== ""
-                                    onClicked: card.busy ? view.models.pause(card.m.id) : view.models.download(card.m.id)
-                                }
-                                SettingsButton {
-                                    visible: card.m.state === "paused"
-                                    text: qsTr("Discard")
-                                    onClicked: view.models.discard(card.m.id)
-                                }
-                                SettingsButton {
-                                    objectName: "catalogUse"
-                                    visible: card.m.state === "installed"
-                                    readonly property string path: view.models.pathOf(card.m.file)
-                                    readonly property bool inUse: view.samePath(path, view.settings.modelPath)
-                                    text: inUse ? qsTr("In use") : qsTr("Use")
-                                    enabled: !inUse && view.chat.state !== ChatSession.Generating
-                                    onClicked: view.useModel(path)
-                                }
-                            }
-                            Note {
-                                Layout.fillWidth: true
-                                text: view.modelFacts(card.m)
-                            }
+                        SettingsButton {
+                            objectName: "catalogAction"
+                            visible: card.m.state !== "installed"
+                            kind: card.busy ? "plain" : "accent"
+                            text: card.busy ? qsTr("Pause")
+                                : card.m.state === "paused" ? qsTr("Resume")
+                                : card.m.state === "failed" ? qsTr("Try again")
+                                : qsTr("Download")
+                            enabled: view.models.folder !== ""
+                            onClicked: card.busy ? view.models.pause(card.m.id) : view.models.download(card.m.id)
+                        }
+                        SettingsButton {
+                            visible: card.m.state === "paused"
+                            text: qsTr("Discard")
+                            onClicked: view.models.discard(card.m.id)
+                        }
+                        SettingsButton {
+                            objectName: "catalogUse"
+                            visible: card.m.state === "installed"
+                            readonly property string path: view.models.pathOf(card.m.file)
+                            readonly property bool inUse: view.samePath(path, view.settings.modelPath)
+                            text: inUse ? qsTr("In use") : qsTr("Use")
+                            enabled: !inUse && view.chat.state !== ChatSession.Generating
+                            onClicked: view.useModel(path)
+                        }
+
+                        below: [
                             Note {
                                 Layout.fillWidth: true
                                 visible: text !== ""
                                 color: Theme.textSoft
                                 text: view.spanish ? card.m.aboutEs : card.m.aboutEn
-                            }
+                            },
                             // El progreso de la descarga.
-                            Rectangle {
+                            Progress {
                                 visible: card.busy || card.m.state === "paused"
-                                Layout.fillWidth: true
-                                Layout.topMargin: 4
-                                height: 4
-                                radius: 2
-                                color: Theme.hairline
-                                Rectangle {
-                                    width: parent.width * Math.min(1, card.m.received / Math.max(1, card.m.size))
-                                    height: parent.height
-                                    radius: 2
-                                    color: Theme.accent
-                                }
-                            }
+                                fraction: card.m.received / Math.max(1, card.m.size)
+                            },
                             Note {
                                 objectName: "catalogProgress"
                                 Layout.fillWidth: true
@@ -676,23 +761,16 @@ Item {
                                       ? qsTr("Paused at %1 of %2.").arg(view.gigabytes(card.m.received)).arg(view.gigabytes(card.m.size))
                                     : card.m.state === "installed" ? qsTr("Downloaded.") : ""
                             }
-                        }
+                        ]
                     }
                 }
+            }
 
-                // De dónde sale el catálogo.
-                RowLayout {
-                    spacing: 10
-                    Layout.topMargin: 6
-                    Caption { text: qsTr("Catalog address"); Layout.preferredWidth: implicitWidth }
-                    SettingsField {
-                        id: catalogField
-                        objectName: "catalogUrl"
-                        Layout.fillWidth: true
-                        placeholderText: "https://huggingface.co/…/resolve/main/catalog.json"
-                        text: view.settings.catalogUrl
-                        onAccepted: view.settings.catalogUrl = text
-                    }
+            // De dónde sale el catálogo.
+            Group {
+                SettingRow {
+                    title: qsTr("Catalog address")
+                    description: qsTr("A catalog.json with the models that can be downloaded.")
                     SettingsButton {
                         text: qsTr("Save")
                         enabled: catalogField.text.trim() !== view.settings.catalogUrl
@@ -701,454 +779,396 @@ Item {
                             view.models.refreshCatalog()
                         }
                     }
+                    below: SettingsField {
+                        id: catalogField
+                        objectName: "catalogUrl"
+                        Layout.fillWidth: true
+                        placeholderText: "https://huggingface.co/…/resolve/main/catalog.json"
+                        text: view.settings.catalogUrl
+                        onAccepted: view.settings.catalogUrl = text
+                    }
                 }
-                Item { Layout.preferredHeight: 24 }
             }
         }
 
         // ---- Conversación ----
-        ColumnLayout {
-            spacing: 18
-            Heading { text: qsTr("Conversation") }
-            RowLayout {
-                spacing: 10
-                Caption { text: qsTr("Temperature") }
-                SettingsButton {
-                    objectName: "settingsTemperatureDefault"
-                    text: qsTr("The engine's")
-                    checked: view.settings.temperature < 0
-                    onClicked: view.settings.temperature = -1
+        Page {
+            Group {
+                title: qsTr("Answers")
+                SettingRow {
+                    title: qsTr("Temperature")
+                    description: qsTr("Lower is more predictable, higher more varied. It applies from the next message.")
+                    SettingsField {
+                        id: temperatureField
+                        objectName: "settingsTemperature"
+                        visible: view.settings.temperature >= 0
+                        placeholderText: qsTr("0 to 2")
+                        Layout.preferredWidth: 72
+                        horizontalAlignment: TextInput.AlignHCenter
+                        // Se aplica según se escribe, si lo escrito vale.
+                        onTextChanged: if (!view.loading && view.settings.temperature >= 0 && view.typedTemperature() >= 0)
+                                           view.settings.temperature = view.typedTemperature()
+                    }
+                    SegmentBar {
+                        Segment {
+                            objectName: "settingsTemperatureDefault"
+                            text: qsTr("The engine's")
+                            checked: view.settings.temperature < 0
+                            onClicked: view.settings.temperature = -1
+                        }
+                        Segment {
+                            objectName: "settingsTemperatureCustom"
+                            text: qsTr("Custom")
+                            hint: qsTr("0 to 2")
+                            checked: view.settings.temperature >= 0
+                            onClicked: view.settings.temperature = Math.max(0, view.typedTemperature())
+                        }
+                    }
                 }
-                SettingsButton {
-                    objectName: "settingsTemperatureCustom"
-                    text: qsTr("Custom")
-                    checked: view.settings.temperature >= 0
-                    onClicked: view.settings.temperature = Math.max(0, view.typedTemperature())
-                }
-                SettingsField {
-                    id: temperatureField
-                    objectName: "settingsTemperature"
-                    visible: view.settings.temperature >= 0
-                    Layout.preferredWidth: Math.round(80 * view.zoom)
-                    // Se aplica según se escribe, si lo escrito vale.
-                    onTextChanged: if (!view.loading && view.settings.temperature >= 0 && view.typedTemperature() >= 0)
-                                       view.settings.temperature = view.typedTemperature()
-                }
-                Note {
-                    visible: view.settings.temperature >= 0
-                    text: qsTr("0 to 2")
-                }
-                Item { Layout.fillWidth: true }
             }
-            Note {
-                Layout.fillWidth: true
-                text: qsTr("Lower is more predictable, higher more varied. It applies from the next message.")
-            }
-            Item { Layout.fillHeight: true }
         }
 
         // ---- Web ----
-        ColumnLayout {
-            spacing: 18
-            Heading {
-                text: qsTr("Web search")
-            }
+        Page {
             Note {
                 Layout.fillWidth: true
+                leftPadding: 2
                 text: qsTr("The model decides in each message whether it needs to search or read a page; what it searches goes to the search engine chosen here. DuckDuckGo needs nothing, the others need your key or your own server. Keys are kept in a separate file on this computer and are not shown again.")
             }
-            RowLayout {
-                spacing: 10
-                Caption { text: qsTr("Use the web") }
-                // Una píldora con las dos posiciones: el modelo busca cuando le
-                // hace falta, o nunca.
-                Rectangle {
-                    objectName: "settingsWebPill"
-                    implicitWidth: webPill.implicitWidth + 6
-                    implicitHeight: 36
-                    radius: height / 2
-                    color: Theme.surface
-                    Row {
-                        id: webPill
-                        anchors.centerIn: parent
-                        spacing: 2
+            Group {
+                title: qsTr("Web search")
+                SettingRow {
+                    title: qsTr("Use the web")
+                    descriptionName: "settingsSearchActive"
+                    description: !view.settings.webAllowed
+                                 ? qsTr("The model does not use the web.")
+                                 : view.settings.activeSearchEngine === view.settings.searchEngine
+                                 ? qsTr("Searching now with %1.").arg(view.engineName(view.settings.activeSearchEngine))
+                                 : qsTr("Searching with DuckDuckGo until you save the %1 %2.")
+                                       .arg(view.engineName(view.settings.searchEngine))
+                                       .arg(view.settings.searchEngine === "searxng" ? qsTr("server address") : qsTr("key"))
+                    // El modelo busca cuando le hace falta, o nunca.
+                    SegmentBar {
+                        objectName: "settingsWebPill"
+                        Segment {
+                            objectName: "settingsWebOn"
+                            text: qsTr("Auto")
+                            hint: qsTr("The model searches when it needs to")
+                            checked: view.settings.webAllowed
+                            onClicked: view.settings.webAllowed = true
+                        }
+                        Segment {
+                            objectName: "settingsWebOff"
+                            text: qsTr("Turned off")
+                            hint: qsTr("The model never uses the web")
+                            checked: !view.settings.webAllowed
+                            onClicked: view.settings.webAllowed = false
+                        }
+                    }
+                }
+                SettingRow {
+                    title: qsTr("Search with")
+                    description: view.engine.about
+                    SegmentBar {
                         Repeater {
-                            model: [
-                                { name: "settingsWebOn", text: qsTr("Auto"), on: true,
-                                  hint: qsTr("The model searches when it needs to") },
-                                { name: "settingsWebOff", text: qsTr("Turned off"), on: false,
-                                  hint: qsTr("The model never uses the web") }
-                            ]
-                            AbstractButton {
-                                id: segment
+                            model: view.engines
+                            Segment {
                                 required property var modelData
-                                objectName: modelData.name
-                                readonly property bool chosen: view.settings.webAllowed === modelData.on
-                                text: modelData.text
-                                implicitWidth: segmentLabel.implicitWidth + Math.round(30 * view.zoom)
-                                implicitHeight: Math.round(32 * view.zoom)
-                                Accessible.name: text
-                                ToolTip.text: modelData.hint
-                                ToolTip.visible: hovered
-                                ToolTip.delay: 600
-                                onClicked: view.settings.webAllowed = modelData.on
-                                background: Rectangle {
-                                    radius: height / 2
-                                    color: segment.chosen ? Theme.surfaceHover : "transparent"
-                                }
-                                contentItem: Label {
-                                    id: segmentLabel
-                                    text: segment.text
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                    font.pixelSize: view.fontSize
-                                    color: segment.chosen ? Theme.accent : segment.hovered ? Theme.text : Theme.textMuted
+                                objectName: "settingsSearch_" + modelData.id
+                                text: modelData.name
+                                checked: view.settings.searchEngine === modelData.id
+                                onClicked: {
+                                    view.searchNote = ""
+                                    view.settings.searchEngine = modelData.id
                                 }
                             }
                         }
                     }
+                    below: SettingsButton {
+                        objectName: "settingsSearchSite"
+                        visible: view.engine.site !== ""
+                        kind: "quiet"
+                        padding: 3
+                        leftPadding: 8
+                        rightPadding: 8
+                        Layout.leftMargin: -8
+                        text: qsTr("Get a key at %1").arg(view.engine.site.replace("https://", "")) + "  ↗"
+                        hint: view.engine.site
+                        onClicked: Qt.openUrlExternally(view.engine.site)
+                    }
                 }
-                Item { Layout.fillWidth: true }
-            }
-            RowLayout {
-                spacing: 10
-                Caption { text: qsTr("Search with") }
-                Repeater {
-                    model: view.engines
+                SettingRow {
+                    title: view.settings.searchEngine === "duckduckgo" ? "DuckDuckGo"
+                         : view.settings.searchEngine === "searxng" ? qsTr("Server") : qsTr("Key")
+                    description: view.settings.searchEngine === "duckduckgo" ? qsTr("Make one real search to see that it works")
+                               : ""
+                    // Lo guardado: cómo acaba la clave (o la dirección), probar y quitar.
+                    Label {
+                        objectName: "settingsSearchSaved"
+                        visible: view.saved
+                        text: view.settings.searchCredentialHint(view.settings.searchEngine) + view.credentialTick
+                        font.pixelSize: view.fontSmall
+                        color: Theme.text
+                        elide: Text.ElideMiddle
+                        Layout.maximumWidth: 300
+                    }
+                    SettingsField {
+                        id: credentialField
+                        objectName: "settingsSearchCredential"
+                        visible: view.settings.searchEngine !== "duckduckgo" && !view.saved
+                        Layout.preferredWidth: Math.min(320, view.columnWidth * 0.4)
+                        echoMode: view.settings.searchEngine === "searxng" ? TextInput.Normal : TextInput.Password
+                        placeholderText: view.engine.placeholder
+                        onAccepted: view.saveCredential()
+                    }
                     SettingsButton {
-                        required property var modelData
-                        objectName: "settingsSearch_" + modelData.id
-                        text: modelData.name
-                        checked: view.settings.searchEngine === modelData.id
+                        objectName: "settingsSearchSave"
+                        visible: credentialField.visible
+                        enabled: credentialField.text.trim() !== ""
+                        text: qsTr("Save")
+                        onClicked: view.saveCredential()
+                    }
+                    SettingsButton {
+                        objectName: "settingsSearchTest"
+                        visible: view.saved || view.settings.searchEngine === "duckduckgo"
+                        enabled: view.testing === ""
+                        text: view.testing === "" ? qsTr("Test") : qsTr("Testing…")
+                        hint: qsTr("Make one real search to see that it works")
                         onClicked: {
                             view.searchNote = ""
-                            view.settings.searchEngine = modelData.id
+                            view.testing = view.settings.searchEngine
+                            view.settings.testSearch(view.settings.searchEngine)
                         }
                     }
-                }
-                Item { Layout.fillWidth: true }
-            }
-            Note {
-                objectName: "settingsSearchActive"
-                Layout.fillWidth: true
-                font.pixelSize: view.fontSize
-                color: Theme.textMuted
-                text: !view.settings.webAllowed
-                      ? qsTr("The model does not use the web.")
-                      : view.settings.activeSearchEngine === view.settings.searchEngine
-                      ? qsTr("Searching now with %1.").arg(view.engineName(view.settings.activeSearchEngine))
-                      : qsTr("Searching with DuckDuckGo until you save the %1 %2.")
-                            .arg(view.engineName(view.settings.searchEngine))
-                            .arg(view.settings.searchEngine === "searxng" ? qsTr("server address") : qsTr("key"))
-            }
-            Note {
-                Layout.fillWidth: true
-                text: view.engine.about
-            }
-            SettingsButton {
-                objectName: "settingsSearchSite"
-                visible: view.engine.site !== ""
-                kind: "quiet"
-                padding: 3
-                leftPadding: 8
-                rightPadding: 8
-                font.pixelSize: view.fontSmall
-                text: qsTr("Get a key at %1").arg(view.engine.site.replace("https://", ""))
-                hint: view.engine.site
-                onClicked: Qt.openUrlExternally(view.engine.site)
-            }
-            RowLayout {
-                spacing: 10
-                Caption {
-                    text: view.settings.searchEngine === "searxng" ? qsTr("Server") : qsTr("Key")
-                    visible: view.settings.searchEngine !== "duckduckgo"
-                }
-                // Lo guardado: cómo acaba la clave (o la dirección), probar y quitar.
-                Label {
-                    objectName: "settingsSearchSaved"
-                    visible: view.saved
-                    text: view.settings.searchCredentialHint(view.settings.searchEngine) + view.credentialTick
-                    font.pixelSize: view.fontSize
-                    color: Theme.text
-                    elide: Text.ElideMiddle
-                    Layout.maximumWidth: Math.round(340 * view.zoom)
-                }
-                SettingsField {
-                    id: credentialField
-                    objectName: "settingsSearchCredential"
-                    visible: view.settings.searchEngine !== "duckduckgo" && !view.saved
-                    Layout.preferredWidth: Math.round(340 * view.zoom)
-                    echoMode: view.settings.searchEngine === "searxng" ? TextInput.Normal : TextInput.Password
-                    placeholderText: view.engine.placeholder
-                    onAccepted: view.saveCredential()
-                }
-                SettingsButton {
-                    objectName: "settingsSearchSave"
-                    visible: credentialField.visible
-                    enabled: credentialField.text.trim() !== ""
-                    text: qsTr("Save")
-                    onClicked: view.saveCredential()
-                }
-                SettingsButton {
-                    objectName: "settingsSearchTest"
-                    visible: view.saved || view.settings.searchEngine === "duckduckgo"
-                    enabled: view.testing === ""
-                    text: view.testing === "" ? qsTr("Test") : qsTr("Testing…")
-                    hint: qsTr("Make one real search to see that it works")
-                    onClicked: {
-                        view.searchNote = ""
-                        view.testing = view.settings.searchEngine
-                        view.settings.testSearch(view.settings.searchEngine)
+                    SettingsButton {
+                        objectName: "settingsSearchRemove"
+                        visible: view.saved
+                        kind: "quiet"
+                        text: qsTr("Remove")
+                        onClicked: {
+                            view.searchNote = ""
+                            view.settings.setSearchCredential(view.settings.searchEngine, "")
+                        }
+                    }
+                    below: Note {
+                        objectName: "settingsSearchNote"
+                        visible: view.searchNote !== ""
+                        Layout.fillWidth: true
+                        color: view.searchNoteBad ? Theme.danger : Theme.textMuted
+                        text: view.searchNote
                     }
                 }
-                SettingsButton {
-                    objectName: "settingsSearchRemove"
-                    visible: view.saved
-                    kind: "quiet"
-                    text: qsTr("Remove")
-                    onClicked: {
-                        view.searchNote = ""
-                        view.settings.setSearchCredential(view.settings.searchEngine, "")
-                    }
-                }
-                Item { Layout.fillWidth: true }
             }
-            Note {
-                objectName: "settingsSearchNote"
-                visible: view.searchNote !== ""
-                Layout.fillWidth: true
-                font.pixelSize: view.fontSize
-                color: view.searchNoteBad ? Theme.danger : Theme.textMuted
-                text: view.searchNote
-            }
-            Item { Layout.fillHeight: true }
         }
 
         // ---- Interfaz ----
-        ColumnLayout {
-            spacing: 18
-            Heading { text: qsTr("Interface") }
-            RowLayout {
-                spacing: 10
-                Caption {
-                    text: qsTr("Theme")
-                    Layout.alignment: Qt.AlignTop
-                    Layout.topMargin: 6
-                }
-                // Cada tema, en pequeño: su ventana con la barra, una burbuja y
-                // el acento, y su nombre debajo.
-                Repeater {
-                    model: [
-                        { id: "graphite", name: qsTr("Graphite") },
-                        { id: "black", name: qsTr("Black") },
-                        { id: "light", name: qsTr("Light", "theme") }
-                    ]
-                    AbstractButton {
-                        id: themeCard
-                        required property var modelData
-                        readonly property var colors: Theme.palettes[modelData.id]
-                        readonly property bool chosen: view.settings.theme === modelData.id
-                        objectName: "settingsTheme_" + modelData.id
-                        text: modelData.name
-                        // La miniatura, algo mayor que su dibujo (132×80) y creciendo con la ventana.
-                        readonly property real size: 1.08 * view.zoom
-                        implicitWidth: Math.round(132 * size)
-                        implicitHeight: Math.round(80 * size) + 10 + view.fontSize + 6
-                        Accessible.name: text
-                        onClicked: view.settings.theme = modelData.id
-                        contentItem: Column {
-                            spacing: 10
-                            Item {
-                                width: Math.round(132 * themeCard.size)
-                                height: Math.round(80 * themeCard.size)
-                            Rectangle {
-                                scale: themeCard.size
-                                transformOrigin: Item.TopLeft
-                                width: 132
-                                height: 80
-                                radius: 10
-                                color: themeCard.colors.window
-                                border.width: themeCard.chosen ? 2 : 1
-                                border.color: themeCard.chosen ? Theme.accent
-                                              : themeCard.hovered ? Theme.textDim : Theme.hairline
-                                clip: true
-                                Rectangle {
-                                    x: 2
-                                    y: 2
-                                    width: 34
-                                    height: parent.height - 4
-                                    radius: 8
-                                    color: themeCard.colors.sidebar
-                                }
-                                Rectangle {
-                                    x: 74
-                                    y: 14
-                                    width: 46
-                                    height: 12
-                                    radius: 6
-                                    color: themeCard.colors.surface
-                                }
-                                Rectangle {
-                                    x: 46
-                                    y: 34
-                                    width: 60
-                                    height: 5
-                                    radius: 2
-                                    color: themeCard.colors.textSoft
-                                }
-                                Rectangle {
-                                    x: 46
-                                    y: 44
-                                    width: 42
-                                    height: 5
-                                    radius: 2
-                                    color: themeCard.colors.textDim
-                                }
-                                Rectangle {
-                                    x: 46
-                                    y: 60
-                                    width: 74
-                                    height: 12
-                                    radius: 6
-                                    color: themeCard.colors.surface
+        Page {
+            Group {
+                title: qsTr("Appearance")
+                SettingRow {
+                    title: qsTr("Theme")
+                    description: qsTr("The colours of the whole window.")
+                    // Cada tema, en pequeño: su ventana con la barra, una burbuja y
+                    // el acento, y su nombre debajo.
+                    below: Flow {
+                        Layout.fillWidth: true
+                        spacing: 14
+                        Repeater {
+                            model: [
+                                { id: "graphite", name: qsTr("Graphite") },
+                                { id: "black", name: qsTr("Black") },
+                                { id: "light", name: qsTr("Light", "theme") }
+                            ]
+                            AbstractButton {
+                                id: themeCard
+                                required property var modelData
+                                readonly property var colors: Theme.palettes[modelData.id]
+                                readonly property bool chosen: view.settings.theme === modelData.id
+                                objectName: "settingsTheme_" + modelData.id
+                                text: modelData.name
+                                implicitWidth: 132
+                                implicitHeight: 80 + 8 + view.fontSmall + 6
+                                Accessible.name: text
+                                onClicked: view.settings.theme = modelData.id
+                                contentItem: Column {
+                                    spacing: 8
                                     Rectangle {
-                                        anchors.right: parent.right
-                                        anchors.rightMargin: 2
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: 16
-                                        height: 8
-                                        radius: 4
-                                        color: Theme.accentIn(themeCard.modelData.id, view.settings.accent)
+                                        width: 132
+                                        height: 80
+                                        radius: 10
+                                        color: themeCard.colors.window
+                                        border.width: themeCard.chosen ? 2 : 1
+                                        border.color: themeCard.chosen ? Theme.accent
+                                                      : themeCard.hovered ? Theme.textDim : Theme.hairline
+                                        clip: true
+                                        Rectangle {
+                                            x: 2
+                                            y: 2
+                                            width: 34
+                                            height: parent.height - 4
+                                            radius: 8
+                                            color: themeCard.colors.sidebar
+                                        }
+                                        Rectangle {
+                                            x: 74
+                                            y: 14
+                                            width: 46
+                                            height: 12
+                                            radius: 6
+                                            color: themeCard.colors.surface
+                                        }
+                                        Rectangle {
+                                            x: 46
+                                            y: 34
+                                            width: 60
+                                            height: 5
+                                            radius: 2
+                                            color: themeCard.colors.textSoft
+                                        }
+                                        Rectangle {
+                                            x: 46
+                                            y: 44
+                                            width: 42
+                                            height: 5
+                                            radius: 2
+                                            color: themeCard.colors.textDim
+                                        }
+                                        Rectangle {
+                                            x: 46
+                                            y: 60
+                                            width: 74
+                                            height: 12
+                                            radius: 6
+                                            color: themeCard.colors.surface
+                                            Rectangle {
+                                                anchors.right: parent.right
+                                                anchors.rightMargin: 2
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                width: 16
+                                                height: 8
+                                                radius: 4
+                                                color: Theme.accentIn(themeCard.modelData.id, view.settings.accent)
+                                            }
+                                        }
+                                    }
+                                    Label {
+                                        width: 132
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: themeCard.text
+                                        font.pixelSize: view.fontSmall
+                                        color: themeCard.chosen ? Theme.accent : Theme.textMuted
                                     }
                                 }
-                            }
-                            }
-                            Label {
-                                width: Math.round(132 * themeCard.size)
-                                horizontalAlignment: Text.AlignHCenter
-                                text: themeCard.text
-                                font.pixelSize: view.fontSize
-                                color: themeCard.chosen ? Theme.accent : Theme.textMuted
+                                background: null
                             }
                         }
-                        background: null
                     }
                 }
-                Item { Layout.fillWidth: true }
-            }
-            RowLayout {
-                spacing: 10
-                Caption {
-                    text: qsTr("Accent colour")
-                    Layout.alignment: Qt.AlignTop
-                    Layout.topMargin: 6
-                }
-                // Cada acento, un círculo de su color (el tono del tema puesto)
-                // con su nombre debajo.
-                Repeater {
-                    model: [
-                        { id: "mint", name: qsTr("Mint") },
-                        { id: "blue", name: qsTr("Blue") },
-                        { id: "violet", name: qsTr("Violet") },
-                        { id: "amber", name: qsTr("Amber") },
-                        { id: "rose", name: qsTr("Rose") },
-                        { id: "neutral", name: qsTr("Neutral", "accent") }
-                    ]
-                    AbstractButton {
-                        id: accentChip
-                        required property var modelData
-                        readonly property bool chosen: view.settings.accent === modelData.id
-                        readonly property color swatch: Theme.accentIn(Theme.name, modelData.id)
-                        objectName: "settingsAccent_" + modelData.id
-                        text: modelData.name
-                        implicitWidth: Math.round(70 * view.zoom)
-                        implicitHeight: Math.round(38 * view.zoom) + 6 + view.fontSmall + 6
-                        Accessible.name: text
-                        onClicked: view.settings.accent = modelData.id
-                        contentItem: Column {
-                            spacing: 8
-                            Rectangle {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                width: Math.round(38 * view.zoom)
-                                height: width
-                                radius: width / 2
-                                color: "transparent"
-                                border.width: 2
-                                border.color: accentChip.chosen ? accentChip.swatch
-                                              : accentChip.hovered ? Theme.hairline : "transparent"
-                                Rectangle {
-                                    anchors.centerIn: parent
-                                    width: Math.round(28 * view.zoom)
-                                    height: width
-                                    radius: width / 2
-                                    color: accentChip.swatch
+                SettingRow {
+                    title: qsTr("Accent colour")
+                    description: qsTr("For the selection, the main buttons and the links.")
+                    // Cada acento, un círculo de su color (el tono del tema puesto)
+                    // con su nombre debajo.
+                    below: Flow {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        Repeater {
+                            model: [
+                                { id: "mint", name: qsTr("Mint") },
+                                { id: "blue", name: qsTr("Blue") },
+                                { id: "violet", name: qsTr("Violet") },
+                                { id: "amber", name: qsTr("Amber") },
+                                { id: "rose", name: qsTr("Rose") },
+                                { id: "neutral", name: qsTr("Neutral", "accent") }
+                            ]
+                            AbstractButton {
+                                id: accentChip
+                                required property var modelData
+                                readonly property bool chosen: view.settings.accent === modelData.id
+                                readonly property color swatch: Theme.accentIn(Theme.name, modelData.id)
+                                objectName: "settingsAccent_" + modelData.id
+                                text: modelData.name
+                                implicitWidth: 64
+                                implicitHeight: 34 + 6 + view.fontSmall + 6
+                                Accessible.name: text
+                                onClicked: view.settings.accent = modelData.id
+                                contentItem: Column {
+                                    spacing: 6
+                                    Rectangle {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        width: 34
+                                        height: width
+                                        radius: width / 2
+                                        color: "transparent"
+                                        border.width: 2
+                                        border.color: accentChip.chosen ? accentChip.swatch
+                                                      : accentChip.hovered ? Theme.hairline : "transparent"
+                                        Rectangle {
+                                            anchors.centerIn: parent
+                                            width: 24
+                                            height: width
+                                            radius: width / 2
+                                            color: accentChip.swatch
+                                        }
+                                    }
+                                    Label {
+                                        width: 64
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: accentChip.text
+                                        font.pixelSize: view.fontSmall
+                                        color: accentChip.chosen ? Theme.text : Theme.textMuted
+                                    }
                                 }
-                            }
-                            Label {
-                                width: Math.round(70 * view.zoom)
-                                horizontalAlignment: Text.AlignHCenter
-                                text: accentChip.text
-                                font.pixelSize: view.fontSmall
-                                color: accentChip.chosen ? Theme.text : Theme.textMuted
+                                background: null
                             }
                         }
-                        background: null
                     }
                 }
-                Item { Layout.fillWidth: true }
+                SettingRow {
+                    title: qsTr("Language")
+                    description: qsTr("It changes at once, without reloading anything.")
+                    SegmentBar {
+                        Segment {
+                            objectName: "settingsLanguageSystem"
+                            text: qsTr("System")
+                            checked: view.settings.language === ""
+                            onClicked: view.settings.language = ""
+                        }
+                        Segment {
+                            objectName: "settingsLanguageEn"
+                            text: "English"
+                            checked: view.settings.language === "en"
+                            onClicked: view.settings.language = "en"
+                        }
+                        Segment {
+                            objectName: "settingsLanguageEs"
+                            text: "Español"
+                            checked: view.settings.language === "es"
+                            onClicked: view.settings.language = "es"
+                        }
+                    }
+                }
             }
-            RowLayout {
-                spacing: 10
-                Caption { text: qsTr("Language") }
-                SettingsButton {
-                    objectName: "settingsLanguageSystem"
-                    text: qsTr("System")
-                    checked: view.settings.language === ""
-                    onClicked: view.settings.language = ""
-                }
-                SettingsButton {
-                    objectName: "settingsLanguageEn"
-                    text: "English"
-                    checked: view.settings.language === "en"
-                    onClicked: view.settings.language = "en"
-                }
-                SettingsButton {
-                    objectName: "settingsLanguageEs"
-                    text: "Español"
-                    checked: view.settings.language === "es"
-                    onClicked: view.settings.language = "es"
-                }
-                Item { Layout.fillWidth: true }
-            }
-            Item { Layout.fillHeight: true }
         }
 
         // ---- Datos ----
-        ColumnLayout {
-            spacing: 18
-            Heading { text: qsTr("Data") }
-            Note {
-                Layout.fillWidth: true
-                font.pixelSize: view.fontSize
-                color: Theme.textMuted
-                text: view.settings.dataFolder === ""
-                      ? qsTr("Nothing is being saved to disk in this session.")
-                      : qsTr("Conversations, their images and these settings are kept in:")
+        Page {
+            Group {
+                title: qsTr("Storage")
+                SettingRow {
+                    title: qsTr("Data folder")
+                    description: view.settings.dataFolder === ""
+                                 ? qsTr("Nothing is being saved to disk in this session.")
+                                 : qsTr("Conversations, their images and these settings are kept in:")
+                    below: PathText {
+                        objectName: "settingsDataFolder"
+                        visible: view.settings.dataFolder !== ""
+                        Layout.fillWidth: true
+                        color: Theme.text
+                        text: view.settings.dataFolder
+                    }
+                }
             }
-            TextEdit {
-                objectName: "settingsDataFolder"
-                visible: view.settings.dataFolder !== ""
-                Layout.fillWidth: true
-                text: view.settings.dataFolder
-                readOnly: true
-                selectByMouse: true
-                wrapMode: TextEdit.WrapAnywhere
-                color: Theme.text
-                font.pixelSize: view.fontSize
-                selectionColor: Theme.accent
-                selectedTextColor: Theme.accentText
-            }
-            Item { Layout.fillHeight: true }
         }
     }
 }

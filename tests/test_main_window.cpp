@@ -1093,8 +1093,8 @@ private slots:
 
     // El tema se elige en Ajustes › Interfaz y cambia los colores al momento,
     // también los del código.
-    // Los ajustes, más grandes que la conversación, y con la ventana grande
-    // (pantalla completa) crecen con ella en vez de quedarse en una columna.
+    // Las tarjetas de los ajustes se ensanchan con la ventana, hasta un tope,
+    // en vez de quedarse en una columna estrecha; la letra no cambia.
     void losAjustesCrecenConLaVentana() {
         hexui::installTranslation(QLocale("es"));
         ChatSession chat;
@@ -1114,16 +1114,18 @@ private slots:
             QTest::qWait(300);
             QVERIFY(window->grabWindow().save(QDir(folder).filePath(name)));
         };
-        window->resize(1280, 800);
-        QTRY_COMPARE(view->property("fontSize").toInt(), 15);
-        QQuickItem* light = nullptr;
-        QTRY_VERIFY((light = painted(window->contentItem(), QStringLiteral("settingsTheme_light"))));
-        const qreal small = light->width();
-        shot(QStringLiteral("hex-core_ajustes_1280.png"));
+        window->resize(1100, 760);
+        QQuickItem* column = nullptr;
+        QTRY_VERIFY((column = shown(window->contentItem(), QStringLiteral("settingsColumn"))));
+        QTRY_VERIFY(column->width() > 600);
+        const qreal small = column->width();
+        const int font = view->property("fontSize").toInt();
+        shot(QStringLiteral("hex-core_ajustes_1100.png"));
         window->resize(1700, 1000);
-        QTRY_VERIFY(view->property("fontSize").toInt() >= 16);
-        QTRY_VERIFY(light->width() > small * 1.03);
-        shot(QStringLiteral("hex-core_ajustes_2000.png"));
+        QTRY_COMPARE(column->width(), 960.0);
+        QVERIFY(column->width() > small);
+        QCOMPARE(view->property("fontSize").toInt(), font);
+        shot(QStringLiteral("hex-core_ajustes_1700.png"));
     }
 
     // En Ajustes › Modelos se ve el catálogo, se baja un modelo y se usa.
