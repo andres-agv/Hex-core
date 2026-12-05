@@ -1,4 +1,5 @@
 // Los ajustes: qué se guarda, qué no, y qué avisa de un cambio.
+#include <QDir>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -6,6 +7,15 @@
 #include "hexcore/settings.hpp"
 
 using hexcore::Settings;
+
+// Una ruta absoluta en este sistema: las pruebas corren en Windows y en Linux.
+static QString absolute(const QString& rest) {
+#ifdef Q_OS_WIN
+    return QStringLiteral("C:/") + rest;
+#else
+    return QStringLiteral("/") + rest;
+#endif
+}
 
 class SettingsTest : public QObject {
     Q_OBJECT
@@ -31,7 +41,8 @@ private slots:
             Settings settings;
             settings.open(file);
             QVERIFY(!settings.configured());
-            settings.setEngine("  C:\\motor\\helios_runtime.exe ", "D:/modelos/uno.hnf", 8192);
+            settings.setEngine("  " + QDir::toNativeSeparators(absolute("motor/helios_runtime.exe")) + " ",
+                               absolute("modelos/uno.hnf"), 8192);
             settings.setTemperature(0.3);
             settings.setThinking(2);
             settings.setLanguage("es");
@@ -41,8 +52,8 @@ private slots:
         Settings again;
         again.open(file);
         // Las rutas se guardan sin espacios sobrantes y con una sola forma de barra.
-        QCOMPARE(again.runtimePath(), QStringLiteral("C:/motor/helios_runtime.exe"));
-        QCOMPARE(again.modelPath(), QStringLiteral("D:/modelos/uno.hnf"));
+        QCOMPARE(again.runtimePath(), absolute("motor/helios_runtime.exe"));
+        QCOMPARE(again.modelPath(), absolute("modelos/uno.hnf"));
         QCOMPARE(again.contextTokens(), 8192);
         QCOMPARE(again.tavilyKey(), QStringLiteral("clave-de-prueba"));
         QCOMPARE(again.temperature(), 0.3);
@@ -125,7 +136,7 @@ private slots:
     }
 
     void laRutaDeUnDialogo() {
-        QCOMPARE(Settings::localPath(QUrl::fromLocalFile("C:/modelos/uno.hnf")), QStringLiteral("C:/modelos/uno.hnf"));
+        QCOMPARE(Settings::localPath(QUrl::fromLocalFile(absolute("modelos/uno.hnf"))), absolute("modelos/uno.hnf"));
     }
 };
 

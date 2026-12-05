@@ -20,6 +20,15 @@
 
 using hexcore::ChatSession;
 
+// Una ruta absoluta en este sistema: las pruebas corren en Windows y en Linux.
+static QString absolute(const QString& rest) {
+#ifdef Q_OS_WIN
+    return QStringLiteral("C:/") + rest;
+#else
+    return QStringLiteral("/") + rest;
+#endif
+}
+
 class MainWindowTest : public QObject {
     Q_OBJECT
 
@@ -502,13 +511,12 @@ private slots:
 
         // Guardar el PDF: va a donde se elija, y se dice cómo acabó.
         QVERIFY(chat.metaObject()->indexOfMethod("saveSource(QString,QUrl)") >= 0);
-        chat.saveSource(QStringLiteral("https://example.net/docs/informe.pdf"),
-                        QUrl::fromLocalFile(QStringLiteral("C:/tmp/informe.pdf")));
-        QCOMPARE(web.downloads, QStringList{"https://example.net/docs/informe.pdf -> C:/tmp/informe.pdf"});
-        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("downloadNote"), QStringLiteral("Guardado en C:/tmp/informe.pdf")));
+        const QString report = absolute("tmp/informe.pdf");
+        chat.saveSource(QStringLiteral("https://example.net/docs/informe.pdf"), QUrl::fromLocalFile(report));
+        QCOMPARE(web.downloads, QStringList{"https://example.net/docs/informe.pdf -> " + report});
+        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("downloadNote"), "Guardado en " + report));
         web.downloadError = QStringLiteral("no está");
-        chat.saveSource(QStringLiteral("https://example.net/docs/informe.pdf"),
-                        QUrl::fromLocalFile(QStringLiteral("C:/tmp/informe.pdf")));
+        chat.saveSource(QStringLiteral("https://example.net/docs/informe.pdf"), QUrl::fromLocalFile(report));
         QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("downloadNote"), QStringLiteral("No se pudo descargar: no está")));
 
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
@@ -559,23 +567,32 @@ private slots:
         QQuickItem* open = paintedWith(window->contentItem(), QStringLiteral("openFile"), QStringLiteral("Abrir"));
         QVERIFY(open && !open->isVisible());
         // Descargado, se puede abrir desde la misma ficha.
+        const QString manual = absolute("tmp/Apple I manual.pdf");
         chat.saveSource(QStringLiteral("https://archivo.org/download/manual/Apple%20I%20manual.pdf"),
-                        QUrl::fromLocalFile(QStringLiteral("C:/tmp/Apple I manual.pdf")));
+                        QUrl::fromLocalFile(manual));
         QCOMPARE(web.downloads.size(), 1);
         QTRY_VERIFY(open->isVisible());
         // Cómo acabó, debajo de la ficha y no en la caja de escritura.
-        QQuickItem* note = paintedWith(window->contentItem(), QStringLiteral("downloadNote"),
-                                       QStringLiteral("Guardado en C:/tmp/Apple I manual.pdf"));
+        QQuickItem* note = paintedWith(window->contentItem(), QStringLiteral("downloadNote"), "Guardado en " + manual);
         QVERIFY(note && note->isVisible());
         QTRY_VERIFY(note->mapToScene({0, 0}).y() > save->mapToScene({0, 0}).y() + save->height());
         QVERIFY(note->mapToScene({0, 0}).y() < window->findChild<QQuickItem*>("input")->mapToScene({0, 0}).y());
-        QCOMPARE(open->property("hint").toString(), QStringLiteral("C:/tmp/Apple I manual.pdf"));
+        QCOMPARE(open->property("hint").toString(), manual);
         QVERIFY(!open->property("runnable").toBool());
+        // La dirección de un fichero, con ruta de Windows o de Linux.
         QVariant address;
         QVERIFY(QMetaObject::invokeMethod(window, "localFile", Q_RETURN_ARG(QVariant, address),
                                           Q_ARG(QVariant, QStringLiteral("C:\\tmp\\a b#1.pdf"))));
         QCOMPARE(address.toString(), QStringLiteral("file:///C:/tmp/a%20b%231.pdf"));
+#ifdef Q_OS_WIN
         QCOMPARE(QUrl(address.toString()).toLocalFile(), QStringLiteral("C:/tmp/a b#1.pdf"));
+#endif
+        QVERIFY(QMetaObject::invokeMethod(window, "localFile", Q_RETURN_ARG(QVariant, address),
+                                          Q_ARG(QVariant, QStringLiteral("/tmp/a b#1.pdf"))));
+        QCOMPARE(address.toString(), QStringLiteral("file:///tmp/a%20b%231.pdf"));
+#ifndef Q_OS_WIN
+        QCOMPARE(QUrl(address.toString()).toLocalFile(), QStringLiteral("/tmp/a b#1.pdf"));
+#endif
 
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
         if (!folder.isEmpty()) {

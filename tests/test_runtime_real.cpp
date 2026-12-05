@@ -17,6 +17,40 @@
 
 using hexcore::RuntimeClient;
 
+// ¿Reescribe la plantilla el final de un turno ya contestado? La del Qwen 3.5 y 3.6
+// quita del historial el bloque de pensamiento con el que se abrió la respuesta, así
+// que el prompt siguiente solo coincide con el KV hasta esa marca; la de Gemma 4 lo
+// deja como estaba.
+static bool rewritesAnsweredTurn(const QString& source, const hexcore::ModelInfo& model) {
+    hexcore::ChatTemplate chatTemplate;
+    if (!chatTemplate.load(source))
+        return false;
+    hexcore::ChatTemplate::Inputs inputs;
+    inputs.messages = {QJsonObject{{"role", "user"}, {"content", "a"}}};
+    inputs.bosToken = model.bosToken;
+    inputs.eosToken = model.eosToken;
+    inputs.extra = {{"enable_thinking", false}};
+    QString open, answered;
+    if (!chatTemplate.render(inputs, &open))
+        return false;
+    inputs.messages.append(QJsonObject{{"role", "assistant"}, {"content", "b"}});
+    inputs.messages.append(QJsonObject{{"role", "user"}, {"content", "c"}});
+    return chatTemplate.render(inputs, &answered) && !answered.startsWith(open);
+}
+
+// Lo que el turno siguiente a `previous` tiene que reaprovechar como poco. Si la
+// plantilla no reescribe nada, todo lo que había en el KV salvo un par de tokens en
+// la costura con el cierre del turno. Si lo reescribe, el prompt de `previous` menos
+// su bloque de pensamiento final: el motor guarda copia justo antes de esa marca y
+// admite detrás hasta 8 tokens de blanco y cierre (RUNTIME_PROTOCOL.md del motor).
+static int mustReuse(const QJsonObject& previous, bool rewrites) {
+    const QJsonObject state = previous.value("model_state").toObject();
+    if (!rewrites)
+        return state.value("cache_position").toInt() - 2;
+    return state.value("cache_position_before").toInt() +
+           previous.value("usage").toObject().value("prefill_tokens").toInt() - 8;
+}
+
 class RuntimeRealTest : public QObject {
     Q_OBJECT
 private slots:
@@ -431,10 +465,14 @@ private slots:
 
     // Parar a media respuesta: el texto cortado que guarda el cliente tiene que
     // ser lo que el motor conserva en el KV, o el turno siguiente lo reprocesa.
+    // Con una plantilla que reescribe el turno contestado eso no se puede ver: se
+    // exige lo que sí se puede reaprovechar (`mustReuse`).
     void pararAMediaRespuestaYSeguir() {
         using hexcore::ChatSession;
         using hexcore::MessageModel;
         ChatSession chat;
+        QSignalSpy templates(&chat.runtime(), &RuntimeClient::chatTemplateReceived);
+        QSignalSpy turns(&chat.runtime(), &RuntimeClient::turnCompleted);
         chat.start(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
         if (!chat.usesModelTemplate())
@@ -452,17 +490,20 @@ private slots:
         const int afterStop = chat.contextUsed();
         const qsizetype partial = text(1).size();
         QVERIFY(afterStop > 0);
+        QVERIFY(!templates.isEmpty() && !turns.isEmpty());
+        const QJsonObject stopped = turns.last().at(1).toJsonObject();
+        QCOMPARE(stopped.value("model_state").toObject().value("cache_position").toInt(), afterStop);
+        const bool rewrites = rewritesAnsweredTurn(templates.first().at(1).toString(), chat.runtime().model());
 
         chat.send(QStringLiteral("¿Cuál era mi número secreto? Responde solo con el número."));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
         qInfo().noquote() << "cortada en" << partial << "caracteres; contexto tras parar" << afterStop
                           << "; reutilizados en el siguiente" << chat.lastPrefillReused()
-                          << "; respuesta:" << text(3);
+                          << "; la plantilla reescribe el turno:" << rewrites << "; respuesta:" << text(3);
         QVERIFY(text(3).contains(QStringLiteral("7391")));
-        // Todo lo que había en el KV al parar se reutiliza, salvo como mucho un
-        // par de tokens en la costura con el cierre del turno.
-        QVERIFY2(chat.lastPrefillReused() >= afterStop - 2,
-                 qPrintable(QStringLiteral("reutilizados %1 de %2").arg(chat.lastPrefillReused()).arg(afterStop)));
+        QVERIFY2(chat.lastPrefillReused() >= mustReuse(stopped, rewrites),
+                 qPrintable(QStringLiteral("reutilizados %1, se esperaban al menos %2")
+                                .arg(chat.lastPrefillReused()).arg(mustReuse(stopped, rewrites))));
     }
     // Guardar, cerrar el motor, volver a abrir y continuar: el modelo tiene que
     // acordarse de lo que se dijo en la conversación guardada, y solo de eso.
@@ -527,6 +568,7 @@ private slots:
         hexcore::ChatTemplate chatTemplate;
         QString error;
         QVERIFY2(chatTemplate.load(received.first().at(1).toString(), &error), qPrintable(error));
+        const bool rewrites = rewritesAnsweredTurn(received.first().at(1).toString(), client.model());
 
         QSignalSpy completed(&client, &RuntimeClient::turnCompleted);
         QSignalSpy errors(&client, &RuntimeClient::requestFailed);
@@ -579,23 +621,39 @@ private slots:
             return event.value("usage").toObject().value("prefill_reused").toInt();
         };
 
+        // Los puestos que ocupa el prompt de un turno, imágenes incluidas.
+        const auto promptPositions = [](const QJsonObject& event) {
+            return event.value("model_state").toObject().value("cache_position_before").toInt() +
+                   event.value("usage").toObject().value("prefill_tokens").toInt();
+        };
+
+        // La misma pregunta sin imagen, para saber cuánto ocupa la imagen.
+        const QString colourQuestion = QStringLiteral("¿De qué color es esta imagen? Responde con una sola palabra.");
+        QJsonObject plain;
+        QVERIFY(ask(QJsonObject{{"role", "user"}, {"content", colourQuestion}}, {}, &plain));
+        history = QJsonArray();
+        client.send({{"type", "reset"}, {"session", "0"}});
+
         QJsonObject first, second, third;
-        QVERIFY(ask(withImage(QStringLiteral("¿De qué color es esta imagen? Responde con una sola palabra.")),
-                    {solid(Qt::red)}, &first));
+        QVERIFY(ask(withImage(colourQuestion), {solid(Qt::red)}, &first));
         QVERIFY(first.value("visible_text").toString().contains(QStringLiteral("roj"), Qt::CaseInsensitive));
         const int afterFirst = position(first);
-        QVERIFY(afterFirst > 100);   // la imagen ocupa cientos de puestos
+        // La imagen ocupa decenas de puestos como poco, no solo su marcador. Cuántos
+        // depende del modelo: el Qwen 3.5 da muchos menos que Gemma 4.
+        qInfo() << "puestos de la imagen:" << promptPositions(first) - promptPositions(plain);
+        QVERIFY2(promptPositions(first) - promptPositions(plain) >= 32,
+                 qPrintable(QStringLiteral("la imagen ocupa %1 puestos").arg(promptPositions(first) - promptPositions(plain))));
 
         // Solo texto: la imagen sigue ahí y no se vuelve a procesar.
         QVERIFY(ask(QJsonObject{{"role", "user"}, {"content", QStringLiteral("Dilo otra vez, en mayúsculas.")}}, {}, &second));
         QVERIFY(second.value("visible_text").toString().contains(QStringLiteral("ROJ")));
-        QVERIFY2(reused(second) >= afterFirst - 2, "el turno de texto reprocesó la imagen");
+        QVERIFY2(reused(second) >= mustReuse(first, rewrites), "el turno de texto reprocesó la imagen");
         QVERIFY(position(second) < afterFirst + 80);
 
         // Otra imagen: se procesa solo la nueva.
         QVERIFY(ask(withImage(QStringLiteral("¿Y esta otra? Una sola palabra.")), {solid(Qt::blue)}, &third));
         QVERIFY(third.value("visible_text").toString().contains(QStringLiteral("azul"), Qt::CaseInsensitive));
-        QVERIFY2(reused(third) >= position(second) - 2, "el segundo adjunto hizo reprocesar lo anterior");
+        QVERIFY2(reused(third) >= mustReuse(second, rewrites), "el segundo adjunto hizo reprocesar lo anterior");
 
         // Con el KV vacío las imágenes del prompt ya no están: se dice, no se inventa.
         client.send({{"type", "reset"}, {"session", "0"}});
@@ -617,11 +675,14 @@ private slots:
         QVERIFY(picture.save(red));
         const QString path = dir.filePath("conversations.db");
         qint64 saved = 0;
+        int beforeClosing = 0;
         {
             hexcore::ConversationStore store;
             QVERIFY(store.open(path));
             ChatSession chat;
             chat.setStore(&store);
+            QSignalSpy templates(&chat.runtime(), &RuntimeClient::chatTemplateReceived);
+            QSignalSpy turns(&chat.runtime(), &RuntimeClient::turnCompleted);
             chat.start(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"));
             QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
             if (!chat.vision() || !chat.usesModelTemplate())
@@ -633,12 +694,16 @@ private slots:
             QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 180000);
             QVERIFY2(text(1).contains(QStringLiteral("roj"), Qt::CaseInsensitive), qPrintable(text(1) + text(1, MessageModel::NoteRole)));
             const int afterImage = chat.contextUsed();
+            QVERIFY(!templates.isEmpty() && !turns.isEmpty());
+            const QJsonObject imageTurn = turns.last().at(1).toJsonObject();
+            const bool rewrites = rewritesAnsweredTurn(templates.first().at(1).toString(), chat.runtime().model());
             chat.send(QStringLiteral("Dilo otra vez, en mayúsculas."));
             QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
             qInfo().noquote() << "con imagen:" << text(1) << "| después:" << text(3) << "| contexto tras la imagen"
                               << afterImage << "reutilizados" << chat.lastPrefillReused();
             QVERIFY(text(3).contains(QStringLiteral("ROJ")));
-            QVERIFY(chat.lastPrefillReused() >= afterImage - 2);
+            QVERIFY(chat.lastPrefillReused() >= mustReuse(imageTurn, rewrites));
+            beforeClosing = chat.contextUsed();
             saved = chat.currentConversation();
         }
         hexcore::ConversationStore store;
@@ -657,8 +722,11 @@ private slots:
         QVERIFY(chat.messages()->data(chat.messages()->index(5), MessageModel::NoteRole).toString().isEmpty());
         QVERIFY(answer.contains(QStringLiteral("roj"), Qt::CaseInsensitive));
         QCOMPARE(failures.count(), 0);
-        // La imagen ocupa su sitio en el contexto: no se ha quedado en solo texto.
-        QVERIFY(chat.contextUsed() > 280);
+        // La imagen ocupa su sitio en el contexto: no se ha quedado en solo texto. Con
+        // ella, el contexto crece respecto al de antes de cerrar (se suma un turno
+        // corto); sin ella, bajaría lo que ocupa la imagen, que es más que ese turno.
+        qInfo() << "contexto antes de cerrar" << beforeClosing << "| al reabrir" << chat.contextUsed();
+        QVERIFY(chat.contextUsed() > beforeClosing);
     }
 
     // Varias imágenes en un mismo turno, y una conversación entera con imágenes
@@ -676,6 +744,7 @@ private slots:
         hexcore::ChatTemplate chatTemplate;
         QString error;
         QVERIFY2(chatTemplate.load(received.first().at(1).toString(), &error), qPrintable(error));
+        const bool rewrites = rewritesAnsweredTurn(received.first().at(1).toString(), client.model());
 
         QSignalSpy completed(&client, &RuntimeClient::turnCompleted);
         QSignalSpy errors(&client, &RuntimeClient::requestFailed);
@@ -730,13 +799,24 @@ private slots:
             return a >= 0 && b > a;
         };
 
+        const auto promptPositions = [](const QJsonObject& event) {
+            return event.value("model_state").toObject().value("cache_position_before").toInt() +
+                   event.value("usage").toObject().value("prefill_tokens").toInt();
+        };
+
         // Dos imágenes en un mensaje: las ve las dos y en su orden.
         const QString question = QStringLiteral("¿De qué color es cada una de estas dos imágenes, en orden? Responde solo con los dos colores.");
+        // La misma pregunta sin imágenes, para saber cuánto ocupan.
+        const QJsonObject plain = run(QJsonArray{user(question, 0)}, {});
+        QVERIFY(!plain.isEmpty());
+        client.send({{"type", "reset"}, {"session", "0"}});
         QJsonArray history{user(question, 2)};
         const QJsonObject both = run(history, {solid(Qt::red), solid(Qt::blue)});
         QVERIFY(!both.isEmpty());
         QVERIFY2(inOrder(answer(both), "roj", "azul"), qPrintable(answer(both)));
-        QVERIFY(position(both) > 500);   // dos imágenes, cientos de puestos cada una
+        // Dos imágenes, decenas de puestos cada una como poco (ver imagenesConElPromptEntero).
+        qInfo() << "puestos de las dos imágenes:" << promptPositions(both) - promptPositions(plain);
+        QVERIFY(promptPositions(both) - promptPositions(plain) >= 64);
 
         // El turno siguiente no reprocesa ninguna.
         history.append(QJsonObject{{"role", "assistant"}, {"content", answer(both)}});
@@ -744,7 +824,7 @@ private slots:
         const QJsonObject after = run(history, {});
         QVERIFY(!after.isEmpty());
         QVERIFY(answer(after).contains(QStringLiteral("roj"), Qt::CaseInsensitive));
-        QVERIFY(after.value("usage").toObject().value("prefill_reused").toInt() >= position(both) - 2);
+        QVERIFY(after.value("usage").toObject().value("prefill_reused").toInt() >= mustReuse(both, rewrites));
 
         // Con el KV vacío, la conversación entera con sus dos imágenes vuelve en un
         // solo turno, y el modelo contesta lo mismo.
@@ -768,7 +848,10 @@ private slots:
             user(QStringLiteral("¿De qué color es esta otra imagen, y de qué color era la primera? Responde solo con los dos colores, primero el de esta."), 1)};
         const QJsonObject far = run(longHistory, {solid(Qt::green), solid(Qt::red)});
         QVERIFY(!far.isEmpty());
-        QVERIFY(position(far) > 2000);
+        // El relleno deja la imagen del principio muy lejos del final: bastante más que
+        // los 512 tokens que el motor manda junto a un marcador. El Qwen 3.5 lo mete en
+        // menos puestos que Gemma 4 (1.917 frente a 2.297, medido).
+        QVERIFY(position(far) > 1500);
         QVERIFY2(inOrder(answer(far), "roj", "verde"), qPrintable(answer(far)));
 
         // Más adjuntos que marcadores, o menos: se dice.
