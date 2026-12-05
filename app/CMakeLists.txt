@@ -11,6 +11,9 @@ qt_add_qml_module(hexui
 target_include_directories(hexui PUBLIC .)
 target_link_libraries(hexui PUBLIC Qt6::Quick Qt6::QuickControls2 hexcore PRIVATE Qt6::Network)
 
-qt_add_executable(hex-core main.cpp)
+qt_add_executable(hex-core main.cpp app_log.hpp app_log.cpp)
 set_target_properties(hex-core PROPERTIES WIN32_EXECUTABLE ON)
 target_link_libraries(hex-core PRIVATE hexui hexuiplugin)
+if(WIN32)
+    target_link_libraries(hex-core PRIVATE dbghelp)
+endif()

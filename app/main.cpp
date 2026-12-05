@@ -5,6 +5,7 @@
 #include <QQmlApplicationEngine>
 #include <QStandardPaths>
 
+#include "app_log.hpp"
 #include "backend.hpp"
 #include "hexcore/chat_session.hpp"
 #include "hexcore/conversation_store.hpp"
@@ -44,6 +45,8 @@ int main(int argc, char* argv[]) {
     if (!data.mkpath(QStringLiteral("."))) {
         storageError = QDir::toNativeSeparators(data.absolutePath());
     } else {
+        hexui::startLog(data.filePath(QStringLiteral("hex-core.log")));
+        hexui::watchInterface();
         store.open(data.filePath(QStringLiteral("conversations.db")), &storageError);
         settings.open(data.filePath(QStringLiteral("settings.ini")));
     }
@@ -69,6 +72,17 @@ int main(int argc, char* argv[]) {
     hexcore::ChatSession chat;
     chat.setStore(&store);
     chat.setWeb(&web);
+    // Al registro: lo que dice el motor, cómo cambia la conversación y lo que
+    // se va añadiendo (sin el texto).
+    QObject::connect(&chat.runtime(), &hexcore::RuntimeClient::diagnostic, &app,
+                     [](const QString& line) { qInfo().noquote() << "motor:" << line; });
+    QObject::connect(&chat, &hexcore::ChatSession::stateChanged, &app, [&chat] {
+        qInfo().noquote() << "estado:" << QVariant::fromValue(chat.state()).toString() << chat.error();
+    });
+    QObject::connect(chat.messages(), &QAbstractItemModel::rowsInserted, &app,
+                     [&chat](const QModelIndex&, int first) {
+        qInfo().noquote() << "mensaje" << first << chat.messages()->index(first).data(hexcore::MessageModel::RoleRole).toString();
+    });
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);

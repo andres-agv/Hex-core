@@ -106,6 +106,17 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   cero una vez. Una imagen de la conversación cuyo fichero ya no se puede leer
   se le quita al modelo y se sigue; una del mensaje nuevo rechaza el mensaje.
   Comprobado con el E4B, también cerrando el motor y reabriendo la conversación.
+- **Registro** (2026-12-05): `hex-core.log` junto a `conversations.db` (la
+  ejecución anterior en `hex-core.log.1`, tope de 20 MB; `app/app_log.cpp`).
+  Apunta los avisos de Qt, lo que el motor dice por stderr, los cambios de
+  estado y qué mensajes se añaden (sin su texto), y un vigía en otro hilo
+  escribe «la interfaz no responde desde hace N s» si el hilo de la interfaz
+  pasa más de 4 s sin atender eventos, y cuánto duró; a los 10 s guarda un
+  volcado (`hex-core-cuelgue.dmp`, uno por ejecución, `MiniDumpWriteDump`).
+  Se lee con el `cdbX64` de WinDbg (instalado con winget):
+  `cdbX64 -z <dmp> -y build -c "~0s; kc 30; q"` da la pila del hilo de la
+  interfaz; por eso `build/` se configura en `RelWithDebInfo` (con `.pdb`).
+  Se añadió tras un cuelgue de la ventana que no dejó rastro.
 - Las imágenes se copian a `attachments/` junto a `conversations.db`, con el
   nombre sacado de su contenido, y se borran cuando ningún mensaje las usa.
   Formatos: los que trae el Qt instalado (PNG, JPEG, BMP, GIF). WebP no: haría
