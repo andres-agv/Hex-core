@@ -1705,11 +1705,16 @@
     </message>
     <message>
         <location filename="../../core/src/runtime_client.cpp" line="23"/>
+        <source>The engine could not load the model: %1</source>
+        <translation>El motor no pudo cargar el modelo: %1</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/runtime_client.cpp" line="25"/>
         <source>The engine exited before it was ready (code %1).</source>
         <translation>El motor terminó antes de estar listo (código %1).</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client.cpp" line="154"/>
+        <location filename="../../core/src/runtime_client.cpp" line="163"/>
         <source>The engine speaks protocol %1 and this client speaks %2.</source>
         <translation>El motor habla el protocolo %1 y este cliente el %2.</translation>
     </message>

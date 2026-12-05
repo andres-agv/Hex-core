@@ -1,6 +1,6 @@
 // Runtime de mentira para las pruebas: habla el mismo NDJSON que helios_runtime
 // sin modelo ni GPU. Opciones: --protocol N, --bos TOKEN (o `null`), --ctx N, --reply TEXTO,
-// --block N, --die, --no-template, --no-vision, --noise, --think, --think-inline, --tools, --tools-null, --calls JSON. Cada carácter cuenta como un token, y
+// --block N, --die, --no-fit, --no-template, --no-vision, --noise, --think, --think-inline, --tools, --tools-null, --calls JSON. Cada carácter cuenta como un token, y
 // lo que no cabe en el contexto se rechaza con `context_full`. Con --block la respuesta de
 // --reply sale en tramos de N caracteres que acaban en `max_tokens`, y un prompt que termina
 // con el principio de esa respuesta la continúa.
@@ -113,6 +113,12 @@ int main(int argc, char* argv[]) {
     if (args.contains("--die")) {
         std::cerr << "no puedo cargar el modelo\n";
         return 3;
+    }
+    // Como el motor de verdad cuando el modelo no le cabe.
+    if (args.contains("--no-fit")) {
+        std::cerr << "[modelo] plan: capas 4106 MiB\n"
+                     "[runtime] no pude cargar el modelo: no cabe una ventana de 4096 tokens\n";
+        return 1;
     }
     const int at = args.indexOf("--protocol");
     const int protocol = at >= 0 ? args.value(at + 1).toInt() : 2;

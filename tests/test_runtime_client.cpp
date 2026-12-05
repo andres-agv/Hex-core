@@ -160,6 +160,20 @@ private slots:
         QCOMPARE(client.state(), RuntimeClient::State::Failed);
     }
 
+    // Si el motor dice por qué no carga el modelo, el fallo lo cuenta.
+    void cuentaPorQueNoCargaElModelo() {
+        RuntimeClient client;
+        QSignalSpy failed(&client, &RuntimeClient::failed);
+        client.start(QStringLiteral(FAKE_RUNTIME), {"--no-fit"});
+        QVERIFY(failed.wait(5000));
+        QCOMPARE(failed.first().first().toString(),
+                 QStringLiteral("The engine could not load the model: no cabe una ventana de 4096 tokens"));
+        // Otro arranque empieza sin el motivo del anterior.
+        client.start(QStringLiteral(FAKE_RUNTIME), {"--die"});
+        QVERIFY(failed.wait(5000));
+        QVERIFY(failed.last().first().toString().startsWith(QStringLiteral("The engine exited before it was ready")));
+    }
+
     void rechazaOtroProtocolo() {
         RuntimeClient client;
         QSignalSpy failed(&client, &RuntimeClient::failed);

@@ -99,6 +99,8 @@ private:
     QProcess m_process;
     QByteArray m_stdout;
     QByteArray m_stderr;
+    // Por qué no pudo cargar el modelo, si el motor lo dijo al arrancar.
+    QString m_loadError;
     State m_state = State::Stopped;
     ModelInfo m_model;
     quint64 m_nextId = 1;

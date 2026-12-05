@@ -19,7 +19,9 @@ RuntimeClient::RuntimeClient(QObject* parent) : QObject(parent) {
         // Lo que quedara sin salto de línea al morir el proceso.
         readEvents();
         readDiagnostics();
-        if (m_state == State::Starting)
+        if (m_state == State::Starting && !m_loadError.isEmpty())
+            fail(tr("The engine could not load the model: %1").arg(m_loadError));
+        else if (m_state == State::Starting)
             fail(tr("The engine exited before it was ready (code %1).").arg(exitCode));
         else if (m_state == State::Ready)
             m_state = State::Stopped;
@@ -45,6 +47,7 @@ void RuntimeClient::start(const QString& program, const QStringList& arguments) 
         return;
     m_stdout.clear();
     m_stderr.clear();
+    m_loadError.clear();
     m_model = {};
     m_state = State::Starting;
     m_process.start(program, arguments);
@@ -136,8 +139,14 @@ void RuntimeClient::readDiagnostics() {
     while ((end = m_stderr.indexOf('\n')) >= 0) {
         const QByteArray line = m_stderr.left(end).trimmed();
         m_stderr.remove(0, end + 1);
-        if (!line.isEmpty())
-            emit diagnostic(QString::fromUtf8(line));
+        if (line.isEmpty())
+            continue;
+        // El motor explica así por qué no carga: «[runtime] no pude cargar el modelo: …».
+        static const QByteArray kLoadError = "no pude cargar el modelo: ";
+        const qsizetype at = line.indexOf(kLoadError);
+        if (m_state == State::Starting && line.startsWith("[runtime]") && at >= 0)
+            m_loadError = QString::fromUtf8(line.mid(at + kLoadError.size())).trimmed();
+        emit diagnostic(QString::fromUtf8(line));
     }
 }
 
