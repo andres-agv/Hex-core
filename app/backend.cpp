@@ -2,9 +2,11 @@
 
 #include "markdown.hpp"
 
+#include "hexcore/engine_manager.hpp"
 #include "hexcore/model_library.hpp"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QNetworkAccessManager>
 #include <QNetworkRequest>
 #include <QQmlNetworkAccessManagerFactory>
@@ -88,6 +90,26 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     };
     followModels();
     QObject::connect(&settings, &hexcore::Settings::modelsChanged, models, followModels);
+    // El motor: el instalado en la carpeta de datos y el publicado.
+    qmlRegisterUncreatableType<hexcore::EngineManager>("HexCore.Backend", 1, 0, "EngineManager",
+                                                       QStringLiteral("lo crea la aplicación"));
+    auto* engines = new hexcore::EngineManager(&engine);
+    const auto followEngines = [engines, &settings] {
+        engines->setFolder(settings.engineFolder());
+        engines->setManifestUrl(QUrl(settings.engineManifest()));
+    };
+    followEngines();
+    QObject::connect(&settings, &hexcore::Settings::dataFolderChanged, engines, followEngines);
+    QObject::connect(&settings, &hexcore::Settings::engineSourceChanged, engines, followEngines);
+    // Un motor recién instalado pasa a usarse si no había ninguno o si el de antes
+    // también era uno instalado aquí; uno elegido a mano no se cambia solo.
+    QObject::connect(engines, &hexcore::EngineManager::installed, &settings,
+                     [&settings](const QString&, const QString& runtime) {
+                         const QString managed = QDir::fromNativeSeparators(settings.engineFolder()) + QLatin1Char('/');
+                         const QString current = QDir::fromNativeSeparators(settings.runtimePath());
+                         if (current.isEmpty() || current.startsWith(managed, Qt::CaseInsensitive))
+                             settings.setEngine(runtime, settings.modelPath(), settings.contextTokens());
+                     });
     static Markdown markdown;
     qmlRegisterSingletonInstance("HexCore.Backend", 1, 0, "Markdown", &markdown);
     chat.setTemperature(settings.temperature());
@@ -109,6 +131,7 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     engine.setInitialProperties({{QStringLiteral("chat"), QVariant::fromValue(&chat)},
                                  {QStringLiteral("settings"), QVariant::fromValue(&settings)},
                                  {QStringLiteral("models"), QVariant::fromValue(models)},
+                                 {QStringLiteral("engines"), QVariant::fromValue(engines)},
                                  {QStringLiteral("storageError"), storageError}});
     engine.loadFromModule("HexCore", "Main");
 }

@@ -216,6 +216,19 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   que en un repositorio de Hugging Face basta con dejar `catalog.json` junto a
   los `.hnf` y apuntar a `…/resolve/main/catalog.json`. Las entradas mal hechas
   se saltan.
+- **Motor Héctor** (Ajustes › Motor y modelo). `EngineManager` lee el
+  manifiesto de `Settings::engineManifest` (de entrada
+  `defaultEngineManifest()`: `engine-<plataforma>.json` de la última release de
+  `andres-agv/Hector-engine-v1.1`; hoy solo `windows-x64`) y, cuando la persona
+  lo pide, baja cada fichero con `FileDownload` (el mismo `.part`, `Range` y
+  SHA-256 que los modelos) a `<datos>/engine/<versión>/`. `engine.json` se
+  escribe el último: sin él la carpeta no cuenta como instalada. Al acabar, el
+  motor nuevo se pone solo si el de ahora está vacío o ya era uno instalado
+  así; si no, la tarjeta ofrece «Usar este motor». El manifiesto:
+  `{"format": "hex-engine", "version": 1, "engine": {"version", "commit",
+  "platform", "runtime", "min_driver", "notes": {"en", "es"}, "files": [{"name",
+  "size", "sha256", "url"}]}}`; `runtime` es uno de `files`, los nombres van
+  sin carpetas y `url` puede ser relativa al manifiesto.
 - `--runtime`, `--model`, `--ctx` y `--lang` (o las variables `HEXCORE_RUNTIME`
   y `HEXCORE_MODEL`) valen para esa ejecución y pasan por delante de lo
   guardado, sin escribirse; si la persona pulsa «Guardar y recargar» con ellos

@@ -77,3 +77,6 @@ set_tests_properties(VersionTest RuntimeClientTest ChatTemplateTest ThinkingTest
 qt_add_executable(test_model_library test_model_library.cpp)
 target_link_libraries(test_model_library PRIVATE Qt6::Test Qt6::Network hexcore)
 add_test(NAME ModelLibraryTest COMMAND test_model_library)
+qt_add_executable(test_engine_manager test_engine_manager.cpp)
+target_link_libraries(test_engine_manager PRIVATE Qt6::Test Qt6::Network hexcore)
+add_test(NAME EngineManagerTest COMMAND test_engine_manager)

@@ -15,6 +15,7 @@ Item {
     required property ChatSession chat
     required property AppSettings settings
     required property ModelLibrary models
+    required property EngineManager engineManager
     // Qué sección se enseña: el índice dentro de `sections` de Main.qml.
     property int section: 0
     // Los ajustes se leen con calma: letra y controles algo más grandes que
@@ -93,8 +94,26 @@ Item {
         }
     }
 
-    onVisibleChanged: if (visible) { load(); lookAtModels() }
-    onSectionChanged: lookAtModels()
+    onVisibleChanged: if (visible) { load(); lookAtModels(); lookAtEngine() }
+    onSectionChanged: { lookAtModels(); lookAtEngine() }
+
+    // ---- Motor ----
+    // Al abrir «Motor y modelo» se mira qué hay instalado y, la primera vez, qué hay publicado.
+    function lookAtEngine() {
+        if (!visible || section !== 0)
+            return
+        engineManager.refreshInstalled()
+        if (engineManager.manifestState === "idle" && settings.engineManifest !== "")
+            engineManager.check()
+    }
+    readonly property bool engineBusy: engineManager.state === "downloading" || engineManager.state === "verifying"
+    // Un motor recién instalado cambia los ajustes: el campo lo sigue.
+    Connections {
+        target: view.settings
+        function onEngineChanged() {
+            runtimeField.text = view.settings.runtimePath
+        }
+    }
     Component.onCompleted: load()
 
     // ---- Modelos ----
@@ -229,6 +248,116 @@ Item {
         ColumnLayout {
             spacing: 18
             Heading { text: qsTr("Engine and model") }
+
+            // El motor Héctor: el instalado y el publicado.
+            Rectangle {
+                id: engineCard
+                objectName: "engineCard"
+                Layout.fillWidth: true
+                implicitHeight: engineColumn.implicitHeight + 2 * engineColumn.anchors.margins
+                radius: Theme.radius
+                color: Theme.surface
+                readonly property var release: view.engineManager.available
+                readonly property bool hasRelease: release.version !== undefined
+                readonly property bool inUse: view.engineManager.installedRuntime !== ""
+                                              && view.samePath(view.engineManager.installedRuntime, view.settings.runtimePath)
+
+                ColumnLayout {
+                    id: engineColumn
+                    anchors.fill: parent
+                    anchors.margins: Math.round(14 * view.zoom)
+                    spacing: 6
+                    RowLayout {
+                        spacing: 10
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Héctor engine")
+                            font.pixelSize: view.fontSize
+                            font.weight: Font.Medium
+                            color: Theme.text
+                        }
+                        SettingsButton {
+                            objectName: "engineAction"
+                            visible: engineCard.hasRelease && (view.engineManager.updateAvailable || view.engineManager.state === "paused"
+                                                               || view.engineManager.state === "failed" || view.engineBusy)
+                            kind: view.engineBusy ? "plain" : "accent"
+                            text: view.engineBusy ? qsTr("Pause")
+                                : view.engineManager.state === "paused" ? qsTr("Resume")
+                                : view.engineManager.state === "failed" ? qsTr("Try again")
+                                : view.engineManager.installedVersion === "" ? qsTr("Download and install")
+                                : qsTr("Update")
+                            enabled: view.engineManager.folder !== ""
+                            onClicked: view.engineBusy ? view.engineManager.pause() : view.engineManager.install()
+                        }
+                        SettingsButton {
+                            objectName: "engineUse"
+                            visible: view.engineManager.installedRuntime !== "" && !engineCard.inUse && !view.engineBusy
+                            text: qsTr("Use this engine")
+                            enabled: view.chat.state !== ChatSession.Generating
+                            onClicked: view.settings.setEngine(view.engineManager.installedRuntime, view.settings.modelPath,
+                                                               view.settings.contextTokens)
+                        }
+                        SettingsButton {
+                            objectName: "engineCheck"
+                            visible: !view.engineBusy
+                            text: qsTr("Check for updates")
+                            enabled: view.engineManager.manifestState !== "loading" && view.settings.engineManifest !== ""
+                            onClicked: view.engineManager.check()
+                        }
+                    }
+                    Note {
+                        objectName: "engineInstalled"
+                        Layout.fillWidth: true
+                        text: view.engineManager.installedVersion === ""
+                              ? qsTr("Not installed on this computer.")
+                              : qsTr("Installed: version %1").arg(view.engineManager.installedVersion)
+                                + (engineCard.inUse ? " · " + qsTr("in use") : "")
+                    }
+                    Note {
+                        objectName: "engineAvailable"
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        color: view.engineManager.manifestState === "error" ? Theme.danger : Theme.textDim
+                        text: view.settings.engineManifest === "" ? qsTr("There is no engine published for this computer.")
+                            : view.engineManager.manifestState === "loading" ? qsTr("Looking for the published engine…")
+                            : view.engineManager.manifestState === "error" ? view.engineManager.manifestError
+                            : !engineCard.hasRelease ? ""
+                            : view.engineManager.updateAvailable
+                              ? qsTr("Version %1 is available (%2).").arg(engineCard.release.version).arg(view.gigabytes(engineCard.release.size))
+                                + ((view.spanish ? engineCard.release.notesEs : engineCard.release.notesEn) !== ""
+                                   ? " " + (view.spanish ? engineCard.release.notesEs : engineCard.release.notesEn) : "")
+                            : qsTr("It is the latest version.")
+                    }
+                    Rectangle {
+                        visible: view.engineBusy || view.engineManager.state === "paused"
+                        Layout.fillWidth: true
+                        Layout.topMargin: 4
+                        height: 4
+                        radius: 2
+                        color: Theme.hairline
+                        Rectangle {
+                            width: parent.width * Math.min(1, view.engineManager.received / Math.max(1, view.engineManager.total))
+                            height: parent.height
+                            radius: 2
+                            color: Theme.accent
+                        }
+                    }
+                    Note {
+                        objectName: "engineProgress"
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        color: view.engineManager.error !== "" && !view.engineBusy ? Theme.danger : Theme.textDim
+                        text: view.engineManager.state === "verifying"
+                              ? qsTr("Checking what was already downloaded… %1 of %2").arg(view.gigabytes(view.engineManager.received)).arg(view.gigabytes(view.engineManager.total))
+                            : view.engineManager.state === "downloading"
+                              ? qsTr("Downloading… %1 of %2").arg(view.gigabytes(view.engineManager.received)).arg(view.gigabytes(view.engineManager.total))
+                            : view.engineManager.error !== "" ? view.engineManager.error
+                            : view.engineManager.state === "paused"
+                              ? qsTr("Paused at %1 of %2.").arg(view.gigabytes(view.engineManager.received)).arg(view.gigabytes(view.engineManager.total))
+                            : ""
+                    }
+                }
+            }
 
             RowLayout {
                 spacing: 10

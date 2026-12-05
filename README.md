@@ -47,7 +47,7 @@ respuesta con **Ver** y **Guardar…**. Lo que se busca va a DuckDuckGo, o al bu
 Ajustes › Web: Tavily o Brave con tu clave, o tu propio SearXNG.
 En **Ajustes › Modelos** se ven los modelos de la carpeta de modelos y el
 catálogo: se bajan cuando lo pides (con pausa y para seguir luego), se
-comprueban al acabar y se cargan con **Usar**. Ahí mismo se
+comprueban al acabar y se cargan con **Usar**. En **Ajustes › Motor y modelo** se baja e instala el motor Héctor publicado (por ahora para Windows) y se buscan sus actualizaciones. Ahí mismo se
 le puede quitar la web al modelo («Usar la web: Apagado»): deja de buscar y de leer páginas. Sin Internet todo sigue funcionando; solo se pierden la búsqueda web y las actualizaciones. También se pueden dar para una sola
 ejecución:
 

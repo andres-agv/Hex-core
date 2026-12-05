@@ -1,5 +1,7 @@
 #include "hexcore/settings.hpp"
 
+#include "hexcore/engine_manager.hpp"
+
 #include <QDir>
 #include <QFile>
 #include <QRegularExpression>
@@ -23,6 +25,7 @@ const QStringList kAccents = {QStringLiteral("mint"), QStringLiteral("blue"), QS
 const QLatin1String kWebAllowed("web/allowed");
 const QLatin1String kModelsFolder("models/folder");
 const QLatin1String kCatalog("models/catalog");
+const QLatin1String kEngineManifest("engine/manifest");
 const QLatin1String kSearchEngine("web/search_engine");
 // Donde estaba la clave de Tavily antes de tener su propio fichero.
 const QLatin1String kOldTavilyKey("web/tavily_key");
@@ -45,7 +48,8 @@ QString clean(const QString& path) {
 const char* const Settings::kDefaultCatalog =
     "https://huggingface.co/hex-community/gemma4-e4b-it-compacto-vision/resolve/main/catalog.json";
 
-Settings::Settings(QObject* parent) : QObject(parent), m_catalogUrl(QString::fromLatin1(kDefaultCatalog)) {}
+Settings::Settings(QObject* parent)
+    : QObject(parent), m_catalogUrl(QString::fromLatin1(kDefaultCatalog)), m_engineManifest(defaultEngineManifest()) {}
 Settings::~Settings() = default;
 
 void Settings::open(const QString& file) {
@@ -74,6 +78,7 @@ void Settings::open(const QString& file) {
     m_webAllowed = m_file->value(kWebAllowed, true).toBool();
     m_modelsFolder = clean(m_file->value(kModelsFolder).toString());
     m_catalogUrl = m_file->value(kCatalog, QString::fromLatin1(kDefaultCatalog)).toString().trimmed();
+    m_engineManifest = m_file->value(kEngineManifest, defaultEngineManifest()).toString().trimmed();
     m_searchEngine = m_file->value(kSearchEngine).toString();
     // La clave de Tavily que estaba en los ajustes pasa a su fichero, y con ella
     // se sigue buscando en Tavily.
@@ -98,6 +103,20 @@ void Settings::open(const QString& file) {
     emit searchChanged();
     emit dataFolderChanged();
     emit modelsChanged();
+    emit engineSourceChanged();
+}
+
+QString Settings::engineFolder() const {
+    return m_folder.isEmpty() ? QString() : QDir::toNativeSeparators(QDir(m_folder).filePath(QStringLiteral("engine")));
+}
+
+void Settings::setEngineManifest(const QString& url) {
+    const QString value = url.trimmed();
+    if (value == m_engineManifest)
+        return;
+    m_engineManifest = value;
+    store(kEngineManifest, value);
+    emit engineSourceChanged();
 }
 
 QString Settings::modelsFolder() const {

@@ -35,6 +35,8 @@ class Settings : public QObject {
     Q_PROPERTY(QString dataFolder READ dataFolder NOTIFY dataFolderChanged)
     Q_PROPERTY(QString modelsFolder READ modelsFolder WRITE setModelsFolder NOTIFY modelsChanged)
     Q_PROPERTY(QString catalogUrl READ catalogUrl WRITE setCatalogUrl NOTIFY modelsChanged)
+    Q_PROPERTY(QString engineFolder READ engineFolder NOTIFY dataFolderChanged)
+    Q_PROPERTY(QString engineManifest READ engineManifest WRITE setEngineManifest NOTIFY engineSourceChanged)
 public:
     explicit Settings(QObject* parent = nullptr);
     ~Settings() override;
@@ -121,6 +123,14 @@ public:
     // El catálogo publicado de la comunidad, en Hugging Face.
     static const char* const kDefaultCatalog;
 
+    // Dónde se instalan los motores que se bajan: `engine` dentro de la carpeta
+    // de datos; vacía si no se guarda nada.
+    QString engineFolder() const;
+    // De dónde se lee qué motor hay publicado. De entrada, el de las releases de
+    // Hector-engine-v1.1 para esta plataforma (`defaultEngineManifest`).
+    QString engineManifest() const { return m_engineManifest; }
+    void setEngineManifest(const QString& url);
+
     // La ruta de un fichero elegido en un diálogo, que llega como URL.
     Q_INVOKABLE static QString localPath(const QUrl& url);
 
@@ -137,6 +147,7 @@ signals:
     void searchTested(const QString& engine, int results, const QString& error);
     void dataFolderChanged();
     void modelsChanged();
+    void engineSourceChanged();
 
 private:
     void store(const QString& key, const QVariant& value);
@@ -159,6 +170,7 @@ private:
     QString m_folder;
     QString m_modelsFolder;   // la elegida; vacía: la de entrada
     QString m_catalogUrl;
+    QString m_engineManifest;
 };
 
 }

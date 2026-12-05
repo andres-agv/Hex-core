@@ -27,6 +27,10 @@ qt_add_library(hexcore STATIC
     src/web_client.cpp
     include/hexcore/conversation_store.hpp
     src/conversation_store.cpp
+    include/hexcore/file_download.hpp
+    src/file_download.cpp
+    include/hexcore/engine_manager.hpp
+    src/engine_manager.cpp
     include/hexcore/model_library.hpp
     src/model_library.cpp
     include/hexcore/settings.hpp

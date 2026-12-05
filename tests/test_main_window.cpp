@@ -16,6 +16,8 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
+
+#include "hexcore/engine_manager.hpp"
 #include <QTest>
 #include <QUrl>
 
@@ -205,6 +207,7 @@ private slots:
         m_settings.setAccent(QStringLiteral("mint"));
         m_settings.setModelsFolder(QString());
         m_settings.setCatalogUrl(QString());
+        m_settings.setEngineManifest(QString());
     }
 
     void enIngles() { converse("en", "Ready", "Send"); }
@@ -1172,6 +1175,59 @@ private slots:
         QTRY_COMPARE(m_settings.modelPath(), QDir::fromNativeSeparators(path));
         QTRY_COMPARE(shownText(QStringLiteral("catalogUse")), QStringLiteral("En uso"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+    }
+
+    // El motor se baja e instala desde Ajustes › Motor y modelo.
+    void elMotorSeInstalaDesdeAjustes() {
+        hexui::installTranslation(QLocale("es"));
+        QTemporaryDir dir;
+        const QByteArray exe(150000, 'e'), dll(90000, 'd');
+        const auto sum = [](const QByteArray& data) {
+            return QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex();
+        };
+        ModelSite site;
+        site.files.insert("/r/engine.json",
+                          "{\"format\": \"hex-engine\", \"version\": 1, \"engine\": {\"version\": \"2026.12.05\", "
+                          "\"platform\": \"" + hexcore::enginePlatform().toLatin1() + "\", \"runtime\": \"helios_runtime.exe\", "
+                          "\"notes\": {\"en\": \"For testing.\", \"es\": \"Para probar.\"}, \"files\": ["
+                          "{\"name\": \"helios_runtime.exe\", \"size\": " + QByteArray::number(exe.size()) + ", \"sha256\": \"" + sum(exe) + "\"}, "
+                          "{\"name\": \"cublas64_13.dll\", \"size\": " + QByteArray::number(dll.size()) + ", \"sha256\": \"" + sum(dll) + "\"}]}}");
+        site.files.insert("/r/helios_runtime.exe", exe);
+        site.files.insert("/r/cublas64_13.dll", dll);
+        hexcore::Settings settings;
+        settings.open(dir.filePath(QStringLiteral("settings.ini")));
+        settings.overrideEngine(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), 0);
+        settings.setEngineManifest(site.url(QStringLiteral("/r/engine.json")));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        auto shownText = [&](const QString& name) {
+            QQuickItem* item = painted(window->contentItem(), name);
+            return item ? item->property("text").toString() : QStringLiteral("<no se ve>");
+        };
+        window->setProperty("showSettings", true);
+        window->setProperty("settingsSection", 0);
+        QTRY_VERIFY(painted(window->contentItem(), QStringLiteral("engineCard")));
+        QTRY_COMPARE(shownText(QStringLiteral("engineInstalled")), QStringLiteral("No está instalado en este equipo."));
+        QTRY_VERIFY(shownText(QStringLiteral("engineAvailable")).contains(QStringLiteral("2026.12.05")));
+        QVERIFY(shownText(QStringLiteral("engineAvailable")).contains(QStringLiteral("Para probar.")));
+        QCOMPARE(shownText(QStringLiteral("engineAction")), QStringLiteral("Descargar e instalar"));
+        QVERIFY(QMetaObject::invokeMethod(painted(window->contentItem(), QStringLiteral("engineAction")), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(shownText(QStringLiteral("engineInstalled")), QStringLiteral("Instalado: versión 2026.12.05"), 5000);
+        QVERIFY(QFile::exists(dir.filePath(QStringLiteral("engine/2026.12.05/helios_runtime.exe"))));
+        // Había un motor elegido a mano: no se cambia solo, se ofrece.
+        QCOMPARE(settings.runtimePath(), QStringLiteral(FAKE_RUNTIME));
+        QTRY_COMPARE(shownText(QStringLiteral("engineUse")), QStringLiteral("Usar este motor"));
+        QCOMPARE(shownText(QStringLiteral("engineAvailable")), QStringLiteral("Es la última versión."));
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            window->resize(1280, 800);
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_motor.png")));
+        }
     }
 
     void losTemasCambianLosColores() {

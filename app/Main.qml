@@ -15,6 +15,7 @@ ApplicationWindow {
     required property AppSettings settings
     // El catálogo de modelos y lo que hay en la carpeta de modelos.
     required property ModelLibrary models
+    required property EngineManager engines
     // Por qué no se guardan las conversaciones, si no se pudo abrir el fichero.
     required property string storageError
     // Las imágenes que acompañarán al mensaje siguiente (URL), en su orden.
@@ -1126,6 +1127,7 @@ ApplicationWindow {
             chat: window.chat
             settings: window.settings
             models: window.models
+            engineManager: window.engines
             section: window.settingsSection
             Layout.fillWidth: true
             Layout.fillHeight: true
