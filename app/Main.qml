@@ -43,16 +43,20 @@ ApplicationWindow {
     // `settingsSection`). Las que aún no existen se enseñan apagadas, para que
     // se vea adónde irán.
     readonly property var sections: [
-        { group: qsTr("Model"), name: qsTr("Engine and model"), page: 0, ready: true },
-        { group: qsTr("Model"), name: qsTr("Models"), page: 1, ready: true },
-        { group: qsTr("Assistant"), name: qsTr("Conversation"), page: 2, ready: true },
-        { group: qsTr("Assistant"), name: qsTr("Web"), page: 3, ready: true },
-        { group: qsTr("Assistant"), name: qsTr("Tools"), page: 7, ready: false },
-        { group: qsTr("Application"), name: qsTr("Interface"), page: 4, ready: true },
-        { group: qsTr("Application"), name: qsTr("Data"), page: 5, ready: true },
-        { group: qsTr("Application"), name: qsTr("Updates"), page: 6, ready: false },
-        { group: qsTr("Devices"), name: qsTr("External access"), page: 8, ready: false }
+        { group: qsTr("Model"), name: qsTr("Engine and model"), icon: "cpu", page: 0, ready: true },
+        { group: qsTr("Model"), name: qsTr("Models"), icon: "boxes", page: 1, ready: true },
+        { group: qsTr("Assistant"), name: qsTr("Conversation"), icon: "message-square", page: 2, ready: true },
+        { group: qsTr("Assistant"), name: qsTr("Web"), icon: "globe", page: 3, ready: true },
+        { group: qsTr("Assistant"), name: qsTr("Tools"), icon: "wrench", page: 7, ready: false },
+        { group: qsTr("Application"), name: qsTr("Interface"), icon: "palette", page: 4, ready: true },
+        { group: qsTr("Application"), name: qsTr("Data"), icon: "database", page: 5, ready: true },
+        { group: qsTr("Application"), name: qsTr("Updates"), icon: "refresh-cw", page: 6, ready: false },
+        { group: qsTr("Devices"), name: qsTr("External access"), icon: "smartphone", page: 8, ready: false }
     ]
+    // Un número de tokens corto: 812, 12,8k.
+    function tokenCount(n) {
+        return n < 1000 ? String(n) : (n / 1000).toLocaleString(Qt.locale(), "f", 1) + "k"
+    }
     readonly property string settingsTitle: {
         const found = sections.find(s => s.page === settingsSection)
         return found ? found.name : ""
@@ -1145,7 +1149,7 @@ ApplicationWindow {
                             }
                             contentItem: Text {
                                 text: sectionButton.text
-                                leftPadding: 10
+                                leftPadding: 10 + 16 + 10
                                 font.pixelSize: Theme.fontSize + 1
                                 font.weight: sectionEntry.chosen ? Font.Medium : Font.Normal
                                 verticalAlignment: Text.AlignVCenter
@@ -1153,6 +1157,12 @@ ApplicationWindow {
                                 color: sectionEntry.chosen ? Theme.accentText
                                      : !sectionButton.enabled ? Theme.textDim
                                      : sectionButton.hovered ? Theme.text : Theme.textSoft
+                            }
+                            HxIcon {
+                                x: 10
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: sectionEntry.modelData.icon
+                                tone: sectionButton.contentItem.color
                             }
                         }
                     }
@@ -1191,10 +1201,10 @@ ApplicationWindow {
             // el nombre del modelo al lado, cuando está listo.
             RowLayout {
                 Layout.fillWidth: true
+                Layout.preferredHeight: 52
                 // Con la barra plegada, en la esquina está su botón.
                 Layout.leftMargin: window.sidebarOpen ? 14 : 54
-                Layout.rightMargin: 14
-                Layout.topMargin: 10
+                Layout.rightMargin: 18
                 spacing: 10
 
                 Rectangle {
@@ -1227,8 +1237,10 @@ ApplicationWindow {
                 Label {
                     objectName: "modelInfo"
                     visible: chat.architecture !== "" && chat.state !== ChatSession.Loading
-                    font.pixelSize: Theme.fontSize
-                    color: Theme.textSoft
+                    font.pixelSize: Theme.fontSize + 1
+                    font.weight: Font.Medium
+                    color: Theme.text
+                    textFormat: Text.PlainText
                     text: (chat.vision ? qsTr("%1 · vision") : qsTr("%1 · text only")).arg(chat.architecture)
                 }
                 Label {
@@ -1242,6 +1254,86 @@ ApplicationWindow {
                     Layout.fillWidth: true
                 }
                 Item { Layout.fillWidth: true }
+
+                // Cuánto contexto lleva usado la conversación (el rosco y en
+                // números), cuántas veces se ha recortado para caber (solo si
+                // alguna) y a qué velocidad salió la última respuesta.
+                Row {
+                    id: gauge
+                    objectName: "contextGauge"
+                    readonly property real used: chat.contextLength > 0
+                                                 ? Math.min(1, chat.contextUsed / chat.contextLength) : 0
+                    visible: chat.architecture !== "" && chat.state !== ChatSession.Loading
+                    spacing: 8
+                    HoverHandler { id: gaugeHover }
+                    ToolTip.visible: gaugeHover.hovered
+                    ToolTip.delay: 300
+                    ToolTip.text: qsTr("context %1 / %2").arg(chat.contextUsed).arg(chat.contextLength)
+                                  + "\n" + qsTr("Times trimmed to fit: %1").arg(chat.compactions)
+
+                    Shape {
+                        width: 18
+                        height: 18
+                        anchors.verticalCenter: parent.verticalCenter
+                        preferredRendererType: Shape.CurveRenderer
+                        ShapePath {
+                            strokeColor: Theme.surfaceHover
+                            strokeWidth: 2.6
+                            fillColor: "transparent"
+                            PathAngleArc { centerX: 9; centerY: 9; radiusX: 7.4; radiusY: 7.4; startAngle: 0; sweepAngle: 360 }
+                        }
+                        ShapePath {
+                            strokeColor: gauge.used > 0.9 ? Theme.danger : Theme.accent
+                            strokeWidth: 2.6
+                            capStyle: ShapePath.RoundCap
+                            fillColor: "transparent"
+                            PathAngleArc {
+                                centerX: 9; centerY: 9; radiusX: 7.4; radiusY: 7.4
+                                startAngle: -90
+                                sweepAngle: 360 * gauge.used
+                            }
+                        }
+                    }
+                    Label {
+                        objectName: "contextNumbers"
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: chat.contextLength > 0
+                        text: window.tokenCount(chat.contextUsed) + " / " + window.tokenCount(chat.contextLength)
+                        font.pixelSize: Theme.fontSmall
+                        font.features: { "tnum": 1 }
+                        color: Theme.textMuted
+                    }
+                    HxIcon {
+                        visible: chat.compactions > 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "refresh-cw"
+                        size: 12
+                        tone: Theme.textMuted
+                    }
+                    Label {
+                        objectName: "compactions"
+                        visible: chat.compactions > 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        leftPadding: -4
+                        text: chat.compactions
+                        font.pixelSize: Theme.fontSmall
+                        color: Theme.textMuted
+                    }
+                    Label {
+                        objectName: "speed"
+                        visible: chat.tokensPerSecond > 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "·  " + qsTr("%1 tok/s").arg(chat.tokensPerSecond.toFixed(1))
+                        font.pixelSize: Theme.fontSmall
+                        font.features: { "tnum": 1 }
+                        color: Theme.textMuted
+                    }
+                }
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                color: Theme.hairline
             }
 
             Label {
@@ -1606,83 +1698,30 @@ ApplicationWindow {
                 }
             }
 
+            // Con el contexto casi lleno, un aviso encima de la caja: es cuando
+            // importa, y el rosco de arriba queda lejos mientras se escribe.
+            Label {
+                objectName: "contextLow"
+                visible: chat.contextLength > 0 && chat.contextUsed / chat.contextLength > 0.85
+                text: qsTr("Little context left: the oldest turns will stop being sent to the model to make room.")
+                font.pixelSize: Theme.fontSmall
+                color: Theme.textMuted
+                wrapMode: Text.Wrap
+                horizontalAlignment: Text.AlignHCenter
+                bottomPadding: 8
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: conversation.column
+            }
+
             // ---- Escritura ----
             Rectangle {
                 id: composerBox
                 objectName: "composerBox"
-                // El rosco va a su derecha: en el margen si cabe; si no, la caja
-                // le cede el sitio.
-                readonly property int gaugeRoom: gauge.visible ? gauge.width + 14 : 0
-                readonly property bool gaugeFits: (conversation.width - conversation.column) / 2 >= gaugeRoom + 10
                 Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: conversation.column - (gaugeFits ? 0 : gaugeRoom)
-                Layout.rightMargin: gaugeFits ? 0 : gaugeRoom
+                Layout.preferredWidth: conversation.column
                 Layout.preferredHeight: composer.implicitHeight + 16
                 Layout.bottomMargin: 14
 
-                // Cuánto contexto lleva usado la conversación (el rosco), cuántas
-                // veces se ha recortado para caber (el número) y a qué velocidad
-                // salió la última respuesta.
-                Row {
-                    id: gauge
-                    objectName: "contextGauge"
-                    readonly property real used: chat.contextLength > 0
-                                                 ? Math.min(1, chat.contextUsed / chat.contextLength) : 0
-                    visible: chat.architecture !== ""
-                    anchors.left: parent.right
-                    anchors.leftMargin: 14
-                    // Abajo, a la altura de la fila de botones de la caja.
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 8
-                    spacing: 9
-
-                    Item {
-                        width: 34
-                        height: 34
-                        anchors.verticalCenter: parent.verticalCenter
-                        Shape {
-                            anchors.fill: parent
-                            preferredRendererType: Shape.CurveRenderer
-                            ShapePath {
-                                strokeColor: Theme.surfaceHover
-                                strokeWidth: 3.2
-                                fillColor: "transparent"
-                                PathAngleArc { centerX: 17; centerY: 17; radiusX: 14.4; radiusY: 14.4; startAngle: 0; sweepAngle: 360 }
-                            }
-                            ShapePath {
-                                strokeColor: gauge.used > 0.9 ? Theme.danger : Theme.accent
-                                strokeWidth: 3.2
-                                capStyle: ShapePath.RoundCap
-                                fillColor: "transparent"
-                                PathAngleArc {
-                                    centerX: 17; centerY: 17; radiusX: 14.4; radiusY: 14.4
-                                    startAngle: -90
-                                    sweepAngle: 360 * gauge.used
-                                }
-                            }
-                        }
-                        Label {
-                            objectName: "compactions"
-                            anchors.centerIn: parent
-                            text: chat.compactions
-                            font.pixelSize: Theme.fontSmall
-                            color: chat.compactions > 0 ? Theme.text : Theme.textDim
-                        }
-                        HoverHandler { id: gaugeHover }
-                        ToolTip.visible: gaugeHover.hovered
-                        ToolTip.delay: 300
-                        ToolTip.text: qsTr("context %1 / %2").arg(chat.contextUsed).arg(chat.contextLength)
-                                      + "\n" + qsTr("Times trimmed to fit: %1").arg(chat.compactions)
-                    }
-                    Label {
-                        objectName: "speed"
-                        visible: chat.tokensPerSecond > 0
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: qsTr("%1 tok/s").arg(chat.tokensPerSecond.toFixed(1))
-                        font.pixelSize: Theme.fontSmall
-                        color: Theme.textMuted
-                    }
-                }
                 radius: 14
                 color: Theme.surface
                 border.width: input.activeFocus ? 1 : 0

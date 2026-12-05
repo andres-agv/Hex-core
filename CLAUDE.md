@@ -152,9 +152,12 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   separación de párrafos y listas y sin interpretar HTML incrustado; los bloques de código salen aparte, con `Markdown::pieces`, en un recuadro sin borde algo más oscuro que la ventana, centrado, tan ancho como su línea más larga (mínimo 400 px), coloreado por `Markdown::highlight` y con Copiar y Guardar…), la caja de escritura (una fila con el + de adjuntar, el texto, el pensamiento y Enviar mientras lo escrito quepa; con más texto o un salto de línea, el texto arriba y los botones abajo: `composerGrid.expanded`; el pensamiento se elige en una tarjeta con lo que supone cada nivel). Arriba a la izquierda, el icono de Héctor
   (`app/assets/hector.png`, el del motor recortado en círculo y sin fondo detrás, para que no asomen esquinas en el tema claro): late mientras carga el
   modelo y se queda fijo con el nombre del modelo al lado; el texto de estado
-  solo se enseña cuando no está listo. A la derecha de la caja, un rosco con
-  el contexto usado, dentro el número de recortes de la conversación
-  (`ChatSession::compactions`) y al lado la velocidad de la última respuesta. Las pantallas
+  solo se enseña cuando no está listo. Es una barra con una raya debajo; a su
+  derecha, un rosco pequeño con el contexto usado, el mismo en números
+  («12,8k / 61,4k», `tokenCount`), los recortes de la conversación
+  (`ChatSession::compactions`, solo si hubo alguno) y la velocidad de la última
+  respuesta. Pasado el 85 % del contexto sale un aviso encima de la caja
+  (`contextLow`), que es donde se mira mientras se escribe. Las pantallas
   no salen a la red (`NoNetwork` en `backend.cpp`): sin eso, una imagen
   enlazada en la respuesta del modelo haría una petición a donde él dijera. En la barra, las
   conversaciones guardadas (abrir, borrar con confirmación) y Ajustes; se
@@ -175,8 +178,11 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   opción elegida de un grupo) y los campos `HxField`. El estilo base sigue
   siendo Fusion (`backend.cpp`) y la ventana le da la paleta del tema, para lo
   que no se dibuja a mano (diálogos, barras de desplazamiento). No hay fuente de
-  iconos: los signos son texto («+», «←», «✕»); meter una es una dependencia
-  que se entrega, así que se pregunta antes.
+  iconos (meter una es una dependencia que se entrega, así que se pregunta
+  antes). Los iconos son trazos: `HxIcon` (`name`, `tone`, `size`) dibuja con
+  Shapes rutas SVG de Lucide copiadas en el propio fichero (licencia ISC en
+  `third_party/lucide/LICENSE`); hoy, los del menú de Ajustes. Signos sueltos
+  («+», «←», «✕») siguen siendo texto.
 - **Ajustes** (`hexcore/settings.hpp`, `SettingsView.qml`): ocupan el sitio de
   la conversación (`showSettings` de la ventana) y la barra lateral pasa a ser
   su menú de secciones: Motor y modelo, Modelos, Conversación, Web, Interfaz,

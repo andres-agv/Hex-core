@@ -137,7 +137,7 @@ class MainWindowTest : public QObject {
         QTRY_COMPARE_WITH_TIMEOUT(textOf(window, "status"), ready, 5000);
         QCOMPARE(textOf(window, "send"), send);
         QVERIFY(textOf(window, "modelInfo").startsWith(QStringLiteral("fake")));
-        // Listo lo dice el icono; el rosco del contexto lleva dentro los recortes.
+        // Listo lo dice el icono; los recortes, junto al rosco de arriba (0, sin enseñarse).
         QVERIFY(!window->findChild<QObject*>("status")->property("visible").toBool());
         QVERIFY(window->findChild<QObject*>("engineIcon"));
         QCOMPARE(textOf(window, "compactions"), QStringLiteral("0"));
