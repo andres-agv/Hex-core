@@ -27,6 +27,8 @@ class Settings : public QObject {
     Q_PROPERTY(double temperature READ temperature WRITE setTemperature NOTIFY temperatureChanged)
     Q_PROPERTY(int thinking READ thinking WRITE setThinking NOTIFY thinkingChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
+    Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY themeChanged)
+    Q_PROPERTY(QString accent READ accent WRITE setAccent NOTIFY accentChanged)
     Q_PROPERTY(bool webAllowed READ webAllowed WRITE setWebAllowed NOTIFY webAllowedChanged)
     Q_PROPERTY(QString searchEngine READ searchEngine WRITE setSearchEngine NOTIFY searchChanged)
     Q_PROPERTY(QString activeSearchEngine READ activeSearchEngine NOTIFY searchChanged)
@@ -66,6 +68,13 @@ public:
     // Idioma de la interfaz: "en", "es" o vacío para el del sistema.
     QString language() const { return m_language; }
     void setLanguage(const QString& language);
+
+    // El tema de la interfaz: "graphite" (el de entrada), "black" o "light".
+    QString theme() const { return m_theme; }
+    void setTheme(const QString& theme);
+    // El color de acento: mint, blue, violet, amber, rose o neutral.
+    QString accent() const { return m_accent; }
+    void setAccent(const QString& accent);
 
     // Si el modelo puede buscar y leer en la web cuando lo necesite. Él decide
     // en cada mensaje si le hace falta; esto solo se lo permite o no. Encendido
@@ -108,6 +117,8 @@ signals:
     void temperatureChanged();
     void thinkingChanged();
     void languageChanged();
+    void themeChanged();
+    void accentChanged();
     void webAllowedChanged();
     void searchChanged();
     void searchTestRequested(const QString& engine, const QString& credential);
@@ -124,6 +135,8 @@ private:
     double m_temperature = -1;
     int m_thinking = 0;
     QString m_language;
+    QString m_theme = QStringLiteral("graphite");
+    QString m_accent = QStringLiteral("mint");
     void storeCredentials();
 
     bool m_webAllowed = true;

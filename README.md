@@ -32,8 +32,8 @@ ctest --test-dir build -j 1
 ```
 
 Al abrirla por primera vez, **Ajustes** (abajo en la barra lateral) deja elegir
-el motor (`helios_runtime`), el modelo `.hnf`, el contexto, la temperatura y el
-idioma; queda guardado para la próxima vez.
+el motor (`helios_runtime`), el modelo `.hnf`, el contexto, la temperatura, el
+idioma, el tema (grafito, negro o claro) y el color de acento; queda guardado para la próxima vez.
 
 Con el **+** de la caja se adjuntan imágenes (si el modelo ve) y documentos de
 texto o PDF. El modelo puede buscar en Internet y leer páginas cuando le hace

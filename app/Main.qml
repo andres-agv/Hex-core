@@ -57,6 +57,18 @@ ApplicationWindow {
 
     // Lo que no se dibuja a mano (diálogos, barras de desplazamiento, cajas de
     // número) toma de aquí los colores del tema.
+    // El tema elegido en los ajustes.
+    Binding {
+        target: Theme
+        property: "name"
+        value: settings.theme
+    }
+    Binding {
+        target: Theme
+        property: "accentName"
+        value: settings.accent
+    }
+
     palette.window: Theme.window
     palette.windowText: Theme.text
     palette.base: Theme.surface
@@ -1335,7 +1347,7 @@ ApplicationWindow {
                         // su recuadro, con sus colores y para copiarlo o guardarlo.
                         Column {
                             id: answer
-                            readonly property var pieces: body.mine ? [] : Markdown.pieces(entry.text)
+                            readonly property var pieces: body.mine ? [] : Markdown.pieces(entry.text, Theme.light, String(Theme.accent))
                             visible: !body.mine
                             width: parent.width
                             spacing: 12

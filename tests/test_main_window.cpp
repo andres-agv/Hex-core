@@ -161,6 +161,8 @@ private slots:
         m_settings.setThinking(0);
         m_settings.setLanguage(QString());
         m_settings.setWebAllowed(true);
+        m_settings.setTheme(QStringLiteral("graphite"));
+        m_settings.setAccent(QStringLiteral("mint"));
     }
 
     void enIngles() { converse("en", "Ready", "Send"); }
@@ -970,6 +972,72 @@ private slots:
         QTRY_VERIFY(thinkingMenu->property("opened").toBool());
         QTest::qWait(300);
         shot("hex-core_pensamiento.png");
+    }
+
+    // El tema se elige en Ajustes › Interfaz y cambia los colores al momento,
+    // también los del código.
+    void losTemasCambianLosColores() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), {"--bos", "<bos>", "--think", "--ctx", "30000"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        chat.send(QStringLiteral("Mira el [manual](https://example.org/m) y esto:\n\n```python\ndef hola():\n"
+                                 "    return \"hola\"  # saluda\n```"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QQuickItem* code = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((code = paintedWith(window->contentItem(), QStringLiteral("codeText"), QStringLiteral("hola"))), 5000);
+        QCOMPARE(window->color(), QColor("#17181b"));
+        QVERIFY(code->property("text").toString().contains(QStringLiteral("#c3a6e0")));
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        auto shot = [&](const QString& name) {
+            if (folder.isEmpty())
+                return;
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(250);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath(name)));
+        };
+        shot(QStringLiteral("hex-core_tema_grafito.png"));
+
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("openSettings"), "clicked"));
+        window->setProperty("settingsSection", 3);
+        QQuickItem* light = nullptr;
+        QTRY_VERIFY((light = painted(window->contentItem(), QStringLiteral("settingsTheme_light"))));
+        QVERIFY(QMetaObject::invokeMethod(light, "clicked"));
+        QCOMPARE(m_settings.theme(), QStringLiteral("light"));
+        QTRY_COMPARE(window->color(), QColor("#fafaf9"));
+        shot(QStringLiteral("hex-core_tema_ajustes_claro.png"));
+        window->setProperty("showSettings", false);
+        QTRY_VERIFY((code = paintedWith(window->contentItem(), QStringLiteral("codeText"), QStringLiteral("hola"))));
+        QTRY_VERIFY(code->property("text").toString().contains(QStringLiteral("#8a4fb8")));
+        shot(QStringLiteral("hex-core_tema_claro.png"));
+
+        m_settings.setTheme(QStringLiteral("black"));
+        QTRY_COMPARE(window->color(), QColor("#0b0b0b"));
+        QTRY_VERIFY(code->property("text").toString().contains(QStringLiteral("#c3a6e0")));
+        shot(QStringLiteral("hex-core_tema_negro.png"));
+
+        // El acento va aparte del tema: en negro, violeta claro; en claro, el
+        // violeta hondo. Los enlaces lo siguen.
+        QQuickItem* message = paintedWith(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("manual"));
+        QVERIFY(message);
+        QVERIFY(message->property("text").toString().contains(QStringLiteral("#7fd1b9")));
+        window->setProperty("showSettings", true);
+        QQuickItem* violet = nullptr;
+        QTRY_VERIFY((violet = painted(window->contentItem(), QStringLiteral("settingsAccent_violet"))));
+        QVERIFY(QMetaObject::invokeMethod(violet, "clicked"));
+        QCOMPARE(m_settings.accent(), QStringLiteral("violet"));
+        shot(QStringLiteral("hex-core_acento_ajustes_negro.png"));
+        window->setProperty("showSettings", false);
+        QTRY_VERIFY((message = paintedWith(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("manual"))));
+        QTRY_VERIFY(message->property("text").toString().contains(QStringLiteral("#b9a3ec")));
+        shot(QStringLiteral("hex-core_acento_violeta_negro.png"));
+        m_settings.setTheme(QStringLiteral("light"));
+        QTRY_VERIFY(message->property("text").toString().contains(QStringLiteral("#7350c8")));
+        shot(QStringLiteral("hex-core_acento_violeta_claro.png"));
     }
 
     // Un enlace de la respuesta se abre en el navegador; uno a un fichero del

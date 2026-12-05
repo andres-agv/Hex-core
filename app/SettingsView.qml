@@ -439,6 +439,167 @@ Item {
             Heading { text: qsTr("Interface") }
             RowLayout {
                 spacing: 8
+                Caption {
+                    text: qsTr("Theme")
+                    Layout.alignment: Qt.AlignTop
+                    Layout.topMargin: 6
+                }
+                // Cada tema, en pequeño: su ventana con la barra, una burbuja y
+                // el acento, y su nombre debajo.
+                Repeater {
+                    model: [
+                        { id: "graphite", name: qsTr("Graphite") },
+                        { id: "black", name: qsTr("Black") },
+                        { id: "light", name: qsTr("Light", "theme") }
+                    ]
+                    AbstractButton {
+                        id: themeCard
+                        required property var modelData
+                        readonly property var colors: Theme.palettes[modelData.id]
+                        readonly property bool chosen: view.settings.theme === modelData.id
+                        objectName: "settingsTheme_" + modelData.id
+                        text: modelData.name
+                        implicitWidth: 132
+                        implicitHeight: 112
+                        Accessible.name: text
+                        onClicked: view.settings.theme = modelData.id
+                        contentItem: Column {
+                            spacing: 8
+                            Rectangle {
+                                width: 132
+                                height: 80
+                                radius: 10
+                                color: themeCard.colors.window
+                                border.width: themeCard.chosen ? 2 : 1
+                                border.color: themeCard.chosen ? Theme.accent
+                                              : themeCard.hovered ? Theme.textDim : Theme.hairline
+                                clip: true
+                                Rectangle {
+                                    x: 2
+                                    y: 2
+                                    width: 34
+                                    height: parent.height - 4
+                                    radius: 8
+                                    color: themeCard.colors.sidebar
+                                }
+                                Rectangle {
+                                    x: 74
+                                    y: 14
+                                    width: 46
+                                    height: 12
+                                    radius: 6
+                                    color: themeCard.colors.surface
+                                }
+                                Rectangle {
+                                    x: 46
+                                    y: 34
+                                    width: 60
+                                    height: 5
+                                    radius: 2
+                                    color: themeCard.colors.textSoft
+                                }
+                                Rectangle {
+                                    x: 46
+                                    y: 44
+                                    width: 42
+                                    height: 5
+                                    radius: 2
+                                    color: themeCard.colors.textDim
+                                }
+                                Rectangle {
+                                    x: 46
+                                    y: 60
+                                    width: 74
+                                    height: 12
+                                    radius: 6
+                                    color: themeCard.colors.surface
+                                    Rectangle {
+                                        anchors.right: parent.right
+                                        anchors.rightMargin: 2
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 16
+                                        height: 8
+                                        radius: 4
+                                        color: Theme.accentIn(themeCard.modelData.id, view.settings.accent)
+                                    }
+                                }
+                            }
+                            Label {
+                                width: 132
+                                horizontalAlignment: Text.AlignHCenter
+                                text: themeCard.text
+                                font.pixelSize: Theme.fontSize
+                                color: themeCard.chosen ? Theme.accent : Theme.textMuted
+                            }
+                        }
+                        background: null
+                    }
+                }
+                Item { Layout.fillWidth: true }
+            }
+            RowLayout {
+                spacing: 8
+                Caption {
+                    text: qsTr("Accent colour")
+                    Layout.alignment: Qt.AlignTop
+                    Layout.topMargin: 6
+                }
+                // Cada acento, un círculo de su color (el tono del tema puesto)
+                // con su nombre debajo.
+                Repeater {
+                    model: [
+                        { id: "mint", name: qsTr("Mint") },
+                        { id: "blue", name: qsTr("Blue") },
+                        { id: "violet", name: qsTr("Violet") },
+                        { id: "amber", name: qsTr("Amber") },
+                        { id: "rose", name: qsTr("Rose") },
+                        { id: "neutral", name: qsTr("Neutral", "accent") }
+                    ]
+                    AbstractButton {
+                        id: accentChip
+                        required property var modelData
+                        readonly property bool chosen: view.settings.accent === modelData.id
+                        readonly property color swatch: Theme.accentIn(Theme.name, modelData.id)
+                        objectName: "settingsAccent_" + modelData.id
+                        text: modelData.name
+                        implicitWidth: 64
+                        implicitHeight: 62
+                        Accessible.name: text
+                        onClicked: view.settings.accent = modelData.id
+                        contentItem: Column {
+                            spacing: 6
+                            Rectangle {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: 34
+                                height: 34
+                                radius: 17
+                                color: "transparent"
+                                border.width: 2
+                                border.color: accentChip.chosen ? accentChip.swatch
+                                              : accentChip.hovered ? Theme.hairline : "transparent"
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: 24
+                                    height: 24
+                                    radius: 12
+                                    color: accentChip.swatch
+                                }
+                            }
+                            Label {
+                                width: 64
+                                horizontalAlignment: Text.AlignHCenter
+                                text: accentChip.text
+                                font.pixelSize: Theme.fontSmall
+                                color: accentChip.chosen ? Theme.text : Theme.textMuted
+                            }
+                        }
+                        background: null
+                    }
+                }
+                Item { Layout.fillWidth: true }
+            }
+            RowLayout {
+                spacing: 8
                 Caption { text: qsTr("Language") }
                 HxButton {
                     objectName: "settingsLanguageSystem"

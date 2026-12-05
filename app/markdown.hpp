@@ -17,7 +17,9 @@ class Markdown : public QObject {
 public:
     using QObject::QObject;
 
-    Q_INVOKABLE static QString toHtml(const QString& markdown);
+    // `light`: el tema es claro, y los enlaces y el código llevan sus colores.
+    // `link`: el color de los enlaces (el acento elegido); vacío, el de siempre.
+    Q_INVOKABLE static QString toHtml(const QString& markdown, bool light = false, const QString& link = {});
 
     // La respuesta partida en trozos, en orden: texto y bloques de código. Cada
     // trozo es un mapa con `code` (si es código) y `html` (lo que se pinta); los
@@ -25,10 +27,10 @@ public:
     // guardarlo) y `language` (el que puso el modelo tras las comillas, o
     // vacío) y `columns` (las letras de su línea más larga). Un bloque que aún no se ha cerrado (la respuesta sigue saliendo)
     // ya es código.
-    Q_INVOKABLE static QVariantList pieces(const QString& markdown);
+    Q_INVOKABLE static QVariantList pieces(const QString& markdown, bool light = false, const QString& link = {});
 
     // El código con sus colores, listo para pintar.
-    Q_INVOKABLE static QString highlight(const QString& code, const QString& language);
+    Q_INVOKABLE static QString highlight(const QString& code, const QString& language, bool light = false);
 
     // La extensión de fichero que va con ese lenguaje («py», «cpp»…), o «txt».
     Q_INVOKABLE static QString suffix(const QString& language);

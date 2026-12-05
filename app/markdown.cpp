@@ -27,7 +27,7 @@ bool isCode(const QTextBlockFormat& format) {
 }
 }
 
-QString Markdown::toHtml(const QString& markdown) {
+QString Markdown::toHtml(const QString& markdown, bool light, const QString& link) {
     QTextDocument document;
     document.setMarkdown(markdown, QTextDocument::MarkdownFeatures(QTextDocument::MarkdownDialectGitHub | QTextDocument::MarkdownNoHTML));
 
@@ -64,13 +64,15 @@ QString Markdown::toHtml(const QString& markdown) {
             // Los enlaces, en el color del acento: el azul por defecto no se lee
             // sobre el fondo oscuro.
             if (fragment.charFormat().isAnchor()) {
-                QTextCharFormat link;
-                link.setForeground(QColor(QStringLiteral("#7fd1b9")));
-                link.setFontUnderline(true);
+                QTextCharFormat anchor;
+                anchor.setForeground(QColor(!link.isEmpty() ? link
+                                            : light       ? QStringLiteral("#1f8f72")
+                                                          : QStringLiteral("#7fd1b9")));
+                anchor.setFontUnderline(true);
                 QTextCursor piece(&document);
                 piece.setPosition(fragment.position());
                 piece.setPosition(fragment.position() + fragment.length(), QTextCursor::KeepAnchor);
-                piece.mergeCharFormat(link);
+                piece.mergeCharFormat(anchor);
             }
             if (!isCode(format) && !fragment.charFormat().fontFixedPitch())
                 continue;
@@ -122,8 +124,21 @@ namespace {
 // Lo que es cada letra del código, para darle color.
 enum Kind : unsigned char { Plain, Keyword, Type, Function, String, Number, Comment, Directive };
 
-// Colores apagados, que se lean sobre el fondo oscuro del bloque sin saltar a la vista.
-const char* color(Kind kind) {
+// Colores apagados, que se lean sobre el fondo del bloque sin saltar a la vista:
+// unos para los temas oscuros y otros, más hondos, para el claro.
+const char* color(Kind kind, bool light) {
+    if (light) {
+        switch (kind) {
+        case Keyword: return "#8a4fb8";
+        case Type: return "#1f7a99";
+        case Function: return "#8f6210";
+        case String: return "#3b7a28";
+        case Number: return "#b0552a";
+        case Comment: return "#86878b";
+        case Directive: return "#a8456b";
+        default: return nullptr;
+        }
+    }
     switch (kind) {
     case Keyword: return "#c3a6e0";
     case Type: return "#86c3d6";
@@ -488,7 +503,7 @@ QString escaped(QStringView text) {
 
 }
 
-QString Markdown::highlight(const QString& code, const QString& language) {
+QString Markdown::highlight(const QString& code, const QString& language, bool light) {
     const QList<Kind> kinds = classify(code, syntaxOf(language));
     // Una línea por párrafo, con los espacios tal cual y partiendo las largas.
     QString html;
@@ -506,7 +521,7 @@ QString Markdown::highlight(const QString& code, const QString& language) {
             while (runEnd < end && kinds[runEnd] == kinds[run])
                 ++runEnd;
             const QString piece = escaped(QStringView(code).mid(run, runEnd - run));
-            if (const char* c = color(kinds[run])) {
+            if (const char* c = color(kinds[run], light)) {
                 html += QStringLiteral("<span style=\"color:%1;%2\">%3</span>")
                             .arg(QLatin1String(c),
                                  kinds[run] == Comment ? QLatin1String(" font-style:italic;") : QLatin1String(""),
@@ -524,7 +539,7 @@ QString Markdown::highlight(const QString& code, const QString& language) {
     return html;
 }
 
-QVariantList Markdown::pieces(const QString& markdown) {
+QVariantList Markdown::pieces(const QString& markdown, bool light, const QString& link) {
     static const QRegularExpression open(QStringLiteral("^([ \\t]*)(`{3,}|~{3,})[ \\t]*([^`\\s]*)"));
     QVariantList out;
     QStringList text;
@@ -533,7 +548,7 @@ QVariantList Markdown::pieces(const QString& markdown) {
         text.clear();
         if (joined.trimmed().isEmpty())
             return;
-        out.append(QVariantMap{{QStringLiteral("code"), false}, {QStringLiteral("html"), toHtml(joined)}});
+        out.append(QVariantMap{{QStringLiteral("code"), false}, {QStringLiteral("html"), toHtml(joined, light, link)}});
     };
     const QStringList lines = markdown.split(QLatin1Char('\n'));
     for (qsizetype i = 0; i < lines.size(); ++i) {
@@ -575,7 +590,7 @@ QVariantList Markdown::pieces(const QString& markdown) {
                                {QStringLiteral("text"), source},
                                {QStringLiteral("language"), language},
                                {QStringLiteral("columns"), columns},
-                               {QStringLiteral("html"), highlight(source, language)}});
+                               {QStringLiteral("html"), highlight(source, language, light)}});
         i = j;
     }
     flushText();

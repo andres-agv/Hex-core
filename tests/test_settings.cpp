@@ -48,6 +48,14 @@ private slots:
             settings.setTemperature(0.3);
             settings.setThinking(2);
             settings.setLanguage("es");
+            QCOMPARE(settings.theme(), QStringLiteral("graphite"));
+            settings.setTheme("otro");
+            QCOMPARE(settings.theme(), QStringLiteral("graphite"));
+            settings.setTheme("light");
+            QCOMPARE(settings.accent(), QStringLiteral("mint"));
+            settings.setAccent("fucsia");
+            QCOMPARE(settings.accent(), QStringLiteral("mint"));
+            settings.setAccent("violet");
             QCOMPARE(settings.searchEngine(), QStringLiteral("duckduckgo"));
             // La web, permitida de entrada.
             QVERIFY(settings.webAllowed());
@@ -72,6 +80,8 @@ private slots:
         QCOMPARE(again.temperature(), 0.3);
         QCOMPARE(again.thinking(), 2);
         QCOMPARE(again.language(), QStringLiteral("es"));
+        QCOMPARE(again.theme(), QStringLiteral("light"));
+        QCOMPARE(again.accent(), QStringLiteral("violet"));
     }
 
     // Cada buscador con lo suyo: lo que no tiene forma de clave (o de dirección)

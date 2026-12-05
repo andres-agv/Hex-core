@@ -15,6 +15,11 @@ const QLatin1String kContext("engine/context");
 const QLatin1String kTemperature("chat/temperature");
 const QLatin1String kThinking("chat/thinking");
 const QLatin1String kLanguage("interface/language");
+const QLatin1String kTheme("interface/theme");
+const QStringList kThemes = {QStringLiteral("graphite"), QStringLiteral("black"), QStringLiteral("light")};
+const QLatin1String kAccent("interface/accent");
+const QStringList kAccents = {QStringLiteral("mint"), QStringLiteral("blue"), QStringLiteral("violet"),
+                              QStringLiteral("amber"), QStringLiteral("rose"), QStringLiteral("neutral")};
 const QLatin1String kWebAllowed("web/allowed");
 const QLatin1String kSearchEngine("web/search_engine");
 // Donde estaba la clave de Tavily antes de tener su propio fichero.
@@ -45,6 +50,12 @@ void Settings::open(const QString& file) {
     m_temperature = m_file->value(kTemperature, -1.0).toDouble();
     m_thinking = qBound(0, m_file->value(kThinking, 0).toInt(), 3);
     m_language = m_file->value(kLanguage).toString();
+    m_theme = m_file->value(kTheme).toString();
+    if (!kThemes.contains(m_theme))
+        m_theme = QStringLiteral("graphite");
+    m_accent = m_file->value(kAccent).toString();
+    if (!kAccents.contains(m_accent))
+        m_accent = QStringLiteral("mint");
     m_folder = QDir::toNativeSeparators(QFileInfo(file).absolutePath());
     m_keysFile = QFileInfo(file).absoluteDir().filePath(QStringLiteral("search-keys.ini"));
     m_credentials.clear();
@@ -73,6 +84,8 @@ void Settings::open(const QString& file) {
     emit temperatureChanged();
     emit thinkingChanged();
     emit languageChanged();
+    emit themeChanged();
+    emit accentChanged();
     emit webAllowedChanged();
     emit searchChanged();
     emit dataFolderChanged();
@@ -130,6 +143,22 @@ void Settings::setLanguage(const QString& language) {
     m_language = language;
     store(kLanguage, language);
     emit languageChanged();
+}
+
+void Settings::setTheme(const QString& theme) {
+    if (!kThemes.contains(theme) || theme == m_theme)
+        return;
+    m_theme = theme;
+    store(kTheme, theme);
+    emit themeChanged();
+}
+
+void Settings::setAccent(const QString& accent) {
+    if (!kAccents.contains(accent) || accent == m_accent)
+        return;
+    m_accent = accent;
+    store(kAccent, accent);
+    emit accentChanged();
 }
 
 void Settings::setWebAllowed(bool allowed) {

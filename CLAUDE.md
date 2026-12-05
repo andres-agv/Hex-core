@@ -159,8 +159,18 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   enlazada en la respuesta del modelo haría una petición a donde él dijera. En la barra, las
   conversaciones guardadas (abrir, borrar con confirmación) y Ajustes; se
   pliega con su botón (`sidebarOpen`), salvo con los ajustes abiertos.
-- **Aspecto**: oscuro, sobrio, un solo acento. Colores y medidas salen todos de
-  `Theme.qml` (singleton); las pantallas no escriben colores sueltos. Los
+- **Aspecto**: sobrio, un solo acento. Colores y medidas salen todos de
+  `Theme.qml` (singleton); las pantallas no escriben colores sueltos. Hay tres
+  temas en `Theme.palettes` (grafito, el de siempre; negro; claro), todos con
+  los mismos nombres de color; `Theme.name` lo pone la ventana desde
+  `settings.theme` (`interface/theme`) y se elige en Ajustes › Interfaz con
+  unas miniaturas. `Theme.light` avisa de que el fondo es claro: se lo pasa a
+  `Markdown.toHtml`/`pieces`/`highlight` para que enlaces y código cojan sus
+  colores de tema claro. Un tema nuevo es una entrada más en `palettes`. El
+  acento va aparte (`Theme.accents`, `settings.accent`, `interface/accent`):
+  menta (por defecto), azul, violeta, ámbar, rosa y neutro, cada uno con su
+  tono para fondo oscuro y para fondo claro; los enlaces del chat lo siguen
+  (`Markdown.pieces(…, link)`). Los
   botones son `HxButton` (`kind`: plain, quiet, accent; `checked` marca la
   opción elegida de un grupo) y los campos `HxField`. El estilo base sigue
   siendo Fusion (`backend.cpp`) y la ventana le da la paleta del tema, para lo
