@@ -49,6 +49,9 @@ private slots:
             settings.setThinking(2);
             settings.setLanguage("es");
             QCOMPARE(settings.searchEngine(), QStringLiteral("duckduckgo"));
+            // La web, permitida de entrada.
+            QVERIFY(settings.webAllowed());
+            settings.setWebAllowed(false);
             QCOMPARE(settings.setSearchCredential("brave", "  BSAclave-de-prueba "), QString());
             settings.setSearchEngine("brave");
         }
@@ -59,6 +62,7 @@ private slots:
         QCOMPARE(again.modelPath(), absolute("modelos/uno.hnf"));
         QCOMPARE(again.contextTokens(), 8192);
         QCOMPARE(again.searchEngine(), QStringLiteral("brave"));
+        QVERIFY(!again.webAllowed());
         QCOMPARE(again.searchCredential("brave"), QStringLiteral("BSAclave-de-prueba"));
         // La clave no está en el fichero de ajustes, sino en el suyo.
         QFile ini(file);

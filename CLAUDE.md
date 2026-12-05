@@ -149,7 +149,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   conversación en una columna de lectura centrada (lo de la persona a la
   derecha en una burbuja, como texto llano; lo del modelo suelto y pintado como
   Markdown, que `hexui::Markdown` pasa a texto con formato fijando la
-  separación de párrafos y listas y sin interpretar HTML incrustado; los bloques de código salen aparte, con `Markdown::pieces`, en un recuadro sin borde algo más oscuro que la ventana, centrado, tan ancho como su línea más larga (mínimo 400 px), coloreado por `Markdown::highlight` y con Copiar y Guardar…), la caja de escritura. Arriba a la izquierda, el icono de Héctor
+  separación de párrafos y listas y sin interpretar HTML incrustado; los bloques de código salen aparte, con `Markdown::pieces`, en un recuadro sin borde algo más oscuro que la ventana, centrado, tan ancho como su línea más larga (mínimo 400 px), coloreado por `Markdown::highlight` y con Copiar y Guardar…), la caja de escritura (una fila con el + de adjuntar, el texto, el pensamiento y Enviar mientras lo escrito quepa; con más texto o un salto de línea, el texto arriba y los botones abajo: `composerGrid.expanded`; el pensamiento se elige en una tarjeta con lo que supone cada nivel). Arriba a la izquierda, el icono de Héctor
   (`app/assets/hector.png`, copia del del motor): late mientras carga el
   modelo y se queda fijo con el nombre del modelo al lado; el texto de estado
   solo se enseña cuando no está listo. A la derecha de la caja, un rosco con
@@ -214,7 +214,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   una conversación no está.
 
 - **Documentos**. Además de imágenes, un mensaje puede llevar documentos:
-  el botón Adjuntar (o soltar ficheros sobre la conversación) manda las
+  el + de la caja (o soltar ficheros sobre la conversación) manda las
   imágenes por un lado, solo si el modelo ve, y cualquier otro fichero como
   documento. `loadDocument` (`hexcore/document.hpp`) le saca el texto: de un
   PDF con Qt PDF (`QPdfDocument`, que funciona sin ventana), y de lo demás
@@ -230,9 +230,9 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   que una conversación reabierta no depende del fichero original. No hay OCR
   ni lectura de .docx.
 
-- **Web: el modelo usa herramientas** (2026-12-05). El botón Web de la caja
-  (apagado al arrancar, no se recuerda) le deja al modelo usar la web en los
-  mensajes siguientes; es él quien decide si le hace falta, qué buscar y qué
+- **Web: el modelo usa herramientas** (2026-12-05). Con «Usar la web: Auto»
+  en Ajustes › Web (`Settings::webAllowed`, encendido de entrada)
+  el modelo tiene la web en todos los mensajes; es él quien decide si le hace falta, qué buscar y qué
   leer. Sale solo si el motor anuncia en `ready.model.tools` cómo llama el
   modelo a herramientas (sintaxis `gemma4`, `json` o `qwen_xml` y sus marcas,
   sacadas de la plantilla y del tokenizer del HNF) y el cliente formatea con la

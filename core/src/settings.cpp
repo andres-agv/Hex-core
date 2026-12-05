@@ -15,6 +15,7 @@ const QLatin1String kContext("engine/context");
 const QLatin1String kTemperature("chat/temperature");
 const QLatin1String kThinking("chat/thinking");
 const QLatin1String kLanguage("interface/language");
+const QLatin1String kWebAllowed("web/allowed");
 const QLatin1String kSearchEngine("web/search_engine");
 // Donde estaba la clave de Tavily antes de tener su propio fichero.
 const QLatin1String kOldTavilyKey("web/tavily_key");
@@ -53,6 +54,7 @@ void Settings::open(const QString& file) {
             if (const QString value = keys.value(engine).toString().trimmed(); !value.isEmpty())
                 m_credentials.insert(engine, value);
     }
+    m_webAllowed = m_file->value(kWebAllowed, true).toBool();
     m_searchEngine = m_file->value(kSearchEngine).toString();
     // La clave de Tavily que estaba en los ajustes pasa a su fichero, y con ella
     // se sigue buscando en Tavily.
@@ -71,6 +73,7 @@ void Settings::open(const QString& file) {
     emit temperatureChanged();
     emit thinkingChanged();
     emit languageChanged();
+    emit webAllowedChanged();
     emit searchChanged();
     emit dataFolderChanged();
 }
@@ -127,6 +130,14 @@ void Settings::setLanguage(const QString& language) {
     m_language = language;
     store(kLanguage, language);
     emit languageChanged();
+}
+
+void Settings::setWebAllowed(bool allowed) {
+    if (allowed == m_webAllowed)
+        return;
+    m_webAllowed = allowed;
+    store(kWebAllowed, allowed);
+    emit webAllowedChanged();
 }
 
 void Settings::setSearchEngine(const QString& engine) {

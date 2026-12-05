@@ -264,7 +264,60 @@ Item {
             }
             Note {
                 Layout.fillWidth: true
-                text: qsTr("With the Web button on, the model can search and read pages before answering. Choose the search engine: DuckDuckGo needs nothing, the others need your key or your own server. Keys are kept in a separate file on this computer and are not shown again.")
+                text: qsTr("The model decides in each message whether it needs to search or read a page; what it searches goes to the search engine chosen here. DuckDuckGo needs nothing, the others need your key or your own server. Keys are kept in a separate file on this computer and are not shown again.")
+            }
+            RowLayout {
+                spacing: 8
+                Caption { text: qsTr("Use the web") }
+                // Una píldora con las dos posiciones: el modelo busca cuando le
+                // hace falta, o nunca.
+                Rectangle {
+                    objectName: "settingsWebPill"
+                    implicitWidth: webPill.implicitWidth + 6
+                    implicitHeight: 36
+                    radius: height / 2
+                    color: Theme.surface
+                    Row {
+                        id: webPill
+                        anchors.centerIn: parent
+                        spacing: 2
+                        Repeater {
+                            model: [
+                                { name: "settingsWebOn", text: qsTr("Auto"), on: true,
+                                  hint: qsTr("The model searches when it needs to") },
+                                { name: "settingsWebOff", text: qsTr("Turned off"), on: false,
+                                  hint: qsTr("The model never uses the web") }
+                            ]
+                            AbstractButton {
+                                id: segment
+                                required property var modelData
+                                objectName: modelData.name
+                                readonly property bool chosen: view.settings.webAllowed === modelData.on
+                                text: modelData.text
+                                implicitWidth: segmentLabel.implicitWidth + 30
+                                implicitHeight: 30
+                                Accessible.name: text
+                                ToolTip.text: modelData.hint
+                                ToolTip.visible: hovered
+                                ToolTip.delay: 600
+                                onClicked: view.settings.webAllowed = modelData.on
+                                background: Rectangle {
+                                    radius: height / 2
+                                    color: segment.chosen ? Theme.surfaceHover : "transparent"
+                                }
+                                contentItem: Label {
+                                    id: segmentLabel
+                                    text: segment.text
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    font.pixelSize: Theme.fontSize
+                                    color: segment.chosen ? Theme.accent : segment.hovered ? Theme.text : Theme.textMuted
+                                }
+                            }
+                        }
+                    }
+                }
+                Item { Layout.fillWidth: true }
             }
             RowLayout {
                 spacing: 8
@@ -289,7 +342,9 @@ Item {
                 Layout.fillWidth: true
                 font.pixelSize: Theme.fontSize
                 color: Theme.textMuted
-                text: view.settings.activeSearchEngine === view.settings.searchEngine
+                text: !view.settings.webAllowed
+                      ? qsTr("The model does not use the web.")
+                      : view.settings.activeSearchEngine === view.settings.searchEngine
                       ? qsTr("Searching now with %1.").arg(view.engineName(view.settings.activeSearchEngine))
                       : qsTr("Searching with DuckDuckGo until you save the %1 %2.")
                             .arg(view.engineName(view.settings.searchEngine))

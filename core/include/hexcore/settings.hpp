@@ -27,6 +27,7 @@ class Settings : public QObject {
     Q_PROPERTY(double temperature READ temperature WRITE setTemperature NOTIFY temperatureChanged)
     Q_PROPERTY(int thinking READ thinking WRITE setThinking NOTIFY thinkingChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
+    Q_PROPERTY(bool webAllowed READ webAllowed WRITE setWebAllowed NOTIFY webAllowedChanged)
     Q_PROPERTY(QString searchEngine READ searchEngine WRITE setSearchEngine NOTIFY searchChanged)
     Q_PROPERTY(QString activeSearchEngine READ activeSearchEngine NOTIFY searchChanged)
     Q_PROPERTY(QString dataFolder READ dataFolder NOTIFY dataFolderChanged)
@@ -66,6 +67,12 @@ public:
     QString language() const { return m_language; }
     void setLanguage(const QString& language);
 
+    // Si el modelo puede buscar y leer en la web cuando lo necesite. Él decide
+    // en cada mensaje si le hace falta; esto solo se lo permite o no. Encendido
+    // de entrada.
+    bool webAllowed() const { return m_webAllowed; }
+    void setWebAllowed(bool allowed);
+
     // El buscador elegido: "duckduckgo", "tavily", "brave" o "searxng".
     QString searchEngine() const { return m_searchEngine; }
     void setSearchEngine(const QString& engine);
@@ -101,6 +108,7 @@ signals:
     void temperatureChanged();
     void thinkingChanged();
     void languageChanged();
+    void webAllowedChanged();
     void searchChanged();
     void searchTestRequested(const QString& engine, const QString& credential);
     void searchTested(const QString& engine, int results, const QString& error);
@@ -118,6 +126,7 @@ private:
     QString m_language;
     void storeCredentials();
 
+    bool m_webAllowed = true;
     QString m_searchEngine = QStringLiteral("duckduckgo");
     QHash<QString, QString> m_credentials;
     QString m_keysFile;

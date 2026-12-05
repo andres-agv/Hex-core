@@ -19,7 +19,6 @@ ApplicationWindow {
     property var attachedImages: []
     property var attachedDocuments: []
     // Buscar en la web antes de contestar. No se recuerda entre arranques.
-    property bool webOn: false
     // Cómo acabó la descarga de cada dirección pedida en esta sesión; se
     // enseña debajo de lo que se descargó.
     property var downloadNotes: ({})
@@ -91,6 +90,17 @@ ApplicationWindow {
 
     // Cuánto se deja pensar al modelo, de nada a todo: el índice es el nivel.
     readonly property var thinkingLevels: [qsTr("Off"), qsTr("Light"), qsTr("Moderate"), qsTr("Extreme")]
+    // Lo mismo, para elegir: cada nivel con lo que supone.
+    readonly property var thinkingChoices: [
+        { name: qsTr("Without thinking"), detail: qsTr("Answers straight away.") },
+        { name: capitalized(thinkingLevels[1]), detail: qsTr("Reasons a little before answering.") },
+        { name: capitalized(thinkingLevels[2]), detail: qsTr("Reasons calmly; takes a while longer.") },
+        { name: capitalized(thinkingLevels[3]), detail: qsTr("Reasons in depth, for hard problems; takes much longer.") }
+    ]
+
+    function capitalized(text) {
+        return text.charAt(0).toUpperCase() + text.slice(1)
+    }
 
     function noteText(note) {
         switch (note) {
@@ -106,7 +116,7 @@ ApplicationWindow {
         if (chat.state !== ChatSession.Ready
                 || (input.text.trim() === "" && attachedImages.length === 0 && attachedDocuments.length === 0))
             return
-        chat.send(input.text, attachedImages, attachedDocuments, webOn && chat.webAvailable)
+        chat.send(input.text, attachedImages, attachedDocuments, settings.webAllowed && chat.webAvailable)
         input.clear()
         attachedImages = []
         attachedDocuments = []
@@ -204,6 +214,65 @@ ApplicationWindow {
             if (i !== index)
                 images.push(attachedImages[i])
         attachedImages = images
+    }
+
+    // Una tarjeta flotante para elegir, encima de la caja de escritura.
+    component PopupCard: Popup {
+        padding: 6
+        margins: 8
+        background: Rectangle {
+            color: Theme.surface
+            radius: 12
+            border.width: 1
+            border.color: Theme.surfaceHover
+        }
+    }
+
+    // Una opción de esas tarjetas: el nombre, debajo lo que supone y, si es la
+    // elegida, la marca.
+    component ChoiceRow: AbstractButton {
+        id: row
+        property string detail: ""
+        property bool chosen: false
+        implicitWidth: 300
+        implicitHeight: rowContent.implicitHeight + 14
+        Accessible.name: text
+        background: Rectangle {
+            radius: 8
+            color: row.hovered && row.enabled ? Theme.surfaceHover : "transparent"
+        }
+        contentItem: Item {
+            RowLayout {
+                id: rowContent
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
+                spacing: 10
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Label {
+                        text: row.text
+                        font.pixelSize: Theme.fontSize
+                        color: !row.enabled ? Theme.textDim : row.chosen ? Theme.accent : Theme.text
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: row.detail !== ""
+                        text: row.detail
+                        font.pixelSize: Theme.fontSmall
+                        color: Theme.textDim
+                        wrapMode: Text.Wrap
+                    }
+                }
+                Label {
+                    visible: row.chosen
+                    text: "✓"
+                    font.pixelSize: Theme.fontSize
+                    color: Theme.accent
+                }
+            }
+        }
     }
 
     // El dibujo de pensar: un cerebro visto desde arriba, dos mitades festoneadas.
@@ -1329,6 +1398,7 @@ ApplicationWindow {
             // ---- Escritura ----
             Rectangle {
                 id: composerBox
+                objectName: "composerBox"
                 // El rosco va a su derecha: en el margen si cabe; si no, la caja
                 // le cede el sitio.
                 readonly property int gaugeRoom: gauge.visible ? gauge.width + 14 : 0
@@ -1479,123 +1549,209 @@ ApplicationWindow {
                         }
                     }
 
-                    ScrollView {
-                        Layout.fillWidth: true
-                        Layout.maximumHeight: 160
-                        TextArea {
-                            id: input
-                            objectName: "input"
-                            placeholderText: qsTr("Write a message. Enter sends, Shift+Enter adds a line.")
-                            placeholderTextColor: Theme.textDim
-                            wrapMode: TextEdit.Wrap
-                            font.pixelSize: 15
-                            color: Theme.text
-                            selectionColor: Theme.accent
-                            selectedTextColor: Theme.accentText
-                            background: null
-                            enabled: chat.state === ChatSession.Ready || chat.state === ChatSession.Generating
-                            Keys.onReturnPressed: event => {
-                                if (event.modifiers & Qt.ShiftModifier) event.accepted = false
-                                else window.submit()
-                            }
-                            Keys.onEnterPressed: window.submit()
-                        }
+                    // Una sola fila (el +, lo que se escribe, el pensamiento y
+                    // Enviar) mientras el texto quepa en ella; si no cabe, o
+                    // lleva saltos de línea, el texto arriba y los botones abajo.
+                    TextMetrics {
+                        id: inputMetrics
+                        font: input.font
+                        text: input.text
                     }
+                    GridLayout {
+                        id: composerGrid
+                        readonly property real sideWidth: plusButton.implicitWidth
+                                                          + (thinkingButton.visible ? thinkingButton.implicitWidth + columnSpacing : 0)
+                                                          + sendCell.implicitWidth + 2 * columnSpacing + 24
+                        readonly property bool expanded: input.text.indexOf("\n") >= 0
+                                                         || inputMetrics.advanceWidth > width - sideWidth
+                        objectName: "composerGrid"
+                        Layout.fillWidth: true
+                        columns: 4
+                        rowSpacing: 4
+                        columnSpacing: 8
 
-                    RowLayout {
-                        spacing: 8
-                        HxButton {
+                        // El +: adjuntar archivos.
+                        AbstractButton {
+                            id: plusButton
                             objectName: "attach"
-                            // Documentos siempre; imágenes, solo con un modelo que ve.
-                            kind: "quiet"
-                            text: qsTr("Attach")
-                            hint: chat.vision ? qsTr("Attach images or documents (text, PDF)")
-                                              : qsTr("Attach documents (text, PDF)")
+                            Layout.row: composerGrid.expanded ? 1 : 0
+                            Layout.column: 0
+                            Layout.alignment: Qt.AlignVCenter
+                            implicitWidth: 34
+                            implicitHeight: 34
                             enabled: chat.state === ChatSession.Ready
+                            // Documentos siempre; imágenes, solo con un modelo que ve.
+                            readonly property string hint: chat.vision ? qsTr("Attach images, PDF or text")
+                                                                       : qsTr("Attach PDF or text")
+                            Accessible.name: hint
+                            ToolTip.text: hint
+                            ToolTip.visible: hovered
+                            ToolTip.delay: 600
                             onClicked: imageDialog.open()
+                            background: Rectangle {
+                                radius: height / 2
+                                color: plusButton.hovered && plusButton.enabled ? Theme.surfaceHover : "transparent"
+                            }
+                            contentItem: Item {
+                                // Una cruz dibujada, para que quede centrada con cualquier letra.
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: 14
+                                    height: 1.6
+                                    radius: 1
+                                    color: plusButton.enabled ? Theme.textSoft : Theme.textDim
+                                }
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: 1.6
+                                    height: 14
+                                    radius: 1
+                                    color: plusButton.enabled ? Theme.textSoft : Theme.textDim
+                                }
+                            }
                         }
-                        HxButton {
-                            objectName: "web"
-                            visible: chat.webAvailable
-                            kind: "quiet"
-                            checked: window.webOn
-                            text: qsTr("Web")
-                            hint: qsTr("Search the web before answering. What is searched is sent to the search engine.")
-                            onClicked: window.webOn = !window.webOn
+
+                        ScrollView {
+                            Layout.row: 0
+                            Layout.column: composerGrid.expanded ? 0 : 1
+                            Layout.columnSpan: composerGrid.expanded ? 4 : 1
+                            Layout.fillWidth: true
+                            Layout.maximumHeight: 160
+                            Layout.alignment: Qt.AlignVCenter
+                            TextArea {
+                                id: input
+                                objectName: "input"
+                                // Corto, para que quepa en la fila: un texto de ayuda que se
+                                // parta también hace crecer la caja.
+                                placeholderText: qsTr("Write a message")
+                                ToolTip.text: qsTr("Enter sends, Shift+Enter adds a line.")
+                                ToolTip.visible: inputHover.hovered && text === ""
+                                ToolTip.delay: 1200
+                                HoverHandler { id: inputHover }
+                                placeholderTextColor: Theme.textDim
+                                wrapMode: TextEdit.Wrap
+                                font.pixelSize: 15
+                                color: Theme.text
+                                selectionColor: Theme.accent
+                                selectedTextColor: Theme.accentText
+                                background: null
+                                leftPadding: composerGrid.expanded ? 6 : 2
+                                enabled: chat.state === ChatSession.Ready || chat.state === ChatSession.Generating
+                                Keys.onReturnPressed: event => {
+                                    if (event.modifiers & Qt.ShiftModifier) event.accepted = false
+                                    else window.submit()
+                                }
+                                Keys.onEnterPressed: window.submit()
+                            }
                         }
-                        Item { Layout.fillWidth: true }
+
+                        Item {
+                            visible: composerGrid.expanded
+                            Layout.row: 1
+                            Layout.column: 1
+                            Layout.fillWidth: true
+                        }
+
                         AbstractButton {
                             id: thinkingButton
                             objectName: "thinking"
+                            Layout.row: composerGrid.expanded ? 1 : 0
+                            Layout.column: 2
+                            Layout.alignment: Qt.AlignVCenter
                             // Solo con un modelo que piensa: lo anuncia el motor.
                             visible: chat.canThink
-                            // Una píldora con el cerebro y la inicial del nivel elegido;
-                            // apagado, el cerebro solo en un círculo.
+                            // Una píldora con el cerebro y el nivel elegido; apagado,
+                            // el cerebro solo en un círculo.
                             readonly property bool on: settings.thinking > 0
                             readonly property string hint: qsTr("Thinking: %1").arg(window.thinkingLevels[settings.thinking])
-                            text: on ? window.thinkingLevels[settings.thinking].charAt(0).toUpperCase() : ""
+                            text: on ? window.capitalized(window.thinkingLevels[settings.thinking]) : ""
                             implicitHeight: 32
-                            implicitWidth: on ? pillContent.implicitWidth + 22 : 32
+                            implicitWidth: on ? pillContent.implicitWidth + 24 : 32
                             Accessible.name: hint
                             ToolTip.text: hint + ". " + qsTr("How much the model reasons before it answers")
-                            ToolTip.visible: hovered
+                            ToolTip.visible: hovered && !thinkingMenu.visible
                             ToolTip.delay: 600
-                            onClicked: thinkingMenu.popup(thinkingButton, 0, -thinkingMenu.height - 4)
+                            onClicked: thinkingMenu.visible ? thinkingMenu.close()
+                                                            : thinkingMenu.open()
                             background: Rectangle {
                                 radius: height / 2
-                                color: thinkingButton.hovered ? Theme.sidebar : Theme.window
+                                color: thinkingButton.hovered || thinkingMenu.visible ? Theme.surfaceHover : Theme.window
                             }
                             contentItem: Item {
                                 Row {
                                     id: pillContent
                                     anchors.centerIn: parent
-                                    spacing: 6
+                                    spacing: 7
                                     BrainIcon {
                                         anchors.verticalCenter: parent.verticalCenter
                                         tone: thinkingButton.on ? Theme.accent : Theme.textMuted
                                     }
                                     Label {
-                                        objectName: "thinkingInitial"
+                                        objectName: "thinkingLevel"
                                         visible: thinkingButton.on
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: thinkingButton.text
-                                        font.pixelSize: Theme.fontSize
-                                        font.bold: true
+                                        font.pixelSize: Theme.fontSmall
                                         color: Theme.accent
                                     }
                                 }
                             }
-                            Menu {
+                            PopupCard {
                                 id: thinkingMenu
                                 objectName: "thinkingMenu"
-                                Repeater {
-                                    model: window.thinkingLevels
-                                    MenuItem {
-                                        required property string modelData
-                                        required property int index
-                                        text: modelData
-                                        checkable: true
-                                        checked: settings.thinking === index
-                                        onTriggered: settings.thinking = index
+                                x: thinkingButton.width - implicitWidth
+                                y: -implicitHeight - 8
+                                ColumnLayout {
+                                    spacing: 2
+                                    Label {
+                                        Layout.leftMargin: 10
+                                        Layout.topMargin: 4
+                                        Layout.bottomMargin: 2
+                                        text: qsTr("Thinking before answering")
+                                        font.pixelSize: Theme.fontSmall
+                                        color: Theme.textDim
+                                    }
+                                    Repeater {
+                                        model: window.thinkingChoices
+                                        ChoiceRow {
+                                            required property var modelData
+                                            required property int index
+                                            objectName: "thinkingChoice"
+                                            Layout.fillWidth: true
+                                            text: modelData.name
+                                            detail: modelData.detail
+                                            chosen: settings.thinking === index
+                                            onClicked: {
+                                                settings.thinking = index
+                                                thinkingMenu.close()
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
-                        HxButton {
-                            objectName: "send"
-                            visible: chat.state !== ChatSession.Generating
-                            kind: "accent"
-                            text: qsTr("Send")
-                            enabled: chat.state === ChatSession.Ready
-                                     && (input.text.trim() !== "" || window.attachedImages.length > 0
-                                         || window.attachedDocuments.length > 0)
-                            onClicked: window.submit()
-                        }
-                        HxButton {
-                            objectName: "stop"
-                            visible: chat.state === ChatSession.Generating
-                            text: qsTr("Stop")
-                            onClicked: chat.stop()
+
+                        Row {
+                            id: sendCell
+                            Layout.row: composerGrid.expanded ? 1 : 0
+                            Layout.column: 3
+                            Layout.alignment: Qt.AlignVCenter
+                            HxButton {
+                                objectName: "send"
+                                visible: chat.state !== ChatSession.Generating
+                                kind: "accent"
+                                text: qsTr("Send")
+                                enabled: chat.state === ChatSession.Ready
+                                         && (input.text.trim() !== "" || window.attachedImages.length > 0
+                                             || window.attachedDocuments.length > 0)
+                                onClicked: window.submit()
+                            }
+                            HxButton {
+                                objectName: "stop"
+                                visible: chat.state === ChatSession.Generating
+                                text: qsTr("Stop")
+                                onClicked: chat.stop()
+                            }
                         }
                     }
                 }

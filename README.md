@@ -35,14 +35,15 @@ Al abrirla por primera vez, **Ajustes** (abajo en la barra lateral) deja elegir
 el motor (`helios_runtime`), el modelo `.hnf`, el contexto, la temperatura y el
 idioma; queda guardado para la próxima vez.
 
-A un mensaje se le pueden adjuntar imágenes (si el modelo ve) y documentos de
-texto o PDF. Con el botón **Web** puesto, el modelo puede buscar en Internet y
-leer páginas cuando le hace falta para contestar (lo decide él; el motor dice si
+Con el **+** de la caja se adjuntan imágenes (si el modelo ve) y documentos de
+texto o PDF. El modelo puede buscar en Internet y leer páginas cuando le hace
+falta para contestar (lo decide él; el motor dice si
 el modelo cargado sabe usar herramientas) y las páginas que leyó se ven con la
 respuesta. Si le pides un archivo (un manual en PDF, un ZIP…), lo busca y te lo
 deja debajo de la respuesta con un botón para descargarlo donde elijas; no se
 baja nada hasta que lo pulsas. Lo que se busca va a DuckDuckGo, o al buscador que elijas en
-Ajustes › Web: Tavily o Brave con tu clave, o tu propio SearXNG. Sin ese botón, nada sale del equipo. También se pueden dar para una sola
+Ajustes › Web: Tavily o Brave con tu clave, o tu propio SearXNG. Ahí mismo se
+le puede quitar la web del todo («Usar la web: Apagado»); entonces nada sale del equipo. También se pueden dar para una sola
 ejecución:
 
 ```
