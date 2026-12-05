@@ -21,10 +21,15 @@ Item {
     // Los ajustes se leen con calma: letra y controles algo más grandes que
     // los de la conversación, y con la ventana grande (pantalla completa) todo
     // crece con ella, hasta un tope, en vez de quedarse en una columna pequeña.
-    readonly property real zoom: Math.max(1, Math.min(1.2, width / 1200))
+    // «Interfaz» crece con la ventana (hasta 1,2) para que se vean bien las
+    // miniaturas de los temas; el resto de secciones va a un tamaño fijo, más
+    // pequeño. El ancho de la columna es el mismo en todas.
+    readonly property int interfaceSection: 4
+    readonly property real windowZoom: Math.max(1, Math.min(1.2, width / 1200))
+    readonly property real zoom: section === interfaceSection ? windowZoom : 0.9
     readonly property int fontSize: Math.round(15 * zoom)
     readonly property int fontSmall: Math.round(13 * zoom)
-    readonly property int columnWidth: Math.min(width - 64, Math.round(900 * zoom))
+    readonly property int columnWidth: Math.min(width - 64, Math.round(900 * windowZoom))
 
     property bool draftAuto: true
     property bool loading: false
