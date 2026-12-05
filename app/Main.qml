@@ -1111,12 +1111,12 @@ ApplicationWindow {
                     width: 34
                     height: 34
                     radius: 17
-                    color: "#000000"
+                    // El icono ya es un círculo negro; el fondo no se pinta para
+                    // que no asome nada alrededor en el tema claro.
+                    color: "transparent"
                     opacity: chat.state === ChatSession.Ready || chat.state === ChatSession.Generating ? 1 : 0.4
                     Image {
-                        anchors.centerIn: parent
-                        width: 28
-                        height: 28
+                        anchors.fill: parent
                         source: "assets/hector.png"
                         sourceSize.width: 96
                         sourceSize.height: 96

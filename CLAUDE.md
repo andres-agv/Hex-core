@@ -150,7 +150,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   derecha en una burbuja, como texto llano; lo del modelo suelto y pintado como
   Markdown, que `hexui::Markdown` pasa a texto con formato fijando la
   separación de párrafos y listas y sin interpretar HTML incrustado; los bloques de código salen aparte, con `Markdown::pieces`, en un recuadro sin borde algo más oscuro que la ventana, centrado, tan ancho como su línea más larga (mínimo 400 px), coloreado por `Markdown::highlight` y con Copiar y Guardar…), la caja de escritura (una fila con el + de adjuntar, el texto, el pensamiento y Enviar mientras lo escrito quepa; con más texto o un salto de línea, el texto arriba y los botones abajo: `composerGrid.expanded`; el pensamiento se elige en una tarjeta con lo que supone cada nivel). Arriba a la izquierda, el icono de Héctor
-  (`app/assets/hector.png`, copia del del motor): late mientras carga el
+  (`app/assets/hector.png`, el del motor recortado en círculo y sin fondo detrás, para que no asomen esquinas en el tema claro): late mientras carga el
   modelo y se queda fijo con el nombre del modelo al lado; el texto de estado
   solo se enseña cuando no está listo. A la derecha de la caja, un rosco con
   el contexto usado, dentro el número de recortes de la conversación
