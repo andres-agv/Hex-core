@@ -41,7 +41,9 @@ QString clean(const QString& path) {
 }
 }
 
-const char* const Settings::kDefaultCatalog = "";
+// El catálogo de la comunidad de Hex en Hugging Face.
+const char* const Settings::kDefaultCatalog =
+    "https://huggingface.co/hex-community/gemma4-e4b-it-compacto-vision/resolve/main/catalog.json";
 
 Settings::Settings(QObject* parent) : QObject(parent), m_catalogUrl(QString::fromLatin1(kDefaultCatalog)) {}
 Settings::~Settings() = default;

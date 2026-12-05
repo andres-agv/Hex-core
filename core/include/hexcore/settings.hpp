@@ -118,7 +118,7 @@ public:
     // De dónde se lee el catálogo de modelos. De entrada, `kDefaultCatalog`.
     QString catalogUrl() const { return m_catalogUrl; }
     void setCatalogUrl(const QString& url);
-    // El catálogo publicado. Vacío mientras no haya uno.
+    // El catálogo publicado de la comunidad, en Hugging Face.
     static const char* const kDefaultCatalog;
 
     // La ruta de un fichero elegido en un diálogo, que llega como URL.

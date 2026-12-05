@@ -195,8 +195,9 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   (hasta 900×zoom); se usa `view.fontSize`/`view.fontSmall`, `SettingsButton` y
   `SettingsField` en vez de los de `Theme`/`HxButton`/`HxField`.
 - **Modelos: catálogo y descargas** (`hexcore/model_library.hpp`, Ajustes ›
-  Modelos). `ModelLibrary` lee el catálogo de `Settings::catalogUrl` (vacío
-  hasta que haya uno publicado: `Settings::kDefaultCatalog`), lista los `.hnf`
+  Modelos). `ModelLibrary` lee el catálogo de `Settings::catalogUrl` (de
+  entrada `Settings::kDefaultCatalog`, el `catalog.json` público de
+  `hex-community` en Hugging Face; hoy en el repo del E4B), lista los `.hnf`
   de `Settings::modelsFolder` (de entrada `models/` en la carpeta de datos) y
   baja los que pida la persona a `<fichero>.part`. Al reanudar vuelve a leer lo
   bajado para su huella y pide el resto con `Range`; si el servidor contesta
