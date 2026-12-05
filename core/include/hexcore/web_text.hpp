@@ -14,13 +14,33 @@ struct WebResult {
     QString snippet;
 };
 
+// Un enlace de una página a un archivo (un PDF, un ZIP, una imagen…).
+struct WebFileLink {
+    QString name;    // el nombre del archivo, sacado de la dirección
+    QString url;
+};
+
 // Lo que se lee de una página.
 struct WebPage {
     QString url;     // la dirección final, tras las redirecciones
     QString title;
     QString text;
     bool pdf = false;
+    QList<WebFileLink> files;   // los archivos que enlaza, si es HTML
 };
+
+// Un archivo de la web visto sin bajarlo entero: lo que dice el servidor.
+struct WebFile {
+    QString url;     // la dirección final, tras las redirecciones
+    QString name;
+    qint64 size = -1;   // -1 si el servidor no lo dice
+    QString type;       // el tipo MIME, sin parámetros
+};
+
+// Los enlaces de la página a archivos que se descargan (por la extensión de la
+// dirección: documentos, comprimidos, imágenes, audio, vídeo, instaladores),
+// resueltos contra `base`, sin repetir y como mucho `limit`.
+QList<WebFileLink> fileLinks(const QString& html, const QUrl& base, int limit);
 
 // El texto de una página HTML: sin etiquetas, guiones ni estilos, una línea por
 // bloque y una fila de tabla por línea, con las celdas separadas por « | »;

@@ -39,7 +39,9 @@ A un mensaje se le pueden adjuntar imágenes (si el modelo ve) y documentos de
 texto o PDF. Con el botón **Web** puesto, el modelo puede buscar en Internet y
 leer páginas cuando le hace falta para contestar (lo decide él; el motor dice si
 el modelo cargado sabe usar herramientas) y las páginas que leyó se ven con la
-respuesta; lo que se busca va a DuckDuckGo, o a Tavily si pones tu clave en
+respuesta. Si le pides un archivo (un manual en PDF, un ZIP…), lo busca y te lo
+deja debajo de la respuesta con un botón para descargarlo donde elijas; no se
+baja nada hasta que lo pulsas. Lo que se busca va a DuckDuckGo, o a Tavily si pones tu clave en
 Ajustes. Sin ese botón, nada sale del equipo. También se pueden dar para una sola
 ejecución:
 

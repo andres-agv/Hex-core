@@ -260,6 +260,23 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   cookies, lo oculto y las líneas cortas que son casi todo enlace, y si la
   página marca su contenido (`main`, `article`) se queda con eso; si limpiándola
   no queda casi nada, la da entera.
+- **Archivos de la web** (2026-12-05). Como en Hexos legacy (`nas.file_open`:
+  la herramienta prepara el archivo y la interfaz lo enseña con su botón de
+  descarga), pero sin bajar nada hasta que la persona lo pide. `web_read`
+  añade al texto de una página los archivos que enlaza (`fileLinks`: por la
+  extensión de la dirección, hasta 15, resueltos y sin repetir), porque el
+  texto limpio no trae enlaces; un PDF leído lleva una nota de que se puede dar
+  con `web_download`. La tercera herramienta, `web_download(url)`, solo mira
+  el archivo (`WebSource::inspect`: los primeros 64 KiB, para el nombre de
+  `Content-Disposition` o de la dirección, el tamaño de `Content-Length` y el
+  tipo) y se lo ofrece a la persona; una página HTML se rechaza explicándole
+  al modelo que lea la página y use la dirección del archivo. El archivo sale
+  debajo de la respuesta (rol `files` del modelo, ficha `FileCard`: tipo,
+  nombre, tamaño, sitio y «Descargar…»); el botón pregunta dónde guardarlo
+  (por defecto en Descargas, con su nombre) y lo baja con `saveSource` (hasta
+  200 MB). Se guarda en la vuelta (`file` en `messages.tools`) y vuelve al
+  reabrir. Probado con el E4B: pide el manual del Apple I o la guía del C64 y
+  acaba ofreciendo el PDF (`RuntimeRealTest::consigueUnArchivo`).
   La red está detrás de `WebSource` (`hexcore/web_client.hpp`): `WebClient` es
   la de verdad y las pruebas usan `tests/canned_web.hpp`. `WebClient` busca en
   DuckDuckGo (la página sin JavaScript) o en Tavily si la persona puso su clave

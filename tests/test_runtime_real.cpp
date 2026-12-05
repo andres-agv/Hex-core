@@ -263,6 +263,59 @@ private slots:
         QCOMPARE(failures, 0);
     }
 
+    // Pedirle un archivo: busca la página, la lee y lo ofrece con la respuesta.
+    void consigueUnArchivo() {
+        using hexcore::ChatSession;
+        using hexcore::MessageModel;
+        if (qEnvironmentVariable("HEXCORE_WEB_LIVE") != QLatin1String("1"))
+            QSKIP("HEXCORE_WEB_LIVE sin definir");
+        hexcore::WebClient web;
+        ChatSession chat;
+        chat.setWeb(&web);
+        chat.start(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"),
+                   {"--ctx", "16384"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+        if (!chat.webAvailable())
+            QSKIP("este modelo no llama a herramientas");
+        QStringList activity;
+        connect(chat.messages(), &QAbstractItemModel::dataChanged, this,
+                [&](const QModelIndex& index, const QModelIndex&, const QList<int>& roles) {
+            const QString now = index.data(MessageModel::ActivityRole).toString();
+            if (roles.contains(MessageModel::ActivityRole) && !now.isEmpty() && (activity.isEmpty() || activity.last() != now))
+                activity.append(now);
+        });
+        chat.setTemperature(0);
+        chat.setThinkingLevel(0);
+        const QStringList questions = {
+            QStringLiteral("Consígueme el manual original del Apple I en PDF."),
+            QStringLiteral("I need the Commodore 64 user's guide as a PDF, can you get it for me?"),
+        };
+        int offered = 0;
+        for (const QString& question : questions) {
+            chat.newConversation();
+            activity.clear();
+            QElapsedTimer timer;
+            timer.start();
+            chat.send(question, {}, {}, true);
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 600000);
+            const auto at = [&](int role) { return chat.messages()->data(chat.messages()->index(1), role); };
+            qInfo().noquote() << "\n==" << question << QStringLiteral("(%1 s)").arg(timer.elapsed() / 1000.0, 0, 'f', 1);
+            for (const QString& step : std::as_const(activity))
+                qInfo().noquote() << "   " << step;
+            const QVariantList files = at(MessageModel::FilesRole).toList();
+            for (const QVariant& file : files) {
+                const QVariantMap f = file.toMap();
+                qInfo().noquote() << "   archivo:" << f.value("name").toString() << f.value("size").toLongLong()
+                                  << f.value("type").toString() << f.value("url").toString();
+            }
+            qInfo().noquote() << "   nota:" << at(MessageModel::NoteRole).toString();
+            qInfo().noquote() << "   respuesta:" << at(MessageModel::TextRole).toString().left(500);
+            if (!files.isEmpty())
+                ++offered;
+        }
+        QCOMPARE(offered, questions.size());
+    }
+
     void reiniciarConOtroContexto() {
         using hexcore::ChatSession;
         using hexcore::MessageModel;

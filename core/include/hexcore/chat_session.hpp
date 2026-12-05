@@ -21,7 +21,7 @@ namespace hexcore {
 class MessageModel : public QAbstractListModel {
     Q_OBJECT
 public:
-    enum Roles { RoleRole = Qt::UserRole + 1, TextRole, NoteRole, ImagesRole, ThinkingRole, DocumentsRole, ActivityRole, SourcesRole };
+    enum Roles { RoleRole = Qt::UserRole + 1, TextRole, NoteRole, ImagesRole, ThinkingRole, DocumentsRole, ActivityRole, SourcesRole, FilesRole };
 
     using QAbstractListModel::QAbstractListModel;
 
@@ -42,6 +42,9 @@ public:
     // `host` y `pdf`.
     void setActivity(int row, const QString& activity);
     void setSources(int row, const QVariantList& sources);
+    // Los archivos que el modelo le ofrece a la persona con la respuesta: cada
+    // uno con `name`, `url`, `host`, `size` (bytes, -1 si no se sabe) y `type`.
+    void setFiles(int row, const QVariantList& files);
     // Cómo acabó un mensaje cuando no fue de la forma normal: "cancelled",
     // "max_tokens", "context_full" o el texto de un error.
     void setNote(int row, const QString& note);
@@ -57,6 +60,7 @@ private:
         QVariantList documents;
         QString activity;
         QVariantList sources;
+        QVariantList files;
     };
     QList<Message> m_messages;
 };
@@ -316,6 +320,7 @@ private:
     int m_toolCallsMade = 0;
     QString m_turnThinking;
     QVariantList m_turnSources;
+    QVariantList m_turnFiles;
     // Las instrucciones de sistema con las que se formateó el último prompt.
     QString m_lastSystem;
 

@@ -44,6 +44,27 @@ QString httpProblem(int status) {
     }
     return WebClient::tr("The site answered HTTP %1.").arg(status);
 }
+
+// El nombre de archivo que da el servidor: `filename*=UTF-8''…` o `filename="…"`.
+// Sin carpetas: solo el nombre.
+QString dispositionName(const QByteArray& header) {
+    static const QRegularExpression extended(QStringLiteral(R"re(filename\*\s*=\s*([\w-]+)'[^']*'([^;]+))re"),
+                                             QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression plain(QStringLiteral(R"re(filename\s*=\s*(?:"([^"]*)"|([^;]+)))re"),
+                                          QRegularExpression::CaseInsensitiveOption);
+    const QString value = QString::fromLatin1(header);
+    QString name;
+    const QRegularExpressionMatch coded = extended.match(value);
+    if (coded.hasMatch()) {
+        name = QUrl::fromPercentEncoding(coded.captured(2).trimmed().toLatin1());
+    } else {
+        const QRegularExpressionMatch named = plain.match(value);
+        if (named.hasMatch())
+            name = QString::fromUtf8((named.captured(1) + named.captured(2)).trimmed().toLatin1());
+    }
+    name.replace(QLatin1Char('\\'), QLatin1Char('/'));
+    return name.section(QLatin1Char('/'), -1).trimmed();
+}
 }
 
 WebClient::WebClient(QObject* parent)
@@ -151,6 +172,11 @@ void WebClient::fetch(const QUrl& url, int hop, qint64 limit, const Done& done, 
                 out.charset = charset.match(type).captured(1);
                 out.body = *body;
                 out.cut = *cut;
+                bool known = false;
+                const qint64 length = reply->header(QNetworkRequest::ContentLengthHeader).toLongLong(&known);
+                if (known && length >= 0)
+                    out.length = length;
+                out.fileName = dispositionName(reply->rawHeader("Content-Disposition"));
             }
             done(out);
         });
@@ -193,9 +219,11 @@ void WebClient::read(const QString& address, int maxChars) {
                 page.text = document.text;
         } else if (type == QLatin1String("text/html") || type == QLatin1String("application/xhtml+xml") ||
                    (type.isEmpty() && got.body.left(512).toLower().contains("<html"))) {
-            const WebPage parsed = htmlToText(decode(got));
+            const QString html = decode(got);
+            const WebPage parsed = htmlToText(html);
             page.title = parsed.title;
             page.text = parsed.text;
+            page.files = fileLinks(html, got.url, 15);
             if (looksLikeBotWall(page))
                 error = tr("The site answered with an anti-bot check instead of its content.");
         } else if (type.startsWith(QLatin1String("text/")) || type == QLatin1String("application/json")) {
@@ -271,6 +299,18 @@ void WebClient::download(const QString& address, const QString& path) {
         }
         emit downloaded(address, path, error);
     }, true);
+}
+
+void WebClient::inspect(const QString& address) {
+    // Basta con el principio: lo que importa va en las cabeceras.
+    fetch(QUrl(address.trimmed()), 0, 64 * 1024, [this, address](const Fetched& got) {
+        WebFile file;
+        file.url = got.url.toString();
+        file.type = got.contentType;
+        file.name = got.fileName.isEmpty() ? got.url.fileName(QUrl::FullyDecoded) : got.fileName;
+        file.size = got.cut ? got.length : got.body.size();
+        emit inspected(address, file, got.error);
+    });
 }
 
 }

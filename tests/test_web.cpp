@@ -25,6 +25,7 @@ public:
         QByteArray type = "text/html; charset=utf-8";
         QByteArray body;
         QByteArray location;
+        QByteArray headers;   // más cabeceras, cada una acabada en \r\n
     };
     QHash<QByteArray, Answer> pages;
     QList<QByteArray> requests;   // cabeceras y cuerpo, tal cual
@@ -51,6 +52,7 @@ public:
                                  "\r\nContent-Length: " + QByteArray::number(answer.body.size()) + "\r\nConnection: close\r\n";
                 if (!answer.location.isEmpty())
                     out += "Location: " + answer.location + "\r\n";
+                out += answer.headers;
                 socket->write(out + "\r\n" + answer.body);
                 socket->disconnectFromHost();
             });
@@ -170,6 +172,26 @@ private slots:
         QCOMPARE(page.text, QStringLiteral("Índice\nCapítulo uno\nCapítulo dos"));
     }
 
+    // Los enlaces a archivos de una página: resueltos contra su dirección, sin
+    // repetir, sin lo que no es un archivo y hasta el límite.
+    void losEnlacesAArchivos() {
+        const QList<hexcore::WebFileLink> links = hexcore::fileLinks(QStringLiteral(
+            "<p><a href=\"/download/manual/Apple%20I%20manual.pdf\">PDF</a> "
+            "<a class=x href='fotos.zip'>ZIP</a> <a href=\"/download/manual/Apple%20I%20manual.pdf#p2\">otra vez</a>"
+            "<a href=\"/details/otro\">página</a> <a href=\"#arriba\">arriba</a> <a href=\"mailto:a@b.es\">correo</a>"
+            "<a href=\"ftp://x.es/a.zip\">ftp</a> <a href=\"https://cdn.es/img/foto.JPG?v=2&amp;t=1\">foto</a>"
+            "<a href=\"https://cdn.es/a.tar.gz\">tar</a></p>"),
+            QUrl(QStringLiteral("https://archivo.org/details/manual/")), 3);
+        QCOMPARE(links.size(), 3);
+        QCOMPARE(links.at(0).name, QStringLiteral("Apple I manual.pdf"));
+        QCOMPARE(links.at(0).url, QStringLiteral("https://archivo.org/download/manual/Apple%20I%20manual.pdf"));
+        QCOMPARE(links.at(1).url, QStringLiteral("https://archivo.org/details/manual/fotos.zip"));
+        QCOMPARE(links.at(2).name, QStringLiteral("foto.JPG"));
+        QCOMPARE(links.at(2).url, QStringLiteral("https://cdn.es/img/foto.JPG?v=2&t=1"));
+        QCOMPARE(hexcore::fileLinks(QStringLiteral("<a href=\"https://cdn.es/a.tar.gz\">x</a>"), QUrl(), 5).first().name,
+                 QStringLiteral("a.tar.gz"));
+    }
+
     void losResultadosDelBuscador() {
         const QString html = QStringLiteral(
             "<div class=\"result results_links\"><h2 class=\"result__title\">"
@@ -269,10 +291,57 @@ private slots:
         QCOMPARE(got.page.title, QStringLiteral("Título"));
         QCOMPARE(got.page.text, QStringLiteral("Título\nMañana"));
         QVERIFY(!got.page.pdf);
+        QVERIFY(got.page.files.isEmpty());
         // No manda cookies ni nada que identifique a la persona.
         QCOMPARE(site.requests.size(), 1);
         QVERIFY(!site.requests.first().toLower().contains("cookie"));
         QVERIFY(site.requests.first().contains("User-Agent: Mozilla/5.0 (compatible; Hex-core/"));
+    }
+
+    void unaPaginaDaLosArchivosQueEnlaza() {
+        Site site;
+        site.pages["/details/manual"] = {200, "text/html",
+                                         "<html><body><p>El manual original.</p>"
+                                         "<a href=\"/download/manual.pdf\">PDF</a></body></html>", {}};
+        WebClient web;
+        trustLocal(web);
+        const Read got = read(web, site.url("/details/manual"));
+        QVERIFY2(got.error.isEmpty(), qPrintable(got.error));
+        QCOMPARE(got.page.files.size(), 1);
+        QCOMPARE(got.page.files.first().url, site.url("/download/manual.pdf"));
+    }
+
+    // Mirar un archivo no lo baja entero: con el principio basta para saber
+    // su nombre, su tamaño y su tipo. El nombre del servidor gana al de la
+    // dirección, sin carpetas.
+    void miraUnArchivoSinBajarlo() {
+        Site site;
+        site.pages["/d/123"] = {200, "application/zip", QByteArray(2 * 1024 * 1024, 'z'), {},
+                                "Content-Disposition: attachment; filename*=UTF-8''..%2Fcaf%C3%A9.zip\r\n"};
+        site.pages["/d/nota.txt"] = {200, "text/plain", "hola", {}};
+        site.pages["/d/salta"] = {302, "text/plain", "", "/d/nota.txt"};
+        WebClient web;
+        trustLocal(web);
+        QSignalSpy spy(&web, &WebClient::inspected);
+        web.inspect(site.url("/d/123"));
+        QVERIFY(spy.wait(5000));
+        QVERIFY2(spy.first().at(2).toString().isEmpty(), qPrintable(spy.first().at(2).toString()));
+        hexcore::WebFile file = spy.first().at(1).value<hexcore::WebFile>();
+        QCOMPARE(file.name, QStringLiteral("café.zip"));
+        QCOMPARE(file.size, qint64(2 * 1024 * 1024));
+        QCOMPARE(file.type, QStringLiteral("application/zip"));
+
+        web.inspect(site.url("/d/salta"));
+        QVERIFY(spy.wait(5000));
+        file = spy.last().at(1).value<hexcore::WebFile>();
+        QCOMPARE(spy.last().at(0).toString(), site.url("/d/salta"));
+        QCOMPARE(file.url, site.url("/d/nota.txt"));
+        QCOMPARE(file.name, QStringLiteral("nota.txt"));
+        QCOMPARE(file.size, qint64(4));
+
+        web.inspect(site.url("/d/no-esta"));
+        QVERIFY(spy.wait(5000));
+        QVERIFY(!spy.last().at(2).toString().isEmpty());
     }
 
     void sigueRedireccionesYDaLaDireccionFinal() {

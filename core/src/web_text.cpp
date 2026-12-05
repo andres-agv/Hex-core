@@ -423,6 +423,49 @@ WebPage htmlToText(const QString& html) {
     return page;
 }
 
+QList<WebFileLink> fileLinks(const QString& html, const QUrl& base, int limit) {
+    static const QSet<QString> extensions{
+        QStringLiteral("pdf"), QStringLiteral("epub"), QStringLiteral("mobi"), QStringLiteral("djvu"),
+        QStringLiteral("doc"), QStringLiteral("docx"), QStringLiteral("odt"), QStringLiteral("rtf"),
+        QStringLiteral("xls"), QStringLiteral("xlsx"), QStringLiteral("ods"), QStringLiteral("csv"),
+        QStringLiteral("ppt"), QStringLiteral("pptx"), QStringLiteral("odp"), QStringLiteral("txt"),
+        QStringLiteral("zip"), QStringLiteral("7z"), QStringLiteral("rar"), QStringLiteral("tar"),
+        QStringLiteral("gz"), QStringLiteral("tgz"), QStringLiteral("bz2"), QStringLiteral("xz"),
+        QStringLiteral("iso"), QStringLiteral("img"), QStringLiteral("png"), QStringLiteral("jpg"),
+        QStringLiteral("jpeg"), QStringLiteral("gif"), QStringLiteral("webp"), QStringLiteral("svg"),
+        QStringLiteral("tif"), QStringLiteral("tiff"), QStringLiteral("mp3"), QStringLiteral("flac"),
+        QStringLiteral("ogg"), QStringLiteral("wav"), QStringLiteral("m4a"), QStringLiteral("mp4"),
+        QStringLiteral("mkv"), QStringLiteral("webm"), QStringLiteral("avi"), QStringLiteral("mov"),
+        QStringLiteral("exe"), QStringLiteral("msi"), QStringLiteral("dmg"), QStringLiteral("pkg"),
+        QStringLiteral("deb"), QStringLiteral("rpm"), QStringLiteral("appimage"), QStringLiteral("apk"),
+        QStringLiteral("jar"), QStringLiteral("bin"), QStringLiteral("gguf"), QStringLiteral("safetensors")};
+    static const QRegularExpression anchor(QStringLiteral(R"re(<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))re"),
+                                           QRegularExpression::CaseInsensitiveOption);
+    QList<WebFileLink> links;
+    QSet<QString> seen;
+    QRegularExpressionMatchIterator found = anchor.globalMatch(html);
+    while (found.hasNext() && links.size() < limit) {
+        const QRegularExpressionMatch match = found.next();
+        const QString target = decodeEntities(match.captured(1) + match.captured(2) + match.captured(3)).trimmed();
+        if (target.isEmpty() || target.startsWith(QLatin1Char('#')))
+            continue;
+        QUrl url = base.resolved(QUrl(target));
+        url.setFragment({});
+        if ((url.scheme() != QLatin1String("http") && url.scheme() != QLatin1String("https")) || url.host().isEmpty())
+            continue;
+        const QString name = url.fileName(QUrl::FullyDecoded);
+        const QString extension = name.section(QLatin1Char('.'), -1).toLower();
+        if (!name.contains(QLatin1Char('.')) || !extensions.contains(extension))
+            continue;
+        const QString address = url.toString(QUrl::FullyEncoded);
+        if (seen.contains(address))
+            continue;
+        seen.insert(address);
+        links.append({name, address});
+    }
+    return links;
+}
+
 QList<WebResult> parseDuckResults(const QString& html, int limit) {
     static const QRegularExpression link(
         QStringLiteral(R"re(<a\b([^>]*\bclass\s*=\s*"[^"]*\bresult__a\b[^"]*"[^>]*)>(.*?)</a>)re"),

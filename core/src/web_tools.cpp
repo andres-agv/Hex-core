@@ -23,6 +23,26 @@ QString today() {
     return QDate::currentDate().toString(Qt::ISODate);
 }
 
+// Un tamaño como lo diría una persona, en inglés (es para el modelo).
+QString sizeText(qint64 bytes) {
+    if (bytes < 0)
+        return {};
+    if (bytes < 1024)
+        return QStringLiteral("%1 bytes").arg(bytes);
+    if (bytes < 1024 * 1024)
+        return QStringLiteral("%1 KB").arg(QString::number(bytes / 1024.0, 'f', 0));
+    if (bytes < 1024LL * 1024 * 1024)
+        return QStringLiteral("%1 MB").arg(QString::number(bytes / (1024.0 * 1024), 'f', 1));
+    return QStringLiteral("%1 GB").arg(QString::number(bytes / (1024.0 * 1024 * 1024), 'f', 1));
+}
+
+// Una dirección que se puede pedir: http o https con nombre de sitio.
+bool webAddress(const QString& address) {
+    const QUrl url(address, QUrl::StrictMode);
+    return url.isValid() && (url.scheme() == QLatin1String("http") || url.scheme() == QLatin1String("https")) &&
+           !url.host().isEmpty();
+}
+
 }
 
 WebTools::WebTools(QObject* parent) : QObject(parent) {}
@@ -75,6 +95,51 @@ void WebTools::setSource(WebSource* web) {
                               .arg(result.title.isEmpty() ? result.url : result.title, result.url, today(), text);
             if (page.text.size() >= m_maxChars)
                 result.text += QStringLiteral("\n[The page continues: only its beginning was read.]");
+            if (page.pdf)
+                result.text += QStringLiteral("\n[This address is a PDF file. If the person wants the file itself, "
+                                              "give it to them with web_download and this address.]");
+            // Los archivos que enlaza no salen en el texto: sin esto, el modelo
+            // no tendría su dirección para ofrecerlos.
+            if (!page.files.isEmpty()) {
+                result.text += QStringLiteral("\n\nFiles linked from this page (to give one to the person, use "
+                                              "web_download with its address):\n");
+                for (const WebFileLink& link : page.files)
+                    result.text += QStringLiteral("%1\n%2\n").arg(link.name, link.url);
+            }
+        }
+        deliver(result);
+    });
+    connect(m_web, &WebSource::inspected, this,
+            [this](const QString& url, const WebFile& file, const QString& error) {
+        if (m_pending != Pending::Inspect || url != m_key)
+            return;
+        ToolResult result;
+        const QString type = file.type;
+        if (!error.isEmpty()) {
+            result.failed = true;
+            result.text = QStringLiteral("Error: the file could not be reached (%1).").arg(error);
+        } else if (type == QLatin1String("text/html") || type == QLatin1String("application/xhtml+xml")) {
+            result.failed = true;
+            result.text = QStringLiteral("Error: that address is a web page, not a file. Read it with web_read "
+                                         "and use the address of the file it links to.");
+        } else {
+            result.offered = true;
+            result.file = file;
+            if (result.file.url.isEmpty())
+                result.file.url = url;
+            if (result.file.name.isEmpty())
+                result.file.name = QStringLiteral("file");
+            QStringList facts;
+            if (!type.isEmpty())
+                facts.append(type);
+            if (file.size >= 0)
+                facts.append(sizeText(file.size));
+            result.text = QStringLiteral("The file \"%1\"%2 from %3 is now offered to the person under your answer, "
+                                         "with a button to save it on their computer. It is not downloaded until "
+                                         "they press it. Tell them briefly that it is there.")
+                              .arg(result.file.name,
+                                   facts.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(facts.join(QStringLiteral(", "))),
+                                   QUrl(result.file.url).host());
         }
         deliver(result);
     });
@@ -101,8 +166,16 @@ QJsonArray WebTools::declarations() {
                      QStringLiteral("Search the public web. Returns the title, address and a short snippet of "
                                     "the top results."),
                      QStringLiteral("query"), QStringLiteral("What to search for.")),
-            function(QStringLiteral("web_read"), QStringLiteral("Read the text of a public web page."),
-                     QStringLiteral("url"), QStringLiteral("The full address of the page, from a search result."))};
+            function(QStringLiteral("web_read"),
+                     QStringLiteral("Read the text of a public web page or of a PDF. Also lists the files the page "
+                                    "links to."),
+                     QStringLiteral("url"), QStringLiteral("The full address of the page, from a search result.")),
+            function(QStringLiteral("web_download"),
+                     QStringLiteral("Give the person a file from the web (a PDF, a ZIP, an image…): it appears under "
+                                    "your answer with a button to save it on their computer. Use it when they want "
+                                    "the file itself."),
+                     QStringLiteral("url"),
+                     QStringLiteral("The full address of the file, as listed by web_read."))};
 }
 
 QString WebTools::activity(const ToolCall& call) {
@@ -111,6 +184,11 @@ QString WebTools::activity(const ToolCall& call) {
     if (call.name == QLatin1String("web_read")) {
         const QUrl url(textArgument(call, "url").trimmed());
         return tr("Reading %1").arg(url.host().isEmpty() ? url.toString() : url.host());
+    }
+    if (call.name == QLatin1String("web_download")) {
+        const QUrl url(textArgument(call, "url").trimmed());
+        const QString name = url.fileName(QUrl::FullyDecoded);
+        return tr("Preparing the download: %1").arg(name.isEmpty() ? url.host() : name);
     }
     return tr("Using %1").arg(call.name);
 }
@@ -135,24 +213,31 @@ void WebTools::run(const ToolCall& call, int maxChars) {
         m_web->search(query, 6);
     } else if (call.name == QLatin1String("web_read")) {
         const QString address = textArgument(call, "url").trimmed();
-        const QUrl url(address, QUrl::StrictMode);
-        if (!url.isValid() || (url.scheme() != QLatin1String("http") && url.scheme() != QLatin1String("https")) ||
-            url.host().isEmpty()) {
+        if (!webAddress(address)) {
             fail(QStringLiteral("Error: web_read needs the full http or https address of a page."));
             return;
         }
         m_pending = Pending::Read;
         m_key = address;
         m_web->read(address, maxChars);
+    } else if (call.name == QLatin1String("web_download")) {
+        const QString address = textArgument(call, "url").trimmed();
+        if (!webAddress(address)) {
+            fail(QStringLiteral("Error: web_download needs the full http or https address of a file."));
+            return;
+        }
+        m_pending = Pending::Inspect;
+        m_key = address;
+        m_web->inspect(address);
     } else {
-        fail(QStringLiteral("Error: there is no tool called %1. The tools are web_search and web_read.")
-                 .arg(call.name));
+        fail(QStringLiteral("Error: there is no tool called %1. The tools are web_search, web_read and "
+                            "web_download.").arg(call.name));
     }
 }
 
 void WebTools::cancel() {
     ++m_epoch;
-    if (m_pending == Pending::Search || m_pending == Pending::Read) {
+    if (m_pending == Pending::Search || m_pending == Pending::Read || m_pending == Pending::Inspect) {
         if (m_web)
             m_web->cancel();
     }

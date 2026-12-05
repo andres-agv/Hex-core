@@ -49,6 +49,21 @@ public:
     QStringList downloads;
     QString downloadError;
 
+    // Los archivos que se pueden mirar, por dirección; los demás no existen.
+    struct File {
+        hexcore::WebFile file;
+        QString error;
+    };
+    QHash<QString, File> files;
+    QStringList inspectedUrls;
+    void inspect(const QString& url) override {
+        inspectedUrls.append(url);
+        deliver([this, url] {
+            const File file = files.value(url, File{{}, QStringLiteral("no existe")});
+            emit inspected(url, file.file, file.error);
+        });
+    }
+
     void release() {
         const QList<std::function<void()>> pending = std::exchange(m_held, {});
         for (const auto& answer : pending)

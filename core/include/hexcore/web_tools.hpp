@@ -11,7 +11,8 @@
 namespace hexcore {
 
 // Lo que devuelve una herramienta: el texto que lee el modelo y, si se leyó una
-// página, su dirección y su título, para enseñarla como fuente.
+// página, su dirección y su título, para enseñarla como fuente; si se ofreció un
+// archivo, lo que se sabe de él, para ponerlo con la respuesta.
 struct ToolResult {
     QString callId;
     QString name;
@@ -19,12 +20,16 @@ struct ToolResult {
     QString url;
     QString title;
     bool failed = false;
+    bool offered = false;   // `file` es un archivo ofrecido a la persona
+    WebFile file;
 };
 
 // Las herramientas de la web que el modelo puede usar en el chat: `web_search`
-// (buscar) y `web_read` (leer una página). Las ejecuta sobre una `WebSource`,
-// una cada vez. Lo que devuelven es contenido ajeno: se le da al modelo como
-// datos, y así se lo dicen las instrucciones del chat.
+// (buscar), `web_read` (leer una página) y `web_download` (ofrecerle a la
+// persona un archivo para que lo guarde: el archivo no se baja hasta que ella
+// lo pide y elige dónde). Las ejecuta sobre una `WebSource`, una cada vez. Lo
+// que devuelven es contenido ajeno: se le da al modelo como datos, y así se lo
+// dicen las instrucciones del chat.
 class WebTools : public QObject {
     Q_OBJECT
 public:
@@ -53,7 +58,7 @@ signals:
     void finished(const hexcore::ToolResult& result);
 
 private:
-    enum class Pending { None, Search, Read, Answer };
+    enum class Pending { None, Search, Read, Inspect, Answer };
 
     void deliver(ToolResult result);
     void fail(const QString& why);

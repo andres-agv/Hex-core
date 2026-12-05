@@ -1122,7 +1122,7 @@ private slots:
         QCOMPARE(web.readUrls, QStringList{"https://example.org/precios"});
 
         const QString prompt = textAt(chat, 1);
-        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;</tools><system>You are Hex-core")),
+        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;</tools><system>You are Hex-core")),
                  qPrintable(prompt));
         QVERIFY(prompt.contains(QString::number(QDate::currentDate().year())));
         QVERIFY(prompt.contains(QStringLiteral("<user>cuanto cuesta el cafe\n<assistant>(tool_call){\"name\": \"web_search\"")));
@@ -1183,7 +1183,7 @@ private slots:
         chat.send(QStringLiteral("hola"), {}, {}, true);
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QVERIFY(web.asked.isEmpty());
-        QVERIFY(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;</tools><system>")));
+        QVERIFY(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;</tools><system>")));
         QVERIFY(textAt(chat, 1).endsWith(QStringLiteral("<user>hola\nñ")));
         QVERIFY(chat.messages()->data(chat.messages()->index(1), MessageModel::SourcesRole).toList().isEmpty());
         QVERIFY(store.messages(chat.currentConversation())[1].tools.isEmpty());
@@ -1388,6 +1388,59 @@ private slots:
         QVERIFY(textAt(other, 3).endsWith(QStringLiteral("<user>y entonces?\nñ")));
     }
 
+    // El modelo lee la página del archivo y se lo ofrece a la persona: sale
+    // con la respuesta, con su nombre, tamaño y sitio, no se baja hasta que
+    // ella lo pide, y sigue ahí al reabrir la conversación.
+    void conWebElModeloOfreceUnArchivo() {
+        CannedWeb web;
+        hexcore::WebPage page{"https://archivo.org/details/manual", "Manual del Apple I", "El manual de 1976.", false, {}};
+        page.files = {{"manual.pdf", "https://archivo.org/download/manual/manual.pdf"}};
+        web.pages["https://archivo.org/details/manual"] = {page, {}};
+        web.files["https://archivo.org/download/manual/manual.pdf"] =
+            {{"https://archivo.org/download/manual/manual.pdf", "manual.pdf", 2500000, "application/pdf"}, {}};
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        chat.setWeb(&web);
+        QVERIFY(startReady(chat, withTools(
+            "[{\"name\":\"web_read\",\"arguments\":{\"url\":\"https://archivo.org/details/manual\"}},"
+            "{\"name\":\"web_download\",\"arguments\":{\"url\":\"https://archivo.org/download/manual/manual.pdf\"}},"
+            "{\"name\":\"web_download\",\"arguments\":{\"url\":\"https://archivo.org/download/manual/manual.pdf\"}}]")));
+        chat.send(QStringLiteral("consigueme el manual del apple 1"), {}, {}, true);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        const QString prompt = textAt(chat, 1);
+        QVERIFY2(prompt.contains(QStringLiteral("Files linked from this page")), qPrintable(prompt));
+        QVERIFY(prompt.contains(QStringLiteral("is now offered to the person")));
+        QCOMPARE(web.inspectedUrls.size(), 2);
+        QVERIFY(web.downloads.isEmpty());
+        // Ofrecido dos veces, se enseña una.
+        QVariantList files = chat.messages()->data(chat.messages()->index(1), MessageModel::FilesRole).toList();
+        QCOMPARE(files.size(), 1);
+        QVariantMap file = files[0].toMap();
+        QCOMPARE(file.value("name").toString(), QStringLiteral("manual.pdf"));
+        QCOMPARE(file.value("host").toString(), QStringLiteral("archivo.org"));
+        QCOMPARE(file.value("size").toDouble(), 2500000.0);
+        QCOMPARE(file.value("type").toString(), QStringLiteral("application/pdf"));
+        // La página leída es la fuente; el archivo, no.
+        QCOMPARE(chat.messages()->data(chat.messages()->index(1), MessageModel::SourcesRole).toList().size(), 1);
+
+        QTemporaryDir dir;
+        QSignalSpy saved(&chat, &ChatSession::sourceSaved);
+        chat.saveSource(file.value("url").toString(), QUrl::fromLocalFile(dir.filePath("manual.pdf")));
+        QCOMPARE(saved.count(), 1);
+        QCOMPARE(web.downloads, QStringList{"https://archivo.org/download/manual/manual.pdf -> " + dir.filePath("manual.pdf")});
+
+        ChatSession other;
+        other.setStore(&store);
+        QVERIFY(startReady(other, {"--bos", "<bos>", "--tools"}));
+        other.openConversation(chat.currentConversation());
+        files = other.messages()->data(other.messages()->index(1), MessageModel::FilesRole).toList();
+        QCOMPARE(files.size(), 1);
+        QCOMPARE(files[0].toMap().value("url").toString(), QStringLiteral("https://archivo.org/download/manual/manual.pdf"));
+        QCOMPARE(files[0].toMap().value("size").toDouble(), 2500000.0);
+    }
+
     // Una conversación guardada antes de las herramientas trae sus fuentes con
     // el mensaje de la persona: se enseñan y el modelo las sigue teniendo.
     void unaConversacionDeAntesDeLasHerramientas() {
@@ -1426,7 +1479,7 @@ private slots:
         chat.send(QStringLiteral("busca esto"), {}, {}, true);
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QVERIFY2(textAt(chat, 3, MessageModel::NoteRole).isEmpty(), qPrintable(textAt(chat, 3, MessageModel::NoteRole)));
-        QVERIFY2(textAt(chat, 3).startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;</tools><system>")),
+        QVERIFY2(textAt(chat, 3).startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;</tools><system>")),
                  qPrintable(textAt(chat, 3)));
         QVERIFY(textAt(chat, 3).contains(QStringLiteral("<user>(img)mira\n")));
         QVERIFY(textAt(chat, 3).endsWith(QStringLiteral("texto de a(/tool_response)\nñ")));

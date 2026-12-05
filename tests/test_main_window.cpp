@@ -519,6 +519,52 @@ private slots:
         }
     }
 
+    // Un archivo que el modelo ofrece sale debajo de su respuesta: tipo, nombre,
+    // tamaño y sitio, y el botón para descargarlo.
+    void conWebSeOfreceUnArchivo() {
+        hexui::installTranslation(QLocale("es"));
+        CannedWeb web;
+        hexcore::WebPage page{"https://archivo.org/details/manual", "Manual del Apple I", "El manual de 1976.", false, {}};
+        page.files = {{"Apple I manual.pdf", "https://archivo.org/download/manual/Apple%20I%20manual.pdf"}};
+        web.pages["https://archivo.org/details/manual"] = {page, {}};
+        web.files["https://archivo.org/download/manual/Apple%20I%20manual.pdf"] =
+            {{"https://archivo.org/download/manual/Apple%20I%20manual.pdf", "Apple I manual.pdf", 2516582,
+              "application/pdf"}, {}};
+        ChatSession chat;
+        chat.setWeb(&web);
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--ctx", "30000", "--reply", "Aquí tienes el manual.", "--tools", "--calls",
+                    "[{\"name\":\"web_read\",\"arguments\":{\"url\":\"https://archivo.org/details/manual\"}},"
+                    "{\"name\":\"web_download\",\"arguments\":{\"url\":\"https://archivo.org/download/manual/Apple%20I%20manual.pdf\"}}]"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("web"), "clicked"));
+        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("consígueme el manual del Apple I"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(paintsIn(window->contentItem(), QStringLiteral("fileName"),
+                                          QStringLiteral("Apple I manual.pdf")), 5000);
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("fileDetails"), QStringLiteral("2,4 MB  ·  archivo.org")));
+        QQuickItem* save = paintedWith(window->contentItem(), QStringLiteral("saveFile"), QStringLiteral("Descargar…"));
+        QVERIFY(save && save->isVisible());
+        // Debajo de la respuesta.
+        QQuickItem* answer = paintedWith(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("Aquí tienes"));
+        QVERIFY(answer);
+        QVERIFY(save->mapToScene({0, 0}).y() > answer->mapToScene({0, 0}).y());
+        // Nada se ha bajado todavía.
+        QVERIFY(web.downloads.isEmpty());
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_archivo.png")));
+        }
+    }
+
     // Adjuntar documentos: se ven con su nombre en la caja y en el mensaje, y su
     // texto le llega al modelo.
     void unMensajeConDocumentos() {

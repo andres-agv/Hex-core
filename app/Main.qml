@@ -137,10 +137,25 @@ ApplicationWindow {
     }
 
     // Guardar una fuente: la persona elige dónde.
-    function askToSave(url) {
+    // `name`, si se sabe, es el nombre que propone el diálogo; si no, el de la dirección.
+    function askToSave(url, name) {
         saveDialog.sourceUrl = url
-        saveDialog.selectedFile = saveDialog.currentFolder + "/" + fileName(url.split("?")[0])
+        saveDialog.selectedFile = saveDialog.currentFolder + "/"
+                + encodeURIComponent((name || fileName(url.split("?")[0])).replace(/[\\/:*?"<>|]/g, "_"))
         saveDialog.open()
+    }
+
+    // Un tamaño en bytes para la persona; vacío si no se sabe.
+    function sizeText(bytes) {
+        if (bytes === undefined || bytes < 0)
+            return ""
+        if (bytes < 1024)
+            return qsTr("%1 bytes").arg(bytes)
+        if (bytes < 1024 * 1024)
+            return qsTr("%1 KB").arg(Math.round(bytes / 1024))
+        if (bytes < 1024 * 1024 * 1024)
+            return qsTr("%1 MB").arg(Number(bytes / (1024 * 1024)).toLocaleString(Qt.locale(), "f", 1))
+        return qsTr("%1 GB").arg(Number(bytes / (1024 * 1024 * 1024)).toLocaleString(Qt.locale(), "f", 1))
     }
 
     Connections {
@@ -286,6 +301,74 @@ ApplicationWindow {
                 rightPadding: 6
                 hint: qsTr("Remove document")
                 onClicked: chip.removed()
+            }
+        }
+    }
+
+    // Un archivo de la web que el modelo le ofrece a la persona: qué es, cuánto
+    // ocupa y de dónde viene, y el botón para guardarlo. No se baja hasta que
+    // ella lo pulsa y elige dónde.
+    component FileCard: Rectangle {
+        id: card
+        property var file: ({})
+        readonly property string kind: {
+            const name = file.name || ""
+            const dot = name.lastIndexOf(".")
+            return dot > 0 && name.length - dot <= 10 ? name.substring(dot + 1).toUpperCase() : qsTr("FILE")
+        }
+        implicitWidth: Math.min(cardRow.implicitWidth + 20, 560)
+        implicitHeight: 52
+        radius: Theme.radius
+        color: Theme.surface
+        border.color: Theme.hairline
+        Row {
+            id: cardRow
+            x: 10
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 10
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(fileKind.implicitWidth + 10, 34)
+                height: 24
+                radius: 4
+                color: Theme.surfaceHover
+                Label {
+                    id: fileKind
+                    anchors.centerIn: parent
+                    text: card.kind
+                    font.pixelSize: 10
+                    font.bold: true
+                    color: Theme.accent
+                }
+            }
+            Column {
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
+                Label {
+                    objectName: "fileName"
+                    text: card.file.name || ""
+                    elide: Text.ElideMiddle
+                    width: Math.min(implicitWidth, 340)
+                    font.pixelSize: Theme.fontSmall
+                    color: Theme.text
+                }
+                Label {
+                    objectName: "fileDetails"
+                    text: [window.sizeText(card.file.size), card.file.host].filter(part => part).join("  ·  ")
+                    font.pixelSize: 11
+                    color: Theme.textDim
+                }
+            }
+            HxButton {
+                objectName: "saveFile"
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Download…")
+                font.pixelSize: Theme.fontSmall
+                padding: 5
+                leftPadding: 12
+                rightPadding: 12
+                hint: qsTr("Download this file from %1 and save it where you choose").arg(card.file.host)
+                onClicked: window.askToSave(card.file.url, card.file.name)
             }
         }
     }
@@ -758,6 +841,7 @@ ApplicationWindow {
                     required property var documents
                     required property string activity
                     required property var sources
+                    required property var files
                     required property string thinking
                     required property int index
                     width: ListView.view.width
@@ -978,6 +1062,22 @@ ApplicationWindow {
                             color: Theme.text
                             selectionColor: Theme.accent
                             selectedTextColor: Theme.accentText
+                        }
+                        // Los archivos que el modelo le ofrece, debajo de la respuesta.
+                        Column {
+                            objectName: "offeredFiles"
+                            visible: !body.mine && entry.files.length > 0
+                            width: parent.width
+                            spacing: 6
+                            topPadding: 2
+                            Repeater {
+                                model: entry.files
+                                FileCard {
+                                    required property var modelData
+                                    objectName: "offeredFile"
+                                    file: modelData
+                                }
+                            }
                         }
                         Label {
                             visible: entry.note !== ""

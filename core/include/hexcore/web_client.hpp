@@ -31,9 +31,14 @@ public:
     // Baja un fichero público y lo deja en `path`. Lo pide la persona, que es
     // quien elige dónde guardarlo. `cancel` no lo corta.
     virtual void download(const QString& url, const QString& path) = 0;
+    // Mira qué es el archivo de esa dirección (nombre, tamaño, tipo) sin bajarlo
+    // entero ni guardar nada. Se corta con `cancel`.
+    virtual void inspect(const QString& url) = 0;
 
 signals:
     void downloaded(const QString& url, const QString& path, const QString& error);
+    // `url` es la que se pidió; la final va en `file`.
+    void inspected(const QString& url, const hexcore::WebFile& file, const QString& error);
     void searched(const QString& query, const QList<hexcore::WebResult>& results, const QString& error);
     // `url` es la que se pidió; la final, tras las redirecciones, va en `page`.
     void pageRead(const QString& url, const hexcore::WebPage& page, const QString& error);
@@ -60,6 +65,7 @@ public:
     void cancel() override;
 
     void download(const QString& url, const QString& path) override;
+    void inspect(const QString& url) override;
 
     // Solo para las pruebas, que no pueden salir a Internet: a dónde se busca, y
     // qué direcciones se aceptan por su forma y cuáles se dan por públicas.
@@ -74,6 +80,8 @@ private:
         QString charset;
         QByteArray body;
         bool cut = false;
+        qint64 length = -1;   // Content-Length, si lo hay
+        QString fileName;     // el de Content-Disposition, si lo hay
         QString error;
     };
     using Done = std::function<void(const Fetched&)>;

@@ -162,11 +162,83 @@ private slots:
 
     void lasHerramientasSeDeclaranComoLasEsperanLasPlantillas() {
         const QJsonArray tools = WebTools::declarations();
-        QCOMPARE(tools.size(), 2);
+        QCOMPARE(tools.size(), 3);
         const QJsonObject search = tools.at(0)["function"].toObject();
         QCOMPARE(search.value("name").toString(), QStringLiteral("web_search"));
         QCOMPARE(search.value("parameters")["required"].toArray().first().toString(), QStringLiteral("query"));
         QCOMPARE(tools.at(1)["function"]["name"].toString(), QStringLiteral("web_read"));
+        QCOMPARE(tools.at(2)["function"]["name"].toString(), QStringLiteral("web_download"));
+        QCOMPARE(tools.at(2)["function"]["parameters"]["required"].toArray().first().toString(), QStringLiteral("url"));
+    }
+
+    // Lo que se lee de una página lleva los archivos que enlaza, con su
+    // dirección, para que el modelo pueda ofrecerlos.
+    void leerDaLosArchivosDeLaPagina() {
+        CannedWeb web;
+        WebPage page{QStringLiteral("https://archivo.org/details/manual"), QStringLiteral("Manual del Apple I"),
+                     QStringLiteral("Manual de 1976."), false, {}};
+        page.files = {{QStringLiteral("manual.pdf"), QStringLiteral("https://archivo.org/download/manual/manual.pdf")},
+                      {QStringLiteral("fotos.zip"), QStringLiteral("https://archivo.org/download/manual/fotos.zip")}};
+        web.pages.insert(QStringLiteral("https://archivo.org/details/manual"), {page, {}});
+        WebTools tools;
+        tools.setSource(&web);
+        QSignalSpy finished(&tools, &WebTools::finished);
+        tools.run({QStringLiteral("c1"), QStringLiteral("web_read"), {{"url", "https://archivo.org/details/manual"}}}, 5000);
+        QVERIFY(finished.wait());
+        const ToolResult result = finished.takeFirst().first().value<ToolResult>();
+        QVERIFY(result.text.contains(QStringLiteral("Files linked from this page")));
+        QVERIFY(result.text.contains(QStringLiteral("\nmanual.pdf\nhttps://archivo.org/download/manual/manual.pdf\n")));
+        QVERIFY(result.text.contains(QStringLiteral("\nfotos.zip\nhttps://archivo.org/download/manual/fotos.zip\n")));
+        QVERIFY(!result.offered);
+    }
+
+    // Ofrecer un archivo no lo baja: se mira qué es y se le dice al modelo que
+    // la persona lo tiene para guardarlo. Una página no es un archivo.
+    void ofrecerUnArchivo() {
+        CannedWeb web;
+        web.later = true;
+        web.files.insert(QStringLiteral("https://archivo.org/download/manual/manual.pdf"),
+                         {{QStringLiteral("https://espejo.archivo.org/12/manual.pdf"), QStringLiteral("manual.pdf"),
+                           3 * 1024 * 1024 + 300 * 1024, QStringLiteral("application/pdf")}, {}});
+        web.files.insert(QStringLiteral("https://archivo.org/details/manual"),
+                         {{QStringLiteral("https://archivo.org/details/manual"), QStringLiteral("manual"), 2000,
+                           QStringLiteral("text/html")}, {}});
+        WebTools tools;
+        tools.setSource(&web);
+        QSignalSpy finished(&tools, &WebTools::finished);
+        const ToolCall call{QStringLiteral("c1"), QStringLiteral("web_download"),
+                            {{"url", "https://archivo.org/download/manual/manual.pdf"}}};
+        QCOMPARE(WebTools::activity(call), QStringLiteral("Preparing the download: manual.pdf"));
+        tools.run(call, 5000);
+        QVERIFY(tools.busy());
+        QVERIFY(finished.wait());
+        ToolResult result = finished.takeFirst().first().value<ToolResult>();
+        QVERIFY(!result.failed);
+        QVERIFY(result.offered);
+        QCOMPARE(result.file.url, QStringLiteral("https://espejo.archivo.org/12/manual.pdf"));
+        QCOMPARE(result.file.name, QStringLiteral("manual.pdf"));
+        QVERIFY(result.url.isEmpty());   // no es una página leída
+        QVERIFY2(result.text.contains(QStringLiteral("\"manual.pdf\" (application/pdf, 3.3 MB) from espejo.archivo.org "
+                                                     "is now offered to the person")), qPrintable(result.text));
+        QCOMPARE(web.downloads, QStringList());
+
+        tools.run({QStringLiteral("c2"), QStringLiteral("web_download"), {{"url", "https://archivo.org/details/manual"}}}, 5000);
+        QVERIFY(finished.wait());
+        result = finished.takeFirst().first().value<ToolResult>();
+        QVERIFY(result.failed);
+        QVERIFY(!result.offered);
+        QVERIFY(result.text.contains(QStringLiteral("is a web page, not a file")));
+
+        tools.run({QStringLiteral("c3"), QStringLiteral("web_download"), {{"url", "https://archivo.org/no-esta.zip"}}}, 5000);
+        QVERIFY(finished.wait());
+        result = finished.takeFirst().first().value<ToolResult>();
+        QVERIFY(result.failed);
+        QVERIFY(result.text.startsWith(QStringLiteral("Error: the file could not be reached")));
+
+        tools.run({QStringLiteral("c4"), QStringLiteral("web_download"), {{"url", "manual.pdf"}}}, 5000);
+        QVERIFY(finished.wait());
+        QVERIFY(finished.takeFirst().first().value<ToolResult>().text.contains(QStringLiteral("web_download needs")));
+        QCOMPARE(web.inspectedUrls.size(), 3);
     }
 
     void buscarYLeer() {
@@ -233,6 +305,7 @@ private slots:
         QVERIFY(run(QStringLiteral("web_read"), {{"url", "file:///C:/secreto.txt"}}).text.contains(QStringLiteral("http")));
         QVERIFY(run(QStringLiteral("web_read"), {{"url", "https://no.es/"}}).text.startsWith(QStringLiteral("Error")));
         QVERIFY(run(QStringLiteral("borrar_todo"), {}).text.contains(QStringLiteral("no tool called borrar_todo")));
+        QVERIFY(run(QStringLiteral("borrar_todo"), {}).text.contains(QStringLiteral("web_download")));
         QCOMPARE(web.readUrls, QStringList{QStringLiteral("https://no.es/")});
     }
 
