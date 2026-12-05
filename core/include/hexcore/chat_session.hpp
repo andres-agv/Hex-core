@@ -21,7 +21,7 @@ namespace hexcore {
 class MessageModel : public QAbstractListModel {
     Q_OBJECT
 public:
-    enum Roles { RoleRole = Qt::UserRole + 1, TextRole, NoteRole, ImagesRole, ThinkingRole, DocumentsRole, ActivityRole, SourcesRole, FilesRole };
+    enum Roles { RoleRole = Qt::UserRole + 1, TextRole, NoteRole, ImagesRole, ThinkingRole, DocumentsRole, ActivityRole, SourcesRole, FilesRole, ActivityKindRole };
 
     using QAbstractListModel::QAbstractListModel;
 
@@ -40,7 +40,8 @@ public:
     // Lo que se está haciendo antes de contestar («buscando en la web…»), y las
     // fuentes de la web con las que se contestó: cada una con `title`, `url`,
     // `host` y `pdf`.
-    void setActivity(int row, const QString& activity);
+    // `kind`: con qué se está, para el icono: "web" o "document".
+    void setActivity(int row, const QString& activity, const QString& kind = QStringLiteral("web"));
     void setSources(int row, const QVariantList& sources);
     // Los archivos que el modelo le ofrece a la persona con la respuesta: cada
     // uno con `name`, `url`, `host`, `size` (bytes, -1 si no se sabe) y `type`.
@@ -59,6 +60,7 @@ private:
         QString thinking;
         QVariantList documents;
         QString activity;
+        QString activityKind;
         QVariantList sources;
         QVariantList files;
     };

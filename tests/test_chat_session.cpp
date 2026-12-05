@@ -1408,6 +1408,13 @@ private slots:
             "{\"name\":\"create_document\",\"arguments\":{\"name\":\"Lista de la compra: semana\",\"format\":\"PDF\","
             "\"content\":\"# Compra\n\n- pan\n- leche\n\n| Cosa | Precio |\n|---|---|\n| pan | 1 |\n\"}}]")));
         QVERIFY(!chat.webAvailable());
+        // Lo que se va diciendo que hace, y con qué icono.
+        QStringList kinds;
+        connect(chat.messages(), &QAbstractItemModel::dataChanged, this, [&](const QModelIndex& index) {
+            const QString activity = index.data(MessageModel::ActivityRole).toString();
+            if (!activity.isEmpty())
+                kinds.append(index.data(MessageModel::ActivityKindRole).toString());
+        });
         chat.send(QStringLiteral("hazme un pdf con la lista de la compra"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         const QString prompt = textAt(chat, 1);
@@ -1417,6 +1424,8 @@ private slots:
         QVERIFY2(prompt.contains(QStringLiteral("The document \"Lista de la compra semana.pdf\" was created (PDF)")),
                  qPrintable(prompt));
         QVERIFY(prompt.contains(QStringLiteral("headings: Compra; 1 table; 2 list items")));
+        QVERIFY(!kinds.isEmpty());
+        QVERIFY2(!kinds.contains(QStringLiteral("web")), qPrintable(kinds.join(',')));
         QVariantList files = chat.messages()->data(chat.messages()->index(1), MessageModel::FilesRole).toList();
         QCOMPARE(files.size(), 1);
         QVariantMap file = files[0].toMap();

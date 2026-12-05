@@ -372,6 +372,52 @@ ApplicationWindow {
         }
     }
 
+    // Una hoja con la esquina doblada y unas líneas de texto: el modelo está
+    // con un documento.
+    component DocumentIcon: Shape {
+        id: page
+        property color tone: Theme.textMuted
+        width: 14
+        height: 14
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeColor: page.tone
+            strokeWidth: 1.2
+            fillColor: "transparent"
+            joinStyle: ShapePath.RoundJoin
+            startX: 2.5
+            startY: 1
+            PathLine { x: 8.5; y: 1 }
+            PathLine { x: 11.5; y: 4 }
+            PathLine { x: 11.5; y: 13 }
+            PathLine { x: 2.5; y: 13 }
+            PathLine { x: 2.5; y: 1 }
+        }
+        ShapePath {
+            strokeColor: page.tone
+            strokeWidth: 1.2
+            fillColor: "transparent"
+            joinStyle: ShapePath.RoundJoin
+            startX: 8.5
+            startY: 1
+            PathLine { x: 8.5; y: 4 }
+            PathLine { x: 11.5; y: 4 }
+        }
+        ShapePath {
+            strokeColor: page.tone
+            strokeWidth: 1.1
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+            startX: 4.6
+            startY: 7
+            PathLine { x: 9.4; y: 7 }
+            PathMove { x: 4.6; y: 9.3 }
+            PathLine { x: 9.4; y: 9.3 }
+            PathMove { x: 4.6; y: 11.4 }
+            PathLine { x: 7.6; y: 11.4 }
+        }
+    }
+
     // Un documento adjunto: su tipo, su nombre y, si no cupo entero, que se recortó.
     component DocumentChip: Rectangle {
         id: chip
@@ -1168,6 +1214,7 @@ ApplicationWindow {
                     required property var images
                     required property var documents
                     required property string activity
+                    required property string activityKind
                     required property var sources
                     required property var files
                     required property string thinking
@@ -1322,8 +1369,12 @@ ApplicationWindow {
                                 text: webBlock.working ? entry.activity
                                       : qsTr("Pages visited: %1").arg(webBlock.count) + (webBlock.open ? "  ▾" : "  ▸")
                                 onClicked: if (!webBlock.working) webBlock.open = !webBlock.open
-                                WebIcon {
+                                // Con un documento, la hoja; con la web, el globo.
+                                Item {
+                                    readonly property bool document: webBlock.working && entry.activityKind === "document"
                                     x: 8
+                                    width: 14
+                                    height: 14
                                     anchors.verticalCenter: parent.verticalCenter
                                     // Late mientras trabaja.
                                     SequentialAnimation on opacity {
@@ -1332,6 +1383,14 @@ ApplicationWindow {
                                         alwaysRunToEnd: true
                                         NumberAnimation { to: 0.35; duration: 600 }
                                         NumberAnimation { to: 1; duration: 600 }
+                                    }
+                                    WebIcon {
+                                        objectName: "webIcon"
+                                        visible: !parent.document
+                                    }
+                                    DocumentIcon {
+                                        objectName: "documentIcon"
+                                        visible: parent.document
                                     }
                                 }
                             }

@@ -423,6 +423,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
     case ThinkingRole: return m.thinking;
     case DocumentsRole: return m.documents;
     case ActivityRole: return m.activity;
+    case ActivityKindRole: return m.activityKind;
     case SourcesRole: return m.sources;
     case FilesRole: return m.files;
     case ImagesRole: {
@@ -437,7 +438,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
 
 QHash<int, QByteArray> MessageModel::roleNames() const {
     return {{RoleRole, "role"}, {TextRole, "text"}, {NoteRole, "note"}, {ImagesRole, "images"},
-            {ThinkingRole, "thinking"}, {DocumentsRole, "documents"}, {ActivityRole, "activity"},
+            {ThinkingRole, "thinking"}, {DocumentsRole, "documents"}, {ActivityRole, "activity"}, {ActivityKindRole, "activityKind"},
             {SourcesRole, "sources"}, {FilesRole, "files"}};
 }
 
@@ -468,11 +469,13 @@ void MessageModel::setThinking(int row, const QString& thinking) {
     emit dataChanged(index(row), index(row), {ThinkingRole});
 }
 
-void MessageModel::setActivity(int row, const QString& activity) {
-    if (row < 0 || row >= m_messages.size() || m_messages.at(row).activity == activity)
+void MessageModel::setActivity(int row, const QString& activity, const QString& kind) {
+    if (row < 0 || row >= m_messages.size() ||
+        (m_messages.at(row).activity == activity && m_messages.at(row).activityKind == kind))
         return;
     m_messages[row].activity = activity;
-    emit dataChanged(index(row), index(row), {ActivityRole});
+    m_messages[row].activityKind = kind;
+    emit dataChanged(index(row), index(row), {ActivityRole, ActivityKindRole});
 }
 
 void MessageModel::setSources(int row, const QVariantList& sources) {
@@ -873,7 +876,7 @@ void ChatSession::runNextTool() {
                                       "error, and ask whether to retry.").arg(kMaxDocumentFailures));
                 return;
             }
-            m_messages.setActivity(m_answerRow, tr("Creating the document…"));
+            m_messages.setActivity(m_answerRow, tr("Creating the document…"), QStringLiteral("document"));
             ToolResult result = createDocument(call);
             result.callId = call.id;
             result.name = call.name;
@@ -924,7 +927,14 @@ void ChatSession::runNextTool() {
     m_calls.clear();
     m_results.clear();
     m_runningTools = false;
-    m_messages.setActivity(m_answerRow, m_turnWeb ? tr("Using the web…") : tr("Writing the answer…"));
+    // Tras una vuelta solo de documentos, nada de la web.
+    const bool onlyDocuments = std::all_of(round.cbegin(), round.cend(), [](const QJsonValue& call) {
+        return call[QLatin1String("name")].toString() == QLatin1String("create_document");
+    });
+    if (m_turnWeb && !onlyDocuments)
+        m_messages.setActivity(m_answerRow, tr("Using the web…"));
+    else
+        m_messages.setActivity(m_answerRow, tr("Writing the answer…"), QStringLiteral("document"));
     qsizetype added = 0;
     for (const QJsonValue& call : round)
         added += call[QLatin1String("result")].toString().size();
@@ -1053,10 +1063,14 @@ void ChatSession::showAnswer(const QString& raw, bool final) {
         if (!m_turnThinking.isEmpty())
             thinking = m_turnThinking + (thinking.isEmpty() ? QString() : QStringLiteral("\n\n") + thinking);
         // Un documento largo tarda en escribirse: que se vea qué está haciendo.
-        if (scan.open)
-            m_messages.setActivity(m_answerRow, parts.answer.contains(QLatin1String("create_document"))
-                                                    ? tr("Writing the document…")
-                                                    : tr("Using the web…"));
+        if (scan.open) {
+            // Sin web solo puede ser un documento; con ella, se sabe cuando
+            // asoma el nombre de la herramienta.
+            if (!m_turnWeb || parts.answer.contains(QLatin1String("create_document")))
+                m_messages.setActivity(m_answerRow, tr("Writing the document…"), QStringLiteral("document"));
+            else
+                m_messages.setActivity(m_answerRow, tr("Using the web…"));
+        }
         else if (!answer.trimmed().isEmpty() || !parts.thinking.isEmpty())
             m_messages.setActivity(m_answerRow, {});
     } else if (!raw.isEmpty()) {

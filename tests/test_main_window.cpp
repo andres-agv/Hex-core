@@ -82,6 +82,16 @@ class MainWindowTest : public QObject {
         return nullptr;
     }
 
+    // Uno de los elementos con ese nombre que se ve (cada mensaje lleva los suyos).
+    static QQuickItem* shown(QQuickItem* item, const QString& name) {
+        if (item->objectName() == name && item->isVisible())
+            return item;
+        for (QQuickItem* child : item->childItems())
+            if (QQuickItem* found = shown(child, name))
+                return found;
+        return nullptr;
+    }
+
     void converse(const QString& language, const QString& ready, const QString& send) {
         QCOMPARE(hexui::installTranslation(QLocale(language)), language != QLatin1String("en"));
         ChatSession chat;
@@ -561,6 +571,21 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(paintsIn(window->contentItem(), QStringLiteral("fileName"),
                                           QStringLiteral("Carta al casero.docx")), 5000);
         QVERIFY(paintsIn(window->contentItem(), QStringLiteral("fileDetails"), QStringLiteral("Escrito por el modelo")));
+        // Mientras trabaja con un documento, la hoja y no el globo.
+        auto* model = chat.messages();
+        model->setActivity(1, QStringLiteral("Escribiendo el documento…"), QStringLiteral("document"));
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("documentIcon")));
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("webIcon")));
+        const QString shots = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!shots.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(shots).filePath("hex-core_escribiendo_documento.png")));
+        }
+        model->setActivity(1, QStringLiteral("Buscando en la web: algo"));
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("webIcon")));
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("documentIcon")));
+        model->setActivity(1, {});
         QQuickItem* view = paintedWith(window->contentItem(), QStringLiteral("viewDocument"), QStringLiteral("Ver"));
         QVERIFY(view && view->isVisible());
         QQuickItem* save = paintedWith(window->contentItem(), QStringLiteral("saveFile"), QStringLiteral("Guardar…"));
