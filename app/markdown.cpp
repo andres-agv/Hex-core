@@ -1,6 +1,7 @@
 #include "markdown.hpp"
 
 #include <QClipboard>
+#include <QColor>
 #include <QFile>
 #include <QGuiApplication>
 #include <QHash>
@@ -60,6 +61,17 @@ QString Markdown::toHtml(const QString& markdown) {
         // haya en el sistema.
         for (auto it = block.begin(); !it.atEnd(); ++it) {
             const QTextFragment fragment = it.fragment();
+            // Los enlaces, en el color del acento: el azul por defecto no se lee
+            // sobre el fondo oscuro.
+            if (fragment.charFormat().isAnchor()) {
+                QTextCharFormat link;
+                link.setForeground(QColor(QStringLiteral("#7fd1b9")));
+                link.setFontUnderline(true);
+                QTextCursor piece(&document);
+                piece.setPosition(fragment.position());
+                piece.setPosition(fragment.position() + fragment.length(), QTextCursor::KeepAnchor);
+                piece.mergeCharFormat(link);
+            }
             if (!isCode(format) && !fragment.charFormat().fontFixedPitch())
                 continue;
             QTextCharFormat mono;

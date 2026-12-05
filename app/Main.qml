@@ -357,6 +357,18 @@ ApplicationWindow {
             color: Theme.text
             selectionColor: Theme.accent
             selectedTextColor: Theme.accentText
+            // Un enlace del modelo se abre en el navegador. Solo los de la web y
+            // el correo: nada que abra ficheros o programas del equipo.
+            onLinkActivated: link => {
+                if (/^(https?|mailto):/i.test(link))
+                    Qt.openUrlExternally(link)
+            }
+            HoverHandler {
+                cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor
+            }
+            ToolTip.text: hoveredLink
+            ToolTip.visible: hoveredLink !== ""
+            ToolTip.delay: 600
         }
     }
 

@@ -88,6 +88,16 @@ private slots:
         QVERIFY(!Markdown::highlight(QStringLiteral("return 1 \"hola\""), QStringLiteral("text")).contains("span"));
     }
 
+    // Los enlaces llevan su dirección y el color del acento; una dirección
+    // suelta también es enlace.
+    void losEnlaces() {
+        const QString html = Markdown::toHtml(QStringLiteral(
+            "El [manual](https://archive.org/details/applei_manual) y https://example.org/b.pdf suelta."));
+        QVERIFY(html.contains(QStringLiteral("href=\"https://archive.org/details/applei_manual\"")));
+        QVERIFY(html.contains(QStringLiteral("href=\"https://example.org/b.pdf\"")));
+        QVERIFY(html.contains(QStringLiteral("#7fd1b9")));
+    }
+
     void extensionDelLenguaje() {
         QCOMPARE(Markdown::suffix(QStringLiteral("Python")), QStringLiteral("py"));
         QCOMPARE(Markdown::suffix(QStringLiteral("c++")), QStringLiteral("cpp"));

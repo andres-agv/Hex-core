@@ -2,6 +2,7 @@
 // Con HEXCORE_SCREENSHOT=<carpeta> deja una captura de cada idioma.
 #include <QClipboard>
 #include <QColor>
+#include <QDesktopServices>
 #include <QGuiApplication>
 #include <QDir>
 #include <QImage>
@@ -30,6 +31,14 @@ static QString absolute(const QString& rest) {
     return QStringLiteral("/") + rest;
 #endif
 }
+
+// Recoge las direcciones que la ventana manda abrir fuera, en vez de abrirlas.
+class UrlCatcher : public QObject {
+    Q_OBJECT
+public:
+    QList<QUrl> urls;
+    Q_INVOKABLE void open(const QUrl& url) { urls.append(url); }
+};
 
 class MainWindowTest : public QObject {
     Q_OBJECT
@@ -882,6 +891,33 @@ private slots:
             QTest::qWait(200);
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_markdown.png")));
         }
+    }
+
+    // Un enlace de la respuesta se abre en el navegador; uno a un fichero del
+    // equipo, no.
+    void losEnlacesSeAbren() {
+        hexui::installTranslation(QLocale("es"));
+        UrlCatcher catcher;
+        QDesktopServices::setUrlHandler(QStringLiteral("https"), &catcher, "open");
+        QDesktopServices::setUrlHandler(QStringLiteral("file"), &catcher, "open");
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        chat.send(QStringLiteral("El [manual](https://archive.org/details/applei_manual)."));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QQuickItem* answer = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((answer = paintedWith(window->contentItem(), QStringLiteral("modelMessage"),
+                                                       QStringLiteral("applei_manual"))), 5000);
+        QVERIFY(QMetaObject::invokeMethod(answer, "linkActivated",
+                                          Q_ARG(QString, QStringLiteral("https://archive.org/details/applei_manual"))));
+        QVERIFY(QMetaObject::invokeMethod(answer, "linkActivated", Q_ARG(QString, QStringLiteral("file:///C:/Windows"))));
+        QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
+        QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
+        QCOMPARE(catcher.urls, QList<QUrl>{QUrl(QStringLiteral("https://archive.org/details/applei_manual"))});
     }
 
     // El código va en su recuadro, con el lenguaje, sus colores y para copiarlo;
