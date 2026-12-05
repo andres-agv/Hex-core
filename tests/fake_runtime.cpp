@@ -86,6 +86,23 @@ bool readRequest(QJsonObject& request) {
 
 }
 
+// La vuelta del guion usa herramientas que el prompt declara: un modelo no
+// llama a lo que no se le ofrece (sin web, a la web).
+bool declared(const QString& text, const QJsonValue& step) {
+    const qsizetype open = text.indexOf(QStringLiteral("<tools>"));
+    const qsizetype close = text.indexOf(QStringLiteral("</tools>"), open);
+    const QString tools = text.mid(open, close - open);
+    for (const QJsonValue& call : step.isArray() ? step.toArray() : QJsonArray{step})
+        if (call.isObject()) {
+            // Las que no existen se llaman igual: así se prueba qué pasa entonces.
+            const QString name = call.toObject().value("name").toString();
+            const bool known = name.startsWith(QLatin1String("web_")) || name == QLatin1String("create_document");
+            if (known && !tools.contains(name + QLatin1Char(';')))
+                return false;
+        }
+    return true;
+}
+
 int main(int argc, char* argv[]) {
     QCoreApplication app(argc, argv);
 #ifdef _WIN32
@@ -255,7 +272,9 @@ int main(int argc, char* argv[]) {
                 finish = mine ? "cancelled" : "eos";
             } else if (preformatted && text.contains(QStringLiteral("<tools>")) &&
                        text.mid(text.lastIndexOf(QStringLiteral("<user>"))).count(QStringLiteral("<assistant><tool_call>")) <
-                           script.size()) {
+                           script.size() &&
+                       declared(text, script.at(int(text.mid(text.lastIndexOf(QStringLiteral("<user>")))
+                                                        .count(QStringLiteral("<assistant><tool_call>")))))) {
                 // La vuelta siguiente del guion.
                 const int round = int(text.mid(text.lastIndexOf(QStringLiteral("<user>")))
                                           .count(QStringLiteral("<assistant><tool_call>")));

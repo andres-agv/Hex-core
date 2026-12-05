@@ -538,6 +538,61 @@ private slots:
         }
     }
 
+    // Un documento que crea el modelo sale como un archivo, con «Ver» y
+    // «Guardar…»: se ve sin guardarlo y se guarda donde se elija.
+    void elModeloCreaUnDocumento() {
+        hexui::installTranslation(QLocale("es"));
+        UrlCatcher catcher;
+        QDesktopServices::setUrlHandler(QStringLiteral("file"), &catcher, "open");
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--ctx", "30000", "--reply", "Listo: una carta con saludo y despedida.",
+                    "--tools", "--calls",
+                    "[{\"name\":\"create_document\",\"arguments\":{\"name\":\"Carta al casero\",\"format\":\"docx\","
+                    "\"content\":\"# Carta\n\nEstimado señor:\n\n**Un saludo.**\n\"}}]"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("hazme una carta en word"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(paintsIn(window->contentItem(), QStringLiteral("fileName"),
+                                          QStringLiteral("Carta al casero.docx")), 5000);
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("fileDetails"), QStringLiteral("Escrito por el modelo")));
+        QQuickItem* view = paintedWith(window->contentItem(), QStringLiteral("viewDocument"), QStringLiteral("Ver"));
+        QVERIFY(view && view->isVisible());
+        QQuickItem* save = paintedWith(window->contentItem(), QStringLiteral("saveFile"), QStringLiteral("Guardar…"));
+        QVERIFY(save && save->isVisible());
+
+        // Ver: se escribe aparte y se abre con lo que tenga el equipo.
+        QVERIFY(QMetaObject::invokeMethod(view, "clicked"));
+        QCOMPARE(catcher.urls.size(), 1);
+        const QString preview = catcher.urls.first().toLocalFile();
+        QVERIFY2(preview.endsWith(QStringLiteral("/Carta al casero.docx")), qPrintable(preview));
+        QVERIFY(QFileInfo(preview).size() > 0);
+
+        // Guardar: como una descarga, con su nota debajo y el botón de abrir.
+        const QVariantList files = chat.messages()->data(chat.messages()->index(1), hexcore::MessageModel::FilesRole).toList();
+        QCOMPARE(files.size(), 1);
+        QTemporaryDir dir;
+        const QString target = QDir::toNativeSeparators(dir.filePath("Carta al casero.docx"));
+        chat.saveDocument(files.first().toMap(), QUrl::fromLocalFile(target));
+        QVERIFY(QFileInfo(target).size() > 0);
+        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("downloadNote"), "Guardado en " + target));
+        QQuickItem* open = paintedWith(window->contentItem(), QStringLiteral("openFile"), QStringLiteral("Abrir"));
+        QTRY_VERIFY(open && open->isVisible());
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_documento.png")));
+        }
+        QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
+    }
+
     // Un archivo que el modelo ofrece sale debajo de su respuesta: tipo, nombre,
     // tamaño y sitio, y el botón para descargarlo.
     void conWebSeOfreceUnArchivo() {

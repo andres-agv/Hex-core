@@ -1122,7 +1122,7 @@ private slots:
         QCOMPARE(web.readUrls, QStringList{"https://example.org/precios"});
 
         const QString prompt = textAt(chat, 1);
-        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;</tools><system>You are Hex-core")),
+        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;create_document;</tools><system>You are Hex-core")),
                  qPrintable(prompt));
         QVERIFY(prompt.contains(QString::number(QDate::currentDate().year())));
         QVERIFY(prompt.contains(QStringLiteral("<user>cuanto cuesta el cafe\n<assistant>(tool_call){\"name\": \"web_search\"")));
@@ -1144,13 +1144,14 @@ private slots:
         QVERIFY(saved[1].tools.contains(QStringLiteral("El kilo esta a 9 euros.")));
         QVERIFY(saved[0].documents.isEmpty());
 
-        // El turno siguiente, sin web: no se declaran herramientas, pero lo que
-        // leyó sigue en la conversación.
+        // El turno siguiente, sin web: no se declaran las de la web (solo la de
+        // los documentos), pero lo que leyó sigue en la conversación.
         chat.send(QStringLiteral("gracias"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         const QString next = textAt(chat, 3);
-        QVERIFY2(next.startsWith(QStringLiteral("pre: <bos><user>cuanto cuesta el cafe\n<assistant>(tool_call)")),
+        QVERIFY2(next.startsWith(QStringLiteral("pre: <bos>(tools)create_document;</tools><system>")),
                  qPrintable(next.left(300)));
+        QVERIFY(next.contains(QStringLiteral("<user>cuanto cuesta el cafe\n<assistant>(tool_call)")));
         QVERIFY(next.contains(QStringLiteral("El kilo esta a 9 euros.(/tool_response)\n<assistant>pre: ")));
         QVERIFY(next.endsWith(QStringLiteral("<user>gracias\nñ")));
         QCOMPARE(web.asked.size(), 1);
@@ -1183,7 +1184,7 @@ private slots:
         chat.send(QStringLiteral("hola"), {}, {}, true);
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QVERIFY(web.asked.isEmpty());
-        QVERIFY(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;</tools><system>")));
+        QVERIFY(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;create_document;</tools><system>")));
         QVERIFY(textAt(chat, 1).endsWith(QStringLiteral("<user>hola\nñ")));
         QVERIFY(chat.messages()->data(chat.messages()->index(1), MessageModel::SourcesRole).toList().isEmpty());
         QVERIFY(store.messages(chat.currentConversation())[1].tools.isEmpty());
@@ -1204,14 +1205,16 @@ private slots:
             QVERIFY(!textAt(chat, 1).contains(QStringLiteral("<tools>")));
             QVERIFY(!textAt(chat, 1).contains(QStringLiteral("Hex-core")));
         }
-        QVERIFY(web.asked.isEmpty());
-        // Sin fuente web tampoco, aunque el modelo sepa llamar.
+        // Sin fuente web tampoco, aunque el modelo sepa llamar: solo se le
+        // ofrece crear documentos.
         ChatSession chat;
         QVERIFY(startReady(chat, withTools(kSearchAndRead)));
         QVERIFY(!chat.webAvailable());
         chat.send(QStringLiteral("hola"), {}, {}, true);
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
-        QCOMPARE(textAt(chat, 1), QStringLiteral("pre: <bos><user>hola\nñ"));
+        QVERIFY(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)create_document;</tools><system>")));
+        QVERIFY(!textAt(chat, 1).contains(QStringLiteral("web_search")));
+        QVERIFY(textAt(chat, 1).endsWith(QStringLiteral("<user>hola\nñ")));
     }
 
     // Varias llamadas en una vuelta se hacen en orden y van juntas al prompt.
@@ -1325,7 +1328,8 @@ private slots:
         QCOMPARE(chat.state(), ChatSession::State::Ready);
         chat.send(QStringLiteral("hola"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
-        QCOMPARE(textAt(chat, 3), QStringLiteral("pre: <bos><user>hola\nñ"));
+        QVERIFY(textAt(chat, 3).startsWith(QStringLiteral("pre: <bos>(tools)create_document;</tools><system>")));
+        QVERIFY(textAt(chat, 3).endsWith(QStringLiteral("<user>hola\nñ")));
     }
 
     // Parar tras una vuelta: la vuelta terminada se conserva con el mensaje; la
@@ -1354,7 +1358,8 @@ private slots:
         chat.send(QStringLiteral("hola"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QVERIFY(textAt(chat, 3).contains(QStringLiteral("<user>busca\n<assistant>(tool_call){\"name\": \"web_search\"")));
-        QVERIFY(!textAt(chat, 3).contains(QStringLiteral("web_read\"")));
+        // Lo de antes del mensaje nuevo: la vuelta a medias no está.
+        QVERIFY(!textAt(chat, 3).section(QStringLiteral("<user>hola"), 0, 0).contains(QStringLiteral("web_read\"")));
     }
 
     // Al reabrir, las fuentes se enseñan y el modelo sigue teniendo delante lo
@@ -1391,6 +1396,73 @@ private slots:
     // El modelo lee la página del archivo y se lo ofrece a la persona: sale
     // con la respuesta, con su nombre, tamaño y sitio, no se baja hasta que
     // ella lo pide, y sigue ahí al reabrir la conversación.
+    // Crear un documento no necesita la web: el modelo lo escribe en Markdown,
+    // sale con la respuesta y se escribe cuando la persona lo ve o lo guarda.
+    void elModeloCreaUnDocumento() {
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        QVERIFY(startReady(chat, withTools(
+            "[{\"name\":\"create_document\",\"arguments\":{\"name\":\"Lista\",\"format\":\"xlsx\",\"content\":\"x\"}},"
+            "{\"name\":\"create_document\",\"arguments\":{\"name\":\"Lista de la compra: semana\",\"format\":\"PDF\","
+            "\"content\":\"# Compra\n\n- pan\n- leche\n\n| Cosa | Precio |\n|---|---|\n| pan | 1 |\n\"}}]")));
+        QVERIFY(!chat.webAvailable());
+        chat.send(QStringLiteral("hazme un pdf con la lista de la compra"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        const QString prompt = textAt(chat, 1);
+        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)create_document;</tools><system>")), qPrintable(prompt));
+        // El primer intento, mal: se le explica; el segundo, bien, con lo que lleva.
+        QVERIFY(prompt.contains(QStringLiteral("Error: format must be pdf, docx, txt or md")));
+        QVERIFY2(prompt.contains(QStringLiteral("The document \"Lista de la compra semana.pdf\" was created (PDF)")),
+                 qPrintable(prompt));
+        QVERIFY(prompt.contains(QStringLiteral("headings: Compra; 1 table; 2 list items")));
+        QVariantList files = chat.messages()->data(chat.messages()->index(1), MessageModel::FilesRole).toList();
+        QCOMPARE(files.size(), 1);
+        QVariantMap file = files[0].toMap();
+        QCOMPARE(file.value("name").toString(), QStringLiteral("Lista de la compra semana.pdf"));
+        QVERIFY(file.value("document").toBool());
+        QCOMPARE(file.value("format").toString(), QStringLiteral("pdf"));
+        QVERIFY(file.value("url").toString().startsWith(QStringLiteral("document:")));
+
+        // Guardarlo: se escribe donde diga, y se avisa como una descarga.
+        QTemporaryDir dir;
+        QSignalSpy saved(&chat, &ChatSession::sourceSaved);
+        chat.saveDocument(file, QUrl::fromLocalFile(dir.filePath("compra.pdf")));
+        QCOMPARE(saved.count(), 1);
+        QCOMPARE(saved[0][0].toString(), file.value("url").toString());
+        QCOMPARE(saved[0][2].toString(), QString());
+        QFile pdf(dir.filePath("compra.pdf"));
+        QVERIFY(pdf.open(QIODevice::ReadOnly));
+        QVERIFY(pdf.read(5) == "%PDF-");
+        // Verlo: en una carpeta temporal, con su nombre.
+        const QString preview = chat.previewDocument(file);
+        QVERIFY(preview.endsWith(QStringLiteral("/Lista de la compra semana.pdf")));
+        QVERIFY(QFileInfo(preview).size() > 0);
+
+        // Al reabrir la conversación sigue ahí, igual.
+        ChatSession other;
+        other.setStore(&store);
+        QVERIFY(startReady(other, {"--bos", "<bos>", "--tools"}));
+        other.openConversation(chat.currentConversation());
+        files = other.messages()->data(other.messages()->index(1), MessageModel::FilesRole).toList();
+        QCOMPARE(files.size(), 1);
+        QCOMPARE(files[0].toMap(), file);
+    }
+
+    // Tres intentos fallidos y no se le deja más: que diga qué pasaba.
+    void losDocumentosFallidosTienenTope() {
+        ChatSession chat;
+        const QString bad = QStringLiteral("{\"name\":\"create_document\",\"arguments\":{\"name\":\"a\",\"format\":\"pdf\",\"content\":\"\"}}");
+        QVERIFY(startReady(chat, withTools(QStringLiteral("[%1,%1,%1,%1]").arg(bad))));
+        chat.send(QStringLiteral("hazme un pdf"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        const QString prompt = textAt(chat, 1);
+        QCOMPARE(prompt.count(QStringLiteral("Error: create_document needs the whole document")), 3);
+        QVERIFY(prompt.contains(QStringLiteral("could not be created after 3 tries")));
+        QVERIFY(chat.messages()->data(chat.messages()->index(1), MessageModel::FilesRole).toList().isEmpty());
+    }
+
     void conWebElModeloOfreceUnArchivo() {
         CannedWeb web;
         hexcore::WebPage page{"https://archivo.org/details/manual", "Manual del Apple I", "El manual de 1976.", false, {}};
@@ -1479,7 +1551,7 @@ private slots:
         chat.send(QStringLiteral("busca esto"), {}, {}, true);
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QVERIFY2(textAt(chat, 3, MessageModel::NoteRole).isEmpty(), qPrintable(textAt(chat, 3, MessageModel::NoteRole)));
-        QVERIFY2(textAt(chat, 3).startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;</tools><system>")),
+        QVERIFY2(textAt(chat, 3).startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;create_document;</tools><system>")),
                  qPrintable(textAt(chat, 3)));
         QVERIFY(textAt(chat, 3).contains(QStringLiteral("<user>(img)mira\n")));
         QVERIFY(textAt(chat, 3).endsWith(QStringLiteral("texto de a(/tool_response)\nñ")));
@@ -1487,8 +1559,9 @@ private slots:
         chat.send(QStringLiteral("gracias"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QVERIFY2(textAt(chat, 5, MessageModel::NoteRole).isEmpty(), qPrintable(textAt(chat, 5, MessageModel::NoteRole)));
-        QVERIFY2(textAt(chat, 5).startsWith(QStringLiteral("pre{2x3 #c83c28}: <bos><user>(img)mira\n")),
+        QVERIFY2(textAt(chat, 5).startsWith(QStringLiteral("pre{2x3 #c83c28}: <bos>(tools)create_document;</tools>")),
                  qPrintable(textAt(chat, 5).left(200)));
+        QVERIFY(textAt(chat, 5).contains(QStringLiteral("<user>(img)mira\n")));
     }
 
     // Pensando: lo que razona antes de cada llamada se va viendo junto, y la
@@ -1588,5 +1661,6 @@ private slots:
 
 };
 
-QTEST_GUILESS_MAIN(ChatSessionTest)
+// Con QGuiApplication: guardar o ver un documento creado maqueta texto con fuentes.
+QTEST_MAIN(ChatSessionTest)
 #include "test_chat_session.moc"

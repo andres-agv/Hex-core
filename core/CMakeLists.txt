@@ -1,6 +1,7 @@
 # El núcleo tiene que poder correr sin pantalla: de Qt Gui usa solo la lectura de
 # imágenes (QImage), que no necesita ventana ni QGuiApplication. De Qt PDF, solo
-# sacar el texto de un PDF adjunto, que tampoco.
+# sacar el texto de un PDF adjunto, que tampoco. Crear un PDF o un Word
+# (document_writer) sí maqueta texto: eso solo se hace con la ventana abierta.
 qt_add_library(hexcore STATIC
     include/hexcore/version.hpp
     src/version.cpp
@@ -18,6 +19,8 @@ qt_add_library(hexcore STATIC
     src/image.cpp
     include/hexcore/document.hpp
     src/document.cpp
+    include/hexcore/document_writer.hpp
+    src/document_writer.cpp
     include/hexcore/web_text.hpp
     src/web_text.cpp
     include/hexcore/web_client.hpp

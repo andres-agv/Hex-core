@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QJsonArray>
+#include <QJsonObject>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -22,6 +23,10 @@ struct ToolResult {
     bool failed = false;
     bool offered = false;   // `file` es un archivo ofrecido a la persona
     WebFile file;
+    // Un documento creado (`create_document`): `name` (el del fichero), `format`,
+    // `title` y `content` (el Markdown). Se guarda así y se escribe cuando la
+    // persona lo pide.
+    QJsonObject document;
 };
 
 // Las herramientas de la web que el modelo puede usar en el chat: `web_search`

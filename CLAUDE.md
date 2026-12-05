@@ -330,8 +330,43 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   el botón. Queda una debilidad conocida: la comprobación resuelve el nombre y
   luego Qt lo resuelve otra vez al conectar, así que un DNS que cambie entre
   las dos respuestas la burlaría.
-  Las herramientas del agente llegarán como plugins MCP; `WebTools` es la
-  primera herramienta integrada del chat y el mismo bucle servirá para ellas.
+  Las herramientas del agente llegarán como plugins MCP; las del chat (las de
+  la web y la de los documentos) van integradas, fijas, y el mismo bucle
+  servirá para las del agente.
+- **Documentos: el modelo crea PDF, Word y texto** (2026-12-05). Con un modelo
+  que llama a herramientas se le ofrece siempre `create_document(name, format,
+  content)`, con la web puesta o no (`m_turnTools` es «el modelo sabe llamar»;
+  `m_turnWeb`, «y además la web»; sin web, una llamada a la web se le contesta
+  que está apagada). Escribe el documento en Markdown y `format` es pdf, docx,
+  txt o md (se aceptan «PDF», «word», «.docx»…; Excel no, de momento: en
+  Hexos legacy salía flojo). La llamada no escribe ningún fichero: se comprueba
+  (formato, contenido no vacío, hasta 200 000 caracteres), se le devuelve lo
+  que lleva contado sobre el Markdown (`describeDocument`: palabras, títulos,
+  tablas, listas, código) para que lo cuente sin inventar, y el documento va en
+  la vuelta (`document` en `messages.tools`: nombre del fichero, formato,
+  título y Markdown). Sale con la respuesta como un archivo ofrecido
+  (`documentLabel`, con `document: true` y una `url` `document:<hash>` que solo
+  lo distingue) y la ficha cambia «Descargar…» por «Ver» y «Guardar…». Ver lo
+  escribe en la carpeta temporal (`previewDocument`, en `Hex-core/<hash>/`) y
+  lo abre con el programa del equipo; Guardar pregunta dónde (en Documentos,
+  de entrada) y lo escribe con `saveDocument`, que avisa por `sourceSaved` como
+  una descarga (así sale la nota y el «Abrir»). Lecciones de Hexos legacy
+  (`c8bd7e3` en la rama `grupos-de-herramientas`): tres intentos fallidos por
+  mensaje y se le dice que pare y lo cuente (`kMaxDocumentFailures`), y el
+  resultado le dice lo que hay de verdad. Lo que allí faltó aquí también
+  falta: si el modelo pega el documento en el chat en vez de crearlo, no se
+  rescata. El fichero lo escribe `hexcore/document_writer.hpp`, sin nada
+  instalado aparte: el PDF con `QTextDocument::setMarkdown` (sin HTML) y
+  `QPdfWriter`, en A4, con letra de documento, código en monoespaciada con
+  fondo, tablas con rayas y cabecera, y números de página; el Word, a mano
+  (`word/document.xml` con estilos Heading1-6, ListParagraph, Code, Quote,
+  Hyperlink, numeración propia por lista, tablas con cabecera que se repite,
+  enlaces con su relación; todo en un zip sin comprimir, que Word abre igual);
+  el texto, sin marcas (títulos subrayados con `=`/`-`, listas con guion o
+  número, tablas con `|`, código sangrado); el Markdown, tal cual. PDF y Word
+  maquetan texto con fuentes: necesitan una `QGuiApplication` (la app la
+  tiene; por eso `test_chat_session` ya no es `QTEST_GUILESS_MAIN`). La
+  llamada en sí no la necesita: el núcleo sigue corriendo sin pantalla.
 
 Las conversaciones guardadas se renombran desde la barra (el lápiz o doble
 clic; renombrar no la sube en la lista) y se buscan con la caja de encima:
@@ -358,10 +393,14 @@ CTest, siempre con `-j 1`. Doce pruebas:
   `HEXCORE_WEB_LIVE=1`.
 - `RuntimeClientTest`, `ChatSessionTest` y `MainWindowTest` usan
   `tests/fake_runtime.cpp`, que habla el protocolo sin modelo ni GPU (con
-  `--tools --calls JSON` hace de modelo que llama a herramientas según un guion).
+  `--tools --calls JSON` hace de modelo que llama a herramientas según un guion,
+  pero solo a las que el prompt le declara: sin web no llama a la web).
   `MainWindowTest` carga la ventana de verdad y la maneja en los dos idiomas.
   Las que guardan conversaciones usan un almacén en memoria (`:memory:`):
   ninguna prueba toca la carpeta de datos del usuario.
+- `DocumentWriterTest` crea los cuatro formatos y los lee de vuelta (el PDF
+  con Qt PDF, el Word abriendo su zip); con `HEXCORE_DOCUMENTS=<carpeta>` los
+  deja allí para mirarlos.
 - `RuntimeRealTest` y el caso `conElMotorReal` de `MainWindowTest` van contra el
   motor: solo corren con `HEXCORE_RUNTIME` y `HEXCORE_MODEL` definidas (y las DLL
   de CUDA en el `PATH`). Sin ellas, la primera sale como saltada. Cada caso

@@ -168,9 +168,34 @@ ApplicationWindow {
     // `name`, si se sabe, es el nombre que propone el diálogo; si no, el de la dirección.
     function askToSave(url, name) {
         saveDialog.sourceUrl = url
+        saveDialog.document = null
+        saveDialog.currentFolder = StandardPaths.writableLocation(StandardPaths.DownloadLocation)
         saveDialog.selectedFile = saveDialog.currentFolder + "/"
                 + encodeURIComponent((name || fileName(url.split("?")[0])).replace(/[\\/:*?"<>|]/g, "_"))
         saveDialog.open()
+    }
+
+    // Un documento que creó el modelo: se escribe donde elija la persona (en
+    // Documentos, de entrada).
+    function askToSaveDocument(file) {
+        saveDialog.sourceUrl = file.url
+        saveDialog.document = file
+        saveDialog.currentFolder = StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
+        saveDialog.selectedFile = saveDialog.currentFolder + "/" + encodeURIComponent(file.name)
+        saveDialog.open()
+    }
+
+    // Verlo sin guardarlo: se escribe en una carpeta temporal y se abre con el
+    // programa que tenga el equipo.
+    function viewDocument(file) {
+        const path = chat.previewDocument(file)
+        if (path !== "") {
+            Qt.openUrlExternally(localFile(path))
+            return
+        }
+        const notes = Object.assign({}, window.downloadNotes)
+        notes[file.url] = qsTr("Could not open the document")
+        window.downloadNotes = notes
     }
 
     // Guardar un bloque de código: la persona elige dónde; se propone un nombre
@@ -211,7 +236,9 @@ ApplicationWindow {
                 window.savedFiles = saved
             }
             const notes = Object.assign({}, window.downloadNotes)
-            notes[url] = error === "" ? qsTr("Saved to %1").arg(path) : qsTr("Could not download: %1").arg(error)
+            notes[url] = error === "" ? qsTr("Saved to %1").arg(path)
+                       : url.startsWith("document:") ? qsTr("Could not save: %1").arg(error)
+                       : qsTr("Could not download: %1").arg(error)
             window.downloadNotes = notes
         }
     }
@@ -604,21 +631,38 @@ ApplicationWindow {
                 }
                 Label {
                     objectName: "fileDetails"
-                    text: [window.sizeText(card.file.size), card.file.host].filter(part => part).join("  ·  ")
+                    text: card.file.document ? qsTr("Written by the model")
+                                             : [window.sizeText(card.file.size), card.file.host].filter(part => part).join("  ·  ")
                     font.pixelSize: 11
                     color: Theme.textDim
                 }
             }
+            // Un documento creado: verlo, o guardarlo donde se quiera.
             HxButton {
-                objectName: "saveFile"
+                objectName: "viewDocument"
+                visible: card.file.document === true
                 anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("Download…")
+                kind: "quiet"
+                text: qsTr("View")
                 font.pixelSize: Theme.fontSmall
                 padding: 5
                 leftPadding: 12
                 rightPadding: 12
-                hint: qsTr("Download this file from %1 and save it where you choose").arg(card.file.host)
-                onClicked: window.askToSave(card.file.url, card.file.name)
+                hint: qsTr("Open it with the program this computer uses for this kind of file")
+                onClicked: window.viewDocument(card.file)
+            }
+            HxButton {
+                objectName: "saveFile"
+                anchors.verticalCenter: parent.verticalCenter
+                text: card.file.document ? qsTr("Save…") : qsTr("Download…")
+                font.pixelSize: Theme.fontSmall
+                padding: 5
+                leftPadding: 12
+                rightPadding: 12
+                hint: card.file.document ? qsTr("Save the document where you choose")
+                                         : qsTr("Download this file from %1 and save it where you choose").arg(card.file.host)
+                onClicked: card.file.document ? window.askToSaveDocument(card.file)
+                                              : window.askToSave(card.file.url, card.file.name)
             }
             // Ya descargado: se abre con el programa que tenga el equipo para
             // ese tipo; lo que se ejecutaría, no: se abre su carpeta.
@@ -675,10 +719,11 @@ ApplicationWindow {
     FileDialog {
         id: saveDialog
         property string sourceUrl
-        title: qsTr("Save the file")
+        property var document: null
+        title: document ? qsTr("Save the document") : qsTr("Save the file")
         fileMode: FileDialog.SaveFile
         currentFolder: StandardPaths.writableLocation(StandardPaths.DownloadLocation)
-        onAccepted: chat.saveSource(sourceUrl, selectedFile)
+        onAccepted: document ? chat.saveDocument(document, selectedFile) : chat.saveSource(sourceUrl, selectedFile)
     }
 
     FileDialog {

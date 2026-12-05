@@ -99,10 +99,12 @@ private:
 // va delante del mensaje, cada uno entre marcas con su nombre. Lo que no quepa en
 // medio contexto se recorta y se dice. En pantalla se ve solo el nombre.
 //
-// Con una fuente web (`setWeb`) y un modelo que llama a herramientas (lo anuncia
-// el motor), un mensaje puede dejarle usar la web: se le ofrecen `web_search` y
-// `web_read` y es el modelo quien decide si buscar, qué y qué páginas leer, en
-// tantas vueltas como necesite (con un tope). Cada vuelta: el modelo escribe sus
+// Con un modelo que llama a herramientas (lo anuncia el motor) se le ofrece
+// siempre `create_document`, para darle a la persona un PDF, un Word o un texto
+// que escribe él en Markdown. Con una fuente web (`setWeb`), un mensaje puede
+// dejarle además usar la web: `web_search`, `web_read` y `web_download`, y es el
+// modelo quien decide si buscar, qué y qué páginas leer, en tantas vueltas como
+// necesite (con un tope). Cada vuelta: el modelo escribe sus
 // llamadas, se ejecutan, sus resultados van al prompt con la plantilla del modelo
 // y él sigue. Lo que viene de la web son datos, y así se le dice; las páginas
 // leídas se enseñan a la persona junto a la respuesta y se guardan con ella.
@@ -206,6 +208,12 @@ public:
     // Guarda en el disco una fuente de la web (un PDF), donde la persona diga.
     // El resultado llega en `sourceSaved`.
     Q_INVOKABLE void saveSource(const QString& url, const QUrl& target);
+    // Un documento que creó el modelo (uno de `files` con `document`): lo escribe
+    // donde diga la persona. El resultado llega también en `sourceSaved`, con la
+    // `url` del documento.
+    Q_INVOKABLE void saveDocument(const QVariantMap& file, const QUrl& target);
+    // Lo escribe en una carpeta temporal para verlo. Devuelve la ruta, o vacío.
+    Q_INVOKABLE QString previewDocument(const QVariantMap& file);
     // Corta la respuesta en curso; lo ya generado se conserva.
     Q_INVOKABLE void stop();
     // Vacía la conversación y el KV del motor.
@@ -312,6 +320,8 @@ private:
     // de la vuelta en curso con los resultados que ya han llegado; lo que ha
     // razonado en las vueltas anteriores, y las páginas leídas.
     bool m_turnTools = false;
+    bool m_turnWeb = false;      // y entre ellas las de la web
+    int m_documentFailures = 0;  // intentos de crear un documento que fallaron en este turno
     QJsonArray m_toolMessages;
     QJsonArray m_toolRounds;
     QList<ToolCall> m_calls;

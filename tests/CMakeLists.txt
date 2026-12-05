@@ -28,6 +28,10 @@ qt_add_executable(test_document test_document.cpp)
 target_link_libraries(test_document PRIVATE Qt6::Test hexcore)
 add_test(NAME DocumentTest COMMAND test_document)
 
+qt_add_executable(test_document_writer test_document_writer.cpp)
+target_link_libraries(test_document_writer PRIVATE Qt6::Test Qt6::Gui Qt6::Pdf hexcore)
+add_test(NAME DocumentWriterTest COMMAND test_document_writer)
+
 qt_add_executable(test_web test_web.cpp)
 target_link_libraries(test_web PRIVATE Qt6::Test Qt6::Network hexcore)
 add_test(NAME WebTest COMMAND test_web)
