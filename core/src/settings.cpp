@@ -21,6 +21,8 @@ const QLatin1String kAccent("interface/accent");
 const QStringList kAccents = {QStringLiteral("mint"), QStringLiteral("blue"), QStringLiteral("violet"),
                               QStringLiteral("amber"), QStringLiteral("rose"), QStringLiteral("neutral")};
 const QLatin1String kWebAllowed("web/allowed");
+const QLatin1String kModelsFolder("models/folder");
+const QLatin1String kCatalog("models/catalog");
 const QLatin1String kSearchEngine("web/search_engine");
 // Donde estaba la clave de Tavily antes de tener su propio fichero.
 const QLatin1String kOldTavilyKey("web/tavily_key");
@@ -39,7 +41,9 @@ QString clean(const QString& path) {
 }
 }
 
-Settings::Settings(QObject* parent) : QObject(parent) {}
+const char* const Settings::kDefaultCatalog = "";
+
+Settings::Settings(QObject* parent) : QObject(parent), m_catalogUrl(QString::fromLatin1(kDefaultCatalog)) {}
 Settings::~Settings() = default;
 
 void Settings::open(const QString& file) {
@@ -66,6 +70,8 @@ void Settings::open(const QString& file) {
                 m_credentials.insert(engine, value);
     }
     m_webAllowed = m_file->value(kWebAllowed, true).toBool();
+    m_modelsFolder = clean(m_file->value(kModelsFolder).toString());
+    m_catalogUrl = m_file->value(kCatalog, QString::fromLatin1(kDefaultCatalog)).toString().trimmed();
     m_searchEngine = m_file->value(kSearchEngine).toString();
     // La clave de Tavily que estaba en los ajustes pasa a su fichero, y con ella
     // se sigue buscando en Tavily.
@@ -89,6 +95,31 @@ void Settings::open(const QString& file) {
     emit webAllowedChanged();
     emit searchChanged();
     emit dataFolderChanged();
+    emit modelsChanged();
+}
+
+QString Settings::modelsFolder() const {
+    if (!m_modelsFolder.isEmpty())
+        return QDir::toNativeSeparators(m_modelsFolder);
+    return m_folder.isEmpty() ? QString() : QDir::toNativeSeparators(QDir(m_folder).filePath(QStringLiteral("models")));
+}
+
+void Settings::setModelsFolder(const QString& folder) {
+    const QString value = clean(folder);
+    if (value == m_modelsFolder)
+        return;
+    m_modelsFolder = value;
+    store(kModelsFolder, value);
+    emit modelsChanged();
+}
+
+void Settings::setCatalogUrl(const QString& url) {
+    const QString value = url.trimmed();
+    if (value == m_catalogUrl)
+        return;
+    m_catalogUrl = value;
+    store(kCatalog, value);
+    emit modelsChanged();
 }
 
 QStringList Settings::engineArguments() const {

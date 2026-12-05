@@ -33,6 +33,8 @@ class Settings : public QObject {
     Q_PROPERTY(QString searchEngine READ searchEngine WRITE setSearchEngine NOTIFY searchChanged)
     Q_PROPERTY(QString activeSearchEngine READ activeSearchEngine NOTIFY searchChanged)
     Q_PROPERTY(QString dataFolder READ dataFolder NOTIFY dataFolderChanged)
+    Q_PROPERTY(QString modelsFolder READ modelsFolder WRITE setModelsFolder NOTIFY modelsChanged)
+    Q_PROPERTY(QString catalogUrl READ catalogUrl WRITE setCatalogUrl NOTIFY modelsChanged)
 public:
     explicit Settings(QObject* parent = nullptr);
     ~Settings() override;
@@ -109,6 +111,16 @@ public:
     // se guarda nada.
     QString dataFolder() const { return m_folder; }
 
+    // Dónde se guardan los modelos que se bajan del catálogo. De entrada,
+    // `models` dentro de la carpeta de datos; vacía si no se guarda nada.
+    QString modelsFolder() const;
+    void setModelsFolder(const QString& folder);
+    // De dónde se lee el catálogo de modelos. De entrada, `kDefaultCatalog`.
+    QString catalogUrl() const { return m_catalogUrl; }
+    void setCatalogUrl(const QString& url);
+    // El catálogo publicado. Vacío mientras no haya uno.
+    static const char* const kDefaultCatalog;
+
     // La ruta de un fichero elegido en un diálogo, que llega como URL.
     Q_INVOKABLE static QString localPath(const QUrl& url);
 
@@ -124,6 +136,7 @@ signals:
     void searchTestRequested(const QString& engine, const QString& credential);
     void searchTested(const QString& engine, int results, const QString& error);
     void dataFolderChanged();
+    void modelsChanged();
 
 private:
     void store(const QString& key, const QVariant& value);
@@ -144,6 +157,8 @@ private:
     QHash<QString, QString> m_credentials;
     QString m_keysFile;
     QString m_folder;
+    QString m_modelsFolder;   // la elegida; vacía: la de entrada
+    QString m_catalogUrl;
 };
 
 }

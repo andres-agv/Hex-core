@@ -14,6 +14,7 @@ Item {
 
     required property ChatSession chat
     required property AppSettings settings
+    required property ModelLibrary models
     // Qué sección se enseña: el índice dentro de `sections` de Main.qml.
     property int section: 0
     // Los ajustes se leen con calma: letra y controles algo más grandes que
@@ -92,8 +93,88 @@ Item {
         }
     }
 
-    onVisibleChanged: if (visible) load()
+    onVisibleChanged: if (visible) { load(); lookAtModels() }
+    onSectionChanged: lookAtModels()
     Component.onCompleted: load()
+
+    // ---- Modelos ----
+    // Qué sección es la de modelos (su índice en `sections` de Main.qml).
+    readonly property int modelsSection: 1
+    property string modelsNote: ""
+    readonly property bool spanish: settings.language === "es"
+                                    || (settings.language === "" && Qt.locale().name.startsWith("es"))
+
+    // Al abrir la sección se mira la carpeta y, la primera vez, el catálogo.
+    function lookAtModels() {
+        if (!visible || section !== modelsSection)
+            return
+        models.refreshInstalled()
+        if (models.catalogState === "idle" && settings.catalogUrl !== "")
+            models.refreshCatalog()
+    }
+    function gigabytes(bytes) {
+        return qsTr("%1 GB").arg((bytes / 1073741824).toLocaleString(Qt.locale(), "f", 1))
+    }
+    function samePath(a, b) {
+        const clean = p => String(p).replace(/\\/g, "/").toLowerCase()
+        return a !== "" && b !== "" && clean(a) === clean(b)
+    }
+    function modelFacts(m) {
+        let facts = []
+        if (m.parameters !== "") facts.push(m.parameters)
+        if (m.quantization !== "") facts.push(m.quantization)
+        facts.push(m.vision ? qsTr("vision") : qsTr("text only"))
+        if (m.tools) facts.push(qsTr("tools"))
+        if (m.thinking) facts.push(qsTr("thinks"))
+        facts.push(gigabytes(m.size))
+        if (m.memoryGb > 0) facts.push(qsTr("needs about %1 GB of memory").arg(m.memoryGb.toLocaleString(Qt.locale(), "f", 1)))
+        if (m.minEngine !== "") facts.push(qsTr("engine %1 or later").arg(m.minEngine))
+        return facts.join(" · ")
+    }
+    // Carga ese modelo con el motor y el contexto de ahora.
+    function useModel(path) {
+        modelsNote = ""
+        if (settings.runtimePath === "") {
+            modelsNote = qsTr("Choose the engine first, in Engine and model.")
+            return
+        }
+        settings.setEngine(settings.runtimePath, path, settings.contextTokens)
+    }
+
+    FolderDialog {
+        id: modelsFolderDialog
+        title: qsTr("Choose the models folder")
+        onAccepted: view.settings.modelsFolder = view.settings.localPath(selectedFolder)
+    }
+    Dialog {
+        id: confirmModelDelete
+        objectName: "confirmModelDelete"
+        property string file: ""
+        title: qsTr("Delete model")
+        modal: true
+        anchors.centerIn: parent
+        width: Math.max(280, Math.min(440, view.width - 48))
+        contentItem: Label {
+            text: qsTr("Delete “%1” from the models folder? To use it again it will have to be downloaded again.").arg(confirmModelDelete.file)
+            wrapMode: Text.Wrap
+        }
+        footer: DialogButtonBox {
+            HxButton {
+                objectName: "confirmModelDeleteButton"
+                text: qsTr("Delete")
+                DialogButtonBox.buttonRole: DialogButtonBox.DestructiveRole
+                onClicked: {
+                    view.modelsNote = view.models.remove(confirmModelDelete.file)
+                    confirmModelDelete.close()
+                }
+            }
+            HxButton {
+                text: qsTr("Cancel")
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+                onClicked: confirmModelDelete.close()
+            }
+        }
+    }
 
     FileDialog {
         id: runtimeDialog
@@ -232,6 +313,258 @@ Item {
                 }
             }
             Item { Layout.fillHeight: true }
+        }
+
+        // ---- Modelos ----
+        ScrollView {
+            id: modelsPage
+            objectName: "modelsPage"
+            contentWidth: availableWidth
+            clip: true
+
+            ColumnLayout {
+                width: modelsPage.availableWidth
+                spacing: 18
+                Heading { text: qsTr("Models") }
+                Note {
+                    Layout.fillWidth: true
+                    text: qsTr("Models are downloaded from the catalog only when you ask, and kept in the models folder. Without Internet, the ones already downloaded keep working.")
+                }
+                RowLayout {
+                    spacing: 10
+                    Caption { text: qsTr("Folder") }
+                    TextEdit {
+                        objectName: "modelsFolder"
+                        Layout.fillWidth: true
+                        text: view.models.folder === "" ? qsTr("None: nothing is being saved to disk.") : view.settings.modelsFolder
+                        readOnly: true
+                        selectByMouse: true
+                        wrapMode: TextEdit.WrapAnywhere
+                        color: Theme.text
+                        font.pixelSize: view.fontSize
+                        selectionColor: Theme.accent
+                        selectedTextColor: Theme.accentText
+                    }
+                    SettingsButton {
+                        text: qsTr("Change…")
+                        onClicked: modelsFolderDialog.open()
+                    }
+                }
+
+                // Lo que hay en la carpeta.
+                Label {
+                    text: qsTr("On this computer")
+                    font.pixelSize: view.fontSize
+                    font.weight: Font.Medium
+                    color: Theme.text
+                    Layout.topMargin: 6
+                }
+                Note {
+                    visible: view.models.installed.length === 0
+                    Layout.fillWidth: true
+                    text: qsTr("There are no models in this folder yet.")
+                }
+                Repeater {
+                    model: view.models.installed
+                    RowLayout {
+                        id: installedRow
+                        required property var modelData
+                        readonly property bool inUse: view.samePath(modelData.path, view.settings.modelPath)
+                        objectName: "installedModel"
+                        Layout.fillWidth: true
+                        spacing: 10
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Label {
+                                Layout.fillWidth: true
+                                text: installedRow.modelData.catalogName !== "" ? installedRow.modelData.catalogName
+                                                                               : installedRow.modelData.file
+                                font.pixelSize: view.fontSize
+                                color: Theme.text
+                                elide: Text.ElideRight
+                            }
+                            Note {
+                                Layout.fillWidth: true
+                                text: installedRow.modelData.file + " · " + view.gigabytes(installedRow.modelData.size)
+                                      + (installedRow.inUse ? " · " + qsTr("in use") : "")
+                            }
+                        }
+                        SettingsButton {
+                            objectName: "useModel"
+                            text: installedRow.inUse ? qsTr("In use") : qsTr("Use")
+                            enabled: !installedRow.inUse && view.chat.state !== ChatSession.Generating
+                            onClicked: view.useModel(installedRow.modelData.path)
+                        }
+                        SettingsButton {
+                            objectName: "deleteModel"
+                            text: qsTr("Delete…")
+                            enabled: !installedRow.inUse
+                            onClicked: {
+                                confirmModelDelete.file = installedRow.modelData.file
+                                confirmModelDelete.open()
+                            }
+                        }
+                    }
+                }
+                Note {
+                    visible: view.modelsNote !== ""
+                    Layout.fillWidth: true
+                    color: Theme.danger
+                    text: view.modelsNote
+                }
+
+                Rectangle { Layout.fillWidth: true; Layout.topMargin: 6; height: 1; color: Theme.hairline }
+
+                // El catálogo.
+                RowLayout {
+                    spacing: 10
+                    Label {
+                        text: qsTr("Catalog")
+                        font.pixelSize: view.fontSize
+                        font.weight: Font.Medium
+                        color: Theme.text
+                        Layout.fillWidth: true
+                    }
+                    SettingsButton {
+                        objectName: "refreshCatalog"
+                        text: qsTr("Refresh")
+                        enabled: view.models.catalogState !== "loading" && view.settings.catalogUrl !== ""
+                        onClicked: view.models.refreshCatalog()
+                    }
+                }
+                Note {
+                    objectName: "catalogNote"
+                    Layout.fillWidth: true
+                    visible: text !== ""
+                    color: view.models.catalogState === "error" ? Theme.danger : Theme.textDim
+                    text: view.settings.catalogUrl === "" ? qsTr("There is no published catalog yet.")
+                        : view.models.catalogState === "loading" ? qsTr("Getting the catalog…")
+                        : view.models.catalogState === "error" ? view.models.catalogError
+                        : view.models.catalogState === "ready" && view.models.catalog.length === 0
+                          ? qsTr("The catalog is empty.") : ""
+                }
+                Repeater {
+                    model: view.models.catalog
+                    Rectangle {
+                        id: card
+                        required property var modelData
+                        readonly property var m: modelData
+                        readonly property bool busy: m.state === "downloading" || m.state === "verifying"
+                        objectName: "catalogModel"
+                        Layout.fillWidth: true
+                        implicitHeight: cardColumn.implicitHeight + 2 * cardColumn.anchors.margins
+                        radius: Theme.radius
+                        color: Theme.surface
+
+                        ColumnLayout {
+                            id: cardColumn
+                            anchors.fill: parent
+                            anchors.margins: Math.round(14 * view.zoom)
+                            spacing: 6
+                            RowLayout {
+                                spacing: 10
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: card.m.name
+                                    font.pixelSize: view.fontSize
+                                    font.weight: Font.Medium
+                                    color: Theme.text
+                                    elide: Text.ElideRight
+                                }
+                                SettingsButton {
+                                    objectName: "catalogAction"
+                                    visible: card.m.state !== "installed"
+                                    kind: card.busy ? "plain" : "accent"
+                                    text: card.busy ? qsTr("Pause")
+                                        : card.m.state === "paused" ? qsTr("Resume")
+                                        : card.m.state === "failed" ? qsTr("Try again")
+                                        : qsTr("Download")
+                                    enabled: view.models.folder !== ""
+                                    onClicked: card.busy ? view.models.pause(card.m.id) : view.models.download(card.m.id)
+                                }
+                                SettingsButton {
+                                    visible: card.m.state === "paused"
+                                    text: qsTr("Discard")
+                                    onClicked: view.models.discard(card.m.id)
+                                }
+                                SettingsButton {
+                                    objectName: "catalogUse"
+                                    visible: card.m.state === "installed"
+                                    readonly property string path: view.models.pathOf(card.m.file)
+                                    readonly property bool inUse: view.samePath(path, view.settings.modelPath)
+                                    text: inUse ? qsTr("In use") : qsTr("Use")
+                                    enabled: !inUse && view.chat.state !== ChatSession.Generating
+                                    onClicked: view.useModel(path)
+                                }
+                            }
+                            Note {
+                                Layout.fillWidth: true
+                                text: view.modelFacts(card.m)
+                            }
+                            Note {
+                                Layout.fillWidth: true
+                                visible: text !== ""
+                                color: Theme.textSoft
+                                text: view.spanish ? card.m.aboutEs : card.m.aboutEn
+                            }
+                            // El progreso de la descarga.
+                            Rectangle {
+                                visible: card.busy || card.m.state === "paused"
+                                Layout.fillWidth: true
+                                Layout.topMargin: 4
+                                height: 4
+                                radius: 2
+                                color: Theme.hairline
+                                Rectangle {
+                                    width: parent.width * Math.min(1, card.m.received / Math.max(1, card.m.size))
+                                    height: parent.height
+                                    radius: 2
+                                    color: Theme.accent
+                                }
+                            }
+                            Note {
+                                objectName: "catalogProgress"
+                                Layout.fillWidth: true
+                                visible: text !== ""
+                                color: card.m.error !== "" ? Theme.danger : Theme.textDim
+                                text: card.m.state === "verifying"
+                                      ? qsTr("Checking what was already downloaded… %1 of %2").arg(view.gigabytes(card.m.received)).arg(view.gigabytes(card.m.size))
+                                    : card.m.state === "downloading"
+                                      ? qsTr("Downloading… %1 of %2").arg(view.gigabytes(card.m.received)).arg(view.gigabytes(card.m.size))
+                                    : card.m.error !== "" ? card.m.error
+                                    : card.m.state === "paused"
+                                      ? qsTr("Paused at %1 of %2.").arg(view.gigabytes(card.m.received)).arg(view.gigabytes(card.m.size))
+                                    : card.m.state === "installed" ? qsTr("Downloaded.") : ""
+                            }
+                        }
+                    }
+                }
+
+                // De dónde sale el catálogo.
+                RowLayout {
+                    spacing: 10
+                    Layout.topMargin: 6
+                    Caption { text: qsTr("Catalog address"); Layout.preferredWidth: implicitWidth }
+                    SettingsField {
+                        id: catalogField
+                        objectName: "catalogUrl"
+                        Layout.fillWidth: true
+                        placeholderText: "https://huggingface.co/…/resolve/main/catalog.json"
+                        text: view.settings.catalogUrl
+                        onAccepted: view.settings.catalogUrl = text
+                    }
+                    SettingsButton {
+                        text: qsTr("Save")
+                        enabled: catalogField.text.trim() !== view.settings.catalogUrl
+                        onClicked: {
+                            view.settings.catalogUrl = catalogField.text
+                            view.models.refreshCatalog()
+                        }
+                    }
+                }
+                Item { Layout.preferredHeight: 24 }
+            }
         }
 
         // ---- Conversación ----

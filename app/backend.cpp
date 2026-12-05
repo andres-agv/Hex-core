@@ -2,6 +2,8 @@
 
 #include "markdown.hpp"
 
+#include "hexcore/model_library.hpp"
+
 #include <QCoreApplication>
 #include <QNetworkAccessManager>
 #include <QNetworkRequest>
@@ -76,6 +78,16 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
                                                      QStringLiteral("la crea la aplicación"));
     qmlRegisterUncreatableType<hexcore::Settings>("HexCore.Backend", 1, 0, "AppSettings",
                                                   QStringLiteral("los crea la aplicación"));
+    qmlRegisterUncreatableType<hexcore::ModelLibrary>("HexCore.Backend", 1, 0, "ModelLibrary",
+                                                      QStringLiteral("la crea la aplicación"));
+    // Los modelos: el catálogo, la carpeta y las descargas, siguiendo a los ajustes.
+    auto* models = new hexcore::ModelLibrary(&engine);
+    const auto followModels = [models, &settings] {
+        models->setFolder(settings.modelsFolder());
+        models->setCatalogUrl(QUrl(settings.catalogUrl()));
+    };
+    followModels();
+    QObject::connect(&settings, &hexcore::Settings::modelsChanged, models, followModels);
     static Markdown markdown;
     qmlRegisterSingletonInstance("HexCore.Backend", 1, 0, "Markdown", &markdown);
     chat.setTemperature(settings.temperature());
@@ -96,6 +108,7 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     engine.setNetworkAccessManagerFactory(&offline);
     engine.setInitialProperties({{QStringLiteral("chat"), QVariant::fromValue(&chat)},
                                  {QStringLiteral("settings"), QVariant::fromValue(&settings)},
+                                 {QStringLiteral("models"), QVariant::fromValue(models)},
                                  {QStringLiteral("storageError"), storageError}});
     engine.loadFromModule("HexCore", "Main");
 }

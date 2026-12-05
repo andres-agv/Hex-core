@@ -73,3 +73,7 @@ get_target_property(_qt_core_location Qt6::Core LOCATION)
 get_filename_component(_qt_bin "${_qt_core_location}" DIRECTORY)
 set_tests_properties(VersionTest RuntimeClientTest ChatTemplateTest ThinkingTest DocumentTest WebTest SettingsTest ConversationStoreTest ChatSessionTest MainWindowTest RuntimeRealTest PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_qt_bin}")
+
+qt_add_executable(test_model_library test_model_library.cpp)
+target_link_libraries(test_model_library PRIVATE Qt6::Test Qt6::Network hexcore)
+add_test(NAME ModelLibraryTest COMMAND test_model_library)

@@ -27,6 +27,8 @@ qt_add_library(hexcore STATIC
     src/web_client.cpp
     include/hexcore/conversation_store.hpp
     src/conversation_store.cpp
+    include/hexcore/model_library.hpp
+    src/model_library.cpp
     include/hexcore/settings.hpp
     src/settings.cpp
     include/hexcore/chat_session.hpp

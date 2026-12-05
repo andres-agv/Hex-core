@@ -13,6 +13,8 @@ ApplicationWindow {
 
     required property ChatSession chat
     required property AppSettings settings
+    // El catálogo de modelos y lo que hay en la carpeta de modelos.
+    required property ModelLibrary models
     // Por qué no se guardan las conversaciones, si no se pudo abrir el fichero.
     required property string storageError
     // Las imágenes que acompañarán al mensaje siguiente (URL), en su orden.
@@ -39,10 +41,12 @@ ApplicationWindow {
     // existen se enseñan apagadas, para que se vea adónde irán.
     readonly property var sections: [
         { name: qsTr("Engine and model"), ready: true },
+        { name: qsTr("Models"), ready: true },
         { name: qsTr("Conversation"), ready: true },
         { name: qsTr("Web"), ready: true },
         { name: qsTr("Interface"), ready: true },
         { name: qsTr("Data"), ready: true },
+        { name: qsTr("Updates"), ready: false },
         { name: qsTr("Tools"), ready: false },
         { name: qsTr("External access"), ready: false }
     ]
@@ -1121,6 +1125,7 @@ ApplicationWindow {
             visible: window.showSettings
             chat: window.chat
             settings: window.settings
+            models: window.models
             section: window.settingsSection
             Layout.fillWidth: true
             Layout.fillHeight: true

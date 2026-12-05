@@ -179,8 +179,9 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   que se entrega, así que se pregunta antes.
 - **Ajustes** (`hexcore/settings.hpp`, `SettingsView.qml`): ocupan el sitio de
   la conversación (`showSettings` de la ventana) y la barra lateral pasa a ser
-  su menú de secciones: Motor y modelo, Conversación, Interfaz, Datos, y
-  apagadas las que aún no existen (Herramientas, Acceso externo). Motor, modelo
+  su menú de secciones: Motor y modelo, Modelos, Conversación, Web, Interfaz,
+  Datos, y apagadas las que aún no existen (Actualizaciones, Herramientas,
+  Acceso externo). Motor, modelo
   y contexto (automático o fijo) se editan en borrador y se aplican con
   «Guardar y recargar»; temperatura (por defecto la del motor) e idioma se
   aplican al cambiarlos. Se guardan en `settings.ini`, junto a `conversations.db`. Cambiar
@@ -193,6 +194,27 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   entre 1 y 1,2) escala letra, botones, campos, tarjetas de tema y la columna
   (hasta 900×zoom); se usa `view.fontSize`/`view.fontSmall`, `SettingsButton` y
   `SettingsField` en vez de los de `Theme`/`HxButton`/`HxField`.
+- **Modelos: catálogo y descargas** (`hexcore/model_library.hpp`, Ajustes ›
+  Modelos). `ModelLibrary` lee el catálogo de `Settings::catalogUrl` (vacío
+  hasta que haya uno publicado: `Settings::kDefaultCatalog`), lista los `.hnf`
+  de `Settings::modelsFolder` (de entrada `models/` en la carpeta de datos) y
+  baja los que pida la persona a `<fichero>.part`. Al reanudar vuelve a leer lo
+  bajado para su huella y pide el resto con `Range`; si el servidor contesta
+  entero, empieza de cero. Al acabar comprueba tamaño y SHA-256 y solo entonces
+  quita el `.part`; si no cuadra, lo tira. Un corte de red deja el `.part` y la
+  entrada en pausa. «Usar» llama a `Settings::setEngine` con el motor y el
+  contexto de ahora; el modelo en uso no se puede borrar. Nada de esto depende
+  de «Usar la web», que es solo para el buscador del modelo: sin Internet todo
+  funciona salvo la búsqueda web, el catálogo y las actualizaciones.
+  El catálogo es un JSON:
+  `{"format": "hex-catalog", "version": 1, "models": [{"id", "name", "family",
+  "about": {"en", "es"} (o un texto), "parameters", "quantization", "vision",
+  "tools", "thinking", "memory_gb", "min_engine", "file", "size", "sha256",
+  "url"}]}`. Obligatorios: `id` (único), `name`, `file` (un nombre `.hnf` sin
+  carpetas), `size` y `sha256`. `url` es opcional y relativa al catálogo, así
+  que en un repositorio de Hugging Face basta con dejar `catalog.json` junto a
+  los `.hnf` y apuntar a `…/resolve/main/catalog.json`. Las entradas mal hechas
+  se saltan.
 - `--runtime`, `--model`, `--ctx` y `--lang` (o las variables `HEXCORE_RUNTIME`
   y `HEXCORE_MODEL`) valen para esa ejecución y pasan por delante de lo
   guardado, sin escribirse; si la persona pulsa «Guardar y recargar» con ellos

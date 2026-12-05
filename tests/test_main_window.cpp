@@ -12,7 +12,9 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSignalSpy>
+#include <QCryptographicHash>
 #include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QUrl>
@@ -31,6 +33,34 @@ static QString absolute(const QString& rest) {
     return QStringLiteral("/") + rest;
 #endif
 }
+
+// Un sitio de ficheros de mentira en este equipo, para el catálogo de modelos.
+class ModelSite : public QTcpServer {
+public:
+    QHash<QByteArray, QByteArray> files;
+    ModelSite() {
+        listen(QHostAddress::LocalHost);
+        connect(this, &QTcpServer::newConnection, this, [this] {
+            QTcpSocket* socket = nextPendingConnection();
+            connect(socket, &QTcpSocket::readyRead, socket, [this, socket] {
+                QByteArray data = socket->property("data").toByteArray() + socket->readAll();
+                socket->setProperty("data", data);
+                if (!data.contains("\r\n\r\n"))
+                    return;
+                const QByteArray path = data.split(' ').value(1);
+                const QByteArray body = files.value(path);
+                socket->write((files.contains(path) ? "HTTP/1.1 200 X\r\n" : "HTTP/1.1 404 X\r\n") +
+                              QByteArray("Content-Length: ") + QByteArray::number(body.size()) +
+                              "\r\nConnection: close\r\n\r\n" + body);
+                socket->disconnectFromHost();
+            });
+            connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+        });
+    }
+    QString url(const QString& path) const {
+        return QStringLiteral("http://127.0.0.1:%1%2").arg(serverPort()).arg(path);
+    }
+};
 
 // Recoge las direcciones que la ventana manda abrir fuera, en vez de abrirlas.
 class UrlCatcher : public QObject {
@@ -173,6 +203,8 @@ private slots:
         m_settings.setWebAllowed(true);
         m_settings.setTheme(QStringLiteral("graphite"));
         m_settings.setAccent(QStringLiteral("mint"));
+        m_settings.setModelsFolder(QString());
+        m_settings.setCatalogUrl(QString());
     }
 
     void enIngles() { converse("en", "Ready", "Send"); }
@@ -883,7 +915,7 @@ private slots:
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
         QVERIFY(window);
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("openSettings"), "clicked"));
-        window->setProperty("settingsSection", 2);
+        window->setProperty("settingsSection", 3);
         QTRY_VERIFY(painted(window->contentItem(), QStringLiteral("settingsSearch_tavily")));
         QVERIFY(paintsIn(window->contentItem(), QStringLiteral("settingsSearchActive"), QStringLiteral("DuckDuckGo")));
         // La web, permitida de entrada; se puede quitar del todo.
@@ -1068,7 +1100,7 @@ private slots:
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
         QVERIFY(window);
         window->setProperty("showSettings", true);
-        window->setProperty("settingsSection", 3);
+        window->setProperty("settingsSection", 4);
         QObject* view = window->findChild<QObject*>("settingsView");
         QVERIFY(view);
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
@@ -1089,6 +1121,57 @@ private slots:
         QTRY_VERIFY(view->property("fontSize").toInt() >= 16);
         QTRY_VERIFY(light->width() > small * 1.03);
         shot(QStringLiteral("hex-core_ajustes_2000.png"));
+    }
+
+    // En Ajustes › Modelos se ve el catálogo, se baja un modelo y se usa.
+    void elCatalogoDeModelos() {
+        hexui::installTranslation(QLocale("es"));
+        QTemporaryDir dir;
+        const QByteArray model(200000, 'h');
+        ModelSite site;
+        site.files.insert("/c/catalog.json",
+                          "{\"format\": \"hex-catalog\", \"version\": 1, \"models\": [{\"id\": \"mini\", "
+                          "\"name\": \"Mini 1B\", \"parameters\": \"1B\", \"quantization\": \"hq4\", "
+                          "\"vision\": true, \"tools\": true, \"memory_gb\": 2, "
+                          "\"about\": {\"en\": \"A small one for testing.\", \"es\": \"Uno pequeño para probar.\"}, "
+                          "\"file\": \"mini.hnf\", \"size\": " + QByteArray::number(model.size()) +
+                          ", \"sha256\": \"" + QCryptographicHash::hash(model, QCryptographicHash::Sha256).toHex() +
+                          "\"}]}");
+        site.files.insert("/c/mini.hnf", model);
+        m_settings.setModelsFolder(dir.filePath(QStringLiteral("modelos")));
+        m_settings.setCatalogUrl(site.url(QStringLiteral("/c/catalog.json")));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        auto shownText = [&](const QString& name) {
+            QQuickItem* item = painted(window->contentItem(), name);
+            return item ? item->property("text").toString() : QStringLiteral("<no se ve>");
+        };
+        window->setProperty("showSettings", true);
+        window->setProperty("settingsSection", 1);
+        QTRY_VERIFY(painted(window->contentItem(), QStringLiteral("catalogModel")));
+        QTRY_COMPARE(shownText(QStringLiteral("catalogAction")), QStringLiteral("Descargar"));
+        QVERIFY(painted(window->contentItem(), QStringLiteral("catalogModel"))->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(painted(window->contentItem(), QStringLiteral("catalogAction")), "clicked"));
+        QTRY_VERIFY_WITH_TIMEOUT(painted(window->contentItem(), QStringLiteral("installedModel")), 5000);
+        QTRY_COMPARE(shownText(QStringLiteral("catalogProgress")), QStringLiteral("Descargado."));
+        const QString path = dir.filePath(QStringLiteral("modelos/mini.hnf"));
+        QVERIFY(QFile::exists(path));
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            window->resize(1280, 800);
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_modelos.png")));
+        }
+        QVERIFY(QMetaObject::invokeMethod(painted(window->contentItem(), QStringLiteral("catalogUse")), "clicked"));
+        QTRY_COMPARE(m_settings.modelPath(), QDir::fromNativeSeparators(path));
+        QTRY_COMPARE(shownText(QStringLiteral("catalogUse")), QStringLiteral("En uso"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
     }
 
     void losTemasCambianLosColores() {
@@ -1118,7 +1201,7 @@ private slots:
         shot(QStringLiteral("hex-core_tema_grafito.png"));
 
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("openSettings"), "clicked"));
-        window->setProperty("settingsSection", 3);
+        window->setProperty("settingsSection", 4);
         QQuickItem* light = nullptr;
         QTRY_VERIFY((light = painted(window->contentItem(), QStringLiteral("settingsTheme_light"))));
         QVERIFY(QMetaObject::invokeMethod(light, "clicked"));
