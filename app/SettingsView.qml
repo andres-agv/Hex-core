@@ -16,6 +16,12 @@ Item {
     required property AppSettings settings
     // Qué sección se enseña: el índice dentro de `sections` de Main.qml.
     property int section: 0
+    // Los ajustes se leen con calma: letra y controles algo más grandes que
+    // los de la conversación, y con la ventana grande (pantalla completa) todo
+    // crece con ella, hasta un tope, en vez de quedarse en una columna pequeña.
+    readonly property real zoom: Math.max(1, Math.min(1.2, width / 1200))
+    readonly property int fontSize: Math.round(15 * zoom)
+    readonly property int fontSmall: Math.round(13 * zoom)
 
     property bool draftAuto: true
     property bool loading: false
@@ -102,18 +108,30 @@ Item {
     }
 
     component Heading: Label {
-        font.pixelSize: 18
+        font.pixelSize: Math.round(21 * view.zoom)
         font.weight: Font.Medium
         color: Theme.text
-        bottomPadding: 8
+        bottomPadding: 12
     }
     component Caption: Label {
-        font.pixelSize: Theme.fontSize
+        font.pixelSize: view.fontSize
         color: Theme.textMuted
-        Layout.preferredWidth: 110
+        Layout.preferredWidth: Math.round(130 * view.zoom)
+    }
+    component SettingsButton: HxButton {
+        font.pixelSize: view.fontSize
+        padding: Math.round(8 * view.zoom)
+        leftPadding: Math.round(13 * view.zoom)
+        rightPadding: Math.round(13 * view.zoom)
+    }
+    component SettingsField: HxField {
+        font.pixelSize: view.fontSize
+        padding: Math.round(8 * view.zoom)
+        leftPadding: Math.round(11 * view.zoom)
+        rightPadding: Math.round(11 * view.zoom)
     }
     component Note: Label {
-        font.pixelSize: Theme.fontSmall
+        font.pixelSize: view.fontSmall
         color: Theme.textDim
         wrapMode: Text.Wrap
     }
@@ -122,47 +140,47 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.topMargin: 28
-        width: Math.min(parent.width - 48, Theme.readingWidth)
+        anchors.topMargin: 36
+        width: Math.min(parent.width - 64, Math.round(900 * view.zoom))
         currentIndex: view.section
 
         // ---- Motor y modelo ----
         ColumnLayout {
-            spacing: 12
+            spacing: 18
             Heading { text: qsTr("Engine and model") }
 
             RowLayout {
-                spacing: 8
+                spacing: 10
                 Caption { text: qsTr("Engine") }
-                HxField {
+                SettingsField {
                     id: runtimeField
                     objectName: "settingsRuntime"
                     placeholderText: qsTr("Path to helios_runtime")
                     Layout.fillWidth: true
                 }
-                HxButton { text: qsTr("Browse…"); onClicked: runtimeDialog.open() }
+                SettingsButton { text: qsTr("Browse…"); onClicked: runtimeDialog.open() }
             }
             RowLayout {
-                spacing: 8
+                spacing: 10
                 Caption { text: qsTr("Model") }
-                HxField {
+                SettingsField {
                     id: modelField
                     objectName: "settingsModel"
                     placeholderText: qsTr("Path to the HNF model")
                     Layout.fillWidth: true
                 }
-                HxButton { text: qsTr("Browse…"); onClicked: modelDialog.open() }
+                SettingsButton { text: qsTr("Browse…"); onClicked: modelDialog.open() }
             }
             RowLayout {
-                spacing: 8
+                spacing: 10
                 Caption { text: qsTr("Context") }
-                HxButton {
+                SettingsButton {
                     objectName: "settingsContextAuto"
                     text: qsTr("Automatic")
                     checked: view.draftAuto
                     onClicked: view.draftAuto = true
                 }
-                HxButton {
+                SettingsButton {
                     objectName: "settingsContextFixed"
                     text: qsTr("Fixed")
                     checked: !view.draftAuto
@@ -176,6 +194,7 @@ Item {
                     from: 1024
                     to: 1048576
                     stepSize: 1024
+                    font.pixelSize: view.fontSize
                 }
                 Note {
                     Layout.fillWidth: true
@@ -190,7 +209,7 @@ Item {
 
             Note {
                 Layout.fillWidth: true
-                font.pixelSize: Theme.fontSize
+                font.pixelSize: view.fontSize
                 color: Theme.textMuted
                 text: view.chat.architecture === "" ? qsTr("Nothing loaded.")
                     : qsTr("Loaded now: %1").arg(view.chat.architecture)
@@ -198,7 +217,7 @@ Item {
             }
             RowLayout {
                 spacing: 12
-                HxButton {
+                SettingsButton {
                     objectName: "settingsSave"
                     kind: "accent"
                     text: qsTr("Save and reload")
@@ -217,28 +236,28 @@ Item {
 
         // ---- Conversación ----
         ColumnLayout {
-            spacing: 12
+            spacing: 18
             Heading { text: qsTr("Conversation") }
             RowLayout {
-                spacing: 8
+                spacing: 10
                 Caption { text: qsTr("Temperature") }
-                HxButton {
+                SettingsButton {
                     objectName: "settingsTemperatureDefault"
                     text: qsTr("The engine's")
                     checked: view.settings.temperature < 0
                     onClicked: view.settings.temperature = -1
                 }
-                HxButton {
+                SettingsButton {
                     objectName: "settingsTemperatureCustom"
                     text: qsTr("Custom")
                     checked: view.settings.temperature >= 0
                     onClicked: view.settings.temperature = Math.max(0, view.typedTemperature())
                 }
-                HxField {
+                SettingsField {
                     id: temperatureField
                     objectName: "settingsTemperature"
                     visible: view.settings.temperature >= 0
-                    Layout.preferredWidth: 80
+                    Layout.preferredWidth: Math.round(80 * view.zoom)
                     // Se aplica según se escribe, si lo escrito vale.
                     onTextChanged: if (!view.loading && view.settings.temperature >= 0 && view.typedTemperature() >= 0)
                                        view.settings.temperature = view.typedTemperature()
@@ -258,7 +277,7 @@ Item {
 
         // ---- Web ----
         ColumnLayout {
-            spacing: 12
+            spacing: 18
             Heading {
                 text: qsTr("Web search")
             }
@@ -267,7 +286,7 @@ Item {
                 text: qsTr("The model decides in each message whether it needs to search or read a page; what it searches goes to the search engine chosen here. DuckDuckGo needs nothing, the others need your key or your own server. Keys are kept in a separate file on this computer and are not shown again.")
             }
             RowLayout {
-                spacing: 8
+                spacing: 10
                 Caption { text: qsTr("Use the web") }
                 // Una píldora con las dos posiciones: el modelo busca cuando le
                 // hace falta, o nunca.
@@ -294,8 +313,8 @@ Item {
                                 objectName: modelData.name
                                 readonly property bool chosen: view.settings.webAllowed === modelData.on
                                 text: modelData.text
-                                implicitWidth: segmentLabel.implicitWidth + 30
-                                implicitHeight: 30
+                                implicitWidth: segmentLabel.implicitWidth + Math.round(30 * view.zoom)
+                                implicitHeight: Math.round(32 * view.zoom)
                                 Accessible.name: text
                                 ToolTip.text: modelData.hint
                                 ToolTip.visible: hovered
@@ -310,7 +329,7 @@ Item {
                                     text: segment.text
                                     horizontalAlignment: Text.AlignHCenter
                                     verticalAlignment: Text.AlignVCenter
-                                    font.pixelSize: Theme.fontSize
+                                    font.pixelSize: view.fontSize
                                     color: segment.chosen ? Theme.accent : segment.hovered ? Theme.text : Theme.textMuted
                                 }
                             }
@@ -320,11 +339,11 @@ Item {
                 Item { Layout.fillWidth: true }
             }
             RowLayout {
-                spacing: 8
+                spacing: 10
                 Caption { text: qsTr("Search with") }
                 Repeater {
                     model: view.engines
-                    HxButton {
+                    SettingsButton {
                         required property var modelData
                         objectName: "settingsSearch_" + modelData.id
                         text: modelData.name
@@ -340,7 +359,7 @@ Item {
             Note {
                 objectName: "settingsSearchActive"
                 Layout.fillWidth: true
-                font.pixelSize: Theme.fontSize
+                font.pixelSize: view.fontSize
                 color: Theme.textMuted
                 text: !view.settings.webAllowed
                       ? qsTr("The model does not use the web.")
@@ -354,20 +373,20 @@ Item {
                 Layout.fillWidth: true
                 text: view.engine.about
             }
-            HxButton {
+            SettingsButton {
                 objectName: "settingsSearchSite"
                 visible: view.engine.site !== ""
                 kind: "quiet"
                 padding: 3
                 leftPadding: 8
                 rightPadding: 8
-                font.pixelSize: Theme.fontSmall
+                font.pixelSize: view.fontSmall
                 text: qsTr("Get a key at %1").arg(view.engine.site.replace("https://", ""))
                 hint: view.engine.site
                 onClicked: Qt.openUrlExternally(view.engine.site)
             }
             RowLayout {
-                spacing: 8
+                spacing: 10
                 Caption {
                     text: view.settings.searchEngine === "searxng" ? qsTr("Server") : qsTr("Key")
                     visible: view.settings.searchEngine !== "duckduckgo"
@@ -377,28 +396,28 @@ Item {
                     objectName: "settingsSearchSaved"
                     visible: view.saved
                     text: view.settings.searchCredentialHint(view.settings.searchEngine) + view.credentialTick
-                    font.pixelSize: Theme.fontSize
+                    font.pixelSize: view.fontSize
                     color: Theme.text
                     elide: Text.ElideMiddle
-                    Layout.maximumWidth: 340
+                    Layout.maximumWidth: Math.round(340 * view.zoom)
                 }
-                HxField {
+                SettingsField {
                     id: credentialField
                     objectName: "settingsSearchCredential"
                     visible: view.settings.searchEngine !== "duckduckgo" && !view.saved
-                    Layout.preferredWidth: 340
+                    Layout.preferredWidth: Math.round(340 * view.zoom)
                     echoMode: view.settings.searchEngine === "searxng" ? TextInput.Normal : TextInput.Password
                     placeholderText: view.engine.placeholder
                     onAccepted: view.saveCredential()
                 }
-                HxButton {
+                SettingsButton {
                     objectName: "settingsSearchSave"
                     visible: credentialField.visible
                     enabled: credentialField.text.trim() !== ""
                     text: qsTr("Save")
                     onClicked: view.saveCredential()
                 }
-                HxButton {
+                SettingsButton {
                     objectName: "settingsSearchTest"
                     visible: view.saved || view.settings.searchEngine === "duckduckgo"
                     enabled: view.testing === ""
@@ -410,7 +429,7 @@ Item {
                         view.settings.testSearch(view.settings.searchEngine)
                     }
                 }
-                HxButton {
+                SettingsButton {
                     objectName: "settingsSearchRemove"
                     visible: view.saved
                     kind: "quiet"
@@ -426,7 +445,7 @@ Item {
                 objectName: "settingsSearchNote"
                 visible: view.searchNote !== ""
                 Layout.fillWidth: true
-                font.pixelSize: Theme.fontSize
+                font.pixelSize: view.fontSize
                 color: view.searchNoteBad ? Theme.danger : Theme.textMuted
                 text: view.searchNote
             }
@@ -435,10 +454,10 @@ Item {
 
         // ---- Interfaz ----
         ColumnLayout {
-            spacing: 12
+            spacing: 18
             Heading { text: qsTr("Interface") }
             RowLayout {
-                spacing: 8
+                spacing: 10
                 Caption {
                     text: qsTr("Theme")
                     Layout.alignment: Qt.AlignTop
@@ -459,13 +478,20 @@ Item {
                         readonly property bool chosen: view.settings.theme === modelData.id
                         objectName: "settingsTheme_" + modelData.id
                         text: modelData.name
-                        implicitWidth: 132
-                        implicitHeight: 112
+                        // La miniatura, algo mayor que su dibujo (132×80) y creciendo con la ventana.
+                        readonly property real size: 1.08 * view.zoom
+                        implicitWidth: Math.round(132 * size)
+                        implicitHeight: Math.round(80 * size) + 10 + view.fontSize + 6
                         Accessible.name: text
                         onClicked: view.settings.theme = modelData.id
                         contentItem: Column {
-                            spacing: 8
+                            spacing: 10
+                            Item {
+                                width: Math.round(132 * themeCard.size)
+                                height: Math.round(80 * themeCard.size)
                             Rectangle {
+                                scale: themeCard.size
+                                transformOrigin: Item.TopLeft
                                 width: 132
                                 height: 80
                                 radius: 10
@@ -524,11 +550,12 @@ Item {
                                     }
                                 }
                             }
+                            }
                             Label {
-                                width: 132
+                                width: Math.round(132 * themeCard.size)
                                 horizontalAlignment: Text.AlignHCenter
                                 text: themeCard.text
-                                font.pixelSize: Theme.fontSize
+                                font.pixelSize: view.fontSize
                                 color: themeCard.chosen ? Theme.accent : Theme.textMuted
                             }
                         }
@@ -538,7 +565,7 @@ Item {
                 Item { Layout.fillWidth: true }
             }
             RowLayout {
-                spacing: 8
+                spacing: 10
                 Caption {
                     text: qsTr("Accent colour")
                     Layout.alignment: Qt.AlignTop
@@ -562,34 +589,34 @@ Item {
                         readonly property color swatch: Theme.accentIn(Theme.name, modelData.id)
                         objectName: "settingsAccent_" + modelData.id
                         text: modelData.name
-                        implicitWidth: 64
-                        implicitHeight: 62
+                        implicitWidth: Math.round(70 * view.zoom)
+                        implicitHeight: Math.round(38 * view.zoom) + 6 + view.fontSmall + 6
                         Accessible.name: text
                         onClicked: view.settings.accent = modelData.id
                         contentItem: Column {
-                            spacing: 6
+                            spacing: 8
                             Rectangle {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                width: 34
-                                height: 34
-                                radius: 17
+                                width: Math.round(38 * view.zoom)
+                                height: width
+                                radius: width / 2
                                 color: "transparent"
                                 border.width: 2
                                 border.color: accentChip.chosen ? accentChip.swatch
                                               : accentChip.hovered ? Theme.hairline : "transparent"
                                 Rectangle {
                                     anchors.centerIn: parent
-                                    width: 24
-                                    height: 24
-                                    radius: 12
+                                    width: Math.round(28 * view.zoom)
+                                    height: width
+                                    radius: width / 2
                                     color: accentChip.swatch
                                 }
                             }
                             Label {
-                                width: 64
+                                width: Math.round(70 * view.zoom)
                                 horizontalAlignment: Text.AlignHCenter
                                 text: accentChip.text
-                                font.pixelSize: Theme.fontSmall
+                                font.pixelSize: view.fontSmall
                                 color: accentChip.chosen ? Theme.text : Theme.textMuted
                             }
                         }
@@ -599,21 +626,21 @@ Item {
                 Item { Layout.fillWidth: true }
             }
             RowLayout {
-                spacing: 8
+                spacing: 10
                 Caption { text: qsTr("Language") }
-                HxButton {
+                SettingsButton {
                     objectName: "settingsLanguageSystem"
                     text: qsTr("System")
                     checked: view.settings.language === ""
                     onClicked: view.settings.language = ""
                 }
-                HxButton {
+                SettingsButton {
                     objectName: "settingsLanguageEn"
                     text: "English"
                     checked: view.settings.language === "en"
                     onClicked: view.settings.language = "en"
                 }
-                HxButton {
+                SettingsButton {
                     objectName: "settingsLanguageEs"
                     text: "Español"
                     checked: view.settings.language === "es"
@@ -626,11 +653,11 @@ Item {
 
         // ---- Datos ----
         ColumnLayout {
-            spacing: 12
+            spacing: 18
             Heading { text: qsTr("Data") }
             Note {
                 Layout.fillWidth: true
-                font.pixelSize: Theme.fontSize
+                font.pixelSize: view.fontSize
                 color: Theme.textMuted
                 text: view.settings.dataFolder === ""
                       ? qsTr("Nothing is being saved to disk in this session.")
@@ -645,7 +672,7 @@ Item {
                 selectByMouse: true
                 wrapMode: TextEdit.WrapAnywhere
                 color: Theme.text
-                font.pixelSize: Theme.fontSize
+                font.pixelSize: view.fontSize
                 selectionColor: Theme.accent
                 selectedTextColor: Theme.accentText
             }

@@ -1044,7 +1044,7 @@ ApplicationWindow {
                     kind: "quiet"
                     align: Text.AlignLeft
                     text: "←  " + qsTr("Settings")
-                    font.pixelSize: 15
+                    font.pixelSize: 16
                     hint: qsTr("Back to the conversation")
                     Layout.fillWidth: true
                     Layout.bottomMargin: 10
@@ -1058,6 +1058,8 @@ ApplicationWindow {
                         objectName: "settingsSection"
                         kind: "quiet"
                         align: Text.AlignLeft
+                        font.pixelSize: 15
+                        padding: 8
                         text: modelData.name
                         enabled: modelData.ready
                         checked: index === window.settingsSection
