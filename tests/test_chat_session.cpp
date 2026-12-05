@@ -1122,7 +1122,7 @@ private slots:
         QCOMPARE(web.readUrls, QStringList{"https://example.org/precios"});
 
         const QString prompt = textAt(chat, 1);
-        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;create_document;</tools><system>You are Hex-core")),
+        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;create_document;</tools><system>You are an assistant")),
                  qPrintable(prompt));
         QVERIFY(prompt.contains(QString::number(QDate::currentDate().year())));
         QVERIFY(prompt.contains(QStringLiteral("<user>cuanto cuesta el cafe\n<assistant>(tool_call){\"name\": \"web_search\"")));

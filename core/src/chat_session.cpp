@@ -288,11 +288,11 @@ QString toolInstructions(bool web) {
         "answer as well: after creating it, say in one or two sentences what it contains. For normal answers, "
         "code and explanations, write in the chat without tools. Spreadsheets (Excel) cannot be created yet.\n");
     if (!web)
-        return QStringLiteral("You are Hex-core, an assistant that runs on the user's computer. Today is %1.\n")
+        return QStringLiteral("You are an assistant that runs on the user's computer. Today is %1.\n")
                    .arg(today) +
                documents + QStringLiteral("Answer in the language the user writes in.");
     return QStringLiteral(
-        "You are Hex-core, an assistant that runs on the user's computer. Today is %1.\n"
+        "You are an assistant that runs on the user's computer. Today is %1.\n"
         "You can use the tools web_search, web_read and web_download. Use them when the answer needs "
         "information you may "
         "not know or that may have changed: news and recent events, prices, weather, schedules, software "

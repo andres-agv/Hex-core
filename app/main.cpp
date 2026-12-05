@@ -1,6 +1,7 @@
 #include <QCommandLineParser>
 #include <QDir>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QLocale>
 #include <QQmlApplicationEngine>
 #include <QStandardPaths>
@@ -16,6 +17,7 @@ int main(int argc, char* argv[]) {
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("Hex-core"));
     QGuiApplication::setApplicationVersion(hexcore::version());
+    QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/qt/qml/HexCore/assets/hex.png")));
 
     // El motor y el modelo se eligen en la pantalla de ajustes y quedan guardados.
     // Lo que se dé aquí vale para esta ejecución y pasa por delante.

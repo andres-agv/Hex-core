@@ -24,6 +24,7 @@ Item {
     readonly property real zoom: Math.max(1, Math.min(1.2, width / 1200))
     readonly property int fontSize: Math.round(15 * zoom)
     readonly property int fontSmall: Math.round(13 * zoom)
+    readonly property int columnWidth: Math.min(width - 64, Math.round(900 * zoom))
 
     property bool draftAuto: true
     property bool loading: false
@@ -241,7 +242,10 @@ Item {
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.topMargin: 36
-        width: Math.min(parent.width - 64, Math.round(900 * view.zoom))
+        // La columna mide 900 como mucho; la página de modelos, que tiene scroll,
+        // ocupa todo el ancho para que su barra vaya pegada al borde, y centra
+        // su contenido por dentro.
+        width: view.section === view.modelsSection ? parent.width : view.columnWidth
         currentIndex: view.section
 
         // ---- Motor y modelo ----
@@ -452,7 +456,8 @@ Item {
             clip: true
 
             ColumnLayout {
-                width: modelsPage.availableWidth
+                width: Math.min(view.columnWidth, modelsPage.availableWidth)
+                x: Math.round((modelsPage.availableWidth - width) / 2)
                 spacing: 18
                 Heading { text: qsTr("Models") }
                 Note {

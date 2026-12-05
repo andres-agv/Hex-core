@@ -6,12 +6,16 @@ qt_add_qml_module(hexui
     URI HexCore
     VERSION 1.0
     QML_FILES Main.qml SettingsView.qml HxButton.qml HxField.qml Theme.qml
-    RESOURCES assets/hector.png
+    RESOURCES assets/hector.png assets/hex.png
 )
 target_include_directories(hexui PUBLIC .)
 target_link_libraries(hexui PUBLIC Qt6::Quick Qt6::QuickControls2 hexcore PRIVATE Qt6::Network)
 
 qt_add_executable(hex-core main.cpp app_log.hpp app_log.cpp)
+# El icono del ejecutable en Windows (el de la ventana va en main.cpp).
+if(WIN32)
+    target_sources(hex-core PRIVATE hex-core.rc)
+endif()
 set_target_properties(hex-core PROPERTIES WIN32_EXECUTABLE ON)
 target_link_libraries(hex-core PRIVATE hexui hexuiplugin)
 if(WIN32)
