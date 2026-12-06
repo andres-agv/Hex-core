@@ -6,7 +6,7 @@ qt_add_qml_module(hexui
     URI HexCore
     VERSION 1.0
     QML_FILES Main.qml SettingsView.qml HxButton.qml HxField.qml HxIcon.qml Theme.qml
-    RESOURCES assets/hector.png assets/hex.png
+    RESOURCES assets/hector.png assets/hex.png assets/hex-logo.png
 )
 target_include_directories(hexui PUBLIC .)
 target_link_libraries(hexui PUBLIC Qt6::Quick Qt6::QuickControls2 hexcore PRIVATE Qt6::Network)

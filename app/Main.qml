@@ -1541,13 +1541,29 @@ ApplicationWindow {
                     }
                 }
 
-                Label {
+                // Sin mensajes: el logo de Hex, tenue, en el centro.
+                Item {
+                    objectName: "emptyLogo"
                     anchors.centerIn: parent
                     visible: list.count === 0
-                    text: "Hex-core"
-                    font.pixelSize: 26
-                    font.weight: Font.Light
-                    color: Theme.hairline
+                    width: 120
+                    height: 120
+                    Image {
+                        id: emptyLogo
+                        anchors.fill: parent
+                        source: "assets/hex-logo.png"
+                        sourceSize.width: 256
+                        sourceSize.height: 256
+                        smooth: true
+                        mipmap: true
+                        visible: false
+                    }
+                    MultiEffect {
+                        anchors.fill: emptyLogo
+                        source: emptyLogo
+                        colorization: 1
+                        colorizationColor: Theme.hairline
+                    }
                 }
 
                 delegate: Item {
