@@ -1,6 +1,8 @@
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -26,8 +28,15 @@ QByteArray body(int size, int seed) {
     return data;
 }
 
+// El instalador de esta plataforma: un AppImage en Linux, un .exe en Windows.
+const bool kLinux = hexcore::enginePlatform().startsWith(QLatin1String("linux"));
+const QByteArray kSetup = kLinux ? "Hex-x86_64.AppImage" : "Hex-setup-x64.exe";
+QString setupFile(const QString& version) {
+    return kLinux ? QStringLiteral("Hex-x86_64-%1.AppImage").arg(version) : QStringLiteral("Hex-setup-x64-%1.exe").arg(version);
+}
+
 QByteArray manifest(const QByteArray& version, const QByteArray& platform, const QByteArray& installer,
-                    const QByteArray& name = "Hex-setup-x64.exe") {
+                    const QByteArray& name = kSetup) {
     return "{\"format\": \"hex-app\", \"version\": 1, \"app\": {\"version\": \"" + version + "\", \"platform\": \"" +
            platform + "\", \"notes\": {\"en\": \"Faster.\", \"es\": \"Más rápido.\"}, \"installer\": {\"name\": \"" +
            name + "\", \"size\": " + QByteArray::number(installer.size()) + ", \"sha256\": \"" + sha(installer) +
@@ -69,7 +78,7 @@ private slots:
         m_server.requests.clear();
         m_server.cutAt = -1;
         m_server.files.insert("/releases/latest/download/hex.json", manifest("0.3.0", m_platform, m_setup));
-        m_server.files.insert("/releases/latest/download/Hex-setup-x64.exe", m_setup);
+        m_server.files.insert("/releases/latest/download/" + kSetup, m_setup);
     }
 
     void comparaVersiones() {
@@ -87,7 +96,7 @@ private slots:
         QCOMPARE(release.size, qint64(m_setup.size()));
         QCOMPARE(release.notesEs, QStringLiteral("Más rápido."));
         // La dirección del instalador, junto al manifiesto.
-        QCOMPARE(release.url.toString(), QStringLiteral("https://github.com/a/b/releases/download/v0.3.0/Hex-setup-x64.exe"));
+        QCOMPARE(release.url.toString(), QStringLiteral("https://github.com/a/b/releases/download/v0.3.0/") + QString::fromLatin1(kSetup));
         QVERIFY(error.isEmpty());
 
         QVERIFY(hexcore::parseAppManifest("no", base, QString::fromLatin1(m_platform), &error).version.isEmpty());
@@ -102,6 +111,81 @@ private slots:
                     .version.isEmpty());
         QVERIFY(hexcore::parseAppManifest(manifest("0.3.0", m_platform, m_setup, "../Hex.exe"), base, QString::fromLatin1(m_platform), &error)
                     .version.isEmpty());
+    }
+
+    // En Linux el instalador es un AppImage, y un .exe no vale (ni al revés).
+    void enLinuxEsUnAppImage() {
+        const QUrl base(QStringLiteral("https://github.com/a/b/releases/download/v0.3.0/hex-linux-x64.json"));
+        const QString onLinux = QStringLiteral("linux-x64");
+        QString error;
+        const AppRelease release =
+            hexcore::parseAppManifest(manifest("0.3.0", "linux-x64", m_setup, "Hex-x86_64.AppImage"), base, onLinux, &error);
+        QCOMPARE(release.version, QStringLiteral("0.3.0"));
+        QCOMPARE(release.url.toString(), QStringLiteral("https://github.com/a/b/releases/download/v0.3.0/Hex-x86_64.AppImage"));
+        QVERIFY(hexcore::parseAppManifest(manifest("0.3.0", "linux-x64", m_setup, "Hex-setup-x64.exe"), base, onLinux, &error)
+                    .version.isEmpty());
+        QVERIFY(hexcore::parseAppManifest(manifest("0.3.0", "windows-x64", m_setup, "Hex-x86_64.AppImage"), base,
+                                          QStringLiteral("windows-x64"), &error)
+                    .version.isEmpty());
+    }
+
+    // Cambiar el AppImage: el nuevo queda en su sitio, ejecutable, sin restos.
+    void cambiaElAppImage() {
+        QTemporaryDir dir;
+        const QString target = dir.filePath(QStringLiteral("Hex.AppImage"));
+        const QString fresh = dir.filePath(QStringLiteral("bajado.AppImage"));
+        for (const auto& [path, data] : {std::pair{target, QByteArray("viejo")}, std::pair{fresh, QByteArray("nuevo")}}) {
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write(data);
+        }
+        QString error;
+        QVERIFY2(hexcore::replaceAppImage(fresh, target, &error), qPrintable(error));
+        QFile got(target);
+        QVERIFY(got.open(QIODevice::ReadOnly));
+        QCOMPARE(got.readAll(), QByteArray("nuevo"));
+#if defined(Q_OS_UNIX)
+        QVERIFY(QFileInfo(target).isExecutable());
+#endif
+        QCOMPARE(QDir(dir.path()).entryList(QDir::Files | QDir::Hidden).size(), 2);
+        // Lo que no existe no se pone, y el que hay no se toca.
+        QVERIFY(!hexcore::replaceAppImage(dir.filePath(QStringLiteral("no.AppImage")), target, &error));
+        QVERIFY(!error.isEmpty());
+        got.seek(0);
+        QCOMPARE(got.readAll(), QByteArray("nuevo"));
+    }
+
+    // Un Hex que es un AppImage: se baja el nuevo, ocupa su sitio y se abre
+    // cuando este se ha cerrado.
+    void elAppImageSeActualizaSolo() {
+        const QString platform = QStringLiteral("linux-x64");
+        if (hexcore::enginePlatform() != platform)
+            QSKIP("Solo en Linux: el manifiesto es de esta plataforma.");
+        const QString running = m_dir.filePath(QStringLiteral("Hex-x86_64.AppImage"));
+        {
+            QFile file(running);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("viejo");
+        }
+        QStringList launched;
+        auto app = updater(QStringLiteral("appimage"), &launched);
+        app->setAppImage(running);
+        QVERIFY(app->installed());
+        app->download();
+        QTRY_COMPARE(app->state(), QStringLiteral("ready"));
+        QSignalSpy quit(app.get(), &AppUpdater::quitRequested);
+        app->installNow();
+        QCOMPARE(quit.count(), 1);
+        QFile got(running);
+        QVERIFY(got.open(QIODevice::ReadOnly));
+        QCOMPARE(got.readAll(), m_setup);
+        QVERIFY(QFileInfo(running).isExecutable());
+        // Se abre con un sh que espera a que este Hex se cierre.
+        QCOMPARE(launched.value(0), QStringLiteral("/bin/sh"));
+        QCOMPARE(launched.last(), running);
+        QVERIFY(launched.value(2).contains(QString::number(QCoreApplication::applicationPid())));
+        // Lo bajado ya no hace falta.
+        QVERIFY(!QFile::exists(QDir(app->folder()).filePath(QStringLiteral("Hex-x86_64-0.3.0.AppImage"))));
     }
 
     // La misma versión o una más vieja: no hay nada que hacer.
@@ -127,14 +211,14 @@ private slots:
         QCOMPARE(app->available().value(QStringLiteral("version")).toString(), QStringLiteral("0.3.0"));
         // Un instalador de otra versión que quedó de antes se tira.
         QDir().mkpath(app->folder());
-        QFile old(QDir(app->folder()).filePath(QStringLiteral("Hex-setup-x64-0.2.5.exe")));
+        QFile old(QDir(app->folder()).filePath(setupFile(QStringLiteral("0.2.5"))));
         QVERIFY(old.open(QIODevice::WriteOnly));
         old.write("viejo");
         old.close();
         app->download();
         QTRY_COMPARE(app->state(), QStringLiteral("ready"));
         QCOMPARE(app->received(), app->total());
-        const QString path = QDir(app->folder()).filePath(QStringLiteral("Hex-setup-x64-0.3.0.exe"));
+        const QString path = QDir(app->folder()).filePath(setupFile(QStringLiteral("0.3.0")));
         QFile got(path);
         QVERIFY(got.open(QIODevice::ReadOnly));
         QCOMPARE(got.readAll(), m_setup);
@@ -143,7 +227,14 @@ private slots:
         QSignalSpy quit(app.get(), &AppUpdater::quitRequested);
         app->installNow();
         QCOMPARE(quit.count(), 1);
-        QCOMPARE(launched, QStringList{QDir::toNativeSeparators(path)});
+        if (kLinux) {
+            // Un AppImage suelto: se abre tal cual, ejecutable, cuando este Hex se cierre.
+            QCOMPARE(launched.value(0), QStringLiteral("/bin/sh"));
+            QCOMPARE(launched.last(), path);
+            QVERIFY(QFileInfo(path).isExecutable());
+        } else {
+            QCOMPARE(launched, QStringList{QDir::toNativeSeparators(path)});
+        }
     }
 
     // Instalado con el instalador: el nuevo va en silencio.
@@ -160,8 +251,10 @@ private slots:
         app->download();
         QTRY_COMPARE(app->state(), QStringLiteral("ready"));
         app->installNow();
-        QCOMPARE(launched.mid(1), app->installed() ? AppUpdater::silentArguments() : QStringList());
-        QVERIFY(launched.contains(QStringLiteral("/SILENT")) || !app->installed());
+        if (!kLinux) {
+            QCOMPARE(launched.mid(1), app->installed() ? AppUpdater::silentArguments() : QStringList());
+            QVERIFY(launched.contains(QStringLiteral("/SILENT")) || !app->installed());
+        }
     }
 
     // Si la red se corta se sigue desde donde iba, también tras reabrir Hex.
@@ -184,7 +277,7 @@ private slots:
 
     // Un instalador que no cuadra no se lanza nunca.
     void unInstaladorQueNoCuadraNoSeLanza() {
-        m_server.files.insert("/releases/latest/download/Hex-setup-x64.exe", body(300000, 9));
+        m_server.files.insert("/releases/latest/download/" + kSetup, body(300000, 9));
         QStringList launched;
         auto app = updater(QStringLiteral("mala"), &launched);
         app->download();

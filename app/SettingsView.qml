@@ -1709,6 +1709,8 @@ Item {
                     descriptionName: "appInstalledNote"
                     description: view.updater.installed
                         ? qsTr("Updates install by themselves: Hex closes, updates and opens again. Your conversations and settings are kept.")
+                        : Qt.platform.os === "linux"
+                        ? qsTr("This copy is not the Hex AppImage: the update opens the new AppImage from the updates folder. This copy is not touched.")
                         : qsTr("This copy was not installed with the installer: the update opens the installer, which puts Hex in its place. This copy is not touched.")
 
                     SettingsButton {
@@ -1716,7 +1718,8 @@ Item {
                         visible: view.updater.updateAvailable
                         kind: appCard.busy ? "plain" : "accent"
                         text: appCard.busy ? qsTr("Pause")
-                            : view.updater.state === "ready" ? (view.updater.installed ? qsTr("Restart and update") : qsTr("Open the installer"))
+                            : view.updater.state === "ready" ? (view.updater.installed ? qsTr("Restart and update")
+                                                                : Qt.platform.os === "linux" ? qsTr("Open the new version") : qsTr("Open the installer"))
                             : view.updater.state === "paused" ? qsTr("Resume")
                             : view.updater.state === "failed" ? qsTr("Try again")
                             : qsTr("Download update")

@@ -733,7 +733,7 @@
     </message>
     <message>
         <location filename="../../core/src/engine_manager.cpp" line="100"/>
-        <location filename="../../core/src/app_updater.cpp" line="76"/>
+        <location filename="../../core/src/app_updater.cpp" line="112"/>
         <source>unknown</source>
         <translation>desconocido</translation>
     </message>
@@ -753,27 +753,37 @@
         <translation>La lista de motores no dice cuál de los ficheros es el motor.</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="60"/>
+        <location filename="../../core/src/app_updater.cpp" line="61"/>
+        <source>Could not write next to %1.</source>
+        <translation>No se ha podido escribir junto a %1.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/app_updater.cpp" line="73"/>
+        <source>Could not replace %1.</source>
+        <translation>No se ha podido cambiar %1.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/app_updater.cpp" line="96"/>
         <source>The update list is not valid JSON: %1</source>
         <translation>La lista de actualizaciones no es JSON válido: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="64"/>
+        <location filename="../../core/src/app_updater.cpp" line="100"/>
         <source>The update list has a format this version of Hex does not know.</source>
         <translation>La lista de actualizaciones tiene un formato que esta versión de Hex no conoce.</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="73"/>
+        <location filename="../../core/src/app_updater.cpp" line="109"/>
         <source>The update list has no valid version.</source>
         <translation>La lista de actualizaciones no trae una versión válida.</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="75"/>
+        <location filename="../../core/src/app_updater.cpp" line="111"/>
         <source>The published version of Hex is for %1, not for this computer (%2).</source>
         <translation>La versión publicada de Hex es para %1, no para este equipo (%2).</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="87"/>
+        <location filename="../../core/src/app_updater.cpp" line="123"/>
         <source>The update list has an installer that is not valid.</source>
         <translation>La lista de actualizaciones trae un instalador que no vale.</translation>
     </message>
@@ -1116,32 +1126,42 @@
         <translation>Las actualizaciones se instalan solas: Hex se cierra, se actualiza y vuelve a abrirse. Tus conversaciones y ajustes se quedan.</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="1712"/>
+        <location filename="../SettingsView.qml" line="1713"/>
+        <source>This copy is not the Hex AppImage: the update opens the new AppImage from the updates folder. This copy is not touched.</source>
+        <translation>Esta copia no es el AppImage de Hex: la actualización abre el AppImage nuevo desde la carpeta de actualizaciones. Esta copia no se toca.</translation>
+    </message>
+    <message>
+        <location filename="../SettingsView.qml" line="1714"/>
         <source>This copy was not installed with the installer: the update opens the installer, which puts Hex in its place. This copy is not touched.</source>
         <translation>Esta copia no se instaló con el instalador: la actualización abre el instalador, que pone Hex en su sitio. Esta copia no se toca.</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="1719"/>
+        <location filename="../SettingsView.qml" line="1721"/>
         <source>Restart and update</source>
         <translation>Reiniciar y actualizar</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="1719"/>
+        <location filename="../SettingsView.qml" line="1722"/>
         <source>Open the installer</source>
         <translation>Abrir el instalador</translation>
     </message>
     <message>
         <location filename="../SettingsView.qml" line="1722"/>
+        <source>Open the new version</source>
+        <translation>Abrir la versión nueva</translation>
+    </message>
+    <message>
+        <location filename="../SettingsView.qml" line="1725"/>
         <source>Download update</source>
         <translation>Descargar actualización</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="1742"/>
+        <location filename="../SettingsView.qml" line="1745"/>
         <source>Looking for a new version…</source>
         <translation>Buscando una versión nueva…</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="1767"/>
+        <location filename="../SettingsView.qml" line="1770"/>
         <source>Downloaded and checked. The conversation is saved before closing.</source>
         <translation>Descargada y comprobada. La conversación queda guardada antes de cerrar.</translation>
     </message>
@@ -1171,7 +1191,7 @@
     </message>
     <message>
         <location filename="../SettingsView.qml" line="564"/>
-        <location filename="../SettingsView.qml" line="1731"/>
+        <location filename="../SettingsView.qml" line="1734"/>
         <source>Check for updates</source>
         <translation>Buscar actualizaciones</translation>
     </message>
@@ -1197,13 +1217,13 @@
     </message>
     <message>
         <location filename="../SettingsView.qml" line="580"/>
-        <location filename="../SettingsView.qml" line="1746"/>
+        <location filename="../SettingsView.qml" line="1749"/>
         <source>Version %1 is available (%2).</source>
         <translation>Está disponible la versión %1 (%2).</translation>
     </message>
     <message>
         <location filename="../SettingsView.qml" line="583"/>
-        <location filename="../SettingsView.qml" line="1749"/>
+        <location filename="../SettingsView.qml" line="1752"/>
         <source>It is the latest version.</source>
         <translation>Es la última versión.</translation>
     </message>
@@ -1409,21 +1429,21 @@
     <message>
         <location filename="../SettingsView.qml" line="545"/>
         <location filename="../SettingsView.qml" line="1264"/>
-        <location filename="../SettingsView.qml" line="1718"/>
+        <location filename="../SettingsView.qml" line="1720"/>
         <source>Pause</source>
         <translation>Pausa</translation>
     </message>
     <message>
         <location filename="../SettingsView.qml" line="546"/>
         <location filename="../SettingsView.qml" line="1265"/>
-        <location filename="../SettingsView.qml" line="1720"/>
+        <location filename="../SettingsView.qml" line="1723"/>
         <source>Resume</source>
         <translation>Reanudar</translation>
     </message>
     <message>
         <location filename="../SettingsView.qml" line="547"/>
         <location filename="../SettingsView.qml" line="1266"/>
-        <location filename="../SettingsView.qml" line="1721"/>
+        <location filename="../SettingsView.qml" line="1724"/>
         <source>Try again</source>
         <translation>Reintentar</translation>
     </message>
@@ -1440,21 +1460,21 @@
     <message>
         <location filename="../SettingsView.qml" line="595"/>
         <location filename="../SettingsView.qml" line="1249"/>
-        <location filename="../SettingsView.qml" line="1761"/>
+        <location filename="../SettingsView.qml" line="1764"/>
         <source>Checking what was already downloaded… %1 of %2</source>
         <translation>Comprobando lo ya bajado… %1 de %2</translation>
     </message>
     <message>
         <location filename="../SettingsView.qml" line="597"/>
         <location filename="../SettingsView.qml" line="1251"/>
-        <location filename="../SettingsView.qml" line="1763"/>
+        <location filename="../SettingsView.qml" line="1766"/>
         <source>Downloading… %1 of %2</source>
         <translation>Descargando… %1 de %2</translation>
     </message>
     <message>
         <location filename="../SettingsView.qml" line="600"/>
         <location filename="../SettingsView.qml" line="1254"/>
-        <location filename="../SettingsView.qml" line="1766"/>
+        <location filename="../SettingsView.qml" line="1769"/>
         <source>Paused at %1 of %2.</source>
         <translation>En pausa en %1 de %2.</translation>
     </message>
@@ -1807,32 +1827,43 @@
 <context>
     <name>hexcore::AppUpdater</name>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="190"/>
+        <location filename="../../core/src/app_updater.cpp" line="235"/>
         <source>There is no version of Hex published for this computer yet.</source>
         <translation>Todavía no hay una versión de Hex publicada para este equipo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="191"/>
+        <location filename="../../core/src/app_updater.cpp" line="236"/>
         <source>Could not look for updates: %1</source>
         <translation>No se pudo buscar actualizaciones: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="192"/>
+        <location filename="../../core/src/app_updater.cpp" line="237"/>
         <source>the server answered %1</source>
         <translation>el servidor contestó %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="229"/>
+        <location filename="../../core/src/app_updater.cpp" line="274"/>
         <source>The updates folder cannot be used.</source>
         <translation>No se puede usar la carpeta de actualizaciones.</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="244"/>
+        <location filename="../../core/src/app_updater.cpp" line="291"/>
         <source>There is not enough free space to download the update.</source>
         <translation>No hay espacio libre suficiente para descargar la actualización.</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="293"/>
+        <location filename="../../core/src/app_updater.cpp" line="351"/>
+        <location filename="../../core/src/app_updater.cpp" line="367"/>
+        <source>Could not open the new version.</source>
+        <translation>No se ha podido abrir la versión nueva.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/app_updater.cpp" line="358"/>
+        <source>Hex was updated, but could not open again. Open it yourself.</source>
+        <translation>Hex se ha actualizado, pero no ha podido volver a abrirse. Ábrelo tú.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/app_updater.cpp" line="378"/>
         <source>Could not open the installer.</source>
         <translation>No se pudo abrir el instalador.</translation>
     </message>

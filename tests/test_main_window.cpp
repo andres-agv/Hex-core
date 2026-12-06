@@ -1652,13 +1652,16 @@ private slots:
         hexui::installTranslation(QLocale("es"));
         QTemporaryDir dir;
         const QByteArray setup(120000, 'h');
+        // En Linux, el AppImage; en Windows, el instalador.
+        const bool onLinux = hexcore::enginePlatform().startsWith(QLatin1String("linux"));
+        const QByteArray name = onLinux ? "Hex-x86_64.AppImage" : "Hex-setup-x64.exe";
         ModelSite site;
         site.files.insert("/u/hex.json",
                           "{\"format\": \"hex-app\", \"version\": 1, \"app\": {\"version\": \"99.0.0\", \"platform\": \""
                           + hexcore::enginePlatform().toLatin1() + "\", \"notes\": {\"en\": \"New.\", \"es\": \"Nuevo.\"}, "
-                          "\"installer\": {\"name\": \"Hex-setup-x64.exe\", \"size\": " + QByteArray::number(setup.size())
+                          "\"installer\": {\"name\": \"" + name + "\", \"size\": " + QByteArray::number(setup.size())
                           + ", \"sha256\": \"" + QCryptographicHash::hash(setup, QCryptographicHash::Sha256).toHex() + "\"}}}");
-        site.files.insert("/u/Hex-setup-x64.exe", setup);
+        site.files.insert("/u/" + name, setup);
         qputenv("HEXCORE_UPDATE_MANIFEST", site.url(QStringLiteral("/u/hex.json")).toUtf8());
         ChatSession chat;
         QQmlApplicationEngine engine;
@@ -1717,10 +1720,14 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(action, "clicked"));
         QTRY_COMPARE(updater->state(), QStringLiteral("ready"));
         QTRY_COMPARE(painted(root, QStringLiteral("appAction"))->property("text").toString(),
-                     updater->installed() ? QStringLiteral("Reiniciar y actualizar") : QStringLiteral("Abrir el instalador"));
+                     updater->installed() ? QStringLiteral("Reiniciar y actualizar")
+                     : onLinux            ? QStringLiteral("Abrir la versión nueva")
+                                          : QStringLiteral("Abrir el instalador"));
         QVERIFY(QMetaObject::invokeMethod(painted(root, QStringLiteral("appAction")), "clicked"));
         QCOMPARE(quit.count(), 1);
-        QVERIFY(launched.value(0).endsWith(QStringLiteral("Hex-setup-x64-99.0.0.exe")));
+        // En Linux se abre con un sh que espera a que Hex se cierre: el AppImage va al final.
+        QVERIFY(launched.value(onLinux ? launched.size() - 1 : 0)
+                    .endsWith(onLinux ? QStringLiteral("Hex-x86_64-99.0.0.AppImage") : QStringLiteral("Hex-setup-x64-99.0.0.exe")));
     }
 
     // El motor se baja e instala desde Ajustes › Motor y modelo.

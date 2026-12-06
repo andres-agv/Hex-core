@@ -448,14 +448,23 @@ private slots:
             QVERIFY(settings.imageModelPath().isEmpty());
             QSignalSpy engine(&settings, &hexcore::Settings::engineChanged);
             QSignalSpy image(&settings, &hexcore::Settings::imageModelChanged);
+#if defined(Q_OS_WIN)
             settings.setImageModelPath(QStringLiteral(" C:\\modelos\\flux.hnf "));
+#else
+            // En Linux «\» es parte del nombre, no un separador.
+            settings.setImageModelPath(QStringLiteral(" /modelos/flux.hnf "));
+#endif
             QCOMPARE(image.count(), 1);
             // Cambiarlo no recarga el modelo de chat.
             QCOMPARE(engine.count(), 0);
         }
         hexcore::Settings settings;
         settings.open(dir.filePath("settings.ini"));
+#if defined(Q_OS_WIN)
         QCOMPARE(settings.imageModelPath(), QStringLiteral("C:/modelos/flux.hnf"));
+#else
+        QCOMPARE(settings.imageModelPath(), QStringLiteral("/modelos/flux.hnf"));
+#endif
         settings.setImageModelPath(QString());
         QVERIFY(settings.imageModelPath().isEmpty());
     }

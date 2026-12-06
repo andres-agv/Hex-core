@@ -19,6 +19,11 @@
 #include "hexcore/file_download.hpp"
 #include "hexcore/version.hpp"
 
+#if defined(Q_OS_UNIX)
+#include <cstdio>
+#include <unistd.h>
+#endif
+
 namespace hexcore {
 
 namespace {
@@ -29,16 +34,47 @@ bool safeName(const QString& name) {
     static const QRegularExpression pattern(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$"));
     return pattern.match(name).hasMatch() && !name.contains(QLatin1String(".."));
 }
+
+// Lo que tiene que ser el instalador de cada plataforma.
+QString installerSuffix(const QString& platform) {
+    return platform.startsWith(QLatin1String("linux")) ? QStringLiteral(".AppImage") : QStringLiteral(".exe");
+}
 }
 
 QString defaultAppManifest() {
-#if defined(Q_OS_WIN)
+    if (enginePlatform().isEmpty())
+        return {};
     return QStringLiteral("https://github.com/andres-agv/Hex-core/releases/latest/download/hex-%1.json")
         .arg(enginePlatform());
+}
+
+bool replaceAppImage(const QString& downloaded, const QString& target, QString* error) {
+    const auto bad = [error](const QString& why) {
+        if (error)
+            *error = why;
+        return false;
+    };
+    const QFileInfo place(target);
+    const QString fresh = QDir(place.absolutePath()).filePath(QLatin1Char('.') + place.fileName() + QStringLiteral(".new"));
+    QFile::remove(fresh);
+    if (!QFile::copy(downloaded, fresh))
+        return bad(QObject::tr("Could not write next to %1.").arg(QDir::toNativeSeparators(target)));
+    QFile::setPermissions(fresh, QFile::permissions(fresh) | QFileDevice::ExeOwner | QFileDevice::ReadOwner
+                                     | QFileDevice::ExeGroup | QFileDevice::ReadGroup | QFileDevice::ExeOther
+                                     | QFileDevice::ReadOther);
+#if defined(Q_OS_UNIX)
+    // De un golpe: quien abra `target` ve el viejo o el nuevo, nunca uno a medias.
+    const bool moved = ::rename(QFile::encodeName(fresh).constData(), QFile::encodeName(target).constData()) == 0;
 #else
-    // Aún no hay instalador más que para Windows.
-    return {};
+    const bool moved = (!QFile::exists(target) || QFile::remove(target)) && QFile::rename(fresh, target);
 #endif
+    if (!moved) {
+        QFile::remove(fresh);
+        return bad(QObject::tr("Could not replace %1.").arg(QDir::toNativeSeparators(target)));
+    }
+    if (error)
+        error->clear();
+    return true;
 }
 
 bool newerVersion(const QString& a, const QString& b) {
@@ -80,7 +116,7 @@ AppRelease parseAppManifest(const QByteArray& json, const QUrl& base, const QStr
     release.sha256 = installer.value(QLatin1String("sha256")).toString().toLower().toLatin1();
     release.url = base.resolved(QUrl(installer.value(QLatin1String("url")).toString(release.installer)));
     static const QRegularExpression hex(QStringLiteral("^[0-9a-f]{64}$"));
-    if (!safeName(release.installer) || !release.installer.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive)
+    if (!safeName(release.installer) || !release.installer.endsWith(installerSuffix(platform), Qt::CaseInsensitive)
         || release.size <= 0 || !hex.match(QString::fromLatin1(release.sha256)).hasMatch()
         || (release.url.scheme() != QLatin1String("https") && release.url.scheme() != QLatin1String("http")
             && !release.url.isLocalFile()))
@@ -95,6 +131,15 @@ AppUpdater::AppUpdater(QObject* parent) : QObject(parent), m_current(version()) 
     m_launcher = [](const QString& program, const QStringList& arguments) {
         return QProcess::startDetached(program, arguments);
     };
+#if defined(Q_OS_LINUX)
+    setAppImage(qEnvironmentVariable("APPIMAGE"));
+#endif
+}
+
+void AppUpdater::setAppImage(const QString& path) {
+    m_appImage = path.isEmpty() || !QFileInfo(path).isFile() ? QString() : QFileInfo(path).absoluteFilePath();
+    if (!m_appImage.isEmpty())
+        m_installed = true;
 }
 
 AppUpdater::~AppUpdater() {
@@ -106,7 +151,7 @@ void AppUpdater::setAppFolder(const QString& folder) {
     m_installed = !folder.isEmpty() && QFileInfo::exists(QDir(folder).filePath(QStringLiteral("unins000.exe")));
 #else
     Q_UNUSED(folder)
-    m_installed = false;
+    m_installed = !m_appImage.isEmpty();
 #endif
 }
 
@@ -232,7 +277,9 @@ void AppUpdater::download() {
     }
     // Los instaladores de otras versiones ya no sirven.
     const QString keep = QFileInfo(installerPath()).fileName();
-    const QFileInfoList old = QDir(m_folder).entryInfoList({QStringLiteral("*.exe"), QStringLiteral("*.exe.part")}, QDir::Files);
+    const QString suffix = QFileInfo(m_release.installer).suffix();
+    const QFileInfoList old = QDir(m_folder).entryInfoList(
+        {QStringLiteral("*.") + suffix, QStringLiteral("*.") + suffix + QStringLiteral(".part")}, QDir::Files);
     for (const QFileInfo& file : old)
         if (file.fileName() != keep && file.fileName() != keep + QStringLiteral(".part"))
             QFile::remove(file.absoluteFilePath());
@@ -284,9 +331,47 @@ void AppUpdater::pause() {
     notify(true);
 }
 
+bool AppUpdater::openAppImage(const QString& path) {
+    // Cuando este Hex se haya cerrado del todo (y guardado la conversación).
+    const QString wait = QStringLiteral("while kill -0 %1 2>/dev/null; do sleep 0.2; done; exec \"$0\"")
+                             .arg(QCoreApplication::applicationPid());
+    return m_launcher(QStringLiteral("/bin/sh"), {QStringLiteral("-c"), wait, path});
+}
+
 void AppUpdater::installNow() {
     if (m_state != QLatin1String("ready"))
         return;
+    if (m_release.installer.endsWith(QLatin1String(".AppImage"))) {
+        const QString downloaded = installerPath();
+        QString why;
+        if (!m_appImage.isEmpty()) {
+            // Este Hex es un AppImage: el nuevo ocupa su sitio.
+            if (!QFileInfo::exists(downloaded) || !replaceAppImage(downloaded, m_appImage, &why)) {
+                m_state = QStringLiteral("failed");
+                m_error = why.isEmpty() ? tr("Could not open the new version.") : why;
+                notify(true);
+                return;
+            }
+            QFile::remove(downloaded);
+            if (!openAppImage(m_appImage)) {
+                m_state = QStringLiteral("failed");
+                m_error = tr("Hex was updated, but could not open again. Open it yourself.");
+                notify(true);
+                return;
+            }
+        } else {
+            // Una compilación: se abre el AppImage nuevo tal cual, desde la carpeta de actualizaciones.
+            QFile::setPermissions(downloaded, QFile::permissions(downloaded) | QFileDevice::ExeOwner);
+            if (!QFileInfo::exists(downloaded) || !openAppImage(downloaded)) {
+                m_state = QStringLiteral("failed");
+                m_error = tr("Could not open the new version.");
+                notify(true);
+                return;
+            }
+        }
+        emit quitRequested();
+        return;
+    }
     const QString path = QDir::toNativeSeparators(installerPath());
     if (!QFileInfo::exists(path) || !m_launcher(path, m_installed ? silentArguments() : QStringList())) {
         m_state = QStringLiteral("failed");

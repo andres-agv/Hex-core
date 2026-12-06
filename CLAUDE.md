@@ -628,11 +628,33 @@ de Inno para instalar en silencio (`/VERYSILENT /SUPPRESSMSGBOXES
 /CLOSEAPPLICATIONS`), que es lo que usará la actualización de Hex. Los datos
 (`%APPDATA%\Hex-core`) no se tocan al instalar ni al desinstalar.
 
+## AppImage para Linux
+
+`packaging/linux/build-appimage.sh --notes-es "…" --notes-en "…"` compila en
+Release (`build-appimage`), monta el AppDir (`hex-core`, `hex.desktop` y el icono
+`app/assets/hex.png`) y hace `dist/Hex-x86_64.AppImage` con linuxdeploy y
+linuxdeploy-plugin-qt (Qt, QML, plugins xcb y Wayland dentro), más su `.sha256` y
+`hex-linux-x64.json`. Hace falta Qt para gcc_64 (`QT`, por defecto
+`/opt/Qt/6.11.3/gcc_64`), cmake ≥ 3.21 (`CMAKE`), ninja y los dos AppImage de
+linuxdeploy (`LINUXDEPLOY`, por defecto `/opt/linuxdeploy`). Se monta en Ubuntu
+22.04 para que valga con su glibc y las más nuevas. Sin FUSE (WSL, contenedores)
+va con `APPIMAGE_EXTRACT_AND_RUN=1`, que el script ya pone.
+
+En el PC de desarrollo se monta en WSL (Ubuntu-22.04, como root): Qt 6.11.3 con
+aqtinstall en `/opt/Qt`, cmake y aqt en el venv `/opt/tools`, linuxdeploy en
+`/opt/linuxdeploy`. Mejor copiar el árbol a `/root/hex-src` que compilar sobre
+`/mnt/c`, que es muy lento. Las pruebas pasan también ahí (`ctest` en
+`build-appimage`, con `QT_QPA_PLATFORM=offscreen` y `LANG=es_ES.UTF-8`: varias
+miran textos con la coma decimal y las notas en español). El AppImage arranca con
+Wayland (WSLg) y con X11. Para capturas en Xvfb, `QT_QUICK_BACKEND=software`: el
+OpenGL por software de Xvfb cambia los colores (texto amarillo), en una pantalla
+de verdad no pasa.
+
 ## Actualizar Hex
 
 `AppUpdater` (`hexcore/app_updater.hpp`) lee el manifiesto
 `hex-<plataforma>.json` de la última release de `andres-agv/Hex-core`
-(`defaultAppManifest()`: `releases/latest/download/`; solo Windows por ahora;
+(`defaultAppManifest()`: `releases/latest/download/`; Windows y Linux;
 `HEXCORE_UPDATE_MANIFEST` lo cambia y `off` lo apaga, como en las pruebas):
 `{"format": "hex-app", "version": 1, "app": {"version", "platform", "notes":
 {"en", "es"}, "installer": {"name", "size", "sha256", "url"}}}`. `url` puede
@@ -650,8 +672,18 @@ actualizar» lo lanza y Hex se cierra. Si Hex se instaló con el instalador (hay
 instalador vuelve a abrir Hex (`[Run]` con `Check: WizardSilent`); si es una
 copia suelta, se abre el instalador normal.
 
+En Linux el instalador es el AppImage (el manifiesto de `linux-x64` solo acepta
+un `.AppImage`; el de Windows, un `.exe`). Si Hex corre como AppImage
+(`APPIMAGE`), cuenta como instalado: `replaceAppImage` copia el nuevo junto al
+viejo con permiso de ejecución y lo cambia con `rename` (nunca queda a medias),
+borra el bajado y abre el nuevo con un `sh` que espera a que este Hex se cierre
+(así guarda la conversación antes). Si no es un AppImage (una compilación), «Abrir
+la versión nueva» abre el AppImage bajado desde `<datos>/updates/`.
+
 Para publicar una versión: subir `project(HexCore VERSION …)`, ejecutar
 `build-installer.ps1 -NotesEs "…" -NotesEn "…"` y subir a una release **que no
 sea prerelease** (`releases/latest` no las ve) `Hex-setup-x64.exe` y
-`hex-windows-x64.json`. Las versiones anteriores a la 0.3.0 no traen
+`hex-windows-x64.json`; y luego, montado en Linux con `build-appimage.sh` y las
+mismas notas, `gh release upload v<versión> dist/Hex-x86_64.AppImage
+dist/hex-linux-x64.json`. Las versiones anteriores a la 0.3.0 no traen
 actualizador: quien las tenga instala la nueva a mano una vez.

@@ -19,10 +19,10 @@ class FileDownload;
 // Una versión publicada de Hex: su instalador.
 struct AppRelease {
     QString version;
-    QString platform;      // «windows-x64»
+    QString platform;      // «windows-x64» o «linux-x64»
     QString notesEn;
     QString notesEs;
-    QString installer;     // nombre del fichero, sin carpetas
+    QString installer;     // nombre del fichero, sin carpetas: un .exe en Windows, un .AppImage en Linux
     qint64 size = 0;
     QByteArray sha256;     // en hexadecimal, minúsculas
     QUrl url;
@@ -40,6 +40,12 @@ AppRelease parseAppManifest(const QByteArray& json, const QUrl& base, const QStr
 // `a` es una versión más nueva que `b` («0.10.0» > «0.9.1»).
 bool newerVersion(const QString& a, const QString& b);
 
+// Pone el AppImage `downloaded` en el sitio de `target` (el que está en marcha):
+// lo copia junto a él con permiso de ejecución y lo cambia de un golpe, así que
+// `target` nunca queda a medias. El Hex en marcha sigue con el viejo hasta que
+// se cierra. Si no se puede, dice por qué y `target` no cambia.
+bool replaceAppImage(const QString& downloaded, const QString& target, QString* error);
+
 // Actualizar Hex: mira si hay una versión más nueva publicada, baja su
 // instalador (con `FileDownload`: reanuda y se comprueba) y, cuando la persona
 // lo pide, lo lanza y Hex se cierra para que el instalador pueda reemplazarlo.
@@ -48,6 +54,10 @@ bool newerVersion(const QString& a, const QString& b);
 // ejecutable), el instalador nuevo va en silencio, sin preguntas, y vuelve a
 // abrir Hex al acabar. Si es una copia suelta (el zip, una compilación), se abre
 // el instalador normal y la copia suelta no se toca.
+//
+// En Linux Hex se reparte como AppImage. Si este Hex es uno (`APPIMAGE`), el
+// nuevo ocupa su sitio y se abre cuando este se ha cerrado. Si no (una
+// compilación), se abre el AppImage nuevo desde la carpeta de actualizaciones.
 class AppUpdater : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString currentVersion READ currentVersion CONSTANT)
@@ -64,7 +74,7 @@ class AppUpdater : public QObject {
     Q_PROPERTY(qint64 received READ received NOTIFY changed)
     Q_PROPERTY(qint64 total READ total NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY changed)
-    // Este Hex se instaló con el instalador (se actualiza en silencio).
+    // Este Hex se instaló con el instalador, o es un AppImage: se actualiza solo.
     Q_PROPERTY(bool installed READ installed CONSTANT)
 public:
     explicit AppUpdater(QObject* parent = nullptr);
@@ -101,6 +111,8 @@ public:
     void setCurrentVersion(const QString& version) { m_current = version; }
     void setAppFolder(const QString& folder);
     void setLauncher(std::function<bool(const QString&, const QStringList&)> launcher) { m_launcher = std::move(launcher); }
+    // El AppImage que está en marcha (en Linux sale de `APPIMAGE`); vacío si no lo es.
+    void setAppImage(const QString& path);
     void setProgressInterval(int ms) { m_progressMs = ms; }
 
     // Lo que se le pasa al instalador al actualizar una copia instalada.
@@ -113,6 +125,7 @@ signals:
 
 private:
     QString installerPath() const;
+    bool openAppImage(const QString& path);
     void stopDownload();
     void notify(bool force = false);
 
@@ -127,6 +140,7 @@ private:
     QString m_state = QStringLiteral("idle");
     QString m_error;
     bool m_installed = false;
+    QString m_appImage;
     FileDownload* m_download = nullptr;
     qint64 m_doneBytes = 0;
     std::function<bool(const QString&, const QStringList&)> m_launcher;
