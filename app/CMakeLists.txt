@@ -1,6 +1,6 @@
 # La interfaz es una biblioteca aparte del ejecutable para que las pruebas puedan
 # cargar las mismas pantallas.
-qt_add_library(hexui STATIC backend.hpp backend.cpp markdown.hpp markdown.cpp)
+qt_add_library(hexui STATIC backend.hpp backend.cpp markdown.hpp markdown.cpp title_bar.hpp title_bar.cpp)
 set_source_files_properties(Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(hexui
     URI HexCore
@@ -10,6 +10,9 @@ qt_add_qml_module(hexui
 )
 target_include_directories(hexui PUBLIC .)
 target_link_libraries(hexui PUBLIC Qt6::Quick Qt6::QuickControls2 hexcore PRIVATE Qt6::Network)
+if(WIN32)
+    target_link_libraries(hexui PRIVATE dwmapi)
+endif()
 
 qt_add_executable(hex-core main.cpp app_log.hpp app_log.cpp)
 # El icono del ejecutable en Windows (el de la ventana va en main.cpp).

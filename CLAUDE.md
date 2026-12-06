@@ -176,7 +176,10 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   `settings.theme` (`interface/theme`) y se elige en Ajustes › Interfaz con
   unas miniaturas. `Theme.light` avisa de que el fondo es claro: se lo pasa a
   `Markdown.toHtml`/`pieces`/`highlight` para que enlaces y código cojan sus
-  colores de tema claro. Un tema nuevo es una entrada más en `palettes`. El
+  colores de tema claro. Un tema nuevo es una entrada más en `palettes`. La barra de
+  título de Windows sigue al tema (`TitleBar.paint` en `app/title_bar.cpp`, con
+  DWM: fondo y borde `Theme.window`, texto `Theme.textSoft`, botones oscuros si
+  el tema lo es); en Windows 10 solo cambia el modo oscuro. El
   acento va aparte (`Theme.accents`, `settings.accent`, `interface/accent`):
   menta (por defecto), azul, violeta, ámbar, rosa y neutro, cada uno con su
   tono para fondo oscuro y para fondo claro; los enlaces del chat lo siguen

@@ -92,6 +92,13 @@ ApplicationWindow {
     visible: true
     title: "Hex-core " + Qt.application.version
     color: Theme.window
+    // La barra de título de Windows, con los colores del tema y no con el acento del sistema.
+    readonly property var frameColors: [Theme.window, Theme.textSoft, Theme.light]
+    function paintFrame() {
+        TitleBar.paint(window, Theme.window, Theme.textSoft, !Theme.light)
+    }
+    onFrameColorsChanged: paintFrame()
+    Component.onCompleted: paintFrame()
 
     // Lo que no se dibuja a mano (diálogos, barras de desplazamiento, cajas de
     // número) toma de aquí los colores del tema.

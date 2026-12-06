@@ -1,6 +1,7 @@
 #include "backend.hpp"
 
 #include "markdown.hpp"
+#include "title_bar.hpp"
 
 #include "hexcore/app_updater.hpp"
 #include "hexcore/engine_manager.hpp"
@@ -154,6 +155,8 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     QObject::connect(updater, &hexcore::AppUpdater::quitRequested, qApp, &QCoreApplication::quit, Qt::QueuedConnection);
     static Markdown markdown;
     qmlRegisterSingletonInstance("HexCore.Backend", 1, 0, "Markdown", &markdown);
+    static TitleBar titleBar;
+    qmlRegisterSingletonInstance("HexCore.Backend", 1, 0, "TitleBar", &titleBar);
     chat.setTemperature(settings.temperature());
     QObject::connect(&settings, &hexcore::Settings::temperatureChanged, &chat,
                      [&chat, &settings] { chat.setTemperature(settings.temperature()); });
