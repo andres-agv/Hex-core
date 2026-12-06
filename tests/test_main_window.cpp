@@ -1491,6 +1491,31 @@ private slots:
         updater->check();
         QTRY_VERIFY(painted(root, QStringLiteral("updateNotice"))->isVisible());
         QCOMPARE(textOf(window, "updateNotice"), QStringLiteral("Hex 99.0.0 disponible"));
+        // Y un cartel arriba del todo, en el chat, que lleva a Actualizaciones.
+        QQuickItem* banner = shown(root, QStringLiteral("updateBanner"));
+        QVERIFY(banner);
+        QCOMPARE(painted(banner, QStringLiteral("updateBannerText"))->property("text").toString(),
+                 QStringLiteral("Nueva versión de Hex: 99.0.0"));
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            window->resize(1280, 800);
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_cartel_actualizacion.png")));
+        }
+        QVERIFY(QMetaObject::invokeMethod(painted(banner, QStringLiteral("updateBannerShow")), "clicked"));
+        QVERIFY(window->property("showSettings").toBool());
+        QCOMPARE(window->property("settingsSection").toInt(), 6);
+        // En Ajustes sigue arriba; en Actualizaciones, sin el botón que lleva a ella.
+        QQuickItem* settingsBanner = shown(root, QStringLiteral("updateBanner"));
+        QVERIFY(settingsBanner && settingsBanner != banner);
+        QVERIFY(!painted(settingsBanner, QStringLiteral("updateBannerShow"))->isVisible());
+        // Se cierra hasta el próximo arranque.
+        QVERIFY(QMetaObject::invokeMethod(painted(settingsBanner, QStringLiteral("updateBannerClose")), "clicked"));
+        QVERIFY(!shown(root, QStringLiteral("updateBanner")));
+        window->setProperty("showSettings", false);
+        QVERIFY(!shown(root, QStringLiteral("updateBanner")));
+        QVERIFY(painted(root, QStringLiteral("updateNotice"))->isVisible());
         QVERIFY(QMetaObject::invokeMethod(painted(root, QStringLiteral("updateNotice")), "clicked"));
         QVERIFY(window->property("showSettings").toBool());
         QCOMPARE(window->property("settingsSection").toInt(), 6);

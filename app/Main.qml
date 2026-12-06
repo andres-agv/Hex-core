@@ -57,6 +57,8 @@ ApplicationWindow {
     // La barra lateral se puede plegar para dejar todo el ancho a la conversación.
     property bool sidebarOpen: true
     property int settingsSection: 0
+    // El cartel de versión nueva se ha cerrado: no vuelve hasta el próximo arranque.
+    property bool updateBannerClosed: false
 
     // Las secciones de los ajustes, en el orden en que salen en el menú y
     // agrupadas. `page` es su página en SettingsView (y lo que guarda
@@ -292,6 +294,68 @@ ApplicationWindow {
     }
 
     // Una tarjeta flotante para elegir, encima de la caja de escritura.
+    // Arriba del todo, en el chat y en Ajustes: hay una versión nueva de Hex.
+    // Hex la busca solo al arrancar; «Ver» lleva a Ajustes › Actualizaciones.
+    component UpdateBanner: Rectangle {
+        objectName: "updateBanner"
+        visible: window.updater.updateAvailable && !window.updateBannerClosed
+        Layout.fillWidth: true
+        implicitHeight: visible ? 40 : 0
+        color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, Theme.light ? 0.14 : 0.12)
+        Rectangle {
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: 1
+            color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35)
+        }
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 16
+            anchors.rightMargin: 10
+            spacing: 10
+            HxIcon {
+                name: "refresh-cw"
+                tone: Theme.accent
+            }
+            Label {
+                objectName: "updateBannerText"
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                text: qsTr("New version of Hex: %1").arg(window.updater.available.version || "")
+                color: Theme.text
+                font.pixelSize: Theme.fontSmall + 1
+            }
+            HxButton {
+                objectName: "updateBannerShow"
+                visible: !(window.showSettings && window.settingsSection === 6)
+                kind: "accent"
+                text: qsTr("See the update")
+                font.pixelSize: Theme.fontSmall
+                padding: 5
+                leftPadding: 12
+                rightPadding: 12
+                onClicked: {
+                    window.settingsSection = 6
+                    window.showSettings = true
+                }
+            }
+            HxButton {
+                objectName: "updateBannerClose"
+                kind: "quiet"
+                text: "✕"
+                font.pixelSize: Theme.fontSmall
+                padding: 5
+                leftPadding: 10
+                rightPadding: 10
+                Accessible.name: qsTr("Close")
+                ToolTip.text: qsTr("Hide until the next start")
+                ToolTip.visible: hovered
+                ToolTip.delay: 500
+                onClicked: window.updateBannerClosed = true
+            }
+        }
+    }
+
     component PopupCard: Popup {
         padding: 6
         margins: 8
@@ -1214,6 +1278,12 @@ ApplicationWindow {
         }
 
         // ---- Ajustes ----
+        ColumnLayout {
+            visible: window.showSettings
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
+            UpdateBanner {}
         SettingsView {
             objectName: "settingsView"
             visible: window.showSettings
@@ -1229,6 +1299,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
         }
+        }
 
         // ---- Conversación ----
         ColumnLayout {
@@ -1240,6 +1311,8 @@ ApplicationWindow {
 
             // La columna de lectura: el mismo ancho para mensajes, avisos y escritura.
             readonly property int column: Math.max(200, Math.min(width - 48, Theme.readingWidth))
+
+            UpdateBanner {}
 
             // ---- Motor y modelo ----
             // El icono de Héctor late mientras carga el modelo y se queda fijo, con

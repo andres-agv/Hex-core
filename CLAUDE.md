@@ -568,8 +568,11 @@ de Inno para instalar en silencio (`/VERYSILENT /SUPPRESSMSGBOXES
 {"en", "es"}, "installer": {"name", "size", "sha256", "url"}}}`. `url` puede
 ser relativa al manifiesto, pero en GitHub va absoluta (`releases/download/v<versión>/`):
 el manifiesto llega tras una redirección a otro servidor y una relativa se resolvería contra ese. Se mira una vez a los 4 s de abrir; si hay
-una versión más nueva (`newerVersion`, por números), la barra lateral dice
-«Hex X disponible» y lleva a Ajustes › Actualizaciones. Ahí se baja el
+una versión más nueva (`newerVersion`, por números), un cartel arriba del todo
+(`UpdateBanner` en Main.qml, en el chat y en Ajustes) dice «Nueva versión de
+Hex: X» con «Ver la actualización», y la barra lateral dice «Hex X disponible»;
+los dos llevan a Ajustes › Actualizaciones. El cartel se cierra con ✕ hasta el
+próximo arranque (`updateBannerClosed`, no se guarda). Ahí se baja el
 instalador con `FileDownload` a `<datos>/updates/` (con la versión en el
 nombre; los de otras versiones se borran) y, ya comprobado, «Reiniciar y
 actualizar» lo lanza y Hex se cierra. Si Hex se instaló con el instalador (hay
