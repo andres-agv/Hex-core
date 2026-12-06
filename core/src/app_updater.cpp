@@ -172,6 +172,10 @@ void AppUpdater::check() {
     QNetworkRequest request(m_manifestUrl);
     request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Hex-core/%1").arg(version()));
     request.setTransferTimeout(30000);
+    // Siempre a la red: una copia guardada por el camino diría que no hay nada nuevo.
+    request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+    request.setRawHeader("Cache-Control", "no-cache");
+    request.setRawHeader("Pragma", "no-cache");
     m_manifestReply = m_network.get(request);
     QNetworkReply* reply = m_manifestReply;
     connect(reply, &QNetworkReply::finished, this, [this, reply] {

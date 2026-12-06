@@ -41,8 +41,14 @@ Item {
     // si lo de la pantalla no es lo guardado, se avisa, que si no se pierde.
     // Por qué no se guardó el modelo de chat (un modelo de imagen, por ejemplo).
     property string chatModelError: ""
-    readonly property bool engineUnsaved: runtimeField.text !== settings.runtimePath
-        || modelField.text !== settings.modelPath
+    // Las rutas se comparan como las guarda Settings: «\» y «/» valen lo mismo
+    // (las de la carpeta de modelos llegan con «\» y se guardan con «/»).
+    function sameSetting(typed, saved) {
+        const clean = p => String(p).trim().replace(/\\/g, "/").toLowerCase()
+        return clean(typed) === clean(saved)
+    }
+    readonly property bool engineUnsaved: !sameSetting(runtimeField.text, settings.runtimePath)
+        || !sameSetting(modelField.text, settings.modelPath)
         || draftAuto !== (settings.contextTokens === 0)
         || (!draftAuto && contextBox.value !== settings.contextTokens)
 
@@ -134,6 +140,7 @@ Item {
         target: view.settings
         function onEngineChanged() {
             runtimeField.text = view.settings.runtimePath
+            modelField.text = view.settings.modelPath
         }
     }
     Component.onCompleted: load()

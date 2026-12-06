@@ -1453,6 +1453,26 @@ private slots:
         QCOMPARE(box->property("currentText").toString(), QStringLiteral("Ninguno"));
         window->setProperty("showSettings", false);
         QTRY_VERIFY(!painted(root, QStringLiteral("imageModelInfo"))->isVisible());
+
+        // Elegir el de chat en el desplegable y guardar: deja de decir «sin guardar»
+        // aunque la carpeta dé la ruta con «\» y Settings la guarde con «/».
+        window->setProperty("showSettings", true);
+        settingsView = painted(root, QStringLiteral("settingsView"));
+        // Primero otro modelo guardado, para que elegir «Mini 1B» sea un cambio.
+        painted(root, QStringLiteral("settingsModel"))->setProperty("text", QStringLiteral("modelo.hnf"));
+        QVERIFY(QMetaObject::invokeMethod(painted(root, QStringLiteral("settingsSave")), "clicked"));
+        QTRY_COMPARE(m_settings.modelPath(), QStringLiteral("modelo.hnf"));
+        QTRY_VERIFY(!settingsView->property("engineUnsaved").toBool());
+        int miniIndex = -1;
+        QVERIFY(QMetaObject::invokeMethod(chatBox, "find", Q_RETURN_ARG(int, miniIndex), Q_ARG(QString, QStringLiteral("Mini 1B"))));
+        QVERIFY(miniIndex >= 0);
+        QVERIFY(QMetaObject::invokeMethod(chatBox, "activated", Q_ARG(int, miniIndex)));
+        QTRY_COMPARE(chatBox->property("currentText").toString(), QStringLiteral("Mini 1B"));
+        QVERIFY(settingsView->property("engineUnsaved").toBool());
+        QVERIFY(QMetaObject::invokeMethod(painted(root, QStringLiteral("settingsSave")), "clicked"));
+        QTRY_VERIFY(m_settings.modelPath().endsWith(QStringLiteral("/mini.hnf")));
+        QTRY_VERIFY(!settingsView->property("engineUnsaved").toBool());
+        QCOMPARE(chatBox->property("currentText").toString(), QStringLiteral("Mini 1B"));
     }
 
     // Una versión nueva de Hex: se avisa en la barra lateral, lleva a Ajustes ›
