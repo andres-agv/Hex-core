@@ -1,5 +1,6 @@
 #include "desktop_entry.hpp"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -67,8 +68,9 @@ bool installDesktopEntry(const QString& appImage, const QString& dataHome, QStri
                               // En X11 la ventana es («AppRun», «Hex-core»): se casa por la clase.
                               "StartupWMClass=Hex-core\n"
                               "Categories=Utility;\n"
-                              "Terminal=false\n")
-                              .arg(quoted(appImage), id);
+                              "Terminal=false\n"
+                              "X-AppImage-Version=%3\n")
+                              .arg(quoted(appImage), id, QCoreApplication::applicationVersion());
     return writeIfChanged(home.filePath(QStringLiteral("applications/%1.desktop").arg(id)), entry.toUtf8(), error);
 }
 
