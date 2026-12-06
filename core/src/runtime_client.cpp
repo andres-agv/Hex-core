@@ -1,5 +1,8 @@
 #include "hexcore/runtime_client.hpp"
 
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 
 namespace hexcore {
@@ -8,11 +11,34 @@ namespace {
 const int kProtocol = 2;
 }
 
+static bool ensureExecutable(const QString& program) {
+#if defined(Q_OS_WIN)
+    Q_UNUSED(program)
+    return true;
+#else
+    const QFileInfo info(program);
+    if (!info.isFile() || info.isExecutable())
+        return true;
+    return QFile::setPermissions(program, QFile::permissions(program) | QFileDevice::ExeOwner | QFileDevice::ExeUser
+                                              | QFileDevice::ExeGroup | QFileDevice::ExeOther)
+           && QFileInfo(program).isExecutable();
+#endif
+}
+
 RuntimeClient::RuntimeClient(QObject* parent) : QObject(parent) {
     connect(&m_process, &QProcess::readyReadStandardOutput, this, &RuntimeClient::readEvents);
     connect(&m_process, &QProcess::readyReadStandardError, this, &RuntimeClient::readDiagnostics);
     connect(&m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
-        if (error == QProcess::FailedToStart)
+        if (error != QProcess::FailedToStart)
+            return;
+        // Con permiso de ejecución y aun así «Permission denied»: la carpeta no deja ejecutar nada.
+        const QFileInfo program(m_process.program());
+        if (program.isFile() && program.isExecutable()
+            && m_process.errorString().contains(QLatin1String("Permission denied"), Qt::CaseInsensitive))
+            fail(tr("Could not launch the engine: the folder %1 does not allow running programs (mounted with noexec?). "
+                    "Install the engine in another folder.")
+                     .arg(QDir::toNativeSeparators(program.absolutePath())));
+        else
             fail(tr("Could not launch the engine: %1").arg(m_process.errorString()));
     });
     connect(&m_process, &QProcess::finished, this, [this](int exitCode, QProcess::ExitStatus) {
@@ -52,6 +78,12 @@ void RuntimeClient::start(const QString& program, const QStringList& arguments) 
     m_loadError.clear();
     m_model = {};
     m_state = State::Starting;
+    // Un motor que se instaló sin permiso de ejecución (Hex 0.5.3 en Linux): se le pone ahora.
+    if (!ensureExecutable(program)) {
+        m_process.setProgram(program);
+        fail(tr("Could not launch the engine: %1 cannot be made executable.").arg(QDir::toNativeSeparators(program)));
+        return;
+    }
     m_process.start(program, arguments);
 }
 

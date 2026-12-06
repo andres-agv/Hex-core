@@ -1,6 +1,9 @@
+#include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include "hexcore/runtime_client.hpp"
@@ -148,6 +151,23 @@ private slots:
         // En Windows el fallo llega dentro del propio start(); en Linux, después.
         QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, 5000);
         QCOMPARE(client.state(), RuntimeClient::State::Failed);
+    }
+
+    // Un motor instalado sin permiso de ejecución (Hex 0.5.3 en Linux) arranca
+    // igual: se le pone el permiso antes de lanzarlo.
+    void sinPermisoDeEjecucionArrancaIgual() {
+        QTemporaryDir dir;
+        const QString copy = dir.filePath(QFileInfo(QStringLiteral(FAKE_RUNTIME)).fileName());
+        QVERIFY(QFile::copy(QStringLiteral(FAKE_RUNTIME), copy));
+        QVERIFY(QFile::setPermissions(copy, QFileDevice::ReadOwner | QFileDevice::WriteOwner));
+#if !defined(Q_OS_WIN)
+        QVERIFY(!QFileInfo(copy).isExecutable());
+#endif
+        RuntimeClient client;
+        QSignalSpy ready(&client, &RuntimeClient::ready);
+        client.start(copy, {});
+        QVERIFY(ready.wait(5000));
+        QVERIFY(QFileInfo(copy).isExecutable());
     }
 
     void fallaSiMuereAntesDeEstarListo() {

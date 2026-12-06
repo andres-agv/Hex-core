@@ -2029,7 +2029,7 @@
         <translation>No hay sitio suficiente: hacen falta %1 GB y hay %2 GB libres.</translation>
     </message>
     <message>
-        <location filename="../../core/src/engine_manager.cpp" line="300"/>
+        <location filename="../../core/src/engine_manager.cpp" line="304"/>
         <source>Could not finish installing the engine: %1</source>
         <translation>No se pudo terminar de instalar el motor: %1</translation>
     </message>
@@ -2184,22 +2184,32 @@
 <context>
     <name>hexcore::RuntimeClient</name>
     <message>
-        <location filename="../../core/src/runtime_client.cpp" line="16"/>
+        <location filename="../../core/src/runtime_client.cpp" line="38"/>
+        <source>Could not launch the engine: the folder %1 does not allow running programs (mounted with noexec?). Install the engine in another folder.</source>
+        <translation>No se pudo lanzar el motor: la carpeta %1 no deja ejecutar programas (¿montada con noexec?). Instala el motor en otra carpeta.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/runtime_client.cpp" line="42"/>
         <source>Could not launch the engine: %1</source>
         <translation>No se pudo lanzar el motor: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client.cpp" line="23"/>
+        <location filename="../../core/src/runtime_client.cpp" line="49"/>
         <source>The engine could not load the model: %1</source>
         <translation>El motor no pudo cargar el modelo: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client.cpp" line="25"/>
+        <location filename="../../core/src/runtime_client.cpp" line="51"/>
         <source>The engine exited before it was ready (code %1).</source>
         <translation>El motor terminó antes de estar listo (código %1).</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client.cpp" line="198"/>
+        <location filename="../../core/src/runtime_client.cpp" line="84"/>
+        <source>Could not launch the engine: %1 cannot be made executable.</source>
+        <translation>No se pudo lanzar el motor: no se puede dar permiso de ejecución a %1.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/runtime_client.cpp" line="230"/>
         <source>The engine speaks protocol %1 and this client speaks %2.</source>
         <translation>El motor habla el protocolo %1 y este cliente el %2.</translation>
     </message>
