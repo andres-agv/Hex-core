@@ -22,7 +22,7 @@ namespace hexcore {
 class MessageModel : public QAbstractListModel {
     Q_OBJECT
 public:
-    enum Roles { RoleRole = Qt::UserRole + 1, TextRole, NoteRole, ImagesRole, ThinkingRole, DocumentsRole, ActivityRole, SourcesRole, FilesRole, ActivityKindRole };
+    enum Roles { RoleRole = Qt::UserRole + 1, TextRole, NoteRole, ImagesRole, ThinkingRole, DocumentsRole, ActivityRole, SourcesRole, FilesRole, ActivityKindRole, GeneratedRole };
 
     using QAbstractListModel::QAbstractListModel;
 
@@ -47,6 +47,10 @@ public:
     // Los archivos que el modelo le ofrece a la persona con la respuesta: cada
     // uno con `name`, `url`, `host`, `size` (bytes, -1 si no se sabe) y `type`.
     void setFiles(int row, const QVariantList& files);
+    // Las imágenes que creó el modelo con esa respuesta: cada una con `url` (del
+    // fichero), `path`, `prompt`, `seed`, `width`, `height`, `steps`, `model`,
+    // `seconds`, `edited` y `request` (lo que pidió la persona).
+    void setGenerated(int row, const QVariantList& generated);
     // Cómo acabó un mensaje cuando no fue de la forma normal: "cancelled",
     // "max_tokens", "context_full" o el texto de un error.
     void setNote(int row, const QString& note);
@@ -64,6 +68,7 @@ private:
         QString activityKind;
         QVariantList sources;
         QVariantList files;
+        QVariantList generated;
     };
     QList<Message> m_messages;
 };
@@ -111,6 +116,13 @@ private:
 // llamadas, se ejecutan, sus resultados van al prompt con la plantilla del modelo
 // y él sigue. Lo que viene de la web son datos, y así se le dice; las páginas
 // leídas se enseñan a la persona junto a la respuesta y se guardan con ella.
+//
+// Con un modelo de imagen (`setImageModel`) se le ofrece también `create_image`:
+// el modelo de texto escribe el prompt en inglés y Hex lanza aparte el motor con
+// el modelo de imagen. Si los dos no caben en la VRAM (`setVramGb`), se cierra el
+// de texto, se genera la imagen, se cierra el de imagen y se vuelve a cargar el de
+// texto, que sigue el turno. La imagen se enseña con la respuesta y se guarda con
+// ella, con el prompt, la semilla y el tamaño; al modelo solo le vuelve un resumen.
 //
 // Con un almacén (`setStore`) cada mensaje se guarda en disco según ocurre y una
 // conversación guardada se puede reabrir y continuar. Sin él no se guarda nada.
@@ -187,6 +199,16 @@ public:
     // La conversación guardada que hay en pantalla; 0 si aún no se ha guardado.
     qint64 currentConversation() const { return m_conversation; }
 
+    // El .hnf del modelo de imagen; vacío, sin imágenes. Se carga cuando hace falta.
+    void setImageModel(const QString& path);
+    QString imageModel() const { return m_imageModelPath; }
+    // La VRAM de la gráfica, en GB, para decidir si caben los dos modelos a la vez.
+    // 0: no se sabe, y se cambia de uno a otro.
+    void setVramGb(double gb) { m_vramGb = gb; }
+    // Si hay que cerrar el modelo de texto para crear una imagen.
+    bool imageNeedsSwap() const;
+    RuntimeClient& imageRuntime() { return m_imageRuntime; }
+
     // Lanza `runtimePath --model modelPath` más los argumentos extra.
     Q_INVOKABLE void start(const QString& runtimePath, const QString& modelPath,
                            const QStringList& extraArguments = {});
@@ -231,6 +253,9 @@ public:
     Q_INVOKABLE void saveDocument(const QVariantMap& file, const QUrl& target);
     // Lo escribe en una carpeta temporal para verlo. Devuelve la ruta, o vacío.
     Q_INVOKABLE QString previewDocument(const QVariantMap& file);
+    // Copia una imagen creada por el modelo donde diga la persona. El resultado
+    // llega en `sourceSaved`, con la `url` de la imagen.
+    Q_INVOKABLE void saveImage(const QString& url, const QUrl& target);
     // Corta la respuesta en curso; lo ya generado se conserva.
     Q_INVOKABLE void stop();
     // Vacía la conversación y el KV del motor.
@@ -284,6 +309,18 @@ private:
     int pageRoom() const;
     QStringList modelMarks() const;
     void resetTools();
+    QJsonArray closeRound();
+    void startImage();
+    void launchImage();
+    void sendImageRequest();
+    void imageDone(const QString& id, const QJsonObject& event, const QByteArray& rgb);
+    void imageFailed(const QString& why, bool cancelled = false);
+    void finishImage(const ToolResult& result);
+    void deliverImage();
+    void stopImageRuntime();
+    void restoreText();
+    QVariantMap generatedLabel(const QJsonObject& image) const;
+    QVariantList roundImages(const QJsonArray& rounds) const;
 
     RuntimeClient m_runtime;
     MessageModel m_messages;
@@ -362,6 +399,27 @@ private:
     QString m_turnThinking;
     QVariantList m_turnSources;
     QVariantList m_turnFiles;
+    // Imágenes. Por dónde va la que se está creando: cerrando el motor de texto,
+    // cargando el de imagen, generando, cerrando el de imagen o volviendo a
+    // cargar el de texto.
+    enum class ImagePhase { None, Parking, Loading, Generating, Closing, Restoring };
+    QString m_imageModelPath;
+    double m_vramGb = 0;
+    RuntimeClient m_imageRuntime;
+    bool m_turnImages = false;
+    ImagePhase m_imagePhase = ImagePhase::None;
+    bool m_imageSwap = false;        // el de texto se cerró para esta imagen
+    bool m_imageRetried = false;     // ya se reintentó tras `insufficient_vram`
+    ToolCall m_imageCall;
+    QJsonObject m_imageParams;       // la petición `image`, sin `type` ni id
+    bool m_imageEdit = false;
+    QString m_imageAspect;
+    QString m_imageRequestId;
+    ToolResult m_imageResult;        // lo que se le dará al modelo cuando vuelva
+    QVariantList m_turnGenerated;
+    // La última imagen creada en esta conversación: su fichero y con qué se hizo.
+    QString m_lastImagePath;
+    QJsonObject m_lastImage;
     // Las instrucciones de sistema con las que se formateó el último prompt.
     QString m_lastSystem;
 

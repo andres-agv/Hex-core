@@ -278,8 +278,8 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   chat enseña el de imagen, discreto, si hay uno. **Un modelo de imagen nunca se
   carga como modelo de chat**: «Guardar y recargar» lo rechaza
   (`ModelLibrary::kindOf`, por el nombre del fichero) y `backend.cpp` no arranca
-  el motor con él. Generar imágenes (la herramienta `create_image` y el cambio
-  de modelo) aún no está: espera a la petición `image` de `helios_runtime`.
+  el motor con él. Generar imágenes: ver «Imágenes: el modelo de texto pide, el
+  de imagen pinta».
 - **Motor Héctor** (Ajustes › Motor y modelo). `EngineManager` lee el
   manifiesto de `Settings::engineManifest` (de entrada
   `defaultEngineManifest()`: `engine-<plataforma>.json` de la última release de
@@ -437,6 +437,45 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   Las herramientas del agente llegarán como plugins MCP; las del chat (las de
   la web y la de los documentos) van integradas, fijas, y el mismo bucle
   servirá para las del agente.
+- **Imágenes: el modelo de texto pide, el de imagen pinta** (2026-12-06, con el
+  motor engine-2026.12.06.2). Con un modelo de imagen elegido
+  (`ChatSession::setImageModel`, desde `Settings::imageModelPath`) y un modelo
+  que llama a herramientas, se le ofrece también `create_image(prompt, aspect,
+  edit, seed)` y un párrafo en las instrucciones: el prompt lo escribe él, en
+  inglés y detallado, rellena los huecos creativos y pregunta solo lo
+  imprescindible; no hay botón de «prompt directo» (decisión del usuario: un
+  prompt a medias da una imagen que no es). El modelo de imagen corre en otro
+  `RuntimeClient` (`m_imageRuntime`, `--model <hnf de imagen>`), que anuncia
+  `kind: image` y sus límites en `ready.model.image` (`ImageInfo`: tamaño por
+  defecto, múltiplo, píxeles máximos, pasos, referencias); el tamaño sale de
+  `aspect` (1024², 1344×768, 768×1344, ajustado a esos límites). La respuesta
+  `image_result` trae detrás sus bytes RGB8 en crudo: `RuntimeClient::readEvents`
+  los lee en binario y emite `imageReceived`; el progreso, `imageProgress`.
+  **Cambio de modelo**: si los dos no caben (`imageNeedsSwap`: pesos de los dos
+  + 2,5 GB contra `ModelLibrary::vramGb`; sin VRAM conocida, siempre), se cierra
+  el de texto (`ImagePhase::Parking`), se carga el de imagen, se genera, se
+  cierra (`Closing`) y se vuelve a lanzar el de texto (`Restoring`), que al
+  quedar listo recibe el resultado y sigue el turno con la conversación entera.
+  Si caben, el de imagen se queda cargado y se cierra con el de texto al
+  soltar por inactividad, al recargar o al cambiar de modelo de imagen. Un
+  `insufficient_vram` con los dos cargados cierra el de texto y reintenta una
+  vez. «Parar» cancela en el motor de imagen (o en cuanto llegue a él) y el de
+  texto vuelve igualmente. **Editar** («hazlo más oscuro»): con `edit` la
+  última imagen de la conversación va como adjunto RGB8 en `attachment_ids`
+  (las referencias de klein) y, sin `aspect`, con su mismo tamaño; el resultado
+  que vuelve al modelo es corto (tamaño, semilla y prompt usado, y que para
+  cambiarla repita con `edit` y la misma semilla): la imagen nunca entra en su
+  contexto. La imagen se guarda como PNG (en el almacén con `importImage`, o en
+  la carpeta temporal `Hex-core/images/`) y va en la vuelta (`image` en
+  `messages.tools`: fichero, `stored`, prompt, semilla, tamaño, pasos, modelo,
+  ms, `edited` y `request`, lo que pidió la persona); al borrar la conversación
+  se borra su fichero. En pantalla, el rol `generated` del `MessageModel`: la
+  imagen bajo la respuesta (pulsarla la abre con el visor), «Detalles» plegado
+  con toda esa trazabilidad y «Guardar…» (`saveImage`, avisa por
+  `sourceSaved`). El modelo de imagen no se nombra en el chat salvo en
+  Detalles. Mientras trabaja, la actividad es de tipo `image` (el icono del
+  cuadro). El motor de pruebas hace imágenes de un color si la ruta del modelo
+  lleva «flux» (ver su cabecera).
 - **Documentos: el modelo crea PDF, Word y texto** (2026-12-05). Con un modelo
   que llama a herramientas se le ofrece siempre `create_document(name, format,
   content)`, con la web puesta o no (`m_turnTools` es «el modelo sabe llamar»;

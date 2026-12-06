@@ -215,6 +215,7 @@ ApplicationWindow {
     function askToSave(url, name) {
         saveDialog.sourceUrl = url
         saveDialog.document = null
+        saveDialog.image = false
         saveDialog.currentFolder = StandardPaths.writableLocation(StandardPaths.DownloadLocation)
         saveDialog.selectedFile = saveDialog.currentFolder + "/"
                 + encodeURIComponent((name || fileName(url.split("?")[0])).replace(/[\\/:*?"<>|]/g, "_"))
@@ -226,8 +227,20 @@ ApplicationWindow {
     function askToSaveDocument(file) {
         saveDialog.sourceUrl = file.url
         saveDialog.document = file
+        saveDialog.image = false
         saveDialog.currentFolder = StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
         saveDialog.selectedFile = saveDialog.currentFolder + "/" + encodeURIComponent(file.name)
+        saveDialog.open()
+    }
+
+    // Una imagen que creó el modelo: se copia donde elija la persona (en
+    // Imágenes, de entrada).
+    function askToSaveImage(picture) {
+        saveDialog.sourceUrl = picture.url
+        saveDialog.document = null
+        saveDialog.image = true
+        saveDialog.currentFolder = StandardPaths.writableLocation(StandardPaths.PicturesLocation)
+        saveDialog.selectedFile = saveDialog.currentFolder + "/" + encodeURIComponent(qsTr("image") + "-" + picture.seed + ".png")
         saveDialog.open()
     }
 
@@ -283,7 +296,7 @@ ApplicationWindow {
             }
             const notes = Object.assign({}, window.downloadNotes)
             notes[url] = error === "" ? qsTr("Saved to %1").arg(path)
-                       : url.startsWith("document:") ? qsTr("Could not save: %1").arg(error)
+                       : url.startsWith("document:") || url.startsWith("file:") ? qsTr("Could not save: %1").arg(error)
                        : qsTr("Could not download: %1").arg(error)
             window.downloadNotes = notes
         }
@@ -911,10 +924,12 @@ ApplicationWindow {
         id: saveDialog
         property string sourceUrl
         property var document: null
-        title: document ? qsTr("Save the document") : qsTr("Save the file")
+        property bool image: false
+        title: image ? qsTr("Save the image") : document ? qsTr("Save the document") : qsTr("Save the file")
         fileMode: FileDialog.SaveFile
         currentFolder: StandardPaths.writableLocation(StandardPaths.DownloadLocation)
-        onAccepted: document ? chat.saveDocument(document, selectedFile) : chat.saveSource(sourceUrl, selectedFile)
+        onAccepted: image ? chat.saveImage(sourceUrl, selectedFile)
+                    : document ? chat.saveDocument(document, selectedFile) : chat.saveSource(sourceUrl, selectedFile)
     }
 
     FileDialog {
@@ -1577,6 +1592,7 @@ ApplicationWindow {
                     required property string activityKind
                     required property var sources
                     required property var files
+                    required property var generated
                     required property string thinking
                     required property int index
                     width: ListView.view.width
@@ -1729,9 +1745,10 @@ ApplicationWindow {
                                 text: webBlock.working ? entry.activity
                                       : qsTr("Pages visited: %1").arg(webBlock.count) + (webBlock.open ? "  ▾" : "  ▸")
                                 onClicked: if (!webBlock.working) webBlock.open = !webBlock.open
-                                // Con un documento, la hoja; con la web, el globo.
+                                // Con un documento, la hoja; con una imagen, el cuadro; con la web, el globo.
                                 Item {
                                     readonly property bool document: webBlock.working && entry.activityKind === "document"
+                                    readonly property bool picture: webBlock.working && entry.activityKind === "image"
                                     x: 8
                                     width: 14
                                     height: 14
@@ -1746,7 +1763,13 @@ ApplicationWindow {
                                     }
                                     WebIcon {
                                         objectName: "webIcon"
-                                        visible: !parent.document
+                                        visible: !parent.document && !parent.picture
+                                    }
+                                    HxIcon {
+                                        objectName: "imageIcon"
+                                        visible: parent.picture
+                                        name: "image"
+                                        size: 14
                                     }
                                     DocumentIcon {
                                         objectName: "documentIcon"
@@ -1826,6 +1849,90 @@ ApplicationWindow {
                                     width: piece.code ? implicitWidth : answer.width
                                     x: piece.code ? Math.round((answer.width - width) / 2) : 0
                                     sourceComponent: piece.code ? codePiece : textPiece
+                                }
+                            }
+                        }
+                        // Las imágenes que creó el modelo, debajo de la respuesta: cada una
+                        // con lo que se usó para hacerla, plegado, y para guardarla.
+                        // Pulsarla la abre con el visor del equipo.
+                        Repeater {
+                            model: body.mine ? [] : entry.generated
+                            Column {
+                                id: picture
+                                objectName: "generatedImage"
+                                required property var modelData
+                                property bool details: false
+                                width: body.width
+                                spacing: 4
+                                Image {
+                                    objectName: "generatedPicture"
+                                    source: picture.modelData.url
+                                    asynchronous: true
+                                    fillMode: Image.PreserveAspectFit
+                                    sourceSize.width: 1024
+                                    width: Math.min(512, body.width)
+                                    height: picture.modelData.width > 0
+                                            ? Math.round(width * picture.modelData.height / picture.modelData.width) : width
+                                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                    TapHandler { onTapped: Qt.openUrlExternally(picture.modelData.url) }
+                                }
+                                Row {
+                                    x: -8
+                                    spacing: 2
+                                    HxButton {
+                                        objectName: "imageDetailsToggle"
+                                        kind: "quiet"
+                                        padding: 4
+                                        leftPadding: 8
+                                        rightPadding: 8
+                                        font.pixelSize: Theme.fontSmall
+                                        text: qsTr("Details") + (picture.details ? "  ▾" : "  ▸")
+                                        hint: qsTr("How the image was made")
+                                        onClicked: picture.details = !picture.details
+                                    }
+                                    HxButton {
+                                        objectName: "saveImage"
+                                        kind: "quiet"
+                                        padding: 4
+                                        leftPadding: 8
+                                        rightPadding: 8
+                                        font.pixelSize: Theme.fontSmall
+                                        text: qsTr("Save…")
+                                        hint: qsTr("Save the image where you choose")
+                                        onClicked: window.askToSaveImage(picture.modelData)
+                                    }
+                                    Label {
+                                        objectName: "downloadNote"
+                                        readonly property string note: window.downloadNotes[picture.modelData.url] || ""
+                                        visible: note !== ""
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: note
+                                        font.pixelSize: Theme.fontSmall
+                                        color: Theme.textMuted
+                                        elide: Text.ElideMiddle
+                                        width: Math.min(implicitWidth, 320)
+                                    }
+                                }
+                                TextEdit {
+                                    objectName: "imageDetails"
+                                    visible: picture.details
+                                    width: Math.min(560, body.width)
+                                    readOnly: true
+                                    selectByMouse: true
+                                    wrapMode: TextEdit.Wrap
+                                    textFormat: TextEdit.PlainText
+                                    font.pixelSize: Theme.fontSmall
+                                    color: Theme.textSoft
+                                    selectionColor: Theme.accent
+                                    selectedTextColor: Theme.accentText
+                                    text: [picture.modelData.request ? qsTr("You asked: %1").arg(picture.modelData.request) : "",
+                                           qsTr("Prompt: %1").arg(picture.modelData.prompt),
+                                           qsTr("Seed: %1  ·  Size: %2×%3  ·  Steps: %4").arg(picture.modelData.seed)
+                                               .arg(picture.modelData.width).arg(picture.modelData.height).arg(picture.modelData.steps),
+                                           qsTr("Model: %1  ·  %2 s").arg(picture.modelData.model)
+                                               .arg(Number(picture.modelData.seconds).toLocaleString(Qt.locale(), "f", 1)),
+                                           picture.modelData.edited ? qsTr("Made by changing the previous image") : ""]
+                                          .filter(line => line !== "").join("\n")
                                 }
                             }
                         }

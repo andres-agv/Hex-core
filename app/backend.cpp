@@ -163,6 +163,13 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     chat.setUnloadAfter(settings.unloadMinutes());
     QObject::connect(&settings, &hexcore::Settings::unloadMinutesChanged, &chat,
                      [&chat, &settings] { chat.setUnloadAfter(settings.unloadMinutes()); });
+    // El modelo de imagen se carga cuando el de texto pide una imagen.
+    chat.setImageModel(settings.imageModelPath());
+    QObject::connect(&settings, &hexcore::Settings::imageModelChanged, &chat,
+                     [&chat, &settings] { chat.setImageModel(settings.imageModelPath()); });
+    chat.setVramGb(models->vramGb());
+    QObject::connect(models, &hexcore::ModelLibrary::gpuChanged, &chat,
+                     [&chat, models] { chat.setVramGb(models->vramGb()); });
     chat.setThinkingLevel(settings.thinking());
     QObject::connect(&settings, &hexcore::Settings::thinkingChanged, &chat,
                      [&chat, &settings] { chat.setThinkingLevel(settings.thinking()); });

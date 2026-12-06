@@ -27,6 +27,10 @@ struct ToolResult {
     // `title` y `content` (el Markdown). Se guarda así y se escribe cuando la
     // persona lo pide.
     QJsonObject document;
+    // Una imagen creada (`create_image`): `file` y lo que se usó para hacerla
+    // (`prompt`, `seed`, `width`, `height`, `steps`, `model`, `ms`, `edited`,
+    // `request`). Se guarda así con la respuesta.
+    QJsonObject image;
 };
 
 // Las herramientas de la web que el modelo puede usar en el chat: `web_search`

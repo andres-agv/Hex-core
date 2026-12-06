@@ -47,6 +47,8 @@ void RuntimeClient::start(const QString& program, const QStringList& arguments) 
         return;
     m_stdout.clear();
     m_stderr.clear();
+    m_binaryLeft = 0;
+    m_binary.clear();
     m_loadError.clear();
     m_model = {};
     m_state = State::Starting;
@@ -97,6 +99,12 @@ QString RuntimeClient::sendTurn(const QJsonArray& messages, const QJsonObject& g
     return send(request);
 }
 
+QString RuntimeClient::requestImage(const QJsonObject& params) {
+    QJsonObject request = params;
+    request.insert(QStringLiteral("type"), QStringLiteral("image"));
+    return send(request);
+}
+
 QString RuntimeClient::cancel(const QString& turnId) {
     return send({{QStringLiteral("type"), QStringLiteral("cancel")},
                  {QStringLiteral("target"), turnId}});
@@ -115,8 +123,23 @@ void RuntimeClient::shutdown() {
 
 void RuntimeClient::readEvents() {
     m_stdout += m_process.readAllStandardOutput();
-    qsizetype end;
-    while ((end = m_stdout.indexOf('\n')) >= 0) {
+    for (;;) {
+        // Tras un `image_result` vienen sus bytes tal cual, y luego un salto de línea.
+        if (m_binaryLeft > 0) {
+            const qint64 take = qMin<qint64>(m_binaryLeft, m_stdout.size());
+            m_binary += m_stdout.left(take);
+            m_stdout.remove(0, take);
+            m_binaryLeft -= take;
+            if (m_binaryLeft > 0)
+                return;
+            const QJsonObject event = std::exchange(m_binaryEvent, {});
+            emit imageReceived(event.value(QStringLiteral("request_id")).toString(), event,
+                               std::exchange(m_binary, {}));
+            continue;
+        }
+        const qsizetype end = m_stdout.indexOf('\n');
+        if (end < 0)
+            return;
         const QByteArray line = m_stdout.left(end).trimmed();
         m_stdout.remove(0, end + 1);
         if (line.isEmpty())
@@ -129,7 +152,19 @@ void RuntimeClient::readEvents() {
                             QString::fromUtf8(line.left(200)));
             continue;
         }
-        handle(doc.object());
+        const QJsonObject event = doc.object();
+        if (event.value(QStringLiteral("type")).toString() == QLatin1String("image_result")) {
+            emit eventReceived(event);
+            const qint64 bytes = event.value(QStringLiteral("bytes")).toInteger();
+            m_binaryEvent = event;
+            m_binary.clear();
+            m_binary.reserve(bytes);
+            m_binaryLeft = bytes;
+            if (bytes <= 0)
+                emit imageReceived(event.value(QStringLiteral("request_id")).toString(), std::exchange(m_binaryEvent, {}), {});
+            continue;
+        }
+        handle(event);
     }
 }
 
@@ -166,6 +201,17 @@ void RuntimeClient::handle(const QJsonObject& event) {
             return;
         }
         const QJsonObject m = event.value(QStringLiteral("model")).toObject();
+        m_model.kind = m.value(QStringLiteral("kind")).toString(QStringLiteral("text"));
+        const QJsonObject image = m.value(QStringLiteral("image")).toObject();
+        if (!image.isEmpty()) {
+            m_model.image.defaultWidth = image.value(QStringLiteral("default_width")).toInt(1024);
+            m_model.image.defaultHeight = image.value(QStringLiteral("default_height")).toInt(1024);
+            m_model.image.sizeMultiple = qMax(1, image.value(QStringLiteral("size_multiple")).toInt(16));
+            m_model.image.maxPixels = image.value(QStringLiteral("max_pixels")).toInteger(4194304);
+            m_model.image.defaultSteps = image.value(QStringLiteral("default_steps")).toInt();
+            m_model.image.stepsFixed = image.value(QStringLiteral("steps_fixed")).toBool();
+            m_model.image.references = image.value(QStringLiteral("references")).toBool();
+        }
         m_model.architecture = m.value(QStringLiteral("architecture")).toString();
         m_model.maxSeqLen = m.value(QStringLiteral("max_seq_len")).toInt();
         m_model.multimodal = m.value(QStringLiteral("multimodal")).toBool();
@@ -180,6 +226,9 @@ void RuntimeClient::handle(const QJsonObject& event) {
         m_model.tools = ToolFormat::fromAnnouncement(m.value(QStringLiteral("tools")));
         m_state = State::Ready;
         emit ready();
+    } else if (type == QLatin1String("progress")) {
+        emit imageProgress(id, event.value(QStringLiteral("phase")).toString(),
+                           event.value(QStringLiteral("step")).toInt(), event.value(QStringLiteral("steps")).toInt());
     } else if (type == QLatin1String("turn_started")) {
         emit turnStarted(id);
     } else if (type == QLatin1String("text_delta")) {

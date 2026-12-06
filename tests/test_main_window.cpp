@@ -659,6 +659,71 @@ private slots:
         QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
     }
 
+    // Con un modelo de imagen, la imagen que pide el modelo de texto sale debajo
+    // de su respuesta, con «Detalles» plegado (lo que pidió la persona, el prompt,
+    // la semilla…) y para guardarla.
+    void elModeloCreaUnaImagen() {
+        hexui::installTranslation(QLocale("es"));
+        QTemporaryDir dir;
+        const QString flux = dir.filePath(QStringLiteral("flux2-prueba.hnf"));
+        {
+            QFile model(flux);
+            QVERIFY(model.open(QIODevice::WriteOnly) && model.write("x") == 1);
+        }
+        m_settings.setImageModelPath(flux);
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QCOMPARE(chat.imageModel(), flux);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--ctx", "30000", "--reply", "Aquí tienes el zorro en la nieve.", "--tools",
+                    "--calls",
+                    "[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a red fox in the snow, soft morning "
+                    "light\",\"aspect\":\"landscape\"}}]"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("dibújame un zorro en la nieve"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QTRY_VERIFY_WITH_TIMEOUT(shown(window->contentItem(), QStringLiteral("generatedPicture")), 5000);
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("imageDetails")));
+        QQuickItem* toggle = paintedWith(window->contentItem(), QStringLiteral("imageDetailsToggle"),
+                                         QStringLiteral("Detalles"));
+        QVERIFY(toggle);
+        QVERIFY(QMetaObject::invokeMethod(toggle, "clicked"));
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("imageDetails")));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("imageDetails"),
+                         QStringLiteral("a red fox in the snow, soft morning light")));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("imageDetails"),
+                         QStringLiteral("Pediste: dibújame un zorro en la nieve")));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("imageDetails"), QStringLiteral("1344×768")));
+
+        // Guardar: una copia donde se elija, con su nota al lado.
+        const QVariantMap image = chat.messages()->data(chat.messages()->index(1),
+                                                        hexcore::MessageModel::GeneratedRole).toList().value(0).toMap();
+        const QString target = QDir::toNativeSeparators(dir.filePath(QStringLiteral("zorro.png")));
+        chat.saveImage(image.value("url").toString(), QUrl::fromLocalFile(target));
+        QCOMPARE(QImage(target).size(), QSize(1344, 768));
+        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("downloadNote"), "Guardado en " + target));
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_imagen.png")));
+        }
+        // Mientras crea una imagen, el cuadro y no el globo.
+        chat.messages()->setActivity(1, QStringLiteral("Creando la imagen… 2 de 4"), QStringLiteral("image"));
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("imageIcon")));
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("webIcon")));
+        if (!folder.isEmpty()) {
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_creando_imagen.png")));
+        }
+        chat.messages()->setActivity(1, {});
+    }
+
     // Un archivo que el modelo ofrece sale debajo de su respuesta: tipo, nombre,
     // tamaño y sitio, y el botón para descargarlo.
     void conWebSeOfreceUnArchivo() {

@@ -50,6 +50,19 @@ const char* kSearchAndRead =
     "[{\"name\":\"web_search\",\"arguments\":{\"query\":\"precio cafe\"}},"
     "{\"name\":\"web_read\",\"arguments\":{\"url\":\"https://example.org/precios\"}}]";
 
+// Un modelo de imagen de mentira: el motor de pruebas hace imágenes si la ruta lleva «flux».
+QString imageModel(const QTemporaryDir& dir) {
+    return file(dir, QStringLiteral("flux2-prueba.hnf"), "x");
+}
+
+QVariantList generatedAt(ChatSession& chat, int row) {
+    return chat.messages()->data(chat.messages()->index(row), MessageModel::GeneratedRole).toList();
+}
+
+// Pide una imagen apaisada.
+const char* kDrawFox =
+    "[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a red fox in the snow\",\"aspect\":\"landscape\"}}]";
+
 bool startReady(ChatSession& chat, const QStringList& extra = {}) {
     chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), extra);
     return QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 5000);
@@ -1751,6 +1764,178 @@ private slots:
         QCOMPARE(changed.count(), 2);
     }
 
+
+    // Con un modelo de imagen, el modelo de texto puede llamar a `create_image`:
+    // escribe él el prompt, la imagen sale con la respuesta y se guarda con ella.
+    // Con VRAM de sobra los dos motores siguen vivos.
+    void creaUnaImagen() {
+        QTemporaryDir dir;
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        chat.setImageModel(imageModel(dir));
+        chat.setVramGb(100);
+        QVERIFY(!chat.imageNeedsSwap());
+        QVERIFY(startReady(chat, withTools(kDrawFox)));
+        QSignalSpy reloaded(&chat.runtime(), &hexcore::RuntimeClient::ready);
+        chat.send(QStringLiteral("dibuja un zorro"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+
+        const QVariantList generated = generatedAt(chat, 1);
+        QCOMPARE(generated.size(), 1);
+        const QVariantMap image = generated[0].toMap();
+        QCOMPARE(image.value("width").toInt(), 1344);
+        QCOMPARE(image.value("height").toInt(), 768);
+        QCOMPARE(image.value("prompt").toString(), QStringLiteral("a red fox in the snow"));
+        QCOMPARE(image.value("seed").toString(), QStringLiteral("42"));
+        QCOMPARE(image.value("steps").toInt(), 4);
+        QCOMPARE(image.value("model").toString(), QStringLiteral("flux2-prueba"));
+        QCOMPARE(image.value("request").toString(), QStringLiteral("dibuja un zorro"));
+        QVERIFY(!image.value("edited").toBool());
+        const QString path = image.value("path").toString();
+        QCOMPARE(QImage(path).size(), QSize(1344, 768));
+        QCOMPARE(image.value("url").toString(), QUrl::fromLocalFile(path).toString());
+
+        // Al modelo le vuelve un resumen, no la imagen, y sigue con su respuesta.
+        const QString prompt = textAt(chat, 1);
+        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)create_document;create_image;</tools><system>")),
+                 qPrintable(prompt.left(200)));
+        QVERIFY(prompt.contains(QStringLiteral("create it with create_image")));
+        QVERIFY(prompt.contains(QStringLiteral("(tool_response)The image was created and is shown to the person "
+                                               "under your answer (1344x768, seed 42). Prompt used: \"a red fox in the snow\".")));
+        QVERIFY(textAt(chat, 1, MessageModel::ActivityRole).isEmpty());
+        QVERIFY(textAt(chat, 1, MessageModel::NoteRole).isEmpty());
+        // No hizo falta cerrar el de texto, y el de imagen se queda cargado.
+        QCOMPARE(reloaded.count(), 0);
+        QVERIFY(chat.runtime().running());
+        QVERIFY(chat.imageRuntime().running());
+
+        // Guardada con la conversación: al reabrirla vuelve a estar.
+        const qint64 id = chat.currentConversation();
+        QVERIFY(store.messages(id)[1].tools.contains(QStringLiteral("a red fox in the snow")));
+        chat.newConversation();
+        QCOMPARE(chat.messages()->rowCount(), 0);
+        chat.openConversation(id);
+        const QVariantList reopened = generatedAt(chat, 1);
+        QCOMPARE(reopened.size(), 1);
+        QCOMPARE(reopened[0].toMap().value("path").toString(), path);
+        QCOMPARE(reopened[0].toMap().value("seed").toString(), QStringLiteral("42"));
+
+        // Y se va con ella.
+        chat.newConversation();
+        chat.deleteConversation(id);
+        QVERIFY(!QFile::exists(path));
+    }
+
+    // Si no caben los dos, se cierra el de texto, se crea la imagen, se cierra
+    // el de imagen y vuelve el de texto, que sigue la respuesta.
+    void sinSitioSeCambiaDeModelo() {
+        QTemporaryDir dir;
+        ChatSession chat;
+        chat.setImageModel(imageModel(dir));
+        chat.setVramGb(0);
+        QVERIFY(chat.imageNeedsSwap());
+        QVERIFY(startReady(chat, withTools(kDrawFox)));
+        QSignalSpy reloaded(&chat.runtime(), &hexcore::RuntimeClient::ready);
+        QSignalSpy imageReady(&chat.imageRuntime(), &hexcore::RuntimeClient::ready);
+        chat.send(QStringLiteral("dibuja un zorro"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QCOMPARE(generatedAt(chat, 1).size(), 1);
+        QCOMPARE(imageReady.count(), 1);
+        QCOMPARE(reloaded.count(), 1);
+        QVERIFY(chat.runtime().running());
+        QTRY_VERIFY_WITH_TIMEOUT(!chat.imageRuntime().running(), 5000);
+        // El de texto, ya de vuelta, recibió el resultado y contestó.
+        QVERIFY(textAt(chat, 1).contains(QStringLiteral("(tool_response)The image was created")));
+        QVERIFY(textAt(chat, 1, MessageModel::NoteRole).isEmpty());
+    }
+
+    // «Hazlo más oscuro»: la imagen anterior va de referencia, con su semilla.
+    void cambiarLaUltimaImagen() {
+        QTemporaryDir dir;
+        ChatSession chat;
+        chat.setImageModel(imageModel(dir));
+        chat.setVramGb(100);
+        QVERIFY(startReady(chat, withTools(
+            "[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a red fox in the snow\",\"edit\":true,\"seed\":7}}]")));
+        // Sin imagen anterior no hay nada que cambiar: sale una nueva.
+        chat.send(QStringLiteral("dibuja un zorro"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        const QVariantMap first = generatedAt(chat, 1).value(0).toMap();
+        QVERIFY(!first.value("edited").toBool());
+        QCOMPARE(first.value("seed").toString(), QStringLiteral("7"));
+        QCOMPARE(first.value("width").toInt(), 1024);
+        QVERIFY(QImage(first.value("path").toString()).pixelColor(0, 0).red() != 255);
+
+        chat.send(QStringLiteral("hazlo más oscuro"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        const QVariantMap second = generatedAt(chat, 3).value(0).toMap();
+        QVERIFY(second.value("edited").toBool());
+        QCOMPARE(second.value("seed").toString(), QStringLiteral("7"));
+        // El motor de pruebas pone el rojo a tope cuando recibe referencias.
+        QCOMPARE(QImage(second.value("path").toString()).pixelColor(0, 0).red(), 255);
+        QVERIFY(second.value("path").toString() != first.value("path").toString());
+    }
+
+    // No cabe ni con el de texto cerrado: se le dice al modelo por qué, y el de
+    // texto vuelve igualmente.
+    void laImagenNoCabe() {
+        QTemporaryDir dir;
+        ChatSession chat;
+        chat.setImageModel(imageModel(dir));
+        chat.setVramGb(100);
+        QVERIFY(startReady(chat, withTools(
+            "[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a fox sin vram\"}}]")));
+        QSignalSpy reloaded(&chat.runtime(), &hexcore::RuntimeClient::ready);
+        chat.send(QStringLiteral("dibuja un zorro"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QVERIFY(generatedAt(chat, 1).isEmpty());
+        // Primero con los dos cargados; luego, con el de texto cerrado.
+        QCOMPARE(reloaded.count(), 1);
+        QVERIFY(textAt(chat, 1).contains(
+            QStringLiteral("(tool_response)Error: the image could not be created: no cabe: faltan 900 MiB de VRAM.")));
+        QVERIFY(chat.runtime().running());
+    }
+
+    // Parar mientras se crea: se cancela en el motor de imagen y el mensaje se
+    // queda sin respuesta, como al parar una búsqueda.
+    void pararMientrasSeCrea() {
+        QTemporaryDir dir;
+        ChatSession chat;
+        chat.setImageModel(imageModel(dir));
+        chat.setVramGb(100);
+        QVERIFY(startReady(chat, withTools(
+            "[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a lento fox\"}}]")));
+        chat.send(QStringLiteral("dibuja un zorro"));
+        QTRY_VERIFY_WITH_TIMEOUT(textAt(chat, 1, MessageModel::ActivityRole) == QStringLiteral("Creating the image…"), 10000);
+        QCOMPARE(textAt(chat, 1, MessageModel::ActivityKindRole), QStringLiteral("image"));
+        chat.stop();
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QCOMPARE(textAt(chat, 1, MessageModel::NoteRole), QStringLiteral("cancelled"));
+        QVERIFY(generatedAt(chat, 1).isEmpty());
+        QVERIFY(textAt(chat, 1, MessageModel::ActivityRole).isEmpty());
+        QVERIFY(chat.runtime().running());
+        // El guion vuelve a pedir la misma imagen: se puede parar otra vez.
+        chat.send(QStringLiteral("otra"));
+        QTRY_VERIFY_WITH_TIMEOUT(textAt(chat, 3, MessageModel::ActivityRole) == QStringLiteral("Creating the image…"), 10000);
+        chat.stop();
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QCOMPARE(textAt(chat, 3, MessageModel::NoteRole), QStringLiteral("cancelled"));
+    }
+
+    // Sin modelo de imagen no se le ofrece la herramienta, y si la llama igual
+    // se le dice que no hay.
+    void sinModeloDeImagen() {
+        ChatSession chat;
+        QVERIFY(startReady(chat, withTools(kDrawFox)));
+        chat.send(QStringLiteral("dibuja un zorro"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QVERIFY(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)create_document;</tools><system>")));
+        QVERIFY(!textAt(chat, 1).contains(QStringLiteral("create_image.")));
+        QVERIFY(generatedAt(chat, 1).isEmpty());
+        QVERIFY(!chat.imageRuntime().running());
+    }
 };
 
 // Con QGuiApplication: guardar o ver un documento creado maqueta texto con fuentes.

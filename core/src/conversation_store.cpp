@@ -3,6 +3,9 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QJsonObject>
+#include <QJsonDocument>
+#include <QJsonArray>
 #include <QFileInfo>
 #include <QHash>
 #include <QRegularExpression>
@@ -383,6 +386,17 @@ void ConversationStore::removeConversation(qint64 conversation) {
     query.exec();
     while (query.next())
         images.append(query.value(0).toString());
+    // Y las que creó el modelo, que van con las herramientas de la respuesta.
+    query.prepare(QStringLiteral("SELECT tools FROM messages WHERE conversation_id = ? AND tools IS NOT NULL"));
+    query.addBindValue(conversation);
+    query.exec();
+    while (query.next())
+        for (const QJsonValue& round : QJsonDocument::fromJson(query.value(0).toString().toUtf8()).array())
+            for (const QJsonValue& call : round.toArray()) {
+                const QJsonObject image = call[QLatin1String("image")].toObject();
+                if (image[QLatin1String("stored")].toBool() && !image[QLatin1String("file")].toString().isEmpty())
+                    images.append(image[QLatin1String("file")].toString());
+            }
     query.prepare(QStringLiteral("DELETE FROM conversations WHERE id = ?"));
     query.addBindValue(conversation);
     query.exec();

@@ -12,8 +12,22 @@
 
 namespace hexcore {
 
+// Lo que anuncia un modelo de imagen (`ready.model.image`).
+struct ImageInfo {
+    int defaultWidth = 1024;
+    int defaultHeight = 1024;
+    int sizeMultiple = 16;       // ancho y alto, múltiplos de esto
+    qint64 maxPixels = 4194304;
+    int defaultSteps = 0;
+    bool stepsFixed = false;     // los pasos que se pidan se ignoran
+    bool references = false;     // admite fotos de referencia (editar)
+};
+
 // Lo que el motor anuncia en `ready` sobre el modelo cargado.
 struct ModelInfo {
+    // "text" o "image". Un motor anterior a los modelos de imagen no lo dice: es texto.
+    QString kind = QStringLiteral("text");
+    ImageInfo image;
     QString architecture;
     int maxSeqLen = 0;
     bool multimodal = false;
@@ -66,6 +80,10 @@ public:
     // Sube una imagen RGB8: `height` filas de `stride` bytes, tres por píxel. El id
     // que devuelve se da después a `sendTurn`; el motor lo consume al usarlo.
     QString sendImage(const QByteArray& rgb, int width, int height, int stride);
+    // Pide una imagen a un modelo de imagen: `params` lleva `prompt` y, si se
+    // quieren, `width`, `height`, `steps`, `seed` y `attachment_ids`. El resultado
+    // llega por `imageReceived`; el progreso, por `imageProgress`.
+    QString requestImage(const QJsonObject& params);
     QString cancel(const QString& turnId);
     QString send(QJsonObject request);
 
@@ -84,6 +102,11 @@ signals:
     void requestSucceeded(const QString& id, const QJsonObject& event);
     void requestFailed(const QString& id, const QString& code, const QString& message,
                        const QJsonObject& event);
+    // Una imagen terminada: la línea `image_result` y sus píxeles RGB8, `stride`
+    // bytes por fila.
+    void imageReceived(const QString& id, const QJsonObject& event, const QByteArray& rgb);
+    // Cómo va una imagen: `phase` es encode, denoise o decode.
+    void imageProgress(const QString& id, const QString& phase, int step, int steps);
 
     // Todo evento tal como llegó, también los que tienen señal propia.
     void eventReceived(const QJsonObject& event);
@@ -98,6 +121,11 @@ private:
 
     QProcess m_process;
     QByteArray m_stdout;
+    // Los bytes de una imagen que aún faltan por llegar tras su `image_result`,
+    // lo recibido y la línea que los anunció.
+    qint64 m_binaryLeft = 0;
+    QByteArray m_binary;
+    QJsonObject m_binaryEvent;
     QByteArray m_stderr;
     // Por qué no pudo cargar el modelo, si el motor lo dijo al arrancar.
     QString m_loadError;

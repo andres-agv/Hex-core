@@ -1,5 +1,6 @@
 #include "hexcore/chat_session.hpp"
 
+#include <cmath>
 #include <limits>
 
 #include "hexcore/thinking.hpp"
@@ -7,7 +8,10 @@
 #include <QCryptographicHash>
 #include <QDate>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+#include <QImage>
+#include <QSize>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QJsonArray>
@@ -158,6 +162,62 @@ QJsonObject documentDeclaration() {
                      {QStringLiteral("parameters"), parameters}}}};
 }
 
+// La declaración de `create_image`.
+QJsonObject imageDeclaration() {
+    const auto field = [](const char* type, const QString& description) {
+        return QJsonObject{{QStringLiteral("type"), QLatin1String(type)},
+                           {QStringLiteral("description"), description}};
+    };
+    QJsonObject aspect = field("string", QStringLiteral("square, landscape or portrait. Square if the person does "
+                                                        "not say."));
+    aspect.insert(QStringLiteral("enum"), QJsonArray{QStringLiteral("square"), QStringLiteral("landscape"),
+                                                     QStringLiteral("portrait")});
+    const QJsonObject properties{
+        {QStringLiteral("prompt"),
+         field("string", QStringLiteral("What the image shows, in English and in detail: subject, setting, style, "
+                                        "lighting, colours and framing. Write it yourself from the conversation."))},
+        {QStringLiteral("aspect"), aspect},
+        {QStringLiteral("edit"),
+         field("boolean", QStringLiteral("true to change the last image created in this conversation, keeping what "
+                                         "the person did not ask to change, instead of making a new one."))},
+        {QStringLiteral("seed"),
+         field("integer", QStringLiteral("The seed of a previous image, to keep it similar when only the prompt "
+                                         "changes. Leave it out for a new image."))}};
+    const QJsonObject parameters{{QStringLiteral("type"), QStringLiteral("object")},
+                                 {QStringLiteral("properties"), properties},
+                                 {QStringLiteral("required"), QJsonArray{QStringLiteral("prompt")}}};
+    return QJsonObject{
+        {QStringLiteral("type"), QStringLiteral("function")},
+        {QStringLiteral("function"),
+         QJsonObject{{QStringLiteral("name"), QStringLiteral("create_image")},
+                     {QStringLiteral("description"),
+                      QStringLiteral("Create an image for the person with the image model on their computer. It is "
+                                     "shown in the chat under your answer.")},
+                     {QStringLiteral("parameters"), parameters}}}};
+}
+
+// Un tamaño que el modelo de imagen acepta: sin pasar de sus píxeles, múltiplo
+// de lo que pide y de al menos 256.
+QSize fitImageSize(QSize size, const ImageInfo& caps) {
+    const int multiple = qMax(1, caps.sizeMultiple);
+    const double pixels = double(size.width()) * size.height();
+    if (caps.maxPixels > 0 && pixels > double(caps.maxPixels)) {
+        const double k = std::sqrt(double(caps.maxPixels) / pixels);
+        size = QSize(int(size.width() * k), int(size.height() * k));
+    }
+    const int least = (256 + multiple - 1) / multiple * multiple;
+    const auto snap = [&](int value) { return qMax(least, value / multiple * multiple); };
+    return QSize(snap(size.width()), snap(size.height()));
+}
+
+QSize imageSize(const QString& aspect, const ImageInfo& caps) {
+    if (aspect == QLatin1String("landscape"))
+        return fitImageSize(QSize(1344, 768), caps);
+    if (aspect == QLatin1String("portrait"))
+        return fitImageSize(QSize(768, 1344), caps);
+    return fitImageSize(QSize(1024, 1024), caps);
+}
+
 // Una llamada a `create_document`: se comprueba y se describe lo que lleva. El
 // fichero no se escribe aquí: se escribe cuando la persona lo ve o lo guarda.
 ToolResult createDocument(const ToolCall& call) {
@@ -280,7 +340,7 @@ QJsonArray roundMessages(const QJsonArray& rounds) {
 // Lo que se le dice al modelo cuando puede usar herramientas: la web, si se le
 // deja, y los documentos. En inglés, que es como mejor lo siguen los modelos;
 // él contesta en el idioma de la persona.
-QString toolInstructions(bool web) {
+QString toolInstructions(bool web, bool images) {
     const QString today =
         QLocale(QLocale::English).toString(QDate::currentDate(), QStringLiteral("dddd, d MMMM yyyy"));
     const QString documents = QStringLiteral(
@@ -288,7 +348,14 @@ QString toolInstructions(bool web) {
         "report, a letter, a CV, notes to keep), create it with create_document: put the whole document in its "
         "content as Markdown, with headings, lists and tables where they help. Do not paste the document in your "
         "answer as well: after creating it, say in one or two sentences what it contains. For normal answers, "
-        "code and explanations, write in the chat without tools. Spreadsheets (Excel) cannot be created yet.\n");
+        "code and explanations, write in the chat without tools. Spreadsheets (Excel) cannot be created yet.\n") +
+        (!images ? QString() : QStringLiteral(
+        "When the user asks for an image (a picture, drawing, illustration, photo, logo, wallpaper), create it with "
+        "create_image. Write the prompt yourself in English and in detail: subject, setting, style, lighting, "
+        "colours and framing. Fill in the creative details yourself; ask only when something essential is missing, "
+        "never about every detail. To change the last image (\"make it darker\", \"add a hat\"), call create_image "
+        "with edit set to true, the whole prompt rewritten with the change and the same seed. After creating it, say "
+        "in one short sentence that it is ready; do not repeat the prompt.\n"));
     if (!web)
         return QStringLiteral("You are an assistant that runs on the user's computer. Today is %1.\n")
                    .arg(today) +
@@ -428,6 +495,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
     case ActivityKindRole: return m.activityKind;
     case SourcesRole: return m.sources;
     case FilesRole: return m.files;
+    case GeneratedRole: return m.generated;
     case ImagesRole: {
         QStringList urls;
         for (const QString& image : m.images)
@@ -441,7 +509,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
 QHash<int, QByteArray> MessageModel::roleNames() const {
     return {{RoleRole, "role"}, {TextRole, "text"}, {NoteRole, "note"}, {ImagesRole, "images"},
             {ThinkingRole, "thinking"}, {DocumentsRole, "documents"}, {ActivityRole, "activity"}, {ActivityKindRole, "activityKind"},
-            {SourcesRole, "sources"}, {FilesRole, "files"}};
+            {SourcesRole, "sources"}, {FilesRole, "files"}, {GeneratedRole, "generated"}};
 }
 
 int MessageModel::append(const QString& role, const QString& text, const QString& note, const QStringList& images,
@@ -492,6 +560,13 @@ void MessageModel::setFiles(int row, const QVariantList& files) {
         return;
     m_messages[row].files = files;
     emit dataChanged(index(row), index(row), {FilesRole});
+}
+
+void MessageModel::setGenerated(int row, const QVariantList& generated) {
+    if (row < 0 || row >= m_messages.size())
+        return;
+    m_messages[row].generated = generated;
+    emit dataChanged(index(row), index(row), {GeneratedRole});
 }
 
 void MessageModel::setNote(int row, const QString& note) {
@@ -564,14 +639,36 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     connect(&m_runtime, &RuntimeClient::failed, this, [this](const QString& reason) {
         // El motor que se está cerrando para lanzar otro, o para soltar la
         // memoria, no cuenta como fallo.
-        if (m_restarting || m_unloading)
+        if (m_restarting || m_unloading || m_imagePhase == ImagePhase::Parking)
             return;
         setState(State::Failed, reason);
+        // No volvió a cargar tras una imagen: el turno se cierra con el porqué.
+        if (m_imagePhase == ImagePhase::Restoring) {
+            m_imagePhase = ImagePhase::None;
+            finishTurn(reason, {}, true);
+            return;
+        }
         // Volvía a cargarse para un mensaje: ese mensaje se queda sin respuesta.
         if (std::exchange(m_wakeTurn, false))
             finishTurn(reason, {}, true);
     });
     connect(&m_runtime, &RuntimeClient::stopped, this, [this] {
+        // Cerrado para hacerle sitio al modelo de imagen.
+        if (m_imagePhase == ImagePhase::Parking) {
+            if (m_stopRequested)
+                imageFailed({}, true);
+            else if (m_imageRuntime.state() == RuntimeClient::State::Ready)
+                sendImageRequest();
+            else
+                launchImage();
+            return;
+        }
+        if (m_imagePhase == ImagePhase::Restoring && m_state != State::Failed) {
+            m_imagePhase = ImagePhase::None;
+            setState(State::Failed, tr("The engine stopped."));
+            finishTurn(m_error, {}, true);
+            return;
+        }
         if (std::exchange(m_unloading, false) && !m_restarting) {
             // Si mientras se cerraba llegó un mensaje, se vuelve a cargar ya.
             if (m_wakeTurn)
@@ -594,6 +691,61 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
         // El turno que estaba en curso se cierra con lo que llegó a decir.
         if (midTurn)
             finishTurn(m_error, m_rawBlock, true);
+    });
+    // El motor del modelo de imagen.
+    connect(&m_imageRuntime, &RuntimeClient::ready, this, [this] {
+        if (m_imagePhase != ImagePhase::Loading)
+            return;
+        if (m_imageRuntime.model().kind != QLatin1String("image")) {
+            imageFailed(tr("the model chosen for images is not an image model"));
+            if (m_imagePhase == ImagePhase::None)
+                stopImageRuntime();
+            return;
+        }
+        sendImageRequest();
+    });
+    const auto imageEngineLost = [this](const QString& why) {
+        if (m_imagePhase == ImagePhase::Loading || m_imagePhase == ImagePhase::Generating) {
+            m_imageRequestId.clear();
+            imageFailed(why);
+        } else if (m_imagePhase == ImagePhase::Closing) {
+            restoreText();
+        }
+    };
+    connect(&m_imageRuntime, &RuntimeClient::failed, this, imageEngineLost);
+    connect(&m_imageRuntime, &RuntimeClient::stopped, this,
+            [imageEngineLost] { imageEngineLost(tr("the image engine stopped")); });
+    connect(&m_imageRuntime, &RuntimeClient::imageProgress, this,
+            [this](const QString& id, const QString& phase, int step, int steps) {
+        if (id != m_imageRequestId)
+            return;
+        if (phase == QLatin1String("denoise") && steps > 0)
+            m_messages.setActivity(m_answerRow, tr("Creating the image… %1 of %2").arg(step).arg(steps),
+                                   QStringLiteral("image"));
+        else if (phase == QLatin1String("decode"))
+            m_messages.setActivity(m_answerRow, tr("Finishing the image…"), QStringLiteral("image"));
+    });
+    connect(&m_imageRuntime, &RuntimeClient::imageReceived, this, &ChatSession::imageDone);
+    connect(&m_imageRuntime, &RuntimeClient::requestFailed, this,
+            [this](const QString& id, const QString& code, const QString& message, const QJsonObject&) {
+        if (id != m_imageRequestId)
+            return;
+        m_imageRequestId.clear();
+        if (code == QLatin1String("cancelled")) {
+            imageFailed({}, true);
+            return;
+        }
+        // Con el de texto cargado no cabía: se cierra ese y se prueba otra vez.
+        if (code == QLatin1String("insufficient_vram") && !m_imageSwap && !m_imageRetried &&
+            !m_stopRequested && m_runtime.running()) {
+            m_imageRetried = true;
+            m_imageSwap = true;
+            m_imagePhase = ImagePhase::Parking;
+            m_messages.setActivity(m_answerRow, tr("Making room for the image model…"), QStringLiteral("image"));
+            m_runtime.shutdown();
+            return;
+        }
+        imageFailed(message.isEmpty() ? code : message);
     });
     connect(&m_runtime, &RuntimeClient::turnStarted, this, [this](const QString& id) {
         // La cancelación solo vale sobre el turno activo: si se pidió antes de
@@ -682,9 +834,10 @@ void ChatSession::launch(const QString& runtimePath, const QString& modelPath,
 
 void ChatSession::restart(const QString& runtimePath, const QString& modelPath,
                           const QStringList& extraArguments) {
-    if (m_state == State::Generating)
+    if (m_state == State::Generating || m_imagePhase != ImagePhase::None)
         return;
     m_wakeTurn = false;
+    stopImageRuntime();
     if (!m_runtime.running()) {
         m_unloading = false;
         setState(State::Idle);
@@ -756,6 +909,7 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
     resetTools();
     m_turnTools = canUseTools();
     m_turnWeb = web && webAvailable();
+    m_turnImages = m_turnTools && !m_imageModelPath.isEmpty() && QFileInfo::exists(m_imageModelPath);
     if (persistent()) {
         // La conversación se crea en disco con su primer mensaje, no antes.
         if (m_conversation == 0) {
@@ -842,6 +996,8 @@ void ChatSession::resetTools() {
     m_turnThinking.clear();
     m_turnSources.clear();
     m_turnFiles.clear();
+    m_turnImages = false;
+    m_turnGenerated.clear();
 }
 
 // Lo que el modelo acaba de generar, si trae llamadas a herramientas: se toman y
@@ -913,6 +1069,34 @@ void ChatSession::runNextTool() {
             toolFinished(result);
             return;
         }
+        if (call.name == QLatin1String("create_image")) {
+            if (!m_turnImages) {
+                refuse(QStringLiteral("Error: no image model is set up. Tell the person they can choose one in "
+                                      "Settings."));
+                return;
+            }
+            const QString prompt = call.arguments.value(QLatin1String("prompt")).toString().trimmed();
+            if (prompt.isEmpty()) {
+                refuse(QStringLiteral("Error: create_image needs the prompt: a detailed description of the image, "
+                                      "in English."));
+                return;
+            }
+            m_imageCall = call;
+            m_imageParams = {{QStringLiteral("prompt"), prompt}};
+            const QJsonValue seed = call.arguments.value(QLatin1String("seed"));
+            bool numeric = seed.isDouble();
+            const qint64 value = numeric ? qint64(seed.toDouble()) : seed.toString().toLongLong(&numeric);
+            if (numeric && value >= 0)
+                m_imageParams.insert(QStringLiteral("seed"), value);
+            const QJsonValue edit = call.arguments.value(QLatin1String("edit"));
+            m_imageEdit = (edit.toBool() || edit.toString() == QLatin1String("true")) &&
+                          QFileInfo::exists(m_lastImagePath);
+            m_imageAspect = call.arguments.value(QLatin1String("aspect")).toString();
+            m_imageRetried = false;
+            m_messages.setActivity(m_answerRow, tr("Preparing the image…"), QStringLiteral("image"));
+            startImage();
+            return;
+        }
         if (!m_turnWeb && (call.name == QLatin1String("web_search") || call.name == QLatin1String("web_read") ||
                            call.name == QLatin1String("web_download"))) {
             refuse(QStringLiteral("Error: the web is turned off for this message. Answer without it."));
@@ -927,7 +1111,25 @@ void ChatSession::runNextTool() {
         m_tools.run(call, qMin(pageRoom(), kMaxPageChars));
         return;
     }
-    // La vuelta, terminada: como mensajes para la plantilla y como se guarda.
+    const QJsonArray round = closeRound();
+    // Tras una vuelta sin la web, nada de la web.
+    const bool withoutWeb = std::none_of(round.cbegin(), round.cend(), [](const QJsonValue& call) {
+        return call[QLatin1String("name")].toString().startsWith(QLatin1String("web_"));
+    });
+    if (m_turnWeb && !withoutWeb)
+        m_messages.setActivity(m_answerRow, tr("Using the web…"));
+    else
+        m_messages.setActivity(m_answerRow, tr("Writing the answer…"), QStringLiteral("document"));
+    qsizetype added = 0;
+    for (const QJsonValue& call : round)
+        added += call[QLatin1String("result")].toString().size();
+    if (m_contextUsed + int(added / 3) + headroom() > contextLength())
+        dropOldest();
+    dispatchTurn();
+}
+
+// La vuelta, terminada: como mensajes para la plantilla y como se guarda.
+QJsonArray ChatSession::closeRound() {
     QJsonArray round;
     for (qsizetype i = 0; i < m_calls.size(); ++i) {
         QJsonObject entry{{QStringLiteral("name"), m_calls.at(i).name},
@@ -939,6 +1141,8 @@ void ChatSession::runNextTool() {
         }
         if (!m_results.at(i).document.isEmpty())
             entry.insert(QStringLiteral("document"), m_results.at(i).document);
+        if (!m_results.at(i).image.isEmpty())
+            entry.insert(QStringLiteral("image"), m_results.at(i).image);
         if (m_results.at(i).offered) {
             const WebFile& file = m_results.at(i).file;
             entry.insert(QStringLiteral("file"), QJsonObject{{QStringLiteral("url"), file.url},
@@ -955,20 +1159,7 @@ void ChatSession::runNextTool() {
     m_calls.clear();
     m_results.clear();
     m_runningTools = false;
-    // Tras una vuelta solo de documentos, nada de la web.
-    const bool onlyDocuments = std::all_of(round.cbegin(), round.cend(), [](const QJsonValue& call) {
-        return call[QLatin1String("name")].toString() == QLatin1String("create_document");
-    });
-    if (m_turnWeb && !onlyDocuments)
-        m_messages.setActivity(m_answerRow, tr("Using the web…"));
-    else
-        m_messages.setActivity(m_answerRow, tr("Writing the answer…"), QStringLiteral("document"));
-    qsizetype added = 0;
-    for (const QJsonValue& call : round)
-        added += call[QLatin1String("result")].toString().size();
-    if (m_contextUsed + int(added / 3) + headroom() > contextLength())
-        dropOldest();
-    dispatchTurn();
+    return round;
 }
 
 void ChatSession::toolFinished(const ToolResult& result) {
@@ -1149,7 +1340,7 @@ void ChatSession::dispatchTurn() {
     // Las instrucciones de las herramientas van al principio del prompt: si
     // cambian (se pone o se quita la web), el motor reprocesa todo, imágenes
     // incluidas.
-    const QString system = m_turnTools ? toolInstructions(m_turnWeb) : QString();
+    const QString system = m_turnTools ? toolInstructions(m_turnWeb, m_turnImages) : QString();
     if (m_useTemplate && system != m_lastSystem) {
         m_engineImages = 0;
         m_lastSystem = system;
@@ -1201,6 +1392,8 @@ void ChatSession::dispatchTurn() {
             if (m_turnWeb)
                 inputs.tools = WebTools::declarations();
             inputs.tools.append(documentDeclaration());
+            if (m_turnImages)
+                inputs.tools.append(imageDeclaration());
         }
         for (const QJsonValue& message : forTemplate(m_history))
             inputs.messages.append(message);
@@ -1310,6 +1503,14 @@ bool ChatSession::dropOldest() {
 void ChatSession::stop() {
     if (m_state != State::Generating || m_stopRequested)
         return;
+    // Creando una imagen: se cancela si ya está en el motor; si no, se deja de
+    // hacer en cuanto se pueda. El modelo de texto vuelve igualmente.
+    if (m_imagePhase != ImagePhase::None) {
+        m_stopRequested = true;
+        if (m_imagePhase == ImagePhase::Generating && !m_imageRequestId.isEmpty())
+            m_imageRuntime.cancel(m_imageRequestId);
+        return;
+    }
     // Ejecutando herramientas: no hay nada en el motor que cortar. La vuelta a
     // medias se pierde; lo de las anteriores, si las hubo, se conserva.
     if (m_runningTools) {
@@ -1363,6 +1564,13 @@ void ChatSession::openConversation(qint64 conversation) {
         if (m.role == QLatin1String("assistant")) {
             m_messages.setSources(row, std::exchange(sources, {}) + roundSources(rounds));
             m_messages.setFiles(row, roundFiles(rounds));
+            m_messages.setGenerated(row, roundImages(rounds));
+            for (const QJsonValue& round : rounds)
+                for (const QJsonValue& call : round.toArray())
+                    if (!call[QLatin1String("image")].toObject().isEmpty()) {
+                        m_lastImage = call[QLatin1String("image")].toObject();
+                        m_lastImagePath = generatedLabel(m_lastImage).value(QStringLiteral("path")).toString();
+                    }
         } else
             sources = sourceLabels(papers);
         // Un turno que el modelo no llegó a procesar se enseña, pero no se le envía.
@@ -1426,6 +1634,8 @@ void ChatSession::clearConversation() {
         resetEngine();
     m_messages.clear();
     m_history = {};
+    m_lastImagePath.clear();
+    m_lastImage = {};
     m_pendingUser = {};
     m_synced = true;
     m_engineImages = 0;
@@ -1488,6 +1698,8 @@ void ChatSession::setAsleep(bool asleep) {
 // Cierra el motor para soltar la memoria. La sesión sigue en Ready, con la
 // conversación y lo que se sabe del modelo; `dispatchTurn` lo vuelve a cargar.
 void ChatSession::unload() {
+    if (m_state == State::Ready && m_imagePhase == ImagePhase::None)
+        stopImageRuntime();
     if (m_state != State::Ready || m_asleep || m_unloading || !m_runtime.running())
         return;
     m_unloading = true;
@@ -1498,10 +1710,260 @@ void ChatSession::becomeReady(bool useTemplate, const QString& note) {
     m_useTemplate = useTemplate;
     m_templateNote = note;
     emit modelChanged();
+    // Ha vuelto tras una imagen: el turno sigue donde estaba.
+    if (m_imagePhase == ImagePhase::Restoring) {
+        m_imagePhase = ImagePhase::None;
+        setState(State::Generating);
+        deliverImage();
+        return;
+    }
     setState(State::Ready);
     // Se volvió a cargar para un mensaje: sale ahora.
     if (std::exchange(m_wakeTurn, false))
         dispatchTurn();
+}
+
+void ChatSession::setImageModel(const QString& path) {
+    if (path == m_imageModelPath)
+        return;
+    m_imageModelPath = path;
+    if (m_imagePhase == ImagePhase::None)
+        stopImageRuntime();
+}
+
+bool ChatSession::imageNeedsSwap() const {
+    if (m_vramGb <= 0)
+        return true;
+    // Los pesos de los dos y un margen para el KV, las activaciones y lo demás.
+    const double gb = 1024.0 * 1024 * 1024;
+    const double needed = double(QFileInfo(m_modelPath).size()) / gb +
+                          double(QFileInfo(m_imageModelPath).size()) / gb + 2.5;
+    return needed > m_vramGb;
+}
+
+void ChatSession::stopImageRuntime() {
+    if (m_imageRuntime.running())
+        m_imageRuntime.shutdown();
+}
+
+// Empieza la imagen pedida: con el motor de imagen ya cargado, sale ahora; si
+// no caben los dos modelos, antes se cierra el de texto.
+void ChatSession::startImage() {
+    if (m_imageRuntime.state() == RuntimeClient::State::Ready && m_imageRuntime.running()) {
+        sendImageRequest();
+        return;
+    }
+    if (imageNeedsSwap() && m_runtime.running()) {
+        m_imageSwap = true;
+        m_imagePhase = ImagePhase::Parking;
+        m_messages.setActivity(m_answerRow, tr("Making room for the image model…"), QStringLiteral("image"));
+        m_runtime.shutdown();
+        return;
+    }
+    launchImage();
+}
+
+void ChatSession::launchImage() {
+    m_imagePhase = ImagePhase::Loading;
+    m_messages.setActivity(m_answerRow, tr("Loading the image model…"), QStringLiteral("image"));
+    m_imageRuntime.start(m_runtimePath, {QStringLiteral("--model"), m_imageModelPath});
+}
+
+void ChatSession::sendImageRequest() {
+    if (m_stopRequested) {
+        imageFailed({}, true);
+        return;
+    }
+    const ImageInfo& caps = m_imageRuntime.model().image;
+    // Al cambiar la última imagen, su mismo tamaño salvo que se pida otro.
+    const QSize size = m_imageEdit && m_imageAspect.isEmpty()
+                           ? fitImageSize(QSize(m_lastImage[QLatin1String("width")].toInt(1024),
+                                                m_lastImage[QLatin1String("height")].toInt(1024)), caps)
+                           : imageSize(m_imageAspect, caps);
+    QJsonObject params = m_imageParams;
+    params.insert(QStringLiteral("width"), size.width());
+    params.insert(QStringLiteral("height"), size.height());
+    if (m_imageEdit && caps.references) {
+        RgbImage image;
+        QString why;
+        if (!loadRgbImage(m_lastImagePath, &image, &why)) {
+            imageFailed(why);
+            return;
+        }
+        params.insert(QStringLiteral("attachment_ids"),
+                      QJsonArray{m_imageRuntime.sendImage(image.pixels, image.width, image.height, image.stride)});
+    }
+    m_imagePhase = ImagePhase::Generating;
+    m_messages.setActivity(m_answerRow, tr("Creating the image…"), QStringLiteral("image"));
+    m_imageRequestId = m_imageRuntime.requestImage(params);
+}
+
+void ChatSession::imageDone(const QString& id, const QJsonObject& event, const QByteArray& rgb) {
+    if (id != m_imageRequestId)
+        return;
+    m_imageRequestId.clear();
+    const int width = event.value(QStringLiteral("width")).toInt();
+    const int height = event.value(QStringLiteral("height")).toInt();
+    const qint64 stride = event.value(QStringLiteral("stride")).toInteger(qint64(width) * 3);
+    if (width <= 0 || height <= 0 || stride < qint64(width) * 3 || rgb.size() < stride * height) {
+        imageFailed(tr("the image engine sent an incomplete image"));
+        return;
+    }
+    const QImage picture(reinterpret_cast<const uchar*>(rgb.constData()), width, height, int(stride),
+                         QImage::Format_RGB888);
+    QDir temp(QStandardPaths::writableLocation(QStandardPaths::TempLocation));
+    const QString key = QString::fromLatin1(QCryptographicHash::hash(rgb, QCryptographicHash::Sha1).toHex().left(16));
+    QString path = temp.filePath(QStringLiteral("Hex-core/images/%1.png").arg(key));
+    if (!temp.mkpath(QStringLiteral("Hex-core/images")) || !picture.save(path, "PNG")) {
+        imageFailed(tr("the image could not be saved"));
+        return;
+    }
+    // Con almacén, la imagen se guarda con la conversación.
+    QString file = path;
+    bool stored = false;
+    if (persistent()) {
+        const QString name = m_store->importImage(path);
+        if (!name.isEmpty()) {
+            file = name;
+            stored = true;
+            path = m_store->imagePath(name);
+        }
+    }
+    const qint64 seed = event.value(QStringLiteral("seed")).toInteger();
+    const QString prompt = m_imageParams.value(QStringLiteral("prompt")).toString();
+    const QJsonObject image{
+        {QStringLiteral("file"), file},
+        {QStringLiteral("stored"), stored},
+        {QStringLiteral("prompt"), prompt},
+        {QStringLiteral("seed"), seed},
+        {QStringLiteral("width"), width},
+        {QStringLiteral("height"), height},
+        {QStringLiteral("steps"), event.value(QStringLiteral("steps")).toInt()},
+        {QStringLiteral("model"), QFileInfo(m_imageModelPath).completeBaseName()},
+        {QStringLiteral("ms"),
+         event.value(QStringLiteral("timings")).toObject().value(QStringLiteral("total_ms")).toDouble()},
+        {QStringLiteral("edited"), event.value(QStringLiteral("references")).toInt() > 0},
+        {QStringLiteral("request"), m_pendingUser.value(QStringLiteral("content")).toString()}};
+    m_lastImage = image;
+    m_lastImagePath = path;
+    m_turnGenerated.append(generatedLabel(image));
+    m_messages.setGenerated(m_answerRow, m_turnGenerated);
+    ToolResult result;
+    result.callId = m_imageCall.id;
+    result.name = m_imageCall.name;
+    result.image = image;
+    result.text = QStringLiteral("The image was created and is shown to the person under your answer (%1x%2, seed "
+                                 "%3). Prompt used: \"%4\". If they ask to change it, call create_image again with "
+                                 "edit set to true, the whole prompt rewritten with the change and seed %3. Now tell "
+                                 "them in one short sentence that it is ready; do not repeat the prompt.")
+                      .arg(width).arg(height).arg(seed).arg(prompt);
+    if (event.value(QStringLiteral("spilled_mib")).toDouble() > 0)
+        result.text += QStringLiteral(" It took longer than usual because another program is using the graphics "
+                                      "card memory: mention it briefly.");
+    finishImage(result);
+}
+
+void ChatSession::imageFailed(const QString& why, bool cancelled) {
+    ToolResult result;
+    result.callId = m_imageCall.id;
+    result.name = m_imageCall.name;
+    result.failed = true;
+    result.text = cancelled ? QStringLiteral("Error: the person cancelled the image.")
+                            : QStringLiteral("Error: the image could not be created: %1. Tell the person in one "
+                                             "sentence, with that reason.").arg(why);
+    finishImage(result);
+}
+
+// La imagen terminó (o no): si se cerró el modelo de texto, se cierra el de
+// imagen y se vuelve a cargar el de texto antes de darle el resultado.
+void ChatSession::finishImage(const ToolResult& result) {
+    m_imageResult = result;
+    m_imageRequestId.clear();
+    if (m_imageSwap) {
+        if (m_imageRuntime.running()) {
+            m_imagePhase = ImagePhase::Closing;
+            m_messages.setActivity(m_answerRow, tr("Loading the chat model again…"), QStringLiteral("image"));
+            m_imageRuntime.shutdown();
+        } else {
+            restoreText();
+        }
+        return;
+    }
+    m_imagePhase = ImagePhase::None;
+    deliverImage();
+}
+
+void ChatSession::restoreText() {
+    m_imagePhase = ImagePhase::Restoring;
+    m_imageSwap = false;
+    m_messages.setActivity(m_answerRow, tr("Loading the chat model again…"), QStringLiteral("image"));
+    launch(m_runtimePath, m_modelPath, m_arguments);
+}
+
+// El resultado de la imagen, al modelo, que sigue con su respuesta. Si la
+// persona paró, lo hecho se conserva y el modelo no sigue.
+void ChatSession::deliverImage() {
+    const ToolResult result = std::exchange(m_imageResult, {});
+    if (m_stopRequested) {
+        if (!result.failed) {
+            m_results.append(result);
+            m_calls = m_calls.mid(0, m_results.size());
+            closeRound();
+        }
+        m_calls.clear();
+        m_results.clear();
+        m_runningTools = false;
+        if (m_toolRounds.isEmpty())
+            abandonTurn(QStringLiteral("cancelled"));
+        else
+            finishTurn(QStringLiteral("cancelled"), {}, false);
+        return;
+    }
+    toolFinished(result);
+}
+
+QVariantMap ChatSession::generatedLabel(const QJsonObject& image) const {
+    const QString file = image[QLatin1String("file")].toString();
+    const QString path = !image[QLatin1String("stored")].toBool() ? file
+                         : m_store                                 ? m_store->imagePath(file)
+                                                                   : QString();
+    return QVariantMap{{QStringLiteral("url"), QUrl::fromLocalFile(path).toString()},
+                       {QStringLiteral("path"), path},
+                       {QStringLiteral("prompt"), image[QLatin1String("prompt")].toString()},
+                       {QStringLiteral("seed"), QString::number(image[QLatin1String("seed")].toInteger())},
+                       {QStringLiteral("width"), image[QLatin1String("width")].toInt()},
+                       {QStringLiteral("height"), image[QLatin1String("height")].toInt()},
+                       {QStringLiteral("steps"), image[QLatin1String("steps")].toInt()},
+                       {QStringLiteral("model"), image[QLatin1String("model")].toString()},
+                       {QStringLiteral("seconds"), image[QLatin1String("ms")].toDouble() / 1000.0},
+                       {QStringLiteral("edited"), image[QLatin1String("edited")].toBool()},
+                       {QStringLiteral("request"), image[QLatin1String("request")].toString()}};
+}
+
+QVariantList ChatSession::roundImages(const QJsonArray& rounds) const {
+    QVariantList labels;
+    for (const QJsonValue& round : rounds)
+        for (const QJsonValue& call : round.toArray()) {
+            const QJsonObject image = call[QLatin1String("image")].toObject();
+            if (!image.isEmpty())
+                labels.append(generatedLabel(image));
+        }
+    return labels;
+}
+
+void ChatSession::saveImage(const QString& url, const QUrl& target) {
+    if (!target.isLocalFile()) {
+        emit sourceSaved(url, {}, tr("that is not a folder on this computer"));
+        return;
+    }
+    const QString source = QUrl(url).toLocalFile();
+    const QString path = target.toLocalFile();
+    const bool same = QFileInfo(source).canonicalFilePath() == QFileInfo(path).canonicalFilePath();
+    if (!same)
+        QFile::remove(path);
+    const bool ok = same || QFile::copy(source, path);
+    emit sourceSaved(url, ok ? QDir::toNativeSeparators(path) : QString(),
+                     ok ? QString() : tr("the image could not be copied"));
 }
 
 void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool failed) {
