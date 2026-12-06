@@ -1,5 +1,6 @@
 import QtCore
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
@@ -1329,20 +1330,27 @@ ApplicationWindow {
                     id: engineIcon
                     objectName: "engineIcon"
                     readonly property bool loading: chat.state === ChatSession.Loading
-                    width: 34
-                    height: 34
-                    radius: 17
-                    // El icono ya es un círculo negro; el fondo no se pinta para
-                    // que no asome nada alrededor en el tema claro.
+                    width: 30
+                    height: 30
+                    // Solo el caballo, sin marco: el dibujo es blanco sobre
+                    // transparente y se tiñe con el color del texto del tema.
                     color: "transparent"
                     opacity: (chat.state === ChatSession.Ready && !chat.asleep) || chat.state === ChatSession.Generating ? 1 : 0.4
                     Image {
+                        id: horse
                         anchors.fill: parent
                         source: "assets/hector.png"
                         sourceSize.width: 96
                         sourceSize.height: 96
                         smooth: true
                         mipmap: true
+                        visible: false
+                    }
+                    MultiEffect {
+                        anchors.fill: horse
+                        source: horse
+                        colorization: 1
+                        colorizationColor: Theme.textSoft
                     }
                     SequentialAnimation on opacity {
                         running: engineIcon.loading
