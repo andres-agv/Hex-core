@@ -228,7 +228,10 @@ private slots:
                                  1800000);
         QVERIFY2(engines.state() == QLatin1String("installed"), qPrintable(engines.error()));
         QVERIFY(QFileInfo(engines.installedRuntime()).isFile());
+        QVERIFY(QFileInfo(engines.installedRuntime()).isExecutable());
         qInfo() << "instalado en" << engines.installedRuntime();
+        // Para mirarlo luego a mano (HEXCORE_ENGINE_KEEP=1).
+        dir.setAutoRemove(qEnvironmentVariable("HEXCORE_ENGINE_KEEP") != QLatin1String("1"));
     }
 
     void losAjustesDicenDondeVa() {
