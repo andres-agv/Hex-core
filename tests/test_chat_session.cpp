@@ -1968,6 +1968,56 @@ private slots:
         QVERIFY(second.value("path").toString() != first.value("path").toString());
     }
 
+    // Fondo transparente con un modelo que sabe hacerlo: la imagen se guarda con su
+    // alfa y, al cambiarla, la referencia va con él y sigue transparente.
+    void fondoTransparente() {
+        QTemporaryDir dir;
+        ChatSession chat;
+        chat.setImageModel(file(dir, QStringLiteral("hex-image-prueba.hnf"), "x"));
+        chat.setVramGb(100);
+        QVERIFY(startReady(chat, withTools(
+            "[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a fox logo isolated on a transparent "
+            "background\",\"transparent\":true,\"edit\":true,\"seed\":3}}]")));
+        chat.send(QStringLiteral("hazme un logo de un zorro sin fondo"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        const QVariantMap first = generatedAt(chat, 1).value(0).toMap();
+        QVERIFY(first.value("transparent").toBool());
+        const QImage picture(first.value("path").toString());
+        QVERIFY(picture.hasAlphaChannel());
+        QCOMPARE(picture.pixelColor(0, 0).alpha(), 0);
+        QCOMPARE(picture.pixelColor(picture.width() - 1, 0).alpha(), 255);
+        QVERIFY(textAt(chat, 1).contains(QStringLiteral("It has a transparent background.")));
+        QVERIFY(textAt(chat, 1).contains(QStringLiteral("isolated on a")));
+
+        chat.send(QStringLiteral("ponle las orejas más grandes"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        const QVariantMap second = generatedAt(chat, 3).value(0).toMap();
+        QVERIFY(second.value("edited").toBool());
+        QVERIFY(second.value("transparent").toBool());
+        const QImage changed(second.value("path").toString());
+        QCOMPARE(changed.pixelColor(0, 0).alpha(), 0);
+        // El motor de pruebas pone el verde a 0x77 si la referencia llegó con alfa.
+        QCOMPARE(changed.pixelColor(changed.width() - 1, 0).green(), 0x77);
+    }
+
+    // Con un modelo que no sabe hacer fondos transparentes, sale con fondo y el
+    // modelo de texto lo sabe para decirlo.
+    void fondoTransparenteSinModeloQueSepa() {
+        QTemporaryDir dir;
+        ChatSession chat;
+        chat.setImageModel(imageModel(dir));
+        chat.setVramGb(100);
+        QVERIFY(startReady(chat, withTools(
+            "[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a fox logo isolated on a transparent "
+            "background\",\"transparent\":true}}]")));
+        chat.send(QStringLiteral("hazme un logo de un zorro sin fondo"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        const QVariantMap image = generatedAt(chat, 1).value(0).toMap();
+        QVERIFY(!image.value("transparent").toBool());
+        QVERIFY(!QImage(image.value("path").toString()).hasAlphaChannel());
+        QVERIFY(textAt(chat, 1).contains(QStringLiteral("This image model cannot make transparent backgrounds")));
+    }
+
     // No cabe ni con el de texto cerrado: se le dice al modelo por qué, y el de
     // texto vuelve igualmente.
     void laImagenNoCabe() {

@@ -68,13 +68,13 @@ QString RuntimeClient::requestChatTemplate() {
     return send({{QStringLiteral("type"), QStringLiteral("chat_template")}});
 }
 
-QString RuntimeClient::sendImage(const QByteArray& rgb, int width, int height, int stride) {
+QString RuntimeClient::sendImage(const QByteArray& rgb, int width, int height, int stride, bool alpha) {
     if (m_state != State::Ready)
         return {};
     const QString id = QStringLiteral("h%1").arg(m_nextId++);
     const QJsonObject header{{QStringLiteral("type"), QStringLiteral("attachment")},
                              {QStringLiteral("request_id"), id},
-                             {QStringLiteral("kind"), QStringLiteral("rgb8")},
+                             {QStringLiteral("kind"), alpha ? QStringLiteral("rgba8") : QStringLiteral("rgb8")},
                              {QStringLiteral("width"), width},
                              {QStringLiteral("height"), height},
                              {QStringLiteral("stride"), stride},
@@ -211,6 +211,7 @@ void RuntimeClient::handle(const QJsonObject& event) {
             m_model.image.defaultSteps = image.value(QStringLiteral("default_steps")).toInt();
             m_model.image.stepsFixed = image.value(QStringLiteral("steps_fixed")).toBool();
             m_model.image.references = image.value(QStringLiteral("references")).toBool();
+            m_model.image.alpha = image.value(QStringLiteral("alpha")).toBool();
         }
         m_model.architecture = m.value(QStringLiteral("architecture")).toString();
         m_model.maxSeqLen = m.value(QStringLiteral("max_seq_len")).toInt();

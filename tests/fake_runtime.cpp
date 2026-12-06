@@ -117,7 +117,10 @@ int main(int argc, char* argv[]) {
 #endif
     const QStringList args = app.arguments();
     const int modelAt = args.indexOf("--model");
-    const bool imageModel = modelAt >= 0 && args.value(modelAt + 1).contains(QLatin1String("flux"), Qt::CaseInsensitive);
+    // Un modelo de imagen: FLUX (sin alfa) o hex-image (con fondo transparente).
+    const bool alphaModel = modelAt >= 0 && args.value(modelAt + 1).contains(QLatin1String("hex-image"), Qt::CaseInsensitive);
+    const bool imageModel = alphaModel ||
+        (modelAt >= 0 && args.value(modelAt + 1).contains(QLatin1String("flux"), Qt::CaseInsensitive));
     if (args.contains("--die")) {
         std::cerr << "no puedo cargar el modelo\n";
         return 3;
@@ -169,7 +172,7 @@ int main(int argc, char* argv[]) {
         model = {{"kind", "image"}, {"architecture", "flux2"},
                  {"image", QJsonObject{{"default_width", 1024}, {"default_height", 1024}, {"size_multiple", 16},
                                        {"max_pixels", 4194304}, {"default_steps", 4}, {"steps_fixed", false},
-                                       {"references", true}}}};
+                                       {"references", true}, {"alpha", alphaModel}}}};
 #ifdef _WIN32
         // Los píxeles salen tal cual: sin esto Windows mete un \r delante de cada \n.
         _setmode(_fileno(stdout), _O_BINARY);
@@ -206,16 +209,19 @@ int main(int argc, char* argv[]) {
             const qint64 limit = 64 * 1024 * 1024;
             std::string data(size_t(bytes < 0 ? 0 : bytes > limit ? limit : bytes), '\0');
             std::cin.read(data.data(), std::streamsize(data.size()));
-            const bool ok = request.value("kind").toString() == "rgb8" && width > 0 && height > 0 &&
-                            stride >= 3 * qint64(width) && bytes == stride * height &&
+            // rgb8 o rgba8 (este, con su alfa: se anota "alfa" para que se vea en las pruebas).
+            const QString kind = request.value("kind").toString();
+            const int channels = kind == "rgba8" ? 4 : 3;
+            const bool ok = (kind == "rgb8" || kind == "rgba8") && width > 0 && height > 0 &&
+                            stride >= channels * qint64(width) && bytes == stride * height &&
                             std::cin.gcount() == std::streamsize(bytes);
             if (!ok) {
                 emitEvent({{"type", "error"}, {"request_id", id}, {"code", "invalid_attachment"},
                            {"message", "geometría RGB8 incoherente o payload incompleto"}, {"model_state", state()}});
                 continue;
             }
-            g_attachments.insert(id, QStringLiteral("%1x%2 #%3").arg(width).arg(height).arg(
-                QString::fromLatin1(QByteArray(data.data(), 3).toHex())));
+            g_attachments.insert(id, QStringLiteral("%1x%2 #%3%4").arg(width).arg(height).arg(
+                QString::fromLatin1(QByteArray(data.data(), 3).toHex()), channels == 4 ? QStringLiteral(" alfa") : QString()));
             emitEvent({{"type", "result"}, {"request_id", id}, {"ok", true}, {"model_state", state()}});
             continue;
         }
@@ -280,20 +286,29 @@ int main(int argc, char* argv[]) {
             for (int step = 1; step <= steps; ++step)
                 emitEvent({{"type", "progress"}, {"request_id", id}, {"phase", "denoise"}, {"step", step}, {"steps", steps}});
             emitEvent({{"type", "progress"}, {"request_id", id}, {"phase", "decode"}, {"step", steps}, {"steps", steps}});
+            bool alphaReference = false;
             for (const QJsonValue& a : attachmentIds)
-                g_attachments.remove(a.toString());
+                alphaReference = alphaReference || g_attachments.take(a.toString()).endsWith(QLatin1String(" alfa"));
             const uint hash = qHash(prompt);
             const char r = attachmentIds.isEmpty() ? char(hash & 0xff) : char(0xff);
-            const char g = char((hash >> 8) & 0xff), b = char((hash >> 16) & 0xff);
-            std::string pixels(size_t(width) * height * 3, '\0');
-            for (size_t i = 0; i < pixels.size(); i += 3) {
+            // Con una referencia con alfa, el verde a 0x77 (para verlo en las pruebas).
+            const char g = alphaReference ? char(0x77) : char((hash >> 8) & 0xff), b = char((hash >> 16) & 0xff);
+            // Con `alpha`, RGBA; si el prompt pide "transparent", la mitad izquierda, vacía.
+            const bool alpha = alphaModel && request.value("alpha").toBool();
+            const bool clear = alpha && (prompt.contains(QLatin1String("transparent")) || alphaReference);
+            const int channels = alpha ? 4 : 3;
+            std::string pixels(size_t(width) * height * channels, '\0');
+            for (size_t i = 0; i < pixels.size(); i += channels) {
                 pixels[i] = r;
                 pixels[i + 1] = g;
                 pixels[i + 2] = b;
+                if (alpha)
+                    pixels[i + 3] = clear && (i / channels) % width < size_t(width / 2) ? char(0) : char(0xff);
             }
             const QJsonValue seed = request.contains("seed") ? request.value("seed") : QJsonValue(42);
             emitEvent({{"type", "image_result"}, {"request_id", id}, {"width", width}, {"height", height},
-                       {"kind", "rgb8"}, {"stride", width * 3}, {"bytes", qint64(pixels.size())},
+                       {"kind", alpha ? "rgba8" : "rgb8"}, {"stride", width * channels},
+                       {"bytes", qint64(pixels.size())}, {"transparent", clear},
                        {"seed", seed}, {"steps", steps}, {"references", int(attachmentIds.size())},
                        {"timings", QJsonObject{{"encode_ms", 10}, {"reference_ms", 0}, {"denoise_ms", 100},
                                                {"decode_ms", 20}, {"total_ms", 1500}}},

@@ -744,6 +744,41 @@ private slots:
         chat.messages()->setActivity(1, {});
     }
 
+    // Una imagen con fondo transparente se ve sobre cuadros, como en los editores.
+    void laImagenTransparenteSobreCuadros() {
+        hexui::installTranslation(QLocale("es"));
+        QTemporaryDir dir;
+        const QString model = dir.filePath(QStringLiteral("hex-image-prueba.hnf"));
+        {
+            QFile file(model);
+            QVERIFY(file.open(QIODevice::WriteOnly) && file.write("x") == 1);
+        }
+        m_settings.setImageModelPath(model);
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--ctx", "30000", "--reply", "Aquí tienes el logo.", "--tools", "--calls",
+                    "[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a fox logo isolated on a transparent "
+                    "background\",\"transparent\":true}}]"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("un logo de un zorro sin fondo"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QTRY_VERIFY_WITH_TIMEOUT(shown(window->contentItem(), QStringLiteral("generatedPicture")), 5000);
+        QVERIFY(chat.messages()->data(chat.messages()->index(1), hexcore::MessageModel::GeneratedRole)
+                    .toList().value(0).toMap().value("transparent").toBool());
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_imagen_transparente.png")));
+        }
+        m_settings.setImageModelPath({});
+    }
+
     // Mientras se crea la imagen, un recuadro de su tamaño con el logo de Hex,
     // lo que se está haciendo y los pasos; la línea de actividad no se repite.
     void elRecuadroMientrasSeCreaLaImagen() {

@@ -21,6 +21,7 @@ struct ImageInfo {
     int defaultSteps = 0;
     bool stepsFixed = false;     // los pasos que se pidan se ignoran
     bool references = false;     // admite fotos de referencia (editar)
+    bool alpha = false;          // puede hacer imágenes con fondo transparente
 };
 
 // Lo que el motor anuncia en `ready` sobre el modelo cargado.
@@ -79,7 +80,8 @@ public:
                      const QString& session = QStringLiteral("0"), const QStringList& attachments = {});
     // Sube una imagen RGB8: `height` filas de `stride` bytes, tres por píxel. El id
     // que devuelve se da después a `sendTurn`; el motor lo consume al usarlo.
-    QString sendImage(const QByteArray& rgb, int width, int height, int stride);
+    // Con `alpha`, cuatro bytes por píxel (`rgba8`, motor 2026.12.06.3 o más nuevo).
+    QString sendImage(const QByteArray& rgb, int width, int height, int stride, bool alpha = false);
     // Pide una imagen a un modelo de imagen: `params` lleva `prompt` y, si se
     // quieren, `width`, `height`, `steps`, `seed` y `attachment_ids`. El resultado
     // llega por `imageReceived`; el progreso, por `imageProgress`.

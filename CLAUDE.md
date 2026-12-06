@@ -463,8 +463,17 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   se le dice el tamaño con que salió. Si ni la normal cabe, la herramienta le
   devuelve que falta memoria en la tarjeta y que repita en el acto con
   `resolution: low`; si tampoco cabe a ~0,5 MP, que no lo intente más y
-  sugiera cerrar lo que use la tarjeta. La respuesta
-  `image_result` trae detrás sus bytes RGB8 en crudo: `RuntimeClient::readEvents`
+  sugiera cerrar lo que use la tarjeta. **Fondo transparente**: `transparent`
+  en la herramienta (y «isolated on a transparent background» en el prompt);
+  si el modelo lo admite (`ready.model.image.alpha`, hex-image desde el motor
+  2026.12.06.3) se pide `alpha: true` y vuelve RGBA8; con
+  `image_result.transparent` se guarda el PNG con alfa y la imagen lleva
+  `transparent` (se ve sobre cuadros, en el chat y en el visor). Al cambiar
+  una imagen transparente se pide alfa otra vez y la referencia va como
+  adjunto `rgba8` (`loadRgbImage(..., keepAlpha)`); los adjuntos del chat
+  siguen en RGB8, con lo transparente sobre blanco. Con FLUX (sin alfa) sale
+  con fondo y al modelo se le dice que hex-image sí puede. La respuesta
+  `image_result` trae detrás sus bytes RGB8 (o RGBA8) en crudo: `RuntimeClient::readEvents`
   los lee en binario y emite `imageReceived`; el progreso, `imageProgress`.
   **Cambio de modelo**: si los dos no caben (`imageNeedsSwap`: pesos de los dos
   + 2,5 GB contra `ModelLibrary::vramGb`; sin VRAM conocida, siempre), se cierra

@@ -1910,6 +1910,20 @@ ApplicationWindow {
                                         anchors.fill: parent
                                         visible: false
                                         layer.enabled: true
+                                        // Con fondo transparente, cuadros detrás, como en los editores.
+                                        Canvas {
+                                            anchors.fill: parent
+                                            visible: picture.modelData.transparent === true
+                                            onPaint: {
+                                                const ctx = getContext("2d")
+                                                const side = 12
+                                                for (let y = 0; y < height; y += side)
+                                                    for (let x = 0; x < width; x += side) {
+                                                        ctx.fillStyle = ((x + y) / side) % 2 === 0 ? "#4a4a4a" : "#3a3a3a"
+                                                        ctx.fillRect(x, y, side, side)
+                                                    }
+                                            }
+                                        }
                                         Image {
                                             anchors.fill: parent
                                             source: picture.modelData.url
@@ -2562,6 +2576,26 @@ ApplicationWindow {
             MouseArea {
                 anchors.fill: parent
                 onClicked: imageViewer.close()
+            }
+            // Con fondo transparente, cuadros detrás de la imagen.
+            Canvas {
+                objectName: "viewerChecker"
+                x: viewerImage.x + (viewerImage.width - viewerImage.paintedWidth) / 2
+                y: viewerImage.y + (viewerImage.height - viewerImage.paintedHeight) / 2
+                width: viewerImage.paintedWidth
+                height: viewerImage.paintedHeight
+                visible: imageViewer.image !== null && imageViewer.image.transparent === true
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d")
+                    const side = 16
+                    for (let y = 0; y < height; y += side)
+                        for (let x = 0; x < width; x += side) {
+                            ctx.fillStyle = ((x + y) / side) % 2 === 0 ? "#4a4a4a" : "#3a3a3a"
+                            ctx.fillRect(x, y, side, side)
+                        }
+                }
             }
             Image {
                 id: viewerImage

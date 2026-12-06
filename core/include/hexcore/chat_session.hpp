@@ -424,6 +424,7 @@ private:
     QJsonObject m_imageParams;       // la petición `image`, sin `type` ni id
     bool m_imageEdit = false;
     QString m_imageAspect;
+    bool m_imageTransparent = false;  // se pidió fondo transparente
     QString m_imageResolution;  // vacía: la normal; "low", "high" o "max"
     QString m_imageRequestId;
     ToolResult m_imageResult;        // lo que se le dará al modelo cuando vuelva

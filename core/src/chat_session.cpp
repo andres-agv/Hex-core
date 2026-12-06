@@ -186,6 +186,10 @@ QJsonObject imageDeclaration() {
                                         "lighting, colours and framing. Write it yourself from the conversation."))},
         {QStringLiteral("aspect"), aspect},
         {QStringLiteral("resolution"), resolution},
+        {QStringLiteral("transparent"),
+         field("boolean", QStringLiteral("true for a transparent background: a logo, icon, sticker or cut-out to "
+                                         "put on something else. Also write \"isolated on a transparent background\" "
+                                         "in the prompt. Only some image models can do it."))},
         {QStringLiteral("edit"),
          field("boolean", QStringLiteral("true to change the last image created in this conversation, keeping what "
                                          "the person did not ask to change, instead of making a new one."))},
@@ -422,6 +426,8 @@ QString toolInstructions(bool web, bool images) {
         "possible. If the graphics card has no memory for the size, the image is made at the largest that fits; if "
         "not even the standard size fits, the tool says so and you can try again once with resolution low. Use high or max when the person asks for more resolution, detail or a wallpaper; to make the "
         "last image bigger, call create_image with edit set to true, the same prompt and seed, and resolution max. "
+        "For a logo, icon or sticker with no background, set transparent to true and write \"isolated on a "
+        "transparent background\" in the prompt. "
         "After creating it, say in one short sentence that it is ready; do not repeat the prompt.\n"));
     if (!web)
         return QStringLiteral("You are an assistant that runs on the user's computer. Today is %1.\n")
@@ -1188,6 +1194,8 @@ void ChatSession::runNextTool() {
                           QFileInfo::exists(m_lastImagePath);
             m_imageAspect = call.arguments.value(QLatin1String("aspect")).toString();
             m_imageResolution = call.arguments.value(QLatin1String("resolution")).toString();
+            const QJsonValue transparent = call.arguments.value(QLatin1String("transparent"));
+            m_imageTransparent = transparent.toBool() || transparent.toString() == QLatin1String("true");
             if (m_imageResolution == QLatin1String("standard"))
                 m_imageResolution.clear();
             m_imageRetried = false;
@@ -1923,15 +1931,22 @@ void ChatSession::sendImageRequest() {
         m_pendingImage.insert(QStringLiteral("height"), size.height());
         showGenerated();
     }
+    // Con fondo transparente, o al cambiar una imagen que lo tenía, la imagen
+    // vuelve con su alfa (si el modelo sabe hacerlo) y la referencia va con él.
+    const bool alpha = caps.alpha && (m_imageTransparent ||
+                                      (m_imageEdit && m_lastImage.value(QLatin1String("transparent")).toBool()));
+    if (alpha)
+        params.insert(QStringLiteral("alpha"), true);
     if (m_imageEdit && caps.references) {
         RgbImage image;
         QString why;
-        if (!loadRgbImage(m_lastImagePath, &image, &why)) {
+        if (!loadRgbImage(m_lastImagePath, &image, &why, caps.alpha)) {
             imageFailed(why);
             return;
         }
         params.insert(QStringLiteral("attachment_ids"),
-                      QJsonArray{m_imageRuntime.sendImage(image.pixels, image.width, image.height, image.stride)});
+                      QJsonArray{m_imageRuntime.sendImage(image.pixels, image.width, image.height, image.stride,
+                                                          image.alpha)});
     }
     m_imagePhase = ImagePhase::Generating;
     m_messages.setActivity(m_answerRow, tr("Creating the image…"), QStringLiteral("image"));
@@ -1944,13 +1959,18 @@ void ChatSession::imageDone(const QString& id, const QJsonObject& event, const Q
     m_imageRequestId.clear();
     const int width = event.value(QStringLiteral("width")).toInt();
     const int height = event.value(QStringLiteral("height")).toInt();
-    const qint64 stride = event.value(QStringLiteral("stride")).toInteger(qint64(width) * 3);
-    if (width <= 0 || height <= 0 || stride < qint64(width) * 3 || rgb.size() < stride * height) {
+    // rgb8, o rgba8 si se pidió alfa; con fondo transparente se guarda con él.
+    const int channels = event.value(QStringLiteral("kind")).toString() == QLatin1String("rgba8") ? 4 : 3;
+    const bool transparent = channels == 4 && event.value(QStringLiteral("transparent")).toBool();
+    const qint64 stride = event.value(QStringLiteral("stride")).toInteger(qint64(width) * channels);
+    if (width <= 0 || height <= 0 || stride < qint64(width) * channels || rgb.size() < stride * height) {
         imageFailed(tr("the image engine sent an incomplete image"));
         return;
     }
-    const QImage picture(reinterpret_cast<const uchar*>(rgb.constData()), width, height, int(stride),
-                         QImage::Format_RGB888);
+    QImage picture(reinterpret_cast<const uchar*>(rgb.constData()), width, height, int(stride),
+                   channels == 4 ? QImage::Format_RGBA8888 : QImage::Format_RGB888);
+    if (channels == 4 && !transparent)
+        picture = picture.convertToFormat(QImage::Format_RGB888);
     QDir temp(QStandardPaths::writableLocation(QStandardPaths::TempLocation));
     const QString key = QString::fromLatin1(QCryptographicHash::hash(rgb, QCryptographicHash::Sha1).toHex().left(16));
     QString path = temp.filePath(QStringLiteral("Hex-core/images/%1.png").arg(key));
@@ -1984,15 +2004,18 @@ void ChatSession::imageDone(const QString& id, const QJsonObject& event, const Q
          event.value(QStringLiteral("timings")).toObject().value(QStringLiteral("total_ms")).toDouble()},
         {QStringLiteral("edited"), event.value(QStringLiteral("references")).toInt() > 0},
         {QStringLiteral("request"), m_pendingUser.value(QStringLiteral("content")).toString()}};
-    m_lastImage = image;
+    QJsonObject kept = image;
+    if (transparent)
+        kept.insert(QStringLiteral("transparent"), true);
+    m_lastImage = kept;
     m_lastImagePath = path;
     m_pendingImage.clear();
-    m_turnGenerated.append(generatedLabel(image));
+    m_turnGenerated.append(generatedLabel(kept));
     showGenerated();
     ToolResult result;
     result.callId = m_imageCall.id;
     result.name = m_imageCall.name;
-    result.image = image;
+    result.image = kept;
     result.text = QStringLiteral("The image was created and is shown to the person under your answer (%1x%2, seed "
                                  "%3). Prompt used: \"%4\". If they ask to change it, call create_image again with "
                                  "edit set to true, the whole prompt rewritten with the change and seed %3; for more "
@@ -2000,6 +2023,14 @@ void ChatSession::imageDone(const QString& id, const QJsonObject& event, const Q
                                  "most possible). Now tell "
                                  "them in one short sentence that it is ready; do not repeat the prompt.")
                       .arg(width).arg(height).arg(seed).arg(prompt);
+    if (transparent)
+        result.text += QStringLiteral(" It has a transparent background.");
+    else if (m_imageTransparent)
+        result.text += m_imageRuntime.model().image.alpha
+            ? QStringLiteral(" The background did not come out transparent: if the person needs it, offer to try "
+                             "again with \"isolated on a transparent background\" in the prompt.")
+            : QStringLiteral(" This image model cannot make transparent backgrounds, so it has a normal background: "
+                             "tell the person, and that the hex-image model can do it.");
     if (m_imageShrink < 1.0)
         result.text += QStringLiteral(" The graphics card did not have memory for the size you asked for, so it was "
                                       "made at %1x%2, the largest that fits: mention it briefly.")
@@ -2110,6 +2141,7 @@ QVariantMap ChatSession::generatedLabel(const QJsonObject& image) const {
                        {QStringLiteral("model"), image[QLatin1String("model")].toString()},
                        {QStringLiteral("seconds"), image[QLatin1String("ms")].toDouble() / 1000.0},
                        {QStringLiteral("edited"), image[QLatin1String("edited")].toBool()},
+                       {QStringLiteral("transparent"), image[QLatin1String("transparent")].toBool()},
                        {QStringLiteral("request"), image[QLatin1String("request")].toString()}};
 }
 
