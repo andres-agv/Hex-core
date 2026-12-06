@@ -34,6 +34,12 @@ Item {
 
     property bool draftAuto: true
     property bool loading: false
+    // Motor, modelo y contexto se escriben a la vez con «Guardar y recargar»:
+    // si lo de la pantalla no es lo guardado, se avisa, que si no se pierde.
+    readonly property bool engineUnsaved: runtimeField.text !== settings.runtimePath
+        || modelField.text !== settings.modelPath
+        || draftAuto !== (settings.contextTokens === 0)
+        || (!draftAuto && contextBox.value !== settings.contextTokens)
 
     function load() {
         loading = true
@@ -668,7 +674,11 @@ Item {
                     title: view.chat.architecture === "" ? qsTr("Nothing loaded.")
                         : qsTr("Loaded now: %1").arg(view.loadedModelName)
                           + " · " + (view.chat.vision ? qsTr("vision") : qsTr("text only"))
-                    description: qsTr("Engine, model and context change together, reloading the model. The conversation on screen is kept.")
+                    descriptionName: "settingsUnsaved"
+                    descriptionColor: view.engineUnsaved ? Theme.accent : Theme.textMuted
+                    description: view.engineUnsaved
+                        ? qsTr("Not saved yet: press Save and reload to apply these changes. If you leave, they are lost.")
+                        : qsTr("Engine, model and context change together, reloading the model. The conversation on screen is kept.")
                     SettingsButton {
                         objectName: "settingsSave"
                         kind: "accent"

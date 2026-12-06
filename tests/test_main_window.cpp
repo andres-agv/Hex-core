@@ -853,12 +853,20 @@ private slots:
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_ajustes.png")));
         }
 
+        // Sin cambios no hay nada que avisar.
+        QVERIFY(!textOf(window, "settingsUnsaved").contains(QStringLiteral("sin guardar")));
+        // Solo con cambiar el contexto ya se avisa de que falta guardar.
+        QVERIFY(QMetaObject::invokeMethod(contextFixed, "clicked"));
+        QTRY_VERIFY(textOf(window, "settingsUnsaved").startsWith(QStringLiteral("Aún sin guardar")));
+        QVERIFY(QMetaObject::invokeMethod(contextAuto, "clicked"));
+        QTRY_VERIFY(!textOf(window, "settingsUnsaved").contains(QStringLiteral("sin guardar")));
         model->setProperty("text", QStringLiteral("otro.hnf"));
         QVERIFY(QMetaObject::invokeMethod(contextFixed, "clicked"));
         context->setProperty("value", 2048);
         // El motor no cambia hasta pulsar su botón.
         QCOMPARE(m_settings.modelPath(), QStringLiteral("modelo.hnf"));
         QVERIFY(QMetaObject::invokeMethod(save, "clicked"));
+        QTRY_VERIFY(!textOf(window, "settingsUnsaved").contains(QStringLiteral("sin guardar")));
         // La temperatura se aplica según se escribe; lo que no vale se ignora.
         QVERIFY(QMetaObject::invokeMethod(temperatureCustom, "clicked"));
         QCOMPARE(chat.temperature(), 0.7);
