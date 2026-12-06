@@ -545,8 +545,9 @@ de Inno para instalar en silencio (`/VERYSILENT /SUPPRESSMSGBOXES
 (`defaultAppManifest()`: `releases/latest/download/`; solo Windows por ahora;
 `HEXCORE_UPDATE_MANIFEST` lo cambia y `off` lo apaga, como en las pruebas):
 `{"format": "hex-app", "version": 1, "app": {"version", "platform", "notes":
-{"en", "es"}, "installer": {"name", "size", "sha256", "url"}}}`, con `url`
-opcional y relativa al manifiesto. Se mira una vez a los 4 s de abrir; si hay
+{"en", "es"}, "installer": {"name", "size", "sha256", "url"}}}`. `url` puede
+ser relativa al manifiesto, pero en GitHub va absoluta (`releases/download/v<versión>/`):
+el manifiesto llega tras una redirección a otro servidor y una relativa se resolvería contra ese. Se mira una vez a los 4 s de abrir; si hay
 una versión más nueva (`newerVersion`, por números), la barra lateral dice
 «Hex X disponible» y lleva a Ajustes › Actualizaciones. Ahí se baja el
 instalador con `FileDownload` a `<datos>/updates/` (con la versión en el

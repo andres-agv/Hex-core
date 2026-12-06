@@ -87,7 +87,10 @@ $manifest = [ordered]@{
     app = [ordered]@{
         version = $version; platform = "windows-x64"
         notes = [ordered]@{ en = $NotesEn; es = $NotesEs }
-        installer = [ordered]@{ name = "Hex-setup-x64.exe"; size = (Get-Item $setup).Length; sha256 = $hash }
+        installer = [ordered]@{ name = "Hex-setup-x64.exe"; size = (Get-Item $setup).Length; sha256 = $hash
+            # Absoluta: GitHub redirige el manifiesto a otro servidor y una
+            # relativa se resolvería contra ese.
+            url = "https://github.com/andres-agv/Hex-core/releases/download/v$version/Hex-setup-x64.exe" }
     }
 }
 [IO.File]::WriteAllText((Join-Path $dist "hex-windows-x64.json"), ($manifest | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
