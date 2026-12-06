@@ -151,6 +151,12 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
                                  : hexcore::defaultAppManifest();
     updater->setManifestUrl(manifest == QLatin1String("off") ? QUrl() : QUrl(manifest));
     QTimer::singleShot(4000, updater, [updater] { updater->check(); });
+    // Y el motor: si hay uno instalado y se ha publicado otro, sale el mismo aviso.
+    QTimer::singleShot(4500, engines, [engines] {
+        engines->refreshInstalled();
+        if (!engines->installedVersion().isEmpty() && engines->manifestState() == QLatin1String("idle"))
+            engines->check();
+    });
     // El instalador ya está en marcha: Hex se cierra para que pueda reemplazarlo.
     QObject::connect(updater, &hexcore::AppUpdater::quitRequested, qApp, &QCoreApplication::quit, Qt::QueuedConnection);
     static Markdown markdown;

@@ -280,7 +280,11 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   (`ModelLibrary::kindOf`, por el nombre del fichero) y `backend.cpp` no arranca
   el motor con él. Generar imágenes: ver «Imágenes: el modelo de texto pide, el
   de imagen pinta».
-- **Motor Héctor** (Ajustes › Motor y modelo). `EngineManager` lee el
+- **Motor Héctor** (la tarjeta `EngineGroup`: en Ajustes › Actualizaciones,
+  debajo de Hex; en Motor y modelo solo sin motor instalado o con uno
+  instalado que no está en uso, para instalarlo o ponerlo). Al abrir Hex, si
+  hay motor instalado se mira el manifiesto, y uno más nuevo da el mismo aviso
+  que una versión nueva de Hex (`anyUpdate`, `updateText()`). `EngineManager` lee el
   manifiesto de `Settings::engineManifest` (de entrada
   `defaultEngineManifest()`: `engine-<plataforma>.json` de la última release de
   `andres-agv/Hector-engine-v1.1`; hoy solo `windows-x64`) y, cuando la persona

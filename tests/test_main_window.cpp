@@ -1774,6 +1774,40 @@ private slots:
             QTest::qWait(300);
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_motor.png")));
         }
+
+        // Ya instalado y en uso, en Motor y modelo no queda nada del motor: sus
+        // actualizaciones van en Actualizaciones, y un motor nuevo da el aviso.
+        QVERIFY(QMetaObject::invokeMethod(painted(window->contentItem(), QStringLiteral("engineUse")), "clicked"));
+        QTRY_VERIFY(!painted(window->contentItem(), QStringLiteral("engineInstall"))->isVisible());
+        const QByteArray exe2(160000, 'f');
+        site.files.insert("/r/engine.json",
+                          "{\"format\": \"hex-engine\", \"version\": 1, \"engine\": {\"version\": \"2026.12.06\", "
+                          "\"platform\": \"" + hexcore::enginePlatform().toLatin1() + "\", \"runtime\": \"helios_runtime.exe\", "
+                          "\"files\": [{\"name\": \"helios_runtime.exe\", \"size\": " + QByteArray::number(exe2.size()) +
+                          ", \"sha256\": \"" + sum(exe2) + "\"}]}}");
+        site.files.insert("/r/helios_runtime.exe", exe2);
+        auto* engines = window->property("engines").value<QObject*>();
+        QVERIFY(engines);
+        QVERIFY(QMetaObject::invokeMethod(engines, "check"));
+        window->setProperty("showSettings", false);
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("updateBanner")));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("updateBannerText"),
+                         QStringLiteral("Versión nueva del motor Héctor: 2026.12.06")));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("updateNotice"), QStringLiteral("Motor 2026.12.06 disponible")));
+        QVERIFY(QMetaObject::invokeMethod(painted(window->contentItem(), QStringLiteral("updateBannerShow")), "clicked"));
+        QCOMPARE(window->property("settingsSection").toInt(), 6);
+        QQuickItem* updates = painted(window->contentItem(), QStringLiteral("engineUpdates"));
+        QVERIFY(updates && updates->isVisible());
+        QQuickItem* update = painted(updates, QStringLiteral("engineAction"));
+        QTRY_COMPARE(update->property("text").toString(), QStringLiteral("Actualizar"));
+        QVERIFY(QMetaObject::invokeMethod(update, "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(painted(updates, QStringLiteral("engineInstalled"))->property("text").toString(),
+                                  QStringLiteral("Instalado: versión 2026.12.06 · en uso"), 5000);
+        QTRY_VERIFY(!shown(window->contentItem(), QStringLiteral("updateBanner")));
+        if (!folder.isEmpty()) {
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_actualizaciones_motor.png")));
+        }
     }
 
     void losTemasCambianLosColores() {

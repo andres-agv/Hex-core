@@ -128,7 +128,7 @@ Item {
     // ---- Motor ----
     // Al abrir «Motor y modelo» se mira qué hay instalado y, la primera vez, qué hay publicado.
     function lookAtEngine() {
-        if (!visible || section !== 0)
+        if (!visible || (section !== 0 && section !== 6))
             return
         engineManager.refreshInstalled()
         if (engineManager.manifestState === "idle" && settings.engineManifest !== "")
@@ -520,6 +520,90 @@ Item {
         }
     }
 
+    // El motor Héctor: la versión instalada, la publicada y su botón.
+    component EngineGroup: Group {
+        title: qsTr("Héctor engine")
+        SettingRow {
+            id: engineCard
+            objectName: "engineCard"
+            readonly property var release: view.engineManager.available
+            readonly property bool hasRelease: release.version !== undefined
+            readonly property bool inUse: view.engineManager.installedRuntime !== ""
+                                          && view.samePath(view.engineManager.installedRuntime, view.settings.runtimePath)
+            title: qsTr("Installed version")
+            descriptionName: "engineInstalled"
+            description: view.engineManager.installedVersion === ""
+                         ? qsTr("Not installed on this computer.")
+                         : qsTr("Installed: version %1").arg(view.engineManager.installedVersion)
+                           + (engineCard.inUse ? " · " + qsTr("in use") : "")
+
+            SettingsButton {
+                objectName: "engineAction"
+                visible: engineCard.hasRelease && (view.engineManager.updateAvailable || view.engineManager.state === "paused"
+                                                   || view.engineManager.state === "failed" || view.engineBusy)
+                kind: view.engineBusy ? "plain" : "accent"
+                text: view.engineBusy ? qsTr("Pause")
+                    : view.engineManager.state === "paused" ? qsTr("Resume")
+                    : view.engineManager.state === "failed" ? qsTr("Try again")
+                    : view.engineManager.installedVersion === "" ? qsTr("Download and install")
+                    : qsTr("Update")
+                enabled: view.engineManager.folder !== ""
+                onClicked: view.engineBusy ? view.engineManager.pause() : view.engineManager.install()
+            }
+            SettingsButton {
+                objectName: "engineUse"
+                visible: view.engineManager.installedRuntime !== "" && !engineCard.inUse && !view.engineBusy
+                text: qsTr("Use this engine")
+                enabled: view.chat.state !== ChatSession.Generating
+                onClicked: view.settings.setEngine(view.engineManager.installedRuntime, view.settings.modelPath,
+                                                   view.settings.contextTokens)
+            }
+            SettingsButton {
+                objectName: "engineCheck"
+                visible: !view.engineBusy
+                text: qsTr("Check for updates")
+                enabled: view.engineManager.manifestState !== "loading" && view.settings.engineManifest !== ""
+                onClicked: view.engineManager.check()
+            }
+
+            below: [
+                Note {
+                    objectName: "engineAvailable"
+                    Layout.fillWidth: true
+                    visible: text !== ""
+                    color: view.engineManager.manifestState === "error" ? Theme.danger : Theme.textDim
+                    text: view.settings.engineManifest === "" ? qsTr("There is no engine published for this computer.")
+                        : view.engineManager.manifestState === "loading" ? qsTr("Looking for the published engine…")
+                        : view.engineManager.manifestState === "error" ? view.engineManager.manifestError
+                        : !engineCard.hasRelease ? ""
+                        : view.engineManager.updateAvailable
+                          ? qsTr("Version %1 is available (%2).").arg(engineCard.release.version).arg(view.gigabytes(engineCard.release.size))
+                            + ((view.spanish ? engineCard.release.notesEs : engineCard.release.notesEn) !== ""
+                               ? " " + (view.spanish ? engineCard.release.notesEs : engineCard.release.notesEn) : "")
+                        : qsTr("It is the latest version.")
+                },
+                Progress {
+                    visible: view.engineBusy || view.engineManager.state === "paused"
+                    fraction: view.engineManager.received / Math.max(1, view.engineManager.total)
+                },
+                Note {
+                    objectName: "engineProgress"
+                    Layout.fillWidth: true
+                    visible: text !== ""
+                    color: view.engineManager.error !== "" && !view.engineBusy ? Theme.danger : Theme.textDim
+                    text: view.engineManager.state === "verifying"
+                          ? qsTr("Checking what was already downloaded… %1 of %2").arg(view.gigabytes(view.engineManager.received)).arg(view.gigabytes(view.engineManager.total))
+                        : view.engineManager.state === "downloading"
+                          ? qsTr("Downloading… %1 of %2").arg(view.gigabytes(view.engineManager.received)).arg(view.gigabytes(view.engineManager.total))
+                        : view.engineManager.error !== "" ? view.engineManager.error
+                        : view.engineManager.state === "paused"
+                          ? qsTr("Paused at %1 of %2.").arg(view.gigabytes(view.engineManager.received)).arg(view.gigabytes(view.engineManager.total))
+                        : ""
+                }
+            ]
+        }
+    }
+
     component SettingsButton: HxButton {
         font.pixelSize: view.fontSmall
         padding: 6
@@ -600,87 +684,11 @@ Item {
 
         // ---- Motor y modelo ----
         Page {
-            Group {
-                title: qsTr("Héctor engine")
-                SettingRow {
-                    id: engineCard
-                    objectName: "engineCard"
-                    readonly property var release: view.engineManager.available
-                    readonly property bool hasRelease: release.version !== undefined
-                    readonly property bool inUse: view.engineManager.installedRuntime !== ""
-                                                  && view.samePath(view.engineManager.installedRuntime, view.settings.runtimePath)
-                    title: qsTr("Installed version")
-                    descriptionName: "engineInstalled"
-                    description: view.engineManager.installedVersion === ""
-                                 ? qsTr("Not installed on this computer.")
-                                 : qsTr("Installed: version %1").arg(view.engineManager.installedVersion)
-                                   + (engineCard.inUse ? " · " + qsTr("in use") : "")
-
-                    SettingsButton {
-                        objectName: "engineAction"
-                        visible: engineCard.hasRelease && (view.engineManager.updateAvailable || view.engineManager.state === "paused"
-                                                           || view.engineManager.state === "failed" || view.engineBusy)
-                        kind: view.engineBusy ? "plain" : "accent"
-                        text: view.engineBusy ? qsTr("Pause")
-                            : view.engineManager.state === "paused" ? qsTr("Resume")
-                            : view.engineManager.state === "failed" ? qsTr("Try again")
-                            : view.engineManager.installedVersion === "" ? qsTr("Download and install")
-                            : qsTr("Update")
-                        enabled: view.engineManager.folder !== ""
-                        onClicked: view.engineBusy ? view.engineManager.pause() : view.engineManager.install()
-                    }
-                    SettingsButton {
-                        objectName: "engineUse"
-                        visible: view.engineManager.installedRuntime !== "" && !engineCard.inUse && !view.engineBusy
-                        text: qsTr("Use this engine")
-                        enabled: view.chat.state !== ChatSession.Generating
-                        onClicked: view.settings.setEngine(view.engineManager.installedRuntime, view.settings.modelPath,
-                                                           view.settings.contextTokens)
-                    }
-                    SettingsButton {
-                        objectName: "engineCheck"
-                        visible: !view.engineBusy
-                        text: qsTr("Check for updates")
-                        enabled: view.engineManager.manifestState !== "loading" && view.settings.engineManifest !== ""
-                        onClicked: view.engineManager.check()
-                    }
-
-                    below: [
-                        Note {
-                            objectName: "engineAvailable"
-                            Layout.fillWidth: true
-                            visible: text !== ""
-                            color: view.engineManager.manifestState === "error" ? Theme.danger : Theme.textDim
-                            text: view.settings.engineManifest === "" ? qsTr("There is no engine published for this computer.")
-                                : view.engineManager.manifestState === "loading" ? qsTr("Looking for the published engine…")
-                                : view.engineManager.manifestState === "error" ? view.engineManager.manifestError
-                                : !engineCard.hasRelease ? ""
-                                : view.engineManager.updateAvailable
-                                  ? qsTr("Version %1 is available (%2).").arg(engineCard.release.version).arg(view.gigabytes(engineCard.release.size))
-                                    + ((view.spanish ? engineCard.release.notesEs : engineCard.release.notesEn) !== ""
-                                       ? " " + (view.spanish ? engineCard.release.notesEs : engineCard.release.notesEn) : "")
-                                : qsTr("It is the latest version.")
-                        },
-                        Progress {
-                            visible: view.engineBusy || view.engineManager.state === "paused"
-                            fraction: view.engineManager.received / Math.max(1, view.engineManager.total)
-                        },
-                        Note {
-                            objectName: "engineProgress"
-                            Layout.fillWidth: true
-                            visible: text !== ""
-                            color: view.engineManager.error !== "" && !view.engineBusy ? Theme.danger : Theme.textDim
-                            text: view.engineManager.state === "verifying"
-                                  ? qsTr("Checking what was already downloaded… %1 of %2").arg(view.gigabytes(view.engineManager.received)).arg(view.gigabytes(view.engineManager.total))
-                                : view.engineManager.state === "downloading"
-                                  ? qsTr("Downloading… %1 of %2").arg(view.gigabytes(view.engineManager.received)).arg(view.gigabytes(view.engineManager.total))
-                                : view.engineManager.error !== "" ? view.engineManager.error
-                                : view.engineManager.state === "paused"
-                                  ? qsTr("Paused at %1 of %2.").arg(view.gigabytes(view.engineManager.received)).arg(view.gigabytes(view.engineManager.total))
-                                : ""
-                        }
-                    ]
-                }
+            // Sin motor instalado, aquí se instala; las actualizaciones, en Actualizaciones.
+            EngineGroup {
+                objectName: "engineInstall"
+                visible: view.engineManager.installedVersion === ""
+                         || (view.engineManager.installedRuntime !== "" && !view.samePath(view.engineManager.installedRuntime, view.settings.runtimePath))
             }
 
             Group {
@@ -1761,6 +1769,9 @@ Item {
                         }
                     ]
                 }
+            }
+            EngineGroup {
+                objectName: "engineUpdates"
             }
         }
     }

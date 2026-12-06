@@ -133,6 +133,19 @@ ApplicationWindow {
     palette.dark: Theme.sidebar
     palette.shadow: "#000000"
 
+    // Hay un motor más nuevo que el instalado (sin motor instalado no es una
+    // actualización: se instala en Motor y modelo).
+    readonly property bool engineUpdate: engines.updateAvailable && engines.installedVersion !== ""
+    readonly property bool anyUpdate: updater.updateAvailable || engineUpdate
+    function updateText() {
+        if (updater.updateAvailable && engineUpdate)
+            return qsTr("New versions: Hex %1 and the Héctor engine %2")
+                .arg(updater.available.version || "").arg(engines.available.version || "")
+        if (updater.updateAvailable)
+            return qsTr("New version of Hex: %1").arg(updater.available.version || "")
+        return qsTr("New version of the Héctor engine: %1").arg(engines.available.version || "")
+    }
+
     // «Búsqueda web ×2 · Página leída ×3 · Imagen creada · 14 s»
     function toolsUsedText(tools) {
         const names = {
@@ -352,7 +365,7 @@ ApplicationWindow {
     // Hex la busca solo al arrancar; «Ver» lleva a Ajustes › Actualizaciones.
     component UpdateBanner: Rectangle {
         objectName: "updateBanner"
-        visible: window.updater.updateAvailable && !window.updateBannerClosed
+        visible: window.anyUpdate && !window.updateBannerClosed
         Layout.fillWidth: true
         implicitHeight: visible ? 40 : 0
         color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, Theme.light ? 0.14 : 0.12)
@@ -375,7 +388,7 @@ ApplicationWindow {
                 objectName: "updateBannerText"
                 Layout.fillWidth: true
                 elide: Text.ElideRight
-                text: qsTr("New version of Hex: %1").arg(window.updater.available.version || "")
+                text: window.updateText()
                 color: Theme.text
                 font.pixelSize: Theme.fontSmall + 1
             }
@@ -1252,10 +1265,13 @@ ApplicationWindow {
                 // lleva a Ajustes › Actualizaciones.
                 HxButton {
                     objectName: "updateNotice"
-                    visible: window.updater.updateAvailable
+                    visible: window.anyUpdate
                     kind: "quiet"
                     align: Text.AlignLeft
-                    text: qsTr("Hex %1 is available").arg(window.updater.available.version || "")
+                    text: window.updater.updateAvailable && window.engineUpdate
+                          ? qsTr("Hex and engine updates")
+                          : window.updater.updateAvailable ? qsTr("Hex %1 is available").arg(window.updater.available.version || "")
+                          : qsTr("Engine %1 is available").arg(window.engines.available.version || "")
                     leftPadding: 11 + 16 + 9
                     Layout.fillWidth: true
                     onClicked: {
