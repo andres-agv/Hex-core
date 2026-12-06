@@ -136,7 +136,8 @@ class MainWindowTest : public QObject {
         chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"));
         QTRY_COMPARE_WITH_TIMEOUT(textOf(window, "status"), ready, 5000);
         QCOMPARE(textOf(window, "send"), send);
-        QVERIFY(textOf(window, "modelInfo").startsWith(QStringLiteral("fake")));
+        // Fuera del catálogo, el nombre del fichero; la arquitectura del motor («fake») no se enseña.
+        QVERIFY(textOf(window, "modelInfo").startsWith(QStringLiteral("modelo · ")));
         // Listo lo dice el icono; los recortes, junto al rosco de arriba (0, sin enseñarse).
         QVERIFY(!window->findChild<QObject*>("status")->property("visible").toBool());
         QVERIFY(window->findChild<QObject*>("engineIcon"));
@@ -1270,6 +1271,9 @@ private slots:
         // Sigue elegida la bajada aunque la lista se rehaga.
         QTRY_VERIFY(paintedWith(root, QStringLiteral("catalogVariant"), QStringLiteral("Para 8 GB"))->property("checked").toBool());
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        // Con la variante cargada, la cabecera dice su nombre del catálogo.
+        chat.start(QStringLiteral(FAKE_RUNTIME), dir.filePath(QStringLiteral("modelos/q9-8.hnf")));
+        QTRY_COMPARE_WITH_TIMEOUT(textOf(window, "modelInfo"), QStringLiteral("Qwen 3.5 9B · Para 8 GB · visión"), 5000);
         if (!folder.isEmpty()) {
             window->resize(1280, 800);
             QVERIFY(QTest::qWaitForWindowExposed(window));

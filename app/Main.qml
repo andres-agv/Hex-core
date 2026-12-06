@@ -15,6 +15,25 @@ ApplicationWindow {
     required property AppSettings settings
     // El catálogo de modelos y lo que hay en la carpeta de modelos.
     required property ModelLibrary models
+    // El nombre del modelo cargado: el del catálogo con su variante o, si no
+    // está en el catálogo, el del fichero. La arquitectura del motor no vale:
+    // los Qwen 3.5 dicen «qwen2».
+    readonly property string loadedModelName: modelName(chat.modelPath)
+    function modelName(path) {
+        const file = String(path).replace(/\\/g, "/").split("/").pop()
+        if (file === "")
+            return chat.architecture
+        // La misma regla que `spanish` en SettingsView.qml.
+        const spanish = settings.language === "es"
+                        || (settings.language === "" && Qt.locale().name.startsWith("es"))
+        for (const m of models.catalog)
+            for (const v of m.variants)
+                if (v.file.toLowerCase() === file.toLowerCase()) {
+                    const variant = m.variants.length > 1 ? (spanish ? v.nameEs : v.nameEn) : ""
+                    return variant === "" ? m.name : m.name + " · " + variant
+                }
+        return file.replace(/\.hnf$/i, "")
+    }
     required property EngineManager engines
     // Por qué no se guardan las conversaciones, si no se pudo abrir el fichero.
     required property string storageError
@@ -1179,6 +1198,7 @@ ApplicationWindow {
             chat: window.chat
             settings: window.settings
             models: window.models
+            loadedModelName: window.loadedModelName
             engineManager: window.engines
             section: window.settingsSection
             title: window.settingsTitle
@@ -1242,7 +1262,7 @@ ApplicationWindow {
                     font.weight: Font.Medium
                     color: Theme.text
                     textFormat: Text.PlainText
-                    text: (chat.vision ? qsTr("%1 · vision") : qsTr("%1 · text only")).arg(chat.architecture)
+                    text: (chat.vision ? qsTr("%1 · vision") : qsTr("%1 · text only")).arg(window.loadedModelName)
                 }
                 Label {
                     objectName: "status"

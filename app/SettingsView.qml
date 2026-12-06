@@ -21,6 +21,8 @@ Item {
     required property AppSettings settings
     required property ModelLibrary models
     required property EngineManager engineManager
+    // El nombre del modelo cargado, como lo enseña la cabecera del chat.
+    property string loadedModelName: ""
     // Qué sección se enseña: su página (`page` en `sections` de Main.qml).
     property int section: 0
     // Su nombre, para la cabecera.
@@ -664,7 +666,7 @@ Item {
                 }
                 SettingRow {
                     title: view.chat.architecture === "" ? qsTr("Nothing loaded.")
-                        : qsTr("Loaded now: %1").arg(view.chat.architecture)
+                        : qsTr("Loaded now: %1").arg(view.loadedModelName)
                           + " · " + (view.chat.vision ? qsTr("vision") : qsTr("text only"))
                     description: qsTr("Engine, model and context change together, reloading the model. The conversation on screen is kept.")
                     SettingsButton {

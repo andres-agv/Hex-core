@@ -119,6 +119,8 @@ class ChatSession : public QObject {
     Q_PROPERTY(State state READ state NOTIFY stateChanged)
     Q_PROPERTY(QString error READ error NOTIFY stateChanged)
     Q_PROPERTY(QString architecture READ architecture NOTIFY modelChanged)
+    // El .hnf que se cargó (o se está cargando) con el último arranque.
+    Q_PROPERTY(QString modelPath READ modelPath NOTIFY modelChanged)
     Q_PROPERTY(int contextLength READ contextLength NOTIFY modelChanged)
     Q_PROPERTY(bool vision READ vision NOTIFY modelChanged)
     Q_PROPERTY(bool usesModelTemplate READ usesModelTemplate NOTIFY modelChanged)
@@ -147,6 +149,7 @@ public:
     State state() const { return m_state; }
     QString error() const { return m_error; }
     QString architecture() const { return m_runtime.model().architecture; }
+    QString modelPath() const { return m_modelPath; }
     int contextLength() const { return m_runtime.model().maxSeqLen; }
     bool vision() const { return m_runtime.model().multimodal; }
     // true: formatea este cliente con la plantilla del HNF. false: formatea el motor.
