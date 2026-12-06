@@ -129,6 +129,8 @@ private slots:
         QFile exe(QDir(dir).filePath(QStringLiteral("helios_runtime.exe")));
         QVERIFY(exe.open(QIODevice::ReadOnly));
         QCOMPARE(exe.readAll(), m_exe);
+        // En Linux, además, se puede ejecutar.
+        QVERIFY(QFileInfo(exe.fileName()).isExecutable());
         QVERIFY(QFile::exists(QDir(dir).filePath(QStringLiteral("engine.json"))));
         QVERIFY(!QFile::exists(QDir(dir).filePath(QStringLiteral("cublas64_13.dll.part"))));
         QCOMPARE(engines->installedVersion(), QStringLiteral("2026.12.05"));

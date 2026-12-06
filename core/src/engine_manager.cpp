@@ -288,7 +288,11 @@ void EngineManager::install() {
 void EngineManager::nextFile() {
     const QString dir = versionFolder(m_release.version);
     if (m_fileIndex >= m_release.files.size()) {
-        // Todos bajados y comprobados: la marca de instalado va la última.
+        // Todos bajados y comprobados: la marca de instalado va la última. En
+        // Linux lo bajado no se puede ejecutar hasta darle permiso.
+        const QString runtime = QDir(dir).filePath(m_release.runtime);
+        QFile::setPermissions(runtime, QFile::permissions(runtime) | QFileDevice::ExeOwner | QFileDevice::ExeGroup
+                                           | QFileDevice::ExeOther);
         QJsonObject info{{QStringLiteral("version"), m_release.version},
                          {QStringLiteral("commit"), m_release.commit},
                          {QStringLiteral("platform"), m_release.platform},
