@@ -257,6 +257,26 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   entrada, salvo que otra ya esté bajada o bajándose) y los botones son de la
   elegida; la elección se guarda en `variantChoice` de la vista, porque la lista
   se rehace con cada aviso de progreso.
+  **Modelos de imagen** (2026-12-06): van en una lista hermana `image_models` del
+  mismo `catalog.json` (versión 1, mismos campos y variantes), que los Hex-core
+  de antes no leen; nunca en `models`, o un Hex viejo los ofrecería para
+  conversar. `CatalogModel::kind` es «text» o «image» (en `catalog` e
+  `installed` va como `kind`; un `.hnf` que el catálogo no conoce queda sin tipo
+  y cuenta como texto), y a uno de imagen se le quitan visión, herramientas y
+  pensar. Ids y ficheros no se repiten entre las dos listas. **Reparto de Ajustes**: «Modelos» es solo
+  el catálogo (buscar, variantes, descargar), con pestañas Texto / Imagen
+  (`libraryKind`) y sin «Usar»: un bajado lleva un «Elegir en Motor y modelo»
+  (`sectionRequested`). Los bajados (carpeta, Usar, Borrar…) están en Motor y
+  modelo › «Modelos en este equipo», con sus propias pestañas (`installedKind`);
+  «Usar» en uno de texto lo carga y en uno de imagen lo elige como
+  `Settings::imageModelPath` (`engine/image_model`, aparte: cambiarlo no emite
+  `engineChanged` ni recarga nada). Ahí mismo están «Modelo de
+  chat» y «Modelo de imagen» (un ComboBox con «Ninguno»), y la cabecera del
+  chat enseña el de imagen, discreto, si hay uno. **Un modelo de imagen nunca se
+  carga como modelo de chat**: «Guardar y recargar» lo rechaza
+  (`ModelLibrary::kindOf`, por el nombre del fichero) y `backend.cpp` no arranca
+  el motor con él. Generar imágenes (la herramienta `create_image` y el cambio
+  de modelo) aún no está: espera a la petición `image` de `helios_runtime`.
 - **Motor Héctor** (Ajustes › Motor y modelo). `EngineManager` lee el
   manifiesto de `Settings::engineManifest` (de entrada
   `defaultEngineManifest()`: `engine-<plataforma>.json` de la última release de

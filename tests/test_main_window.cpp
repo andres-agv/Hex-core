@@ -213,6 +213,7 @@ private slots:
         m_settings.setModelsFolder(QString());
         m_settings.setCatalogUrl(QString());
         m_settings.setEngineManifest(QString());
+        m_settings.setImageModelPath(QString());
     }
 
     void enIngles() { converse("en", "Ready", "Send"); }
@@ -1186,9 +1187,16 @@ private slots:
             QTest::qWait(300);
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_modelos.png")));
         }
-        QVERIFY(QMetaObject::invokeMethod(painted(window->contentItem(), QStringLiteral("catalogUse")), "clicked"));
+        // En el catálogo no se usa: lleva a Motor y modelo, donde se elige.
+        QVERIFY(!painted(window->contentItem(), QStringLiteral("catalogUse")));
+        QCOMPARE(shownText(QStringLiteral("catalogChoose")), QStringLiteral("Elegir en Motor y modelo"));
+        QVERIFY(QMetaObject::invokeMethod(painted(window->contentItem(), QStringLiteral("catalogChoose")), "clicked"));
+        QTRY_COMPARE(window->property("settingsSection").toInt(), 0);
+        QQuickItem* installed = painted(window->contentItem(), QStringLiteral("installedModel"), QStringLiteral("Mini 1B"));
+        QVERIFY(installed);
+        QVERIFY(QMetaObject::invokeMethod(painted(installed, QStringLiteral("useModel")), "clicked"));
         QTRY_COMPARE(m_settings.modelPath(), QDir::fromNativeSeparators(path));
-        QTRY_COMPARE(shownText(QStringLiteral("catalogUse")), QStringLiteral("En uso"));
+        QTRY_COMPARE(painted(installed, QStringLiteral("useModel"))->property("text").toString(), QStringLiteral("En uso"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
     }
 
@@ -1291,6 +1299,160 @@ private slots:
             QTest::qWait(300);
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_variantes.png")));
         }
+    }
+
+    // La biblioteca separa los modelos de texto y los de imagen; uno de imagen se
+    // elige como modelo de imagen (en Ajustes y en la cabecera), nunca como el de chat.
+    void bibliotecaDeTextoEImagen() {
+        hexui::installTranslation(QLocale("es"));
+        QTemporaryDir dir;
+        const QByteArray mini(100000, 'm');
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        // FLUX con su tamaño de verdad (7,6 GB). Solo para las capturas se pone un
+        // fichero de ese tamaño, para que salga descargado; si no, uno pequeño, que
+        // la carpeta reconoce igual por su nombre.
+        const qint64 fluxSize = 8160437862LL;
+        ModelSite site;
+        site.files.insert("/c/catalog.json",
+                          "{\"format\": \"hex-catalog\", \"version\": 1, \"models\": [{\"id\": \"mini\", "
+                          "\"name\": \"Mini 1B\", \"parameters\": \"1B\", \"quantization\": \"hq4\", \"vision\": true, "
+                          "\"about\": {\"en\": \"A small one to chat.\", \"es\": \"Uno pequeño para conversar.\"}, "
+                          "\"file\": \"mini.hnf\", \"size\": " + QByteArray::number(mini.size()) + ", \"sha256\": \""
+                          + QCryptographicHash::hash(mini, QCryptographicHash::Sha256).toHex() + "\"}], "
+                          "\"image_models\": [{\"id\": \"flux2-klein-4b\", \"name\": \"FLUX.2 [klein] 4B\", \"parameters\": \"4B\", "
+                          "\"vision\": true, \"about\": {\"en\": \"Creates images from what you ask in the chat.\", "
+                          "\"es\": \"Crea imágenes a partir de lo que pides en el chat.\"}, \"variants\": [{\"id\": \"hq8\", "
+                          "\"name\": {\"en\": \"HQ8\", \"es\": \"HQ8\"}, \"quantization\": \"hq8\", \"vram_gb\": 12, "
+                          "\"file\": \"flux2-klein-4b-hq8.hnf\", \"size\": " + QByteArray::number(fluxSize) + ", \"sha256\": \""
+                          + QByteArray(64, 'f') + "\"}]}]}");
+        QDir().mkpath(dir.filePath(QStringLiteral("modelos")));
+        {
+            QFile file(dir.filePath(QStringLiteral("modelos/mini.hnf")));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write(mini);
+        }
+        const QString flux = dir.filePath(QStringLiteral("modelos/flux2-klein-4b-hq8.hnf"));
+        {
+            QFile file(flux);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("flux");
+            if (!folder.isEmpty())
+                QVERIFY(file.resize(fluxSize));
+        }
+        m_settings.setModelsFolder(dir.filePath(QStringLiteral("modelos")));
+        m_settings.setCatalogUrl(site.url(QStringLiteral("/c/catalog.json")));
+        qputenv("HEXCORE_VRAM_GB", "12");
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        qunsetenv("HEXCORE_VRAM_GB");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QQuickItem* root = window->contentItem();
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        auto capture = [&](const char* name) {
+            if (folder.isEmpty())
+                return;
+            window->resize(1280, 800);
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath(QLatin1String(name))));
+        };
+
+        // Modelos es solo el catálogo. Pestaña Texto, la de entrada: solo los de chat.
+        window->setProperty("showSettings", true);
+        window->setProperty("settingsSection", 1);
+        QTRY_VERIFY(painted(root, QStringLiteral("catalogModel"), QStringLiteral("Mini 1B")));
+        QVERIFY(painted(root, QStringLiteral("libraryText"))->property("checked").toBool());
+        QCOMPARE(painted(root, QStringLiteral("libraryImage"))->property("text").toString(), QStringLiteral("Imagen"));
+        QVERIFY(!painted(root, QStringLiteral("catalogModel"), QStringLiteral("FLUX.2 [klein] 4B")));
+        QVERIFY(!painted(root, QStringLiteral("catalogUse")));
+        capture("hex-core_biblioteca_texto.png");
+
+        // Pestaña Imagen: solo FLUX, sin iconos de chat aunque el catálogo diga visión.
+        QVERIFY(QMetaObject::invokeMethod(painted(root, QStringLiteral("libraryImage")), "clicked"));
+        QTRY_VERIFY(painted(root, QStringLiteral("catalogModel"), QStringLiteral("FLUX.2 [klein] 4B")));
+        QVERIFY(!painted(root, QStringLiteral("catalogModel"), QStringLiteral("Mini 1B")));
+        QQuickItem* card = painted(root, QStringLiteral("catalogModel"), QStringLiteral("FLUX.2 [klein] 4B"));
+        QVERIFY(card->property("description").toString().contains(QStringLiteral("crea imágenes")));
+        QVERIFY(card->property("description").toString().contains(QStringLiteral("7,6 GB")));
+        QVERIFY(!painted(card, QStringLiteral("abilityVision"))->isVisible());
+        // Cada modelo es una fila cerrada que dice cómo está; al abrirla salen los botones.
+        // (Sin capturas el fichero de FLUX es pequeño y no cuenta como bajado: dice su tamaño.)
+        const QString state = painted(card, QStringLiteral("catalogState"))->property("text").toString();
+        QVERIFY2(state == QStringLiteral("Descargado") || state == QStringLiteral("7,6 GB"), qPrintable(state));
+        auto buttonShown = [&] {
+            return painted(card, QStringLiteral("catalogChoose"))->isVisible()
+                   || painted(card, QStringLiteral("catalogAction"))->isVisible();
+        };
+        QVERIFY(!buttonShown());
+        QQuickItem* settingsView = painted(root, QStringLiteral("settingsView"));
+        settingsView->setProperty("openModel", QStringLiteral("flux2-klein-4b"));
+        QTRY_VERIFY(buttonShown());
+        capture("hex-core_biblioteca_imagen.png");
+        settingsView->setProperty("openModel", QString());
+
+        // Los bajados se eligen en Motor y modelo, también separados en Texto / Imagen.
+        window->setProperty("settingsSection", 0);
+        QTRY_VERIFY(painted(root, QStringLiteral("installedModel"), QStringLiteral("Mini 1B")));
+        QVERIFY(painted(root, QStringLiteral("installedText"))->property("checked").toBool());
+        QVERIFY(!painted(root, QStringLiteral("installedModel"), QStringLiteral("FLUX.2 [klein] 4B")));
+        QVERIFY(QMetaObject::invokeMethod(painted(root, QStringLiteral("installedImage")), "clicked"));
+        QTRY_VERIFY(painted(root, QStringLiteral("installedModel"), QStringLiteral("FLUX.2 [klein] 4B")));
+        QVERIFY(!painted(root, QStringLiteral("installedModel"), QStringLiteral("Mini 1B")));
+        QQuickItem* row = painted(root, QStringLiteral("installedModel"), QStringLiteral("FLUX.2 [klein] 4B"));
+        // «Usar» lo elige como modelo de imagen; el de chat no cambia.
+        QVERIFY(QMetaObject::invokeMethod(painted(row, QStringLiteral("useModel")), "clicked"));
+        QTRY_COMPARE(m_settings.imageModelPath(), QDir::fromNativeSeparators(QDir::toNativeSeparators(flux)));
+        QCOMPARE(m_settings.modelPath(), QStringLiteral("modelo.hnf"));
+        QTRY_COMPARE(painted(row, QStringLiteral("useModel"))->property("text").toString(), QStringLiteral("En uso"));
+        // La página de Motor y modelo, desplazada hasta abajo para ver los bajados.
+        QQuickItem* scroll = row;
+        while (scroll && !scroll->inherits("QQuickScrollView"))
+            scroll = scroll->parentItem();
+        QVERIFY(scroll);
+        QObject* flick = scroll->property("contentItem").value<QObject*>();
+        QVERIFY(flick);
+        if (!folder.isEmpty()) {
+            window->resize(1280, 800);
+            QTest::qWait(200);
+            flick->setProperty("contentY", qMax(0.0, flick->property("contentHeight").toDouble()
+                                                     - flick->property("height").toDouble()));
+            capture("hex-core_motor_bajados.png");
+            flick->setProperty("contentY", 0);
+        }
+
+        // Motor y modelo: el de chat y el de imagen, cada uno en su sitio.
+        window->setProperty("settingsSection", 0);
+        QTRY_VERIFY(painted(root, QStringLiteral("settingsImageModel")));
+        QQuickItem* box = painted(root, QStringLiteral("settingsImageModel"));
+        QTRY_COMPARE(box->property("currentText").toString(), QStringLiteral("FLUX.2 [klein] 4B"));
+        // El de chat también se elige por su nombre, con el que hay ahora aunque no esté en la carpeta.
+        QQuickItem* chatBox = painted(root, QStringLiteral("settingsChatModel"));
+        QTRY_COMPARE(chatBox->property("currentText").toString(), QStringLiteral("modelo.hnf"));
+        // Un modelo de imagen no se guarda como modelo de chat.
+        QQuickItem* model = painted(root, QStringLiteral("settingsModel"));
+        model->setProperty("text", flux);
+        QVERIFY(QMetaObject::invokeMethod(painted(root, QStringLiteral("settingsSave")), "clicked"));
+        QCOMPARE(m_settings.modelPath(), QStringLiteral("modelo.hnf"));
+        QTRY_VERIFY(paintsIn(root, QStringLiteral("chatModelNote"), QStringLiteral("modelo de imagen")));
+        model->setProperty("text", m_settings.modelPath());
+        QTRY_VERIFY(!paintsIn(root, QStringLiteral("chatModelNote"), QStringLiteral("modelo de imagen")));
+        capture("hex-core_ajustes_modelos.png");
+
+        // En la cabecera, discreto.
+        window->setProperty("showSettings", false);
+        QTRY_VERIFY(painted(root, QStringLiteral("imageModelInfo"))->isVisible());
+        QCOMPARE(textOf(window, "imageModelName"), QStringLiteral("FLUX.2 [klein] 4B"));
+        capture("hex-core_cabecera_imagen.png");
+        // «Ninguno» lo quita.
+        window->setProperty("showSettings", true);
+        QVERIFY(QMetaObject::invokeMethod(box, "activated", Q_ARG(int, 0)));
+        QTRY_COMPARE(m_settings.imageModelPath(), QString());
+        QCOMPARE(box->property("currentText").toString(), QStringLiteral("Ninguno"));
+        window->setProperty("showSettings", false);
+        QTRY_VERIFY(!painted(root, QStringLiteral("imageModelInfo"))->isVisible());
     }
 
     // Una versión nueva de Hex: se avisa en la barra lateral, lleva a Ajustes ›

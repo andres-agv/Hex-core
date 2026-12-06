@@ -24,6 +24,7 @@ class Settings : public QObject {
     Q_PROPERTY(QString modelPath READ modelPath NOTIFY engineChanged)
     Q_PROPERTY(int contextTokens READ contextTokens NOTIFY engineChanged)
     Q_PROPERTY(bool configured READ configured NOTIFY engineChanged)
+    Q_PROPERTY(QString imageModelPath READ imageModelPath WRITE setImageModelPath NOTIFY imageModelChanged)
     Q_PROPERTY(double temperature READ temperature WRITE setTemperature NOTIFY temperatureChanged)
     Q_PROPERTY(int thinking READ thinking WRITE setThinking NOTIFY thinkingChanged)
     Q_PROPERTY(int unloadMinutes READ unloadMinutes WRITE setUnloadMinutes NOTIFY unloadMinutesChanged)
@@ -60,6 +61,12 @@ public:
     // Lo mismo, solo para esta ejecución: no se escribe en el fichero (lo que se
     // da por línea de comandos). Un `setEngine` posterior sí lo guarda.
     void overrideEngine(const QString& runtimePath, const QString& modelPath, int contextTokens);
+
+    // El modelo de imagen elegido (un .hnf de `image_models` del catálogo);
+    // vacío, ninguno. No se carga con el de chat: se guarda aparte y cambiarlo no
+    // recarga nada.
+    QString imageModelPath() const { return m_imageModel; }
+    void setImageModelPath(const QString& path);
 
     // Temperatura de muestreo; negativa: la que tenga el motor por defecto.
     double temperature() const { return m_temperature; }
@@ -143,6 +150,7 @@ public:
 
 signals:
     void engineChanged();
+    void imageModelChanged();
     void temperatureChanged();
     void thinkingChanged();
     void unloadMinutesChanged();
@@ -163,6 +171,7 @@ private:
     std::unique_ptr<QSettings> m_file;
     QString m_runtime;
     QString m_model;
+    QString m_imageModel;
     int m_context = 0;
     double m_temperature = -1;
     int m_thinking = 0;

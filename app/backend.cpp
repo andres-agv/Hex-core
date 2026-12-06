@@ -163,7 +163,10 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     chat.setThinkingLevel(settings.thinking());
     QObject::connect(&settings, &hexcore::Settings::thinkingChanged, &chat,
                      [&chat, &settings] { chat.setThinkingLevel(settings.thinking()); });
-    QObject::connect(&settings, &hexcore::Settings::engineChanged, &chat, [&chat, &settings] {
+    QObject::connect(&settings, &hexcore::Settings::engineChanged, &chat, [&chat, &settings, models] {
+        // Un modelo de imagen no se carga para conversar (la pantalla ya no lo deja).
+        if (models->kindOf(settings.modelPath()) == QLatin1String("image"))
+            return;
         if (settings.configured())
             chat.restart(settings.runtimePath(), settings.modelPath(), settings.engineArguments());
     });

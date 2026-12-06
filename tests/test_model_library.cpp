@@ -358,6 +358,108 @@ private slots:
         QVERIFY(lib.catalog().isEmpty());
     }
 
+    // Los modelos de imagen van en `image_models`, una lista hermana: se leen
+    // detrás de los de texto, con su tipo, y nunca como modelos de chat.
+    void leeLosModelosDeImagen() {
+        const QByteArray a = QByteArray(64, 'a');
+        const QByteArray json = "{\"format\": \"hex-catalog\", \"version\": 1,\n"
+            "  \"image_models\": [\n"
+            "    {\"id\": \"flux2-klein-4b\", \"name\": \"FLUX.2 [klein] 4B\", \"parameters\": \"4B\", \"vision\": true, \"tools\": true,\n"
+            "     \"variants\": [{\"id\": \"hq8\", \"name\": \"HQ8\", \"quantization\": \"HQ8K\", \"vram_gb\": 12, " + fileFields("flux-hq8.hnf", 20, a) + "},\n"
+            "                  {\"id\": \"8gb\", \"name\": {\"en\": \"For 8 GB\", \"es\": \"Para 8 GB\"}, \"vram_gb\": 8, " + fileFields("flux-8.hnf", 10, a) + "}]},\n"
+            "    {\"id\": \"mini\", \"name\": \"Repite id de texto\", " + fileFields("otra.hnf", 10, a) + "},\n"
+            "    {\"id\": \"dup\", \"name\": \"Repite fichero de texto\", " + fileFields("mini.hnf", 10, a) + "}],\n"
+            "  \"models\": [{\"id\": \"mini\", \"name\": \"Mini\", \"vision\": true, " + fileFields("mini.hnf", 10, a) + "}]}";
+        QString error;
+        int skipped = -1;
+        const QList<CatalogModel> models =
+            hexcore::parseCatalog(json, QUrl("https://huggingface.co/x/y/resolve/main/catalog.json"), &error, &skipped);
+        QVERIFY(error.isEmpty());
+        QCOMPARE(skipped, 2);
+        QCOMPARE(models.size(), 2);
+        QCOMPARE(models[0].id, QStringLiteral("mini"));
+        QCOMPARE(models[0].kind, QStringLiteral("text"));
+        QVERIFY(models[0].vision);
+        const CatalogModel& flux = models[1];
+        QCOMPARE(flux.kind, QStringLiteral("image"));
+        QCOMPARE(flux.name, QStringLiteral("FLUX.2 [klein] 4B"));
+        QVERIFY(!flux.vision && !flux.tools && !flux.thinking);
+        QCOMPARE(flux.variants.size(), 2);
+        QCOMPARE(flux.variants[0].quantization, QStringLiteral("hq8"));
+        QCOMPARE(flux.variants[1].nameEs, QStringLiteral("Para 8 GB"));
+        QCOMPARE(flux.variants[1].url, QUrl("https://huggingface.co/x/y/resolve/main/flux-8.hnf"));
+        // Con 8 GB se recomienda su variante pequeña, como en los de texto.
+        QCOMPARE(hexcore::recommendedVariant(flux, 8 * GB), 1);
+    }
+
+    // Un catálogo sin `image_models` (todos los de antes) se lee como siempre.
+    void sinModelosDeImagenSigueIgual() {
+        QString error;
+        const QUrl base("https://huggingface.co/x/y/resolve/main/catalog.json");
+        const QList<CatalogModel> models = hexcore::parseCatalog(catalog("tiny.hnf", 10, QByteArray(64, 'a')), base, &error);
+        QVERIFY(error.isEmpty());
+        QCOMPARE(models.size(), 1);
+        QCOMPARE(models[0].kind, QStringLiteral("text"));
+        // Una lista de imagen que no es lista no estropea nada.
+        const QList<CatalogModel> odd = hexcore::parseCatalog(
+            "{\"format\": \"hex-catalog\", \"version\": 1, \"image_models\": \"nada\", \"models\": [{\"id\": \"a\", \"name\": \"A\", "
+            + fileFields("a.hnf", 10, QByteArray(64, 'a')) + "}]}", base, &error);
+        QVERIFY(error.isEmpty());
+        QCOMPARE(odd.size(), 1);
+    }
+
+    // La biblioteca dice de qué tipo es cada modelo, en el catálogo, en la
+    // carpeta y por su ruta.
+    void laBibliotecaDiceElTipo() {
+        m_server.files.insert("/repo/resolve/main/catalog.json",
+            "{\"format\": \"hex-catalog\", \"version\": 1, \"models\": [{\"id\": \"tiny\", \"name\": \"Tiny\", "
+            + fileFields("tiny.hnf", m_model.size(), sha(m_model)) + "}], \"image_models\": [{\"id\": \"flux\", "
+            "\"name\": \"FLUX\", " + fileFields("flux.hnf", m_model.size(), sha(m_model)) + "}]}");
+        m_server.files.insert("/repo/resolve/main/flux.hnf", m_model);
+        auto lib = library(QStringLiteral("tipos"));
+        QCOMPARE(lib->catalog().size(), 2);
+        QCOMPARE(modelEntry(*lib, "tiny").value("kind").toString(), QStringLiteral("text"));
+        QCOMPARE(modelEntry(*lib, "flux").value("kind").toString(), QStringLiteral("image"));
+        // Uno de imagen se baja igual que los de texto.
+        lib->download(QStringLiteral("flux"));
+        QTRY_COMPARE(entry(*lib, "flux").value("state").toString(), QStringLiteral("installed"));
+        QFile other(QDir(lib->folder()).filePath("suelto.hnf"));
+        QVERIFY(other.open(QIODevice::WriteOnly));
+        other.write("x");
+        other.close();
+        lib->refreshInstalled();
+        QHash<QString, QString> kinds;
+        for (const QVariant& item : lib->installed())
+            kinds.insert(item.toMap().value("file").toString(), item.toMap().value("kind").toString());
+        QCOMPARE(kinds.value("flux.hnf"), QStringLiteral("image"));
+        QCOMPARE(kinds.value("suelto.hnf"), QString());
+        QCOMPARE(lib->kindOf(QDir::toNativeSeparators(QDir(lib->folder()).filePath("flux.hnf"))), QStringLiteral("image"));
+        QCOMPARE(lib->kindOf(QStringLiteral("C:/otra/carpeta/FLUX.hnf")), QStringLiteral("image"));
+        QCOMPARE(lib->kindOf(QStringLiteral("tiny.hnf")), QStringLiteral("text"));
+        QCOMPARE(lib->kindOf(QStringLiteral("suelto.hnf")), QString());
+        QCOMPARE(lib->kindOf(QString()), QString());
+    }
+
+    void elModeloDeImagenSeGuarda() {
+        QTemporaryDir dir;
+        {
+            hexcore::Settings settings;
+            settings.open(dir.filePath("settings.ini"));
+            QVERIFY(settings.imageModelPath().isEmpty());
+            QSignalSpy engine(&settings, &hexcore::Settings::engineChanged);
+            QSignalSpy image(&settings, &hexcore::Settings::imageModelChanged);
+            settings.setImageModelPath(QStringLiteral(" C:\\modelos\\flux.hnf "));
+            QCOMPARE(image.count(), 1);
+            // Cambiarlo no recarga el modelo de chat.
+            QCOMPARE(engine.count(), 0);
+        }
+        hexcore::Settings settings;
+        settings.open(dir.filePath("settings.ini"));
+        QCOMPARE(settings.imageModelPath(), QStringLiteral("C:/modelos/flux.hnf"));
+        settings.setImageModelPath(QString());
+        QVERIFY(settings.imageModelPath().isEmpty());
+    }
+
     void borrarUnModelo() {
         auto lib = library(QStringLiteral("borrar"));
         QFile model(QDir(lib->folder()).filePath("viejo.hnf"));

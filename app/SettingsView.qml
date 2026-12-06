@@ -26,6 +26,8 @@ Item {
     property string loadedModelName: ""
     // Qué sección se enseña: su página (`page` en `sections` de Main.qml).
     property int section: 0
+    // Pide enseñar otra sección (la cambia Main.qml).
+    signal sectionRequested(int page)
     // Su nombre, para la cabecera.
     property string title: ""
     readonly property int fontSize: Theme.fontSize
@@ -37,6 +39,8 @@ Item {
     property bool loading: false
     // Motor, modelo y contexto se escriben a la vez con «Guardar y recargar»:
     // si lo de la pantalla no es lo guardado, se avisa, que si no se pierde.
+    // Por qué no se guardó el modelo de chat (un modelo de imagen, por ejemplo).
+    property string chatModelError: ""
     readonly property bool engineUnsaved: runtimeField.text !== settings.runtimePath
         || modelField.text !== settings.modelPath
         || draftAuto !== (settings.contextTokens === 0)
@@ -44,6 +48,7 @@ Item {
 
     function load() {
         loading = true
+        chatModelError = ""
         runtimeField.text = settings.runtimePath
         modelField.text = settings.modelPath
         // Las rutas largas se ven por su principio.
@@ -137,12 +142,26 @@ Item {
     // Qué sección es la de modelos (su página en `sections` de Main.qml).
     readonly property int modelsSection: 1
     property string modelsNote: ""
+    // La pestaña de la biblioteca: «text» (modelos de chat) o «image».
+    property string libraryKind: "text"
+    // El modelo del catálogo que está abierto (su id), o ninguno.
+    property string openModel: ""
+    // Los modelos de cada pestaña. Uno de la carpeta que el catálogo no conoce es de texto.
+    // La pestaña de los modelos bajados, en Motor y modelo.
+    property string installedKind: "text"
+    readonly property var libraryInstalled: models.installed.filter(m => (m.kind === "image" ? "image" : "text") === installedKind)
+    readonly property var libraryCatalog: models.catalog.filter(m => m.kind === libraryKind)
+    // Los modelos de imagen que hay en la carpeta, para elegir uno en Motor y modelo.
+    readonly property var imageModels: models.installed.filter(m => m.kind === "image")
+    // Y los de texto, para el modelo de chat. Uno que el catálogo no conoce es de texto.
+    readonly property var textModels: models.installed.filter(m => m.kind !== "image")
     readonly property bool spanish: settings.language === "es"
                                     || (settings.language === "" && Qt.locale().name.startsWith("es"))
 
-    // Al abrir la sección se mira la carpeta y, la primera vez, el catálogo.
+    // Al abrir Modelos o Motor y modelo (donde se eligen los bajados) se mira la
+    // carpeta y, la primera vez, el catálogo, que da sus nombres y su tipo.
     function lookAtModels() {
-        if (!visible || section !== modelsSection)
+        if (!visible || (section !== modelsSection && section !== 0))
             return
         models.refreshInstalled()
         if (models.catalogState === "idle" && settings.catalogUrl !== "")
@@ -164,12 +183,18 @@ Item {
         if (m.parameters !== "") facts.push(m.parameters)
         if (v.quantization !== "") facts.push(v.quantization)
         // Visión, herramientas y pensar van como iconos junto al nombre.
-        if (!m.vision) facts.push(qsTr("text only"))
+        if (m.kind === "image") facts.push(qsTr("creates images"))
+        else if (!m.vision) facts.push(qsTr("text only"))
         facts.push(gigabytes(v.size))
         if (v.vramGb > 0) facts.push(qsTr("made for %1 GB of VRAM").arg(number(v.vramGb)))
         if (v.memoryGb > 0) facts.push(qsTr("needs about %1 GB of memory").arg(number(v.memoryGb)))
         if (v.minEngine !== "") facts.push(qsTr("engine %1 or later").arg(v.minEngine))
         return facts.join(" · ")
+    }
+    // El nombre de un modelo de la carpeta: el del catálogo con su variante o el fichero.
+    function installedName(m) {
+        const variant = spanish ? m.variantEs : m.variantEn
+        return m.catalogName === "" ? m.file : variant === "" ? m.catalogName : m.catalogName + " · " + variant
     }
     function number(x) {
         return Number.isInteger(x) ? x.toLocaleString(Qt.locale(), "f", 0) : x.toLocaleString(Qt.locale(), "f", 1)
@@ -206,9 +231,14 @@ Item {
         const best = m.variants.find(v => v.recommended)
         return qsTr("Recommended for your graphics card (%1 GB): %2.").arg(vram).arg(spanish ? best.nameEs : best.nameEn)
     }
-    // Carga ese modelo con el motor y el contexto de ahora.
+    // Carga ese modelo con el motor y el contexto de ahora. Uno de imagen no se
+    // carga: queda elegido como modelo de imagen.
     function useModel(path) {
         modelsNote = ""
+        if (models.kindOf(path) === "image") {
+            settings.imageModelPath = path
+            return
+        }
         if (settings.runtimePath === "") {
             modelsNote = qsTr("Choose the engine first, in Engine and model.")
             return
@@ -400,22 +430,49 @@ Item {
     }
 
     // Un icono de lo que sabe hacer un modelo, con su nombre al pasar por encima.
-    component Ability: Item {
+    component Ability: Rectangle {
         id: ability
         property string icon: ""
         property string tip: ""
-        width: 16
-        height: 16
+        width: 24
+        height: 24
+        radius: 12
+        color: Theme.control
         HxIcon {
             anchors.centerIn: parent
             name: ability.icon
-            size: 14
+            size: 13
             tone: Theme.textMuted
         }
         HoverHandler { id: abilityHover }
         ToolTip.visible: abilityHover.hovered
         ToolTip.text: ability.tip
         ToolTip.delay: 300
+    }
+
+    // El icono de un modelo: su inicial sobre un cuadrado, o el de imagen.
+    component ModelTile: Rectangle {
+        property string name: ""
+        property bool image: false
+        Layout.preferredWidth: 40
+        Layout.preferredHeight: 40
+        radius: 10
+        color: Theme.control
+        Label {
+            anchors.centerIn: parent
+            visible: !parent.image
+            text: parent.name.charAt(0).toUpperCase()
+            font.pixelSize: view.fontSize + 4
+            font.weight: Font.DemiBold
+            color: Theme.accent
+        }
+        HxIcon {
+            anchors.centerIn: parent
+            visible: parent.image
+            name: "image"
+            size: 20
+            tone: Theme.accent
+        }
     }
 
     // Unas opciones de las que se elige una, juntas en una píldora.
@@ -633,15 +690,87 @@ Item {
                     SettingsButton { text: qsTr("Browse…"); onClicked: runtimeDialog.open() }
                 }
                 SettingRow {
-                    title: qsTr("Model")
-                    description: qsTr("The HNF file with the model's weights.")
+                    id: chatModelRow
+                    // Lo que se puede elegir: los de texto de la carpeta y, si no está
+                    // en ella (un fichero de otro sitio), el que hay ahora.
+                    readonly property var choices: {
+                        let list = []
+                        for (const m of view.textModels)
+                            list.push({ path: m.path, label: view.installedName(m) })
+                        const current = modelField.text.trim()
+                        if (current !== "" && !list.some(c => view.samePath(c.path, current)))
+                            list.push({ path: current, label: current.replace(/\\/g, "/").split("/").pop() })
+                        return list
+                    }
+                    readonly property int chosenIndex: choices.findIndex(c => view.samePath(c.path, modelField.text.trim()))
+                    title: qsTr("Chat model")
+                    descriptionName: "chatModelNote"
+                    descriptionColor: view.chatModelError !== "" ? Theme.danger : Theme.textMuted
+                    description: view.chatModelError !== "" ? view.chatModelError
+                        : view.textModels.length === 0 && modelField.text === ""
+                          ? qsTr("There are no models in the models folder: download one from Models, or choose a file with Browse….")
+                          : qsTr("The model you talk to. Changing it reloads it when you save.")
+                    // La ruta elegida: el desplegable y «Examinar…» la escriben aquí y
+                    // «Guardar y recargar» la lee.
                     SettingsField {
                         id: modelField
                         objectName: "settingsModel"
-                        placeholderText: qsTr("Path to the HNF model")
+                        visible: false
+                        onTextChanged: view.chatModelError = ""
+                    }
+                    ComboBox {
+                        id: chatModelBox
+                        objectName: "settingsChatModel"
                         Layout.preferredWidth: Math.min(380, view.columnWidth * 0.45)
+                        font.pixelSize: view.fontSmall
+                        model: chatModelRow.choices
+                        textRole: "label"
+                        valueRole: "path"
+                        displayText: currentIndex < 0 ? qsTr("Choose a model") : currentText
+                        currentIndex: chatModelRow.chosenIndex
+                        onActivated: index => {
+                            modelField.text = chatModelRow.choices[index].path
+                            currentIndex = Qt.binding(() => chatModelRow.chosenIndex)
+                        }
                     }
                     SettingsButton { text: qsTr("Browse…"); onClicked: modelDialog.open() }
+                }
+                SettingRow {
+                    id: imageModelRow
+                    // Lo que se puede elegir: ninguno, los de imagen de la carpeta
+                    // y, si ya no está en ella, el elegido.
+                    readonly property var choices: {
+                        let list = [{ path: "", label: qsTr("None") }]
+                        for (const m of view.imageModels)
+                            list.push({ path: m.path, label: view.installedName(m) })
+                        const current = view.settings.imageModelPath
+                        if (current !== "" && !list.some(c => view.samePath(c.path, current)))
+                            list.push({ path: current, label: current.replace(/\\/g, "/").split("/").pop() })
+                        return list
+                    }
+                    readonly property int chosenIndex: Math.max(0, choices.findIndex(c => c.path === ""
+                        ? view.settings.imageModelPath === "" : view.samePath(c.path, view.settings.imageModelPath)))
+                    title: qsTr("Image model")
+                    descriptionName: "imageModelNote"
+                    description: view.imageModels.length === 0 && view.settings.imageModelPath === ""
+                        ? qsTr("There are no image models in the models folder: download one from Models › Image.")
+                        : qsTr("Creates the images you ask for in the chat. It is kept apart: changing it does not reload the chat model.")
+                    ComboBox {
+                        id: imageModelBox
+                        objectName: "settingsImageModel"
+                        Layout.preferredWidth: Math.min(380, view.columnWidth * 0.45)
+                        font.pixelSize: view.fontSmall
+                        model: imageModelRow.choices
+                        textRole: "label"
+                        valueRole: "path"
+                        currentIndex: imageModelRow.chosenIndex
+                        onActivated: index => {
+                            view.settings.imageModelPath = imageModelRow.choices[index].path
+                            // Al elegir, el ComboBox suelta el enlace: se vuelve a atar
+                            // para que siga a lo elegido en Modelos.
+                            currentIndex = Qt.binding(() => imageModelRow.chosenIndex)
+                        }
+                    }
                 }
                 SettingRow {
                     title: qsTr("Context")
@@ -689,11 +818,164 @@ Item {
                         text: qsTr("Save and reload")
                         // A media respuesta no se cambia de modelo.
                         enabled: view.chat.state !== ChatSession.Generating
-                        onClicked: view.settings.setEngine(runtimeField.text, modelField.text,
-                                                           view.draftAuto ? 0 : contextBox.value)
+                        onClicked: {
+                            // Un modelo de imagen no se carga para conversar.
+                            if (view.models.kindOf(modelField.text) === "image") {
+                                view.chatModelError = qsTr("That is an image model: it cannot be loaded to chat. Choose it as the image model.")
+                                return
+                            }
+                            view.settings.setEngine(runtimeField.text, modelField.text,
+                                                    view.draftAuto ? 0 : contextBox.value)
+                        }
                     }
                 }
             }
+            // Los modelos bajados: aquí se elige cuál se usa para texto y cuál
+            // para imagen. Bajarlos es cosa de Modelos (el catálogo).
+            Group {
+                title: qsTr("Models on this computer")
+                actions: SegmentBar {
+                    Segment {
+                        objectName: "installedText"
+                        text: qsTr("Text")
+                        hint: qsTr("Models to chat with")
+                        checked: view.installedKind === "text"
+                        onClicked: view.installedKind = "text"
+                    }
+                    Segment {
+                        objectName: "installedImage"
+                        text: qsTr("Image")
+                        hint: qsTr("Models that create images")
+                        checked: view.installedKind === "image"
+                        onClicked: view.installedKind = "image"
+                    }
+                }
+                SettingRow {
+                    title: qsTr("Folder")
+                    SettingsButton {
+                        text: qsTr("Change…")
+                        onClicked: modelsFolderDialog.open()
+                    }
+                    below: PathText {
+                        objectName: "modelsFolder"
+                        Layout.fillWidth: true
+                        text: view.models.folder === "" ? qsTr("None: nothing is being saved to disk.") : view.settings.modelsFolder
+                    }
+                }
+                SettingRow {
+                    visible: view.libraryInstalled.length === 0
+                    descriptionName: "installedEmpty"
+                    description: view.installedKind === "image"
+                        ? qsTr("There are no image models in this folder yet. Download one in Models › Image.")
+                        : qsTr("There are no models in this folder yet. Download one in Models.")
+                    SettingsButton {
+                        objectName: "openCatalog"
+                        text: qsTr("Open the catalog")
+                        onClicked: {
+                            view.libraryKind = view.installedKind
+                            view.sectionRequested(view.modelsSection)
+                        }
+                    }
+                }
+                Repeater {
+                    model: view.libraryInstalled
+                    // Como en el catálogo: el icono, el nombre y una línea con el
+                    // fichero y lo que ocupa; el que está en uso, resaltado.
+                    Item {
+                        id: installedRow
+                        required property var modelData
+                        readonly property bool inUse: view.samePath(modelData.path, modelData.kind === "image"
+                                                                    ? view.settings.imageModelPath : view.settings.modelPath)
+                        // Para las pruebas, como en las demás filas.
+                        readonly property string title: view.installedName(modelData)
+                        readonly property string description: modelData.file + " · " + view.gigabytes(modelData.size)
+                                                              + (inUse ? " · " + qsTr("in use") : "")
+                        objectName: "installedModel"
+                        width: parent ? parent.width : 0
+                        implicitHeight: installedHead.implicitHeight + 32
+
+                        Rectangle {
+                            visible: !installedRow.Positioner.isFirstItem
+                            x: 16
+                            width: parent.width - 32
+                            height: 1
+                            color: Theme.hairline
+                        }
+                        Rectangle {
+                            x: 6
+                            y: 6
+                            width: parent.width - 12
+                            height: parent.height - 12
+                            radius: 8
+                            color: Theme.surface
+                            opacity: installedRow.inUse ? 1 : installedHover.hovered ? 0.7 : 0
+                        }
+                        HoverHandler { id: installedHover }
+                        RowLayout {
+                            id: installedHead
+                            x: 16
+                            width: parent.width - 32
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 14
+                            ModelTile {
+                                name: installedRow.title
+                                image: installedRow.modelData.kind === "image"
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 3
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: installedRow.title
+                                    elide: Text.ElideRight
+                                    font.pixelSize: view.fontSize + 1
+                                    font.weight: Font.Medium
+                                    color: Theme.text
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: installedRow.modelData.file + " · " + view.gigabytes(installedRow.modelData.size)
+                                    elide: Text.ElideMiddle
+                                    font.pixelSize: view.fontSmall
+                                    color: Theme.textMuted
+                                }
+                            }
+                            // En uso: se dice en el color de acento, no con un botón apagado.
+                            Label {
+                                visible: installedRow.inUse
+                                text: qsTr("In use")
+                                font.pixelSize: view.fontSmall
+                                color: Theme.accent
+                            }
+                            SettingsButton {
+                                objectName: "useModel"
+                                visible: !installedRow.inUse
+                                kind: "accent"
+                                text: installedRow.inUse ? qsTr("In use") : qsTr("Use")
+                                enabled: !installedRow.inUse && (installedRow.modelData.kind === "image"
+                                                                 || view.chat.state !== ChatSession.Generating)
+                                onClicked: view.useModel(installedRow.modelData.path)
+                            }
+                            SettingsButton {
+                                objectName: "deleteModel"
+                                text: qsTr("Delete…")
+                                enabled: !installedRow.inUse
+                                onClicked: {
+                                    confirmModelDelete.file = installedRow.modelData.file
+                                    confirmModelDelete.open()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Note {
+                visible: view.modelsNote !== ""
+                Layout.fillWidth: true
+                color: Theme.danger
+                text: view.modelsNote
+            }
+
             // Soltar el modelo sin uso: se aplica al momento, sin recargar.
             Group {
                 title: qsTr("Memory")
@@ -728,63 +1010,24 @@ Item {
             Note {
                 Layout.fillWidth: true
                 leftPadding: 2
-                text: qsTr("Models are downloaded from the catalog only when you ask, and kept in the models folder. Without Internet, the ones already downloaded keep working.")
+                text: qsTr("The catalog: models are downloaded only when you ask, and kept in the models folder. Once downloaded, choose which one is used for text and which for images in Engine and model. Without Internet, the ones already downloaded keep working.")
             }
-
-            // Lo que hay en la carpeta.
-            Group {
-                title: qsTr("On this computer")
-                SettingRow {
-                    title: qsTr("Folder")
-                    SettingsButton {
-                        text: qsTr("Change…")
-                        onClicked: modelsFolderDialog.open()
-                    }
-                    below: PathText {
-                        objectName: "modelsFolder"
-                        Layout.fillWidth: true
-                        text: view.models.folder === "" ? qsTr("None: nothing is being saved to disk.") : view.settings.modelsFolder
-                    }
+            // Texto o imagen: cada pestaña con sus modelos, descargas y variantes.
+            SegmentBar {
+                Segment {
+                    objectName: "libraryText"
+                    text: qsTr("Text")
+                    hint: qsTr("Models to chat with")
+                    checked: view.libraryKind === "text"
+                    onClicked: view.libraryKind = "text"
                 }
-                SettingRow {
-                    visible: view.models.installed.length === 0
-                    description: qsTr("There are no models in this folder yet.")
+                Segment {
+                    objectName: "libraryImage"
+                    text: qsTr("Image")
+                    hint: qsTr("Models that create images")
+                    checked: view.libraryKind === "image"
+                    onClicked: view.libraryKind = "image"
                 }
-                Repeater {
-                    model: view.models.installed
-                    SettingRow {
-                        id: installedRow
-                        required property var modelData
-                        readonly property bool inUse: view.samePath(modelData.path, view.settings.modelPath)
-                        objectName: "installedModel"
-                        title: modelData.catalogName === "" ? modelData.file
-                             : (view.spanish ? modelData.variantEs : modelData.variantEn) === "" ? modelData.catalogName
-                             : modelData.catalogName + " · " + (view.spanish ? modelData.variantEs : modelData.variantEn)
-                        description: modelData.file + " · " + view.gigabytes(modelData.size)
-                                     + (inUse ? " · " + qsTr("in use") : "")
-                        SettingsButton {
-                            objectName: "useModel"
-                            text: installedRow.inUse ? qsTr("In use") : qsTr("Use")
-                            enabled: !installedRow.inUse && view.chat.state !== ChatSession.Generating
-                            onClicked: view.useModel(installedRow.modelData.path)
-                        }
-                        SettingsButton {
-                            objectName: "deleteModel"
-                            text: qsTr("Delete…")
-                            enabled: !installedRow.inUse
-                            onClicked: {
-                                confirmModelDelete.file = installedRow.modelData.file
-                                confirmModelDelete.open()
-                            }
-                        }
-                    }
-                }
-            }
-            Note {
-                visible: view.modelsNote !== ""
-                Layout.fillWidth: true
-                color: Theme.danger
-                text: view.modelsNote
             }
 
             // El catálogo.
@@ -810,114 +1053,224 @@ Item {
                     description: view.settings.catalogUrl === "" ? qsTr("There is no published catalog yet.")
                         : view.models.catalogState === "loading" ? qsTr("Getting the catalog…")
                         : view.models.catalogState === "error" ? view.models.catalogError
-                        : view.models.catalogState === "ready" && view.models.catalog.length === 0
-                          ? qsTr("The catalog is empty.") : ""
+                        : view.models.catalogState === "ready" && view.libraryCatalog.length === 0
+                          ? (view.libraryKind === "image" ? qsTr("The catalog has no image models yet.") : qsTr("The catalog is empty."))
+                        : ""
                 }
                 Repeater {
-                    model: view.models.catalog
-                    SettingRow {
+                    model: view.libraryCatalog
+                    // Una fila por modelo: el icono, el nombre con lo que sabe hacer,
+                    // una línea de qué es y, a la derecha, cómo está. Al pulsarla se
+                    // abre con sus versiones, los detalles y los botones.
+                    Item {
                         id: card
                         required property var modelData
                         readonly property var m: modelData
                         // La variante elegida: los botones y el progreso son de ella.
                         readonly property var v: view.chosenVariant(m)
                         readonly property bool busy: v.state === "downloading" || v.state === "verifying"
+                        readonly property bool open: view.openModel === m.id
+                        readonly property string about: view.spanish ? m.aboutEs : m.aboutEn
+                        // Para las pruebas, como en las demás filas.
+                        readonly property string title: m.name
+                        readonly property string description: view.modelFacts(m, v)
                         objectName: "catalogModel"
-                        title: m.name
-                        description: view.modelFacts(m, v)
-                        titleExtras: [
-                            Ability { objectName: "abilityVision"; visible: card.m.vision; icon: "eye"; tip: qsTr("Sees images") },
-                            Ability { objectName: "abilityTools"; visible: card.m.tools; icon: "wrench"; tip: qsTr("Uses tools") },
-                            Ability { objectName: "abilityThinking"; visible: card.m.thinking; icon: "brain"; tip: qsTr("Thinks before answering") }
-                        ]
+                        width: parent ? parent.width : 0
+                        implicitHeight: cardColumn.implicitHeight + 12
 
-                        SettingsButton {
-                            objectName: "catalogAction"
-                            visible: card.v.state !== "installed"
-                            kind: card.busy ? "plain" : "accent"
-                            text: card.busy ? qsTr("Pause")
-                                : card.v.state === "paused" ? qsTr("Resume")
-                                : card.v.state === "failed" ? qsTr("Try again")
-                                : qsTr("Download")
-                            enabled: view.models.folder !== ""
-                            onClicked: card.busy ? view.models.pause(card.v.key) : view.models.download(card.v.key)
+                        Rectangle {
+                            visible: !card.Positioner.isFirstItem
+                            x: 16
+                            width: parent.width - 32
+                            height: 1
+                            color: Theme.hairline
                         }
-                        SettingsButton {
-                            visible: card.v.state === "paused"
-                            text: qsTr("Discard")
-                            onClicked: view.models.discard(card.v.key)
+                        Rectangle {
+                            x: 6
+                            y: 6
+                            width: parent.width - 12
+                            height: parent.height - 12
+                            radius: 8
+                            color: card.open ? Theme.surface : cardHover.hovered ? Theme.surface : "transparent"
+                            opacity: card.open ? 1 : 0.7
                         }
-                        SettingsButton {
-                            objectName: "catalogUse"
-                            visible: card.v.state === "installed"
-                            readonly property string path: view.models.pathOf(card.v.file)
-                            readonly property bool inUse: view.samePath(path, view.settings.modelPath)
-                            text: inUse ? qsTr("In use") : qsTr("Use")
-                            enabled: !inUse && view.chat.state !== ChatSession.Generating
-                            onClicked: view.useModel(path)
-                        }
+                        ColumnLayout {
+                            id: cardColumn
+                            x: 16
+                            y: 6
+                            width: parent.width - 32
+                            spacing: 0
 
-                        below: [
-                            Note {
+                            // La cabecera: se pulsa para abrir o cerrar.
+                            Item {
+                                objectName: "catalogToggle"
                                 Layout.fillWidth: true
-                                visible: text !== ""
-                                color: Theme.textSoft
-                                text: view.spanish ? card.m.aboutEs : card.m.aboutEn
-                            },
-                            // Las variantes del modelo, si tiene más de una.
-                            Flow {
+                                implicitHeight: headRow.implicitHeight + 20
+                                HoverHandler { id: cardHover; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: view.openModel = card.open ? "" : card.m.id }
+                                Accessible.role: Accessible.Button
+                                Accessible.name: card.m.name
+
+                                RowLayout {
+                                    id: headRow
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width
+                                    spacing: 14
+                                    ModelTile {
+                                        name: card.m.name
+                                        image: card.m.kind === "image"
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 3
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            Label {
+                                                Layout.maximumWidth: parent.width - abilities.width - 8
+                                                text: card.m.name
+                                                elide: Text.ElideRight
+                                                font.pixelSize: view.fontSize + 1
+                                                font.weight: Font.Medium
+                                                color: Theme.text
+                                            }
+                                            Row {
+                                                id: abilities
+                                                spacing: 4
+                                                Ability { objectName: "abilityVision"; visible: card.m.vision; icon: "eye"; tip: qsTr("Sees images") }
+                                                Ability { objectName: "abilityTools"; visible: card.m.tools; icon: "wrench"; tip: qsTr("Uses tools") }
+                                                Ability { objectName: "abilityThinking"; visible: card.m.thinking; icon: "brain"; tip: qsTr("Thinks before answering") }
+                                            }
+                                            Item { Layout.fillWidth: true }
+                                        }
+                                        // Una línea: qué es (o sus datos si no lo dice); abierta, sus
+                                        // datos, y lo que es va entero debajo.
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: card.open || card.about === "" ? card.description : card.about
+                                            elide: Text.ElideRight
+                                            maximumLineCount: 1
+                                            font.pixelSize: view.fontSmall
+                                            color: Theme.textMuted
+                                        }
+                                    }
+                                    // Cómo está la versión elegida.
+                                    Label {
+                                        objectName: "catalogState"
+                                        text: card.busy ? Math.floor(100 * card.v.received / Math.max(1, card.v.size)) + " %"
+                                            : card.v.state === "paused" ? qsTr("Paused")
+                                            : card.v.state === "installed" ? qsTr("Downloaded")
+                                            : view.gigabytes(card.v.size)
+                                        font.pixelSize: view.fontSmall
+                                        color: card.v.state === "installed" || card.busy ? Theme.accent : Theme.textDim
+                                    }
+                                    HxIcon {
+                                        name: "chevron-down"
+                                        size: 16
+                                        tone: Theme.textDim
+                                        rotation: card.open ? 180 : 0
+                                    }
+                                }
+                            }
+
+                            // Abierta: los datos, las versiones, los avisos y los botones.
+                            ColumnLayout {
+                                visible: card.open
                                 Layout.fillWidth: true
-                                visible: card.m.variants.length > 1
-                                spacing: 6
-                                SegmentBar {
-                                    Repeater {
-                                        model: card.m.variants
-                                        Segment {
-                                            required property var modelData
-                                            objectName: "catalogVariant"
-                                            text: (view.spanish ? modelData.nameEs : modelData.nameEn)
-                                                  + " · " + view.gigabytes(modelData.size)
-                                                  + (modelData.recommended ? " · " + qsTr("recommended") : "")
-                                                  + (modelData.state === "installed" ? " · " + qsTr("downloaded") : "")
-                                            hint: modelData.recipe
-                                            checked: modelData.key === card.v.key
-                                            onClicked: view.chooseVariant(card.m, modelData.key)
+                                Layout.leftMargin: 54
+                                Layout.bottomMargin: 14
+                                spacing: 8
+                                Note {
+                                    Layout.fillWidth: true
+                                    visible: card.about !== ""
+                                    color: Theme.textSoft
+                                    text: card.about
+                                }
+                                // Las variantes del modelo, si tiene más de una.
+                                Flow {
+                                    Layout.fillWidth: true
+                                    visible: card.m.variants.length > 1
+                                    spacing: 6
+                                    SegmentBar {
+                                        Repeater {
+                                            model: card.m.variants
+                                            Segment {
+                                                required property var modelData
+                                                objectName: "catalogVariant"
+                                                text: (view.spanish ? modelData.nameEs : modelData.nameEn)
+                                                      + " · " + view.gigabytes(modelData.size)
+                                                      + (modelData.recommended ? " · " + qsTr("recommended") : "")
+                                                      + (modelData.state === "installed" ? " · " + qsTr("downloaded") : "")
+                                                hint: modelData.recipe
+                                                checked: modelData.key === card.v.key
+                                                onClicked: view.chooseVariant(card.m, modelData.key)
+                                            }
                                         }
                                     }
                                 }
-                            },
-                            Note {
-                                objectName: "catalogFit"
-                                Layout.fillWidth: true
-                                visible: text !== ""
-                                color: card.m.fits ? Theme.textDim : Theme.danger
-                                text: view.fitNote(card.m)
-                            },
-                            Note {
-                                Layout.fillWidth: true
-                                visible: card.v.recipe !== ""
-                                text: qsTr("Converted with: %1").arg(card.v.recipe)
-                            },
-                            // El progreso de la descarga.
-                            Progress {
-                                visible: card.busy || card.v.state === "paused"
-                                fraction: card.v.received / Math.max(1, card.v.size)
-                            },
-                            Note {
-                                objectName: "catalogProgress"
-                                Layout.fillWidth: true
-                                visible: text !== ""
-                                color: card.v.error !== "" ? Theme.danger : Theme.textDim
-                                text: card.v.state === "verifying"
-                                      ? qsTr("Checking what was already downloaded… %1 of %2").arg(view.gigabytes(card.v.received)).arg(view.gigabytes(card.v.size))
-                                    : card.v.state === "downloading"
-                                      ? qsTr("Downloading… %1 of %2").arg(view.gigabytes(card.v.received)).arg(view.gigabytes(card.v.size))
-                                    : card.v.error !== "" ? card.v.error
-                                    : card.v.state === "paused"
-                                      ? qsTr("Paused at %1 of %2.").arg(view.gigabytes(card.v.received)).arg(view.gigabytes(card.v.size))
-                                    : card.v.state === "installed" ? qsTr("Downloaded.") : ""
+                                Note {
+                                    objectName: "catalogFit"
+                                    Layout.fillWidth: true
+                                    visible: text !== ""
+                                    color: card.m.fits ? Theme.textDim : Theme.danger
+                                    text: view.fitNote(card.m)
+                                }
+                                Note {
+                                    Layout.fillWidth: true
+                                    visible: card.v.recipe !== ""
+                                    text: qsTr("Converted with: %1").arg(card.v.recipe)
+                                }
+                                // El progreso de la descarga.
+                                Progress {
+                                    visible: card.busy || card.v.state === "paused"
+                                    fraction: card.v.received / Math.max(1, card.v.size)
+                                }
+                                Note {
+                                    objectName: "catalogProgress"
+                                    Layout.fillWidth: true
+                                    visible: text !== ""
+                                    color: card.v.error !== "" ? Theme.danger : Theme.textDim
+                                    text: card.v.state === "verifying"
+                                          ? qsTr("Checking what was already downloaded… %1 of %2").arg(view.gigabytes(card.v.received)).arg(view.gigabytes(card.v.size))
+                                        : card.v.state === "downloading"
+                                          ? qsTr("Downloading… %1 of %2").arg(view.gigabytes(card.v.received)).arg(view.gigabytes(card.v.size))
+                                        : card.v.error !== "" ? card.v.error
+                                        : card.v.state === "paused"
+                                          ? qsTr("Paused at %1 of %2.").arg(view.gigabytes(card.v.received)).arg(view.gigabytes(card.v.size))
+                                        : card.v.state === "installed" ? qsTr("Downloaded.") : ""
+                                }
+                                RowLayout {
+                                    Layout.topMargin: 2
+                                    spacing: 8
+                                    SettingsButton {
+                                        objectName: "catalogAction"
+                                        visible: card.v.state !== "installed"
+                                        kind: card.busy ? "plain" : "accent"
+                                        text: card.busy ? qsTr("Pause")
+                                            : card.v.state === "paused" ? qsTr("Resume")
+                                            : card.v.state === "failed" ? qsTr("Try again")
+                                            : qsTr("Download")
+                                        enabled: view.models.folder !== ""
+                                        onClicked: card.busy ? view.models.pause(card.v.key) : view.models.download(card.v.key)
+                                    }
+                                    SettingsButton {
+                                        visible: card.v.state === "paused"
+                                        text: qsTr("Discard")
+                                        onClicked: view.models.discard(card.v.key)
+                                    }
+                                    // Bajado: se elige en Motor y modelo, no aquí.
+                                    SettingsButton {
+                                        objectName: "catalogChoose"
+                                        visible: card.v.state === "installed"
+                                        text: qsTr("Choose in Engine and model")
+                                        onClicked: {
+                                            view.installedKind = card.m.kind
+                                            view.sectionRequested(0)
+                                        }
+                                    }
+                                }
                             }
-                        ]
+                        }
                     }
                 }
             }

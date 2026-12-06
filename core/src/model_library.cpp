@@ -121,9 +121,16 @@ QList<CatalogModel> parseCatalog(const QByteArray& json, const QUrl& base, QStri
     }
     QStringList ids;
     QStringList files;   // un fichero no puede ser de dos variantes
-    for (const QJsonValue& value : root.value(QLatin1String("models")).toArray()) {
+    // Primero los de texto y luego los de imagen, que los Hex-core viejos no ven.
+    QList<QPair<QJsonValue, QString>> entries;
+    for (const QJsonValue& value : root.value(QLatin1String("models")).toArray())
+        entries.append({value, QStringLiteral("text")});
+    for (const QJsonValue& value : root.value(QLatin1String("image_models")).toArray())
+        entries.append({value, QStringLiteral("image")});
+    for (const auto& [value, kind] : std::as_const(entries)) {
         const QJsonObject entry = value.toObject();
         CatalogModel model;
+        model.kind = kind;
         model.id = text(entry.value(QLatin1String("id")));
         model.name = text(entry.value(QLatin1String("name")));
         model.family = text(entry.value(QLatin1String("family")));
@@ -132,6 +139,9 @@ QList<CatalogModel> parseCatalog(const QByteArray& json, const QUrl& base, QStri
         model.vision = entry.value(QLatin1String("vision")).toBool();
         model.tools = entry.value(QLatin1String("tools")).toBool();
         model.thinking = entry.value(QLatin1String("thinking")).toBool();
+        // Ver imágenes, usar herramientas o pensar es cosa de los de chat.
+        if (kind == QLatin1String("image"))
+            model.vision = model.tools = model.thinking = false;
         if (model.id.isEmpty() || model.id.contains(QLatin1Char('/')) || ids.contains(model.id)
             || model.name.isEmpty()) {
             ++bad;
@@ -301,10 +311,12 @@ void ModelLibrary::refreshInstalled() {
             QString catalogName;
             QString variantEn;
             QString variantEs;
+            QString kind;
             for (const CatalogModel& model : std::as_const(m_models))
                 for (const CatalogVariant& variant : model.variants)
                     if (variant.file == info.fileName()) {
                         catalogName = model.name;
+                        kind = model.kind;
                         if (model.variants.size() > 1) {
                             variantEn = variant.nameEn;
                             variantEs = variant.nameEs;
@@ -315,7 +327,8 @@ void ModelLibrary::refreshInstalled() {
                                     {QStringLiteral("size"), info.size()},
                                     {QStringLiteral("catalogName"), catalogName},
                                     {QStringLiteral("variantEn"), variantEn},
-                                    {QStringLiteral("variantEs"), variantEs}});
+                                    {QStringLiteral("variantEs"), variantEs},
+                                    {QStringLiteral("kind"), kind}});
         }
     }
     if (list == m_installed)
@@ -381,6 +394,7 @@ QVariantList ModelLibrary::catalog() const {
             preferred = variantKey(model, model.variants.first());
         list.append(QVariantMap{
             {QStringLiteral("id"), model.id},
+            {QStringLiteral("kind"), model.kind},
             {QStringLiteral("name"), model.name},
             {QStringLiteral("family"), model.family},
             {QStringLiteral("aboutEn"), model.aboutEn},
@@ -413,6 +427,17 @@ QString ModelLibrary::pathOf(const QString& file) const {
     if (m_folder.isEmpty() || !isModelFileName(file))
         return {};
     return QDir::toNativeSeparators(QDir(m_folder).filePath(file));
+}
+
+QString ModelLibrary::kindOf(const QString& path) const {
+    const QString file = QFileInfo(QDir::fromNativeSeparators(path.trimmed())).fileName();
+    if (file.isEmpty())
+        return {};
+    for (const CatalogModel& model : m_models)
+        for (const CatalogVariant& variant : model.variants)
+            if (variant.file.compare(file, Qt::CaseInsensitive) == 0)
+                return model.kind;
+    return {};
 }
 
 void ModelLibrary::download(const QString& key) {

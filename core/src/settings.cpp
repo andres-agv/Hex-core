@@ -14,6 +14,7 @@ namespace {
 const QLatin1String kRuntime("engine/runtime");
 const QLatin1String kModel("engine/model");
 const QLatin1String kContext("engine/context");
+const QLatin1String kImageModel("engine/image_model");
 const QLatin1String kTemperature("chat/temperature");
 const QLatin1String kThinking("chat/thinking");
 const QLatin1String kUnload("engine/unload_minutes");
@@ -60,6 +61,7 @@ void Settings::open(const QString& file) {
     m_runtime = clean(m_file->value(kRuntime).toString());
     m_model = clean(m_file->value(kModel).toString());
     m_context = qMax(0, m_file->value(kContext, 0).toInt());
+    m_imageModel = clean(m_file->value(kImageModel).toString());
     m_temperature = m_file->value(kTemperature, -1.0).toDouble();
     m_thinking = qBound(0, m_file->value(kThinking, 0).toInt(), 3);
     m_unloadMinutes = m_file->value(kUnload, kDefaultUnloadMinutes).toInt();
@@ -100,6 +102,7 @@ void Settings::open(const QString& file) {
     if (!kEngines.contains(m_searchEngine))
         m_searchEngine = QStringLiteral("duckduckgo");
     emit engineChanged();
+    emit imageModelChanged();
     emit temperatureChanged();
     emit thinkingChanged();
     emit unloadMinutesChanged();
@@ -175,6 +178,15 @@ void Settings::overrideEngine(const QString& runtimePath, const QString& modelPa
     m_model = clean(modelPath);
     m_context = qMax(0, contextTokens);
     emit engineChanged();
+}
+
+void Settings::setImageModelPath(const QString& path) {
+    const QString value = clean(path);
+    if (value == m_imageModel)
+        return;
+    m_imageModel = value;
+    store(kImageModel, value);
+    emit imageModelChanged();
 }
 
 void Settings::setThinking(int level) {

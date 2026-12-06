@@ -1224,6 +1224,7 @@ ApplicationWindow {
             engineManager: window.engines
             updater: window.updater
             section: window.settingsSection
+            onSectionRequested: page => window.settingsSection = page
             title: window.settingsTitle
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -1286,6 +1287,30 @@ ApplicationWindow {
                     color: Theme.text
                     textFormat: Text.PlainText
                     text: (chat.vision ? qsTr("%1 · vision") : qsTr("%1 · text only")).arg(window.loadedModelName)
+                }
+                // El modelo de imagen elegido, discreto: un icono y su nombre.
+                Row {
+                    objectName: "imageModelInfo"
+                    visible: window.settings.imageModelPath !== "" && chat.architecture !== "" && chat.state !== ChatSession.Loading
+                    spacing: 5
+                    HxIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "image"
+                        size: 13
+                        tone: Theme.textDim
+                    }
+                    Label {
+                        objectName: "imageModelName"
+                        anchors.verticalCenter: parent.verticalCenter
+                        font.pixelSize: Theme.fontSmall
+                        color: Theme.textDim
+                        textFormat: Text.PlainText
+                        text: window.modelName(window.settings.imageModelPath)
+                    }
+                    HoverHandler { id: imageModelHover }
+                    ToolTip.visible: imageModelHover.hovered
+                    ToolTip.text: qsTr("Image model")
+                    ToolTip.delay: 400
                 }
                 Label {
                     objectName: "status"

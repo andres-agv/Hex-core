@@ -39,6 +39,9 @@ struct CatalogVariant {
 // Un modelo del catálogo: qué es y sus variantes (al menos una).
 struct CatalogModel {
     QString id;
+    // «text» (los de `models`, para conversar) o «image» (los de `image_models`,
+    // para crear imágenes). Uno de imagen nunca se carga como modelo de chat.
+    QString kind = QStringLiteral("text");
     QString name;
     QString family;
     QString aboutEn;
@@ -65,7 +68,10 @@ QString shortQuantization(const QString& text);
 // menos. Sin VRAM conocida o sin variantes que digan la suya, -1.
 int recommendedVariant(const CatalogModel& model, qint64 vramBytes, bool* fits = nullptr);
 
-// Lee un catálogo (JSON, formato «hex-catalog» versión 1). Las entradas mal
+// Lee un catálogo (JSON, formato «hex-catalog» versión 1): los modelos de
+// texto de `models` y, detrás, los de imagen de `image_models`, una lista
+// hermana con los mismos campos que los Hex-core de antes no leen (por eso no
+// cambia la versión). Ids y ficheros no se repiten entre las dos. Las entradas mal
 // hechas se saltan y se cuentan en `skipped`; una variante mal hecha se salta
 // sola y el modelo se queda si le queda alguna. Las direcciones relativas se
 // resuelven contra `base`, la del propio catálogo, así que en un repositorio
@@ -97,7 +103,8 @@ class ModelLibrary : public QObject {
     // La tarjeta gráfica de este equipo, si se sabe: nombre y VRAM en GB (0 si no).
     Q_PROPERTY(QString gpuName READ gpuName NOTIFY gpuChanged)
     Q_PROPERTY(double vramGb READ vramGb NOTIFY gpuChanged)
-    // Los .hnf de la carpeta: {file, path, size, catalogName}.
+    // Los .hnf de la carpeta: {file, path, size, catalogName, variantEn,
+    // variantEs, kind}; `kind` es «text», «image» o vacío si no está en el catálogo.
     Q_PROPERTY(QVariantList installed READ installed NOTIFY installedChanged)
 public:
     explicit ModelLibrary(QObject* parent = nullptr);
@@ -139,6 +146,9 @@ public:
     Q_INVOKABLE QString remove(const QString& file);
     // La ruta completa de un fichero de la carpeta.
     Q_INVOKABLE QString pathOf(const QString& file) const;
+    // Qué es el modelo de esa ruta según el catálogo, por el nombre del fichero:
+    // «text», «image» o vacío si el catálogo no lo tiene.
+    Q_INVOKABLE QString kindOf(const QString& path) const;
 
     // Solo para las pruebas: cada cuánto, como poco, se avisa del progreso.
     void setProgressInterval(int ms) { m_progressMs = ms; }
