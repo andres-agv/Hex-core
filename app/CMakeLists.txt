@@ -1,6 +1,7 @@
 # La interfaz es una biblioteca aparte del ejecutable para que las pruebas puedan
 # cargar las mismas pantallas.
-qt_add_library(hexui STATIC backend.hpp backend.cpp markdown.hpp markdown.cpp title_bar.hpp title_bar.cpp)
+qt_add_library(hexui STATIC backend.hpp backend.cpp markdown.hpp markdown.cpp title_bar.hpp title_bar.cpp
+               desktop_entry.hpp desktop_entry.cpp)
 set_source_files_properties(Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(hexui
     URI HexCore

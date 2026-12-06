@@ -52,18 +52,19 @@ mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/i
 EXE="$BUILD/app/hex-core"
 [ -x "$EXE" ] || EXE="$BUILD/hex-core"
 cp "$EXE" "$APPDIR/usr/bin/"
-cp "$ROOT/app/assets/hex.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/hex.png"
+cp "$ROOT/app/assets/hex.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/hex-core.png"
 # Wayland con GPU (wayland-egl): el plugin de Qt de linuxdeploy no lo pone.
 mkdir -p "$APPDIR/usr/plugins"
 cp -r "$QT/plugins/wayland-graphics-integration-client" "$APPDIR/usr/plugins/"
-cat > "$APPDIR/usr/share/applications/hex.desktop" <<EOF
+cat > "$APPDIR/usr/share/applications/hex-core.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Hex
 Comment=Local AI chat with the Héctor engine
 Comment[es]=Chat de IA local con el motor Héctor
 Exec=hex-core
-Icon=hex
+Icon=hex-core
+StartupWMClass=Hex-core
 Categories=Utility;
 Terminal=false
 EOF
@@ -98,8 +99,8 @@ export EXTRA_QT_MODULES="waylandclient"
 export LDAI_OUTPUT="$DIST/$NAME"
 export LINUXDEPLOY_OUTPUT_VERSION="$VERSION"
 PATH="$LINUXDEPLOY:$PATH" "$LINUXDEPLOY/linuxdeploy-x86_64.AppImage" --appdir "$APPDIR" \
-    --desktop-file "$APPDIR/usr/share/applications/hex.desktop" \
-    --icon-file "$APPDIR/usr/share/icons/hicolor/256x256/apps/hex.png" \
+    --desktop-file "$APPDIR/usr/share/applications/hex-core.desktop" \
+    --icon-file "$APPDIR/usr/share/icons/hicolor/256x256/apps/hex-core.png" \
     --deploy-deps-only "$APPDIR/usr/plugins/wayland-graphics-integration-client" \
     --plugin qt --output appimage
 [ -f "$DIST/$NAME" ] || { echo "linuxdeploy no ha dejado $NAME." >&2; exit 1; }

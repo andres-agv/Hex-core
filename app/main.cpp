@@ -8,6 +8,7 @@
 
 #include "app_log.hpp"
 #include "backend.hpp"
+#include "desktop_entry.hpp"
 #include "hexcore/chat_session.hpp"
 #include "hexcore/conversation_store.hpp"
 #include "hexcore/settings.hpp"
@@ -18,6 +19,18 @@ int main(int argc, char* argv[]) {
     QGuiApplication::setApplicationName(QStringLiteral("Hex-core"));
     QGuiApplication::setApplicationVersion(hexcore::version());
     QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/qt/qml/HexCore/assets/hex.png")));
+    // En Linux la barra de tareas busca el icono en el .desktop con este nombre.
+    QGuiApplication::setDesktopFileName(QString::fromLatin1(hexui::kDesktopId));
+#if defined(Q_OS_LINUX)
+    // Un AppImage suelto no está en el menú ni tiene icono en la barra: se
+    // registra en el escritorio del usuario (y se corrige si se movió).
+    const QString appImage = qEnvironmentVariable("APPIMAGE");
+    QString desktopError;
+    if (!appImage.isEmpty()
+        && !hexui::installDesktopEntry(appImage, QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation),
+                                       &desktopError))
+        qWarning("No se pudo registrar Hex en el escritorio: %s", qPrintable(desktopError));
+#endif
 
     // El motor y el modelo se eligen en la pantalla de ajustes y quedan guardados.
     // Lo que se dé aquí vale para esta ejecución y pasa por delante.

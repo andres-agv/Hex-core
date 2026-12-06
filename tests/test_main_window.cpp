@@ -23,6 +23,7 @@
 #include <QUrl>
 
 #include "backend.hpp"
+#include "desktop_entry.hpp"
 #include "hexcore/chat_session.hpp"
 #include "hexcore/conversation_store.hpp"
 
@@ -199,6 +200,27 @@ class MainWindowTest : public QObject {
     hexcore::Settings m_settings;
 
 private slots:
+    // Un AppImage se registra en el escritorio: su .desktop abre el AppImage y
+    // lleva el icono, con el mismo nombre que la ventana.
+    void elAppImageSeRegistraEnElEscritorio() {
+        QTemporaryDir home;
+        const QString appImage = QStringLiteral("/home/ana/Apps/Hex $1.AppImage");
+        QVERIFY(hexui::installDesktopEntry(appImage, home.path()));
+        QFile entry(home.filePath(QStringLiteral("applications/hex-core.desktop")));
+        QVERIFY(entry.open(QIODevice::ReadOnly));
+        const QString text = QString::fromUtf8(entry.readAll());
+        QVERIFY(text.contains(QStringLiteral("Exec=\"/home/ana/Apps/Hex \\$1.AppImage\"\n")));
+        QVERIFY(text.contains(QStringLiteral("Icon=hex-core\n")));
+        QVERIFY(text.contains(QStringLiteral("StartupWMClass=Hex-core\n")));
+        QImage icon(home.filePath(QStringLiteral("icons/hicolor/256x256/apps/hex-core.png")));
+        QCOMPARE(icon.size(), QSize(256, 256));
+        // Movido a otra carpeta: la entrada apunta al sitio nuevo.
+        entry.close();
+        QVERIFY(hexui::installDesktopEntry(QStringLiteral("/opt/Hex.AppImage"), home.path()));
+        QVERIFY(entry.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(entry.readAll()).contains(QStringLiteral("Exec=\"/opt/Hex.AppImage\"\n")));
+    }
+
     void init() {
         // Sin mirar en GitHub si hay un Hex más nuevo.
         qputenv("HEXCORE_UPDATE_MANIFEST", "off");
