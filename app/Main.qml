@@ -35,6 +35,7 @@ ApplicationWindow {
         return file.replace(/\.hnf$/i, "")
     }
     required property EngineManager engines
+    required property AppUpdater updater
     // Por qué no se guardan las conversaciones, si no se pudo abrir el fichero.
     required property string storageError
     // Las imágenes que acompañarán al mensaje siguiente (URL), en su orden.
@@ -69,7 +70,7 @@ ApplicationWindow {
         { group: qsTr("Assistant"), name: qsTr("Tools"), icon: "wrench", page: 7, ready: false },
         { group: qsTr("Application"), name: qsTr("Interface"), icon: "palette", page: 4, ready: true },
         { group: qsTr("Application"), name: qsTr("Data"), icon: "database", page: 5, ready: true },
-        { group: qsTr("Application"), name: qsTr("Updates"), icon: "refresh-cw", page: 6, ready: false },
+        { group: qsTr("Application"), name: qsTr("Updates"), icon: "refresh-cw", page: 6, ready: true },
         { group: qsTr("Devices"), name: qsTr("External access"), icon: "smartphone", page: 8, ready: false }
     ]
     // Un número de tokens corto: 812, 12,8k.
@@ -1094,6 +1095,27 @@ ApplicationWindow {
                     Layout.fillHeight: true
                 }
 
+                // Hay una versión nueva de Hex: se dice aquí, sin molestar, y
+                // lleva a Ajustes › Actualizaciones.
+                HxButton {
+                    objectName: "updateNotice"
+                    visible: window.updater.updateAvailable
+                    kind: "quiet"
+                    align: Text.AlignLeft
+                    text: qsTr("Hex %1 is available").arg(window.updater.available.version || "")
+                    leftPadding: 11 + 16 + 9
+                    Layout.fillWidth: true
+                    onClicked: {
+                        window.settingsSection = 6
+                        window.showSettings = true
+                    }
+                    HxIcon {
+                        x: 11
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "refresh-cw"
+                        tone: Theme.accent
+                    }
+                }
                 HxButton {
                     objectName: "openSettings"
                     kind: "quiet"
@@ -1200,6 +1222,7 @@ ApplicationWindow {
             models: window.models
             loadedModelName: window.loadedModelName
             engineManager: window.engines
+            updater: window.updater
             section: window.settingsSection
             title: window.settingsTitle
             Layout.fillWidth: true

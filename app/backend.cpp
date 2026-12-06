@@ -2,6 +2,7 @@
 
 #include "markdown.hpp"
 
+#include "hexcore/app_updater.hpp"
 #include "hexcore/engine_manager.hpp"
 #include "hexcore/gpu_info.hpp"
 #include "hexcore/model_library.hpp"
@@ -11,6 +12,7 @@
 #include <QNetworkAccessManager>
 #include <QPointer>
 #include <QThread>
+#include <QTimer>
 #include <QNetworkRequest>
 #include <QQmlNetworkAccessManagerFactory>
 #include <QQuickStyle>
@@ -131,6 +133,25 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
                          if (current.isEmpty() || current.startsWith(managed, Qt::CaseInsensitive))
                              settings.setEngine(runtime, settings.modelPath(), settings.contextTokens());
                      });
+    // Hex: si hay una versión más nueva publicada. Se mira una vez al abrir,
+    // sin molestar; bajarla e instalarla lo pide la persona en Ajustes ›
+    // Actualizaciones. HEXCORE_UPDATE_MANIFEST cambia de dónde se lee («off»: no se mira).
+    qmlRegisterUncreatableType<hexcore::AppUpdater>("HexCore.Backend", 1, 0, "AppUpdater",
+                                                    QStringLiteral("lo crea la aplicación"));
+    auto* updater = new hexcore::AppUpdater(&engine);
+    const auto followUpdates = [updater, &settings] {
+        updater->setFolder(settings.dataFolder().isEmpty() ? QString()
+                                                           : QDir(settings.dataFolder()).filePath(QStringLiteral("updates")));
+    };
+    followUpdates();
+    QObject::connect(&settings, &hexcore::Settings::dataFolderChanged, updater, followUpdates);
+    const QString manifest = qEnvironmentVariableIsSet("HEXCORE_UPDATE_MANIFEST")
+                                 ? qEnvironmentVariable("HEXCORE_UPDATE_MANIFEST")
+                                 : hexcore::defaultAppManifest();
+    updater->setManifestUrl(manifest == QLatin1String("off") ? QUrl() : QUrl(manifest));
+    QTimer::singleShot(4000, updater, [updater] { updater->check(); });
+    // El instalador ya está en marcha: Hex se cierra para que pueda reemplazarlo.
+    QObject::connect(updater, &hexcore::AppUpdater::quitRequested, qApp, &QCoreApplication::quit, Qt::QueuedConnection);
     static Markdown markdown;
     qmlRegisterSingletonInstance("HexCore.Backend", 1, 0, "Markdown", &markdown);
     chat.setTemperature(settings.temperature());
@@ -156,6 +177,7 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
                                  {QStringLiteral("settings"), QVariant::fromValue(&settings)},
                                  {QStringLiteral("models"), QVariant::fromValue(models)},
                                  {QStringLiteral("engines"), QVariant::fromValue(engines)},
+                                 {QStringLiteral("updater"), QVariant::fromValue(updater)},
                                  {QStringLiteral("storageError"), storageError}});
     engine.loadFromModule("HexCore", "Main");
 }

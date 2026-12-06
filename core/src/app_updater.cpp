@@ -1,0 +1,322 @@
+#include "hexcore/app_updater.hpp"
+
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QProcess>
+#include <QRegularExpression>
+#include <QStorageInfo>
+#include <QTimer>
+#include <QVersionNumber>
+
+#include "hexcore/engine_manager.hpp"
+#include "hexcore/file_download.hpp"
+#include "hexcore/version.hpp"
+
+namespace hexcore {
+
+namespace {
+// Se deja este margen libre en el disco además de lo que ocupa el instalador.
+const qint64 kSpareBytes = 64LL * 1024 * 1024;
+
+bool safeName(const QString& name) {
+    static const QRegularExpression pattern(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$"));
+    return pattern.match(name).hasMatch() && !name.contains(QLatin1String(".."));
+}
+}
+
+QString defaultAppManifest() {
+#if defined(Q_OS_WIN)
+    return QStringLiteral("https://github.com/andres-agv/Hex-core/releases/latest/download/hex-%1.json")
+        .arg(enginePlatform());
+#else
+    // Aún no hay instalador más que para Windows.
+    return {};
+#endif
+}
+
+bool newerVersion(const QString& a, const QString& b) {
+    const QVersionNumber va = QVersionNumber::fromString(a), vb = QVersionNumber::fromString(b);
+    if (!va.isNull() && !vb.isNull())
+        return va > vb;
+    return a > b;
+}
+
+AppRelease parseAppManifest(const QByteArray& json, const QUrl& base, const QString& platform, QString* error) {
+    const auto bad = [error](const QString& why) {
+        if (error)
+            *error = why;
+        return AppRelease{};
+    };
+    QJsonParseError parseError;
+    const QJsonDocument doc = QJsonDocument::fromJson(json, &parseError);
+    if (!doc.isObject())
+        return bad(QObject::tr("The update list is not valid JSON: %1").arg(parseError.errorString()));
+    const QJsonObject root = doc.object();
+    if (root.value(QLatin1String("format")).toString() != QLatin1String("hex-app")
+        || root.value(QLatin1String("version")).toInt() != 1)
+        return bad(QObject::tr("The update list has a format this version of Hex does not know."));
+    const QJsonObject app = root.value(QLatin1String("app")).toObject();
+    AppRelease release;
+    release.version = app.value(QLatin1String("version")).toString().trimmed();
+    release.platform = app.value(QLatin1String("platform")).toString();
+    const QJsonObject notes = app.value(QLatin1String("notes")).toObject();
+    release.notesEn = notes.value(QLatin1String("en")).toString();
+    release.notesEs = notes.value(QLatin1String("es")).toString();
+    if (!safeName(release.version) || QVersionNumber::fromString(release.version).isNull())
+        return bad(QObject::tr("The update list has no valid version."));
+    if (release.platform != platform)
+        return bad(QObject::tr("The published version of Hex is for %1, not for this computer (%2).")
+                       .arg(release.platform, platform.isEmpty() ? QObject::tr("unknown") : platform));
+    const QJsonObject installer = app.value(QLatin1String("installer")).toObject();
+    release.installer = installer.value(QLatin1String("name")).toString();
+    release.size = qint64(installer.value(QLatin1String("size")).toDouble());
+    release.sha256 = installer.value(QLatin1String("sha256")).toString().toLower().toLatin1();
+    release.url = base.resolved(QUrl(installer.value(QLatin1String("url")).toString(release.installer)));
+    static const QRegularExpression hex(QStringLiteral("^[0-9a-f]{64}$"));
+    if (!safeName(release.installer) || !release.installer.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive)
+        || release.size <= 0 || !hex.match(QString::fromLatin1(release.sha256)).hasMatch()
+        || (release.url.scheme() != QLatin1String("https") && release.url.scheme() != QLatin1String("http")
+            && !release.url.isLocalFile()))
+        return bad(QObject::tr("The update list has an installer that is not valid."));
+    if (error)
+        error->clear();
+    return release;
+}
+
+AppUpdater::AppUpdater(QObject* parent) : QObject(parent), m_current(version()) {
+    setAppFolder(QCoreApplication::applicationDirPath());
+    m_launcher = [](const QString& program, const QStringList& arguments) {
+        return QProcess::startDetached(program, arguments);
+    };
+}
+
+AppUpdater::~AppUpdater() {
+    stopDownload();
+}
+
+void AppUpdater::setAppFolder(const QString& folder) {
+#if defined(Q_OS_WIN)
+    m_installed = !folder.isEmpty() && QFileInfo::exists(QDir(folder).filePath(QStringLiteral("unins000.exe")));
+#else
+    Q_UNUSED(folder)
+    m_installed = false;
+#endif
+}
+
+QStringList AppUpdater::silentArguments() {
+    // Con ventana de progreso pero sin preguntas; el instalador cierra lo que
+    // quede abierto de Hex y lo vuelve a abrir al acabar.
+    return {QStringLiteral("/SILENT"), QStringLiteral("/SP-"), QStringLiteral("/SUPPRESSMSGBOXES"),
+            QStringLiteral("/NORESTART"), QStringLiteral("/CLOSEAPPLICATIONS")};
+}
+
+void AppUpdater::setFolder(const QString& folder) {
+    if (folder == m_folder)
+        return;
+    stopDownload();
+    m_folder = folder;
+    m_state = QStringLiteral("idle");
+    m_doneBytes = 0;
+    notify(true);
+}
+
+void AppUpdater::setManifestUrl(const QUrl& url) {
+    if (url == m_manifestUrl)
+        return;
+    m_manifestUrl = url;
+    m_manifestState = QStringLiteral("idle");
+    m_manifestError.clear();
+    notify(true);
+}
+
+QVariantMap AppUpdater::available() const {
+    if (m_release.version.isEmpty())
+        return {};
+    return {{QStringLiteral("version"), m_release.version},
+            {QStringLiteral("size"), m_release.size},
+            {QStringLiteral("notesEn"), m_release.notesEn},
+            {QStringLiteral("notesEs"), m_release.notesEs}};
+}
+
+bool AppUpdater::updateAvailable() const {
+    return !m_release.version.isEmpty() && newerVersion(m_release.version, m_current);
+}
+
+qint64 AppUpdater::received() const {
+    if (m_state == QLatin1String("ready"))
+        return total();
+    return m_download ? m_download->received() : m_doneBytes;
+}
+
+QString AppUpdater::installerPath() const {
+    // Con la versión en el nombre: uno de una versión vieja no se confunde.
+    QString name = m_release.installer;
+    const int dot = name.lastIndexOf(QLatin1Char('.'));
+    name.insert(dot < 0 ? name.size() : dot, QLatin1Char('-') + m_release.version);
+    return QDir(m_folder).filePath(name);
+}
+
+void AppUpdater::check() {
+    if (m_manifestReply || !m_manifestUrl.isValid() || m_manifestUrl.isEmpty())
+        return;
+    m_manifestState = QStringLiteral("loading");
+    m_manifestError.clear();
+    notify(true);
+    QNetworkRequest request(m_manifestUrl);
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Hex-core/%1").arg(version()));
+    request.setTransferTimeout(30000);
+    m_manifestReply = m_network.get(request);
+    QNetworkReply* reply = m_manifestReply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+        reply->deleteLater();
+        if (m_manifestReply != reply)
+            return;
+        m_manifestReply = nullptr;
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (reply->error() != QNetworkReply::NoError || status >= 400) {
+            m_manifestState = QStringLiteral("error");
+            m_manifestError = status == 404
+                ? tr("There is no version of Hex published for this computer yet.")
+                : tr("Could not look for updates: %1")
+                      .arg(status >= 400 ? tr("the server answered %1").arg(status) : reply->errorString());
+            notify(true);
+            return;
+        }
+        QString error;
+        const AppRelease release = parseAppManifest(reply->readAll(), reply->url(), enginePlatform(), &error);
+        if (release.version.isEmpty()) {
+            m_manifestState = QStringLiteral("error");
+            m_manifestError = error;
+            notify(true);
+            return;
+        }
+        // Lo que se está bajando no cambia por debajo.
+        if (!m_download && m_state != QLatin1String("ready")) {
+            m_release = release;
+            m_state = QStringLiteral("idle");
+            m_doneBytes = 0;
+            // Algo bajado de antes, sin acabar o sin instalar: se sigue desde ahí.
+            if (updateAvailable() && !m_folder.isEmpty()) {
+                const qint64 have = FileDownload::bytesOnDisk({m_release.url, installerPath(), m_release.size, m_release.sha256});
+                if (have > 0) {
+                    m_state = QStringLiteral("paused");
+                    m_doneBytes = have;
+                }
+            }
+        }
+        m_manifestState = QStringLiteral("ready");
+        notify(true);
+    });
+}
+
+void AppUpdater::download() {
+    if (m_download || !updateAvailable() || m_state == QLatin1String("ready"))
+        return;
+    m_error.clear();
+    if (m_folder.isEmpty() || !QDir().mkpath(m_folder)) {
+        m_state = QStringLiteral("failed");
+        m_error = tr("The updates folder cannot be used.");
+        notify(true);
+        return;
+    }
+    // Los instaladores de otras versiones ya no sirven.
+    const QString keep = QFileInfo(installerPath()).fileName();
+    const QFileInfoList old = QDir(m_folder).entryInfoList({QStringLiteral("*.exe"), QStringLiteral("*.exe.part")}, QDir::Files);
+    for (const QFileInfo& file : old)
+        if (file.fileName() != keep && file.fileName() != keep + QStringLiteral(".part"))
+            QFile::remove(file.absoluteFilePath());
+    const FileDownload::Spec spec{m_release.url, installerPath(), m_release.size, m_release.sha256};
+    const QStorageInfo disk(m_folder);
+    const qint64 needed = m_release.size - FileDownload::bytesOnDisk(spec) + kSpareBytes;
+    if (disk.isValid() && disk.bytesAvailable() >= 0 && disk.bytesAvailable() < needed) {
+        m_state = QStringLiteral("failed");
+        m_error = tr("There is not enough free space to download the update.");
+        notify(true);
+        return;
+    }
+    m_download = new FileDownload(&m_network, spec, this);
+    connect(m_download, &FileDownload::progress, this, [this] {
+        if (!m_download)
+            return;
+        const QString state = m_download->state();
+        if (state == QLatin1String("downloading") || state == QLatin1String("verifying"))
+            m_state = state;
+        notify();
+    });
+    connect(m_download, &FileDownload::finished, this, [this](bool ok) {
+        FileDownload* done = m_download;
+        m_download = nullptr;
+        done->deleteLater();
+        if (!ok) {
+            m_state = done->received() > 0 ? QStringLiteral("paused") : QStringLiteral("failed");
+            m_doneBytes = done->received();
+            m_error = done->error();
+            notify(true);
+            return;
+        }
+        m_state = QStringLiteral("ready");
+        m_doneBytes = m_release.size;
+        notify(true);
+    });
+    m_download->start();
+}
+
+void AppUpdater::pause() {
+    if (!m_download)
+        return;
+    FileDownload* running = m_download;
+    m_download = nullptr;
+    m_doneBytes = running->received();
+    running->stop();
+    running->deleteLater();
+    m_state = QStringLiteral("paused");
+    notify(true);
+}
+
+void AppUpdater::installNow() {
+    if (m_state != QLatin1String("ready"))
+        return;
+    const QString path = QDir::toNativeSeparators(installerPath());
+    if (!QFileInfo::exists(path) || !m_launcher(path, m_installed ? silentArguments() : QStringList())) {
+        m_state = QStringLiteral("failed");
+        m_error = tr("Could not open the installer.");
+        notify(true);
+        return;
+    }
+    emit quitRequested();
+}
+
+void AppUpdater::stopDownload() {
+    if (!m_download)
+        return;
+    FileDownload* running = m_download;
+    m_download = nullptr;
+    running->stop();
+    running->deleteLater();
+}
+
+void AppUpdater::notify(bool force) {
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (!force && now - m_lastNotify < m_progressMs) {
+        if (!m_notifyPending) {
+            m_notifyPending = true;
+            QTimer::singleShot(m_progressMs, this, [this] {
+                m_notifyPending = false;
+                m_lastNotify = QDateTime::currentMSecsSinceEpoch();
+                emit changed();
+            });
+        }
+        return;
+    }
+    m_lastNotify = now;
+    emit changed();
+}
+
+}

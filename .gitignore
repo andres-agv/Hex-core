@@ -6,3 +6,4 @@ CMakeUserPresets.json
 .vs/
 .vscode/
 informes/
+dist/

@@ -17,6 +17,7 @@
 #include <QTcpSocket>
 #include <QTemporaryDir>
 
+#include "hexcore/app_updater.hpp"
 #include "hexcore/engine_manager.hpp"
 #include <QTest>
 #include <QUrl>
@@ -199,6 +200,8 @@ class MainWindowTest : public QObject {
 
 private slots:
     void init() {
+        // Sin mirar en GitHub si hay un Hex más nuevo.
+        qputenv("HEXCORE_UPDATE_MANIFEST", "off");
         m_settings.overrideEngine(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), 0);
         m_settings.setTemperature(-1);
         m_settings.setThinking(0);
@@ -1288,6 +1291,58 @@ private slots:
             QTest::qWait(300);
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_variantes.png")));
         }
+    }
+
+    // Una versión nueva de Hex: se avisa en la barra lateral, lleva a Ajustes ›
+    // Actualizaciones y desde ahí se baja y se abre el instalador.
+    void hexSeActualizaDesdeAjustes() {
+        hexui::installTranslation(QLocale("es"));
+        QTemporaryDir dir;
+        const QByteArray setup(120000, 'h');
+        ModelSite site;
+        site.files.insert("/u/hex.json",
+                          "{\"format\": \"hex-app\", \"version\": 1, \"app\": {\"version\": \"99.0.0\", \"platform\": \""
+                          + hexcore::enginePlatform().toLatin1() + "\", \"notes\": {\"en\": \"New.\", \"es\": \"Nuevo.\"}, "
+                          "\"installer\": {\"name\": \"Hex-setup-x64.exe\", \"size\": " + QByteArray::number(setup.size())
+                          + ", \"sha256\": \"" + QCryptographicHash::hash(setup, QCryptographicHash::Sha256).toHex() + "\"}}}");
+        site.files.insert("/u/Hex-setup-x64.exe", setup);
+        qputenv("HEXCORE_UPDATE_MANIFEST", site.url(QStringLiteral("/u/hex.json")).toUtf8());
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        qputenv("HEXCORE_UPDATE_MANIFEST", "off");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        auto* updater = window->property("updater").value<hexcore::AppUpdater*>();
+        QVERIFY(updater);
+        updater->setFolder(dir.filePath(QStringLiteral("updates")));
+        updater->setProgressInterval(0);
+        QStringList launched;
+        updater->setLauncher([&launched](const QString& program, const QStringList& arguments) {
+            launched = QStringList{program} + arguments;
+            return true;
+        });
+        // Aquí no se cierra nada: solo se mira que lo pide.
+        QObject::disconnect(updater, &hexcore::AppUpdater::quitRequested, qApp, nullptr);
+        QSignalSpy quit(updater, &hexcore::AppUpdater::quitRequested);
+        QQuickItem* root = window->contentItem();
+        updater->check();
+        QTRY_VERIFY(painted(root, QStringLiteral("updateNotice"))->isVisible());
+        QCOMPARE(textOf(window, "updateNotice"), QStringLiteral("Hex 99.0.0 disponible"));
+        QVERIFY(QMetaObject::invokeMethod(painted(root, QStringLiteral("updateNotice")), "clicked"));
+        QVERIFY(window->property("showSettings").toBool());
+        QCOMPARE(window->property("settingsSection").toInt(), 6);
+        QTRY_VERIFY(paintsIn(root, QStringLiteral("appAvailable"), QStringLiteral("Está disponible la versión 99.0.0")));
+        QVERIFY(paintsIn(root, QStringLiteral("appAvailable"), QStringLiteral("Nuevo.")));
+        QQuickItem* action = painted(root, QStringLiteral("appAction"));
+        QCOMPARE(action->property("text").toString(), QStringLiteral("Descargar actualización"));
+        QVERIFY(QMetaObject::invokeMethod(action, "clicked"));
+        QTRY_COMPARE(updater->state(), QStringLiteral("ready"));
+        QTRY_COMPARE(painted(root, QStringLiteral("appAction"))->property("text").toString(),
+                     updater->installed() ? QStringLiteral("Reiniciar y actualizar") : QStringLiteral("Abrir el instalador"));
+        QVERIFY(QMetaObject::invokeMethod(painted(root, QStringLiteral("appAction")), "clicked"));
+        QCOMPARE(quit.count(), 1);
+        QVERIFY(launched.value(0).endsWith(QStringLiteral("Hex-setup-x64-99.0.0.exe")));
     }
 
     // El motor se baja e instala desde Ajustes › Motor y modelo.

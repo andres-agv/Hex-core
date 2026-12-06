@@ -21,6 +21,7 @@ Item {
     required property AppSettings settings
     required property ModelLibrary models
     required property EngineManager engineManager
+    required property AppUpdater updater
     // El nombre del modelo cargado, como lo enseña la cabecera del chat.
     property string loadedModelName: ""
     // Qué sección se enseña: su página (`page` en `sections` de Main.qml).
@@ -149,6 +150,9 @@ Item {
     }
     function gigabytes(bytes) {
         return qsTr("%1 GB").arg((bytes / 1073741824).toLocaleString(Qt.locale(), "f", 1))
+    }
+    function megabytes(bytes) {
+        return qsTr("%1 MB").arg(Math.max(1, Math.round(bytes / 1048576)).toLocaleString(Qt.locale(), "f", 0))
     }
     function samePath(a, b) {
         const clean = p => String(p).replace(/\\/g, "/").toLowerCase()
@@ -1319,6 +1323,83 @@ Item {
                         color: Theme.text
                         text: view.settings.dataFolder
                     }
+                }
+            }
+        }
+
+        // ---- Actualizaciones ----
+        Page {
+            Group {
+                title: "Hex"
+                SettingRow {
+                    id: appCard
+                    objectName: "appCard"
+                    readonly property var release: view.updater.available
+                    readonly property bool hasRelease: release.version !== undefined
+                    readonly property bool busy: view.updater.state === "downloading" || view.updater.state === "verifying"
+                    title: qsTr("This version: %1").arg(view.updater.currentVersion)
+                    descriptionName: "appInstalledNote"
+                    description: view.updater.installed
+                        ? qsTr("Updates install by themselves: Hex closes, updates and opens again. Your conversations and settings are kept.")
+                        : qsTr("This copy was not installed with the installer: the update opens the installer, which puts Hex in its place. This copy is not touched.")
+
+                    SettingsButton {
+                        objectName: "appAction"
+                        visible: view.updater.updateAvailable
+                        kind: appCard.busy ? "plain" : "accent"
+                        text: appCard.busy ? qsTr("Pause")
+                            : view.updater.state === "ready" ? (view.updater.installed ? qsTr("Restart and update") : qsTr("Open the installer"))
+                            : view.updater.state === "paused" ? qsTr("Resume")
+                            : view.updater.state === "failed" ? qsTr("Try again")
+                            : qsTr("Download update")
+                        enabled: view.updater.folder !== "" && (view.updater.state !== "ready" || view.chat.state !== ChatSession.Generating)
+                        onClicked: appCard.busy ? view.updater.pause()
+                            : view.updater.state === "ready" ? view.updater.installNow()
+                            : view.updater.download()
+                    }
+                    SettingsButton {
+                        objectName: "appCheck"
+                        visible: !appCard.busy
+                        text: qsTr("Check for updates")
+                        enabled: view.updater.manifestState !== "loading"
+                        onClicked: view.updater.check()
+                    }
+
+                    below: [
+                        Note {
+                            objectName: "appAvailable"
+                            Layout.fillWidth: true
+                            visible: text !== ""
+                            color: view.updater.manifestState === "error" ? Theme.danger : Theme.textDim
+                            text: view.updater.manifestState === "loading" ? qsTr("Looking for a new version…")
+                                : view.updater.manifestState === "error" ? view.updater.manifestError
+                                : !appCard.hasRelease ? ""
+                                : view.updater.updateAvailable
+                                  ? qsTr("Version %1 is available (%2).").arg(appCard.release.version).arg(view.megabytes(appCard.release.size))
+                                    + ((view.spanish ? appCard.release.notesEs : appCard.release.notesEn) !== ""
+                                       ? " " + (view.spanish ? appCard.release.notesEs : appCard.release.notesEn) : "")
+                                : qsTr("It is the latest version.")
+                        },
+                        Progress {
+                            visible: appCard.busy || view.updater.state === "paused"
+                            fraction: view.updater.received / Math.max(1, view.updater.total)
+                        },
+                        Note {
+                            objectName: "appProgress"
+                            Layout.fillWidth: true
+                            visible: text !== ""
+                            color: view.updater.error !== "" && !appCard.busy ? Theme.danger : Theme.textDim
+                            text: view.updater.state === "verifying"
+                                  ? qsTr("Checking what was already downloaded… %1 of %2").arg(view.megabytes(view.updater.received)).arg(view.megabytes(view.updater.total))
+                                : view.updater.state === "downloading"
+                                  ? qsTr("Downloading… %1 of %2").arg(view.megabytes(view.updater.received)).arg(view.megabytes(view.updater.total))
+                                : view.updater.error !== "" ? view.updater.error
+                                : view.updater.state === "paused"
+                                  ? qsTr("Paused at %1 of %2.").arg(view.megabytes(view.updater.received)).arg(view.megabytes(view.updater.total))
+                                : view.updater.state === "ready" ? qsTr("Downloaded and checked. The conversation is saved before closing.")
+                                : ""
+                        }
+                    ]
                 }
             }
         }

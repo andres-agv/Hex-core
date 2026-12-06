@@ -517,3 +517,47 @@ ctest --test-dir build -j 1
 Para ejecutar `build\hex-core.exe` hace falta `C:\Qt\6.11.3\msvc2022_64\bin` en
 el `PATH`. Al configurar salen dos avisos inofensivos (`WrapVulkanHeaders` y
 `Qt6TaskTree`): son piezas opcionales que no usamos.
+
+## Instalador para Windows
+
+`packaging\windows\build-installer.ps1` compila en Release (`build-rel`), prepara
+`dist\Hex\` con `windeployqt` (sin `vc_redist`, `opengl32sw` ni `d3dcompiler_47`;
+con las cuatro DLL de VC sueltas) y hace `dist\Hex-setup-x64.exe` con Inno Setup 6
+(`packaging\windows\hex.iss`), más su `.sha256`. La versión sale del
+`project(HexCore VERSION …)` del CMakeLists.
+
+```
+powershell -ExecutionPolicy Bypass -File packaging\windows\build-installer.ps1
+```
+
+El instalador es por usuario y sin administrador (`%LOCALAPPDATA%\Programs\Hex`;
+en el primer paso se puede elegir para todos), en español o inglés, con acceso en
+Inicio y en el escritorio, y desinstalador en Aplicaciones. El `AppId` no se
+cambia nunca: es lo que reconoce la instalación anterior. Acepta los parámetros
+de Inno para instalar en silencio (`/VERYSILENT /SUPPRESSMSGBOXES
+/CLOSEAPPLICATIONS`), que es lo que usará la actualización de Hex. Los datos
+(`%APPDATA%\Hex-core`) no se tocan al instalar ni al desinstalar.
+
+## Actualizar Hex
+
+`AppUpdater` (`hexcore/app_updater.hpp`) lee el manifiesto
+`hex-<plataforma>.json` de la última release de `andres-agv/Hex-core`
+(`defaultAppManifest()`: `releases/latest/download/`; solo Windows por ahora;
+`HEXCORE_UPDATE_MANIFEST` lo cambia y `off` lo apaga, como en las pruebas):
+`{"format": "hex-app", "version": 1, "app": {"version", "platform", "notes":
+{"en", "es"}, "installer": {"name", "size", "sha256", "url"}}}`, con `url`
+opcional y relativa al manifiesto. Se mira una vez a los 4 s de abrir; si hay
+una versión más nueva (`newerVersion`, por números), la barra lateral dice
+«Hex X disponible» y lleva a Ajustes › Actualizaciones. Ahí se baja el
+instalador con `FileDownload` a `<datos>/updates/` (con la versión en el
+nombre; los de otras versiones se borran) y, ya comprobado, «Reiniciar y
+actualizar» lo lanza y Hex se cierra. Si Hex se instaló con el instalador (hay
+`unins000.exe` al lado), va en silencio (`AppUpdater::silentArguments()`) y el
+instalador vuelve a abrir Hex (`[Run]` con `Check: WizardSilent`); si es una
+copia suelta, se abre el instalador normal.
+
+Para publicar una versión: subir `project(HexCore VERSION …)`, ejecutar
+`build-installer.ps1 -NotesEs "…" -NotesEn "…"` y subir a una release **que no
+sea prerelease** (`releases/latest` no las ve) `Hex-setup-x64.exe` y
+`hex-windows-x64.json`. Las versiones anteriores a la 0.3.0 no traen
+actualizador: quien las tenga instala la nueva a mano una vez.
