@@ -13,6 +13,8 @@ Button {
     // El fondo de "plain" (y de "quiet" elegido): dentro de una tarjeta va uno más claro.
     property color fill: Theme.surface
     property color fillHover: Theme.surfaceHover
+    // El color del texto de "quiet" en reposo.
+    property color quietText: Theme.textSoft
 
     flat: true
     padding: 7
@@ -33,7 +35,7 @@ Button {
         color: !control.enabled ? Theme.textDim
              : control.kind === "accent" ? Theme.accentText
              : control.checked ? Theme.accent
-             : control.kind === "quiet" && !control.hovered ? Theme.textSoft
+             : control.kind === "quiet" && !control.hovered ? control.quietText
              : Theme.text
     }
     background: Rectangle {

@@ -1234,6 +1234,11 @@ private slots:
         QCOMPARE(sources[0].toMap().value("host").toString(), QStringLiteral("example.org"));
         QVERIFY(textAt(chat, 1, MessageModel::ActivityRole).isEmpty());
         QVERIFY(textAt(chat, 1, MessageModel::NoteRole).isEmpty());
+        // Lo que usó, en el orden en que lo usó.
+        const QVariantList used = chat.messages()->data(chat.messages()->index(1), MessageModel::ToolsUsedRole).toList();
+        QCOMPARE(used.size(), 2);
+        QCOMPARE(used[0].toMap().value("name").toString(), QStringLiteral("web_search"));
+        QCOMPARE(used[1].toMap().value("name").toString(), QStringLiteral("web_read"));
         // Guardado con la respuesta, lo que hizo.
         const QList<hexcore::StoredMessage> saved = store.messages(chat.currentConversation());
         QVERIFY(saved[1].tools.contains(QStringLiteral("web_read")));
@@ -1821,11 +1826,96 @@ private slots:
         QCOMPARE(reopened.size(), 1);
         QCOMPARE(reopened[0].toMap().value("path").toString(), path);
         QCOMPARE(reopened[0].toMap().value("seed").toString(), QStringLiteral("42"));
+        // Y lo que usó, con su tiempo.
+        const QVariantList used =
+            chat.messages()->data(chat.messages()->index(1), MessageModel::ToolsUsedRole).toList();
+        QCOMPARE(used.size(), 1);
+        QCOMPARE(used[0].toMap().value("name").toString(), QStringLiteral("create_image"));
+        QCOMPARE(used[0].toMap().value("count").toInt(), 1);
+        QVERIFY(used[0].toMap().value("ms").toDouble() > 0);
+        QCOMPARE(used[0].toMap().value("failed").toInt(), 0);
 
         // Y se va con ella.
         chat.newConversation();
         chat.deleteConversation(id);
         QVERIFY(!QFile::exists(path));
+    }
+
+    // Con más resolución, la misma forma con más píxeles, hasta lo que admite el
+    // modelo (4 MP en el de pruebas); y el modelo sabe que puede pedirla.
+    void masResolucion_data() {
+        QTest::addColumn<QString>("arguments");
+        QTest::addColumn<QSize>("size");
+        QTest::newRow("cuadrada máxima") << QStringLiteral("\"resolution\":\"max\"") << QSize(2048, 2048);
+        QTest::newRow("apaisada máxima") << QStringLiteral("\"aspect\":\"landscape\",\"resolution\":\"max\"")
+                                         << QSize(2704, 1536);
+        QTest::newRow("vertical alta") << QStringLiteral("\"aspect\":\"portrait\",\"resolution\":\"high\"")
+                                       << QSize(1088, 1904);
+        QTest::newRow("normal") << QStringLiteral("\"resolution\":\"standard\"") << QSize(1024, 1024);
+        QTest::newRow("baja") << QStringLiteral("\"resolution\":\"low\"") << QSize(720, 720);
+        QTest::newRow("baja apaisada") << QStringLiteral("\"aspect\":\"landscape\",\"resolution\":\"low\"")
+                                       << QSize(944, 544);
+    }
+    void masResolucion() {
+        QFETCH(QString, arguments);
+        QFETCH(QSize, size);
+        QTemporaryDir dir;
+        ChatSession chat;
+        chat.setImageModel(imageModel(dir));
+        chat.setVramGb(100);
+        const QString call = QStringLiteral("[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a red fox\",%1}}]")
+                                 .arg(arguments);
+        QVERIFY(startReady(chat, withTools(call.toUtf8().constData())));
+        chat.send(QStringLiteral("dibuja un zorro en grande"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        const QVariantMap image = generatedAt(chat, 1).value(0).toMap();
+        QCOMPARE(QSize(image.value("width").toInt(), image.value("height").toInt()), size);
+        QCOMPARE(QImage(image.value("path").toString()).size(), size);
+        QVERIFY(textAt(chat, 1).contains(QStringLiteral("4K (8 megapixels) is not possible")));
+    }
+
+    // Si a lo grande no cabe en la tarjeta, sale más pequeña (lo más que cabe) y
+    // el modelo lo sabe para decirlo.
+    void sinMemoriaParaTanta() {
+        QTemporaryDir dir;
+        ChatSession chat;
+        chat.setImageModel(imageModel(dir));
+        chat.setVramGb(100);
+        QVERIFY(startReady(chat, withTools(QStringLiteral(
+            "[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"tarjeta de 8 gigas\",\"resolution\":\"max\"}}]"))));
+        chat.send(QStringLiteral("dibújalo a 4K"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        const QVariantMap image = generatedAt(chat, 1).value(0).toMap();
+        QCOMPARE(QSize(image.value("width").toInt(), image.value("height").toInt()), QSize(1456, 1456));
+        QVERIFY(textAt(chat, 1).contains(QStringLiteral("so it was made at 1456x1456, the largest that fits")));
+        QVERIFY(textAt(chat, 1, MessageModel::NoteRole).isEmpty());
+    }
+
+    // Ni a la normal: el modelo sabe que falta memoria y que puede pedirla baja;
+    // y si ni baja cabe, que no lo intente más.
+    void sinMemoriaNiParaLaNormal() {
+        QTemporaryDir dir;
+        ChatSession chat;
+        chat.setImageModel(imageModel(dir));
+        chat.setVramGb(100);
+        QVERIFY(startReady(chat, withTools(QStringLiteral(
+            "[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"tarjeta de 2 gigas\",\"resolution\":\"max\"}}]"))));
+        chat.send(QStringLiteral("dibuja algo"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QVERIFY(generatedAt(chat, 1).isEmpty());
+        QVERIFY2(textAt(chat, 1).contains(QStringLiteral("enough free memory to create the image at 1024x1024")),
+                 qPrintable(textAt(chat, 1).right(600)));
+        QVERIFY(textAt(chat, 1).contains(QStringLiteral("resolution low")));
+
+        ChatSession other;
+        other.setImageModel(imageModel(dir));
+        other.setVramGb(100);
+        QVERIFY(startReady(other, withTools(QStringLiteral(
+            "[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a fox sin vram\",\"resolution\":\"low\"}}]"))));
+        other.send(QStringLiteral("dibuja algo"));
+        QTRY_COMPARE_WITH_TIMEOUT(other.state(), ChatSession::State::Ready, 10000);
+        QVERIFY(textAt(other, 1).contains(QStringLiteral("not even at 720x720, the smallest size")));
+        QVERIFY(textAt(other, 1).contains(QStringLiteral("Do not try again")));
     }
 
     // Si no caben los dos, se cierra el de texto, se crea la imagen, se cierra
@@ -1894,7 +1984,9 @@ private slots:
         // Primero con los dos cargados; luego, con el de texto cerrado.
         QCOMPARE(reloaded.count(), 1);
         QVERIFY(textAt(chat, 1).contains(
-            QStringLiteral("(tool_response)Error: the image could not be created: no cabe: faltan 900 MiB de VRAM.")));
+            QStringLiteral("(tool_response)Error: the graphics card does not have enough free memory to create the "
+                           "image at 1024x1024 (no cabe: faltan 900 MiB de VRAM). Call create_image again right away "
+                           "with the same prompt and resolution low")));
         QVERIFY(chat.runtime().running());
     }
 
@@ -1910,6 +2002,12 @@ private slots:
         chat.send(QStringLiteral("dibuja un zorro"));
         QTRY_VERIFY_WITH_TIMEOUT(textAt(chat, 1, MessageModel::ActivityRole) == QStringLiteral("Creating the image…"), 10000);
         QCOMPARE(textAt(chat, 1, MessageModel::ActivityKindRole), QStringLiteral("image"));
+        // Mientras se crea, su hueco: con su tamaño y el paso por el que va.
+        const QVariantList drawing = generatedAt(chat, 1);
+        QCOMPARE(drawing.size(), 1);
+        QVERIFY(drawing[0].toMap().value("pending").toBool());
+        QCOMPARE(drawing[0].toMap().value("width").toInt(), 1024);
+        QTRY_COMPARE(generatedAt(chat, 1).value(0).toMap().value("steps").toInt(), 4);
         chat.stop();
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
         QCOMPARE(textAt(chat, 1, MessageModel::NoteRole), QStringLiteral("cancelled"));

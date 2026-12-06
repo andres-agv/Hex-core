@@ -377,7 +377,10 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   encima de la respuesta; al desplegarlas, pulsar una la abre en el navegador
   de la persona, y un PDF se puede guardar donde ella elija (`saveSource`). Las
   vueltas se guardan con la respuesta (`messages.tools`, JSON, esquema 4) y al
-  reabrir vuelven al prompt y a las fuentes; las conversaciones de antes, con
+  reabrir vuelven al prompt y a las fuentes. Cada llamada guarda lo que tardó
+  (`ms`) y si falló (`failed`); con eso, al terminar queda una línea discreta
+  sobre la respuesta con lo que usó («Búsqueda web ×2 · Página leída · 4,2 s»,
+  `toolsUsed`, de `roundUsage`), también al reabrir. Las conversaciones de antes, con
   las fuentes como documentos con `url` del mensaje de la persona, se siguen
   enseñando y enviando como entonces (`<web_search>`). Lo que razona antes de
   cada llamada se enseña junto; al prompt no vuelve. Parar mientras se ejecuta
@@ -441,14 +444,26 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   motor engine-2026.12.06.2). Con un modelo de imagen elegido
   (`ChatSession::setImageModel`, desde `Settings::imageModelPath`) y un modelo
   que llama a herramientas, se le ofrece también `create_image(prompt, aspect,
-  edit, seed)` y un párrafo en las instrucciones: el prompt lo escribe él, en
+  resolution, edit, seed)` y un párrafo en las instrucciones: el prompt lo escribe él, en
   inglés y detallado, rellena los huecos creativos y pregunta solo lo
   imprescindible; no hay botón de «prompt directo» (decisión del usuario: un
   prompt a medias da una imagen que no es). El modelo de imagen corre en otro
   `RuntimeClient` (`m_imageRuntime`, `--model <hnf de imagen>`), que anuncia
   `kind: image` y sus límites en `ready.model.image` (`ImageInfo`: tamaño por
   defecto, múltiplo, píxeles máximos, pasos, referencias); el tamaño sale de
-  `aspect` (1024², 1344×768, 768×1344, ajustado a esos límites). La respuesta
+  `aspect` (1024², 1344×768, 768×1344, ajustado a esos límites) y de
+  `resolution`: `low` (~0,5 MP), `standard` (lo de siempre, ~1 MP), `high` (~2 MP) o `max` (los
+  píxeles máximos del modelo, 4 MP), con la misma forma; las instrucciones le
+  dicen al modelo esos límites (4K no se puede) y cómo ampliar la última
+  imagen (`edit` + misma semilla + `max`). Lo que cabe depende del modelo y de
+  la tarjeta (en 8 GB, FLUX llega a ~3,7 MP y hex-image del motor 2026.12.06.2,
+  con el VAE sin teselas, a ~1,7 MP): si el motor contesta `insufficient_vram`
+  con una imagen mayor de la normal, se pide otra vez con un 20 % menos de
+  píxeles (`m_imageShrink`) hasta que quepa o llegue a la normal, y al modelo
+  se le dice el tamaño con que salió. Si ni la normal cabe, la herramienta le
+  devuelve que falta memoria en la tarjeta y que repita en el acto con
+  `resolution: low`; si tampoco cabe a ~0,5 MP, que no lo intente más y
+  sugiera cerrar lo que use la tarjeta. La respuesta
   `image_result` trae detrás sus bytes RGB8 en crudo: `RuntimeClient::readEvents`
   los lee en binario y emite `imageReceived`; el progreso, `imageProgress`.
   **Cambio de modelo**: si los dos no caben (`imageNeedsSwap`: pesos de los dos

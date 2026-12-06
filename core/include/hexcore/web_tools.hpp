@@ -21,6 +21,7 @@ struct ToolResult {
     QString url;
     QString title;
     bool failed = false;
+    qint64 ms = 0;          // lo que tardó, puesto por ChatSession
     bool offered = false;   // `file` es un archivo ofrecido a la persona
     WebFile file;
     // Un documento creado (`create_document`): `name` (el del fichero), `format`,

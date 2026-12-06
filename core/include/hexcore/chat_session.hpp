@@ -1,9 +1,11 @@
 #pragma once
 
 #include <QAbstractListModel>
+#include <QElapsedTimer>
 #include <QJsonArray>
 #include <QList>
 #include <QObject>
+#include <QSize>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
@@ -22,7 +24,7 @@ namespace hexcore {
 class MessageModel : public QAbstractListModel {
     Q_OBJECT
 public:
-    enum Roles { RoleRole = Qt::UserRole + 1, TextRole, NoteRole, ImagesRole, ThinkingRole, DocumentsRole, ActivityRole, SourcesRole, FilesRole, ActivityKindRole, GeneratedRole };
+    enum Roles { RoleRole = Qt::UserRole + 1, TextRole, NoteRole, ImagesRole, ThinkingRole, DocumentsRole, ActivityRole, SourcesRole, FilesRole, ActivityKindRole, GeneratedRole, ToolsUsedRole };
 
     using QAbstractListModel::QAbstractListModel;
 
@@ -47,9 +49,12 @@ public:
     // Los archivos que el modelo le ofrece a la persona con la respuesta: cada
     // uno con `name`, `url`, `host`, `size` (bytes, -1 si no se sabe) y `type`.
     void setFiles(int row, const QVariantList& files);
+    // Las herramientas que usó la respuesta: `name`, `count`, `ms`, `failed`.
+    void setToolsUsed(int row, const QVariantList& tools);
     // Las imágenes que creó el modelo con esa respuesta: cada una con `url` (del
     // fichero), `path`, `prompt`, `seed`, `width`, `height`, `steps`, `model`,
-    // `seconds`, `edited` y `request` (lo que pidió la persona).
+    // `seconds`, `edited` y `request` (lo que pidió la persona). La que se está
+    // creando va al final con `pending`, su tamaño y por qué paso va (`step`, `steps`).
     void setGenerated(int row, const QVariantList& generated);
     // Cómo acabó un mensaje cuando no fue de la forma normal: "cancelled",
     // "max_tokens", "context_full" o el texto de un error.
@@ -69,6 +74,7 @@ private:
         QVariantList sources;
         QVariantList files;
         QVariantList generated;
+        QVariantList toolsUsed;
     };
     QList<Message> m_messages;
 };
@@ -313,8 +319,9 @@ private:
     void startImage();
     void launchImage();
     void sendImageRequest();
+    QSize lastImageSize() const;
     void imageDone(const QString& id, const QJsonObject& event, const QByteArray& rgb);
-    void imageFailed(const QString& why, bool cancelled = false);
+    void imageFailed(const QString& why, bool cancelled = false, bool memory = false);
     void finishImage(const ToolResult& result);
     void deliverImage();
     void stopImageRuntime();
@@ -409,14 +416,20 @@ private:
     bool m_turnImages = false;
     ImagePhase m_imagePhase = ImagePhase::None;
     bool m_imageSwap = false;        // el de texto se cerró para esta imagen
+    QElapsedTimer m_toolClock;       // desde que empezó la herramienta en curso
     bool m_imageRetried = false;     // ya se reintentó tras `insufficient_vram`
+    double m_imageShrink = 1.0;      // fracción de píxeles, si no cabía más grande
+    QSize m_imageSentSize;           // el tamaño pedido al motor la última vez
     ToolCall m_imageCall;
     QJsonObject m_imageParams;       // la petición `image`, sin `type` ni id
     bool m_imageEdit = false;
     QString m_imageAspect;
+    QString m_imageResolution;  // vacía: la normal; "low", "high" o "max"
     QString m_imageRequestId;
     ToolResult m_imageResult;        // lo que se le dará al modelo cuando vuelva
     QVariantList m_turnGenerated;
+    QVariantMap m_pendingImage;      // la que se está creando, para la vista
+    void showGenerated();
     // La última imagen creada en esta conversación: su fichero y con qué se hizo.
     QString m_lastImagePath;
     QJsonObject m_lastImage;

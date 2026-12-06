@@ -255,7 +255,10 @@ int main(int argc, char* argv[]) {
                            {"message", "adjunto inexistente o ya consumido"}, {"model_state", state()}});
                 continue;
             }
-            if (prompt.contains(QLatin1String("sin vram"))) {
+            // "tarjeta de 8 gigas": como una de 8 GB, no pasa de 2,5 MP.
+            if (prompt.contains(QLatin1String("sin vram")) ||
+                (prompt.contains(QLatin1String("tarjeta de 8 gigas")) && qint64(width) * height > 2500000) ||
+                (prompt.contains(QLatin1String("tarjeta de 2 gigas")) && qint64(width) * height > 600000)) {
                 emitEvent({{"type", "error"}, {"request_id", id}, {"code", "insufficient_vram"},
                            {"message", "no cabe: faltan 900 MiB de VRAM"}, {"model_state", state()}});
                 continue;

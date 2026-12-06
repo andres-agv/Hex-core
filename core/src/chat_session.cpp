@@ -172,11 +172,20 @@ QJsonObject imageDeclaration() {
                                                         "not say."));
     aspect.insert(QStringLiteral("enum"), QJsonArray{QStringLiteral("square"), QStringLiteral("landscape"),
                                                      QStringLiteral("portrait")});
+    QJsonObject resolution = field("string", QStringLiteral(
+        "low (about 0.5 megapixels: 720x720, needs less graphics memory), standard (about 1 megapixel: "
+        "1024x1024, 1344x768), high (about 2 megapixels: 1440x1440) or max (about 4 "
+        "megapixels, the most the image model makes: 2048x2048, 2688x1536). Standard if the person does not ask "
+        "for more; higher takes longer."));
+    resolution.insert(QStringLiteral("enum"), QJsonArray{QStringLiteral("low"), QStringLiteral("standard"),
+                                                         QStringLiteral("high"),
+                                                         QStringLiteral("max")});
     const QJsonObject properties{
         {QStringLiteral("prompt"),
          field("string", QStringLiteral("What the image shows, in English and in detail: subject, setting, style, "
                                         "lighting, colours and framing. Write it yourself from the conversation."))},
         {QStringLiteral("aspect"), aspect},
+        {QStringLiteral("resolution"), resolution},
         {QStringLiteral("edit"),
          field("boolean", QStringLiteral("true to change the last image created in this conversation, keeping what "
                                          "the person did not ask to change, instead of making a new one."))},
@@ -210,12 +219,37 @@ QSize fitImageSize(QSize size, const ImageInfo& caps) {
     return QSize(snap(size.width()), snap(size.height()));
 }
 
-QSize imageSize(const QString& aspect, const ImageInfo& caps) {
-    if (aspect == QLatin1String("landscape"))
-        return fitImageSize(QSize(1344, 768), caps);
-    if (aspect == QLatin1String("portrait"))
-        return fitImageSize(QSize(768, 1344), caps);
-    return fitImageSize(QSize(1024, 1024), caps);
+// El tamaño de una imagen nueva. En la resolución normal, los tamaños de
+// siempre; en alta (unos 2 MP) y máxima (lo más que admite el modelo), la misma
+// forma con más píxeles. Al cambiar la última imagen sin pedir forma, su forma
+// (y su tamaño, si tampoco se pide resolución).
+QSize imageSize(const QString& aspect, const QString& resolution, const QSize& last, const ImageInfo& caps) {
+    double ratio = 1.0;
+    QSize standard(1024, 1024);
+    if (aspect == QLatin1String("landscape")) {
+        ratio = 1344.0 / 768.0;
+        standard = QSize(1344, 768);
+    } else if (aspect == QLatin1String("portrait")) {
+        ratio = 768.0 / 1344.0;
+        standard = QSize(768, 1344);
+    } else if (aspect.isEmpty() && last.isValid()) {
+        if (resolution.isEmpty())
+            return fitImageSize(last, caps);
+        ratio = double(last.width()) / last.height();
+        standard = QSize(int(std::lround(std::sqrt(1048576.0 * ratio))),
+                         int(std::lround(std::sqrt(1048576.0 / ratio))));
+    }
+    const double most = caps.maxPixels > 0 ? double(caps.maxPixels) : 4194304.0;
+    double target = 0;
+    if (resolution == QLatin1String("max"))
+        target = most;
+    else if (resolution == QLatin1String("high"))
+        target = qMin(most, 2097152.0);
+    else if (resolution == QLatin1String("low"))
+        target = qMin(most, 524288.0);
+    if (target <= 0)
+        return fitImageSize(standard, caps);
+    return fitImageSize(QSize(int(std::sqrt(target * ratio)), int(std::sqrt(target / ratio))), caps);
 }
 
 // Una llamada a `create_document`: se comprueba y se describe lo que lleva. El
@@ -281,6 +315,34 @@ QVariantList roundSources(const QJsonArray& rounds) {
                 labels.append(sourceLabel(call[QLatin1String("title")].toString(), url));
         }
     return labels;
+}
+
+// Las herramientas usadas en esas vueltas, por orden de primer uso: cuántas
+// veces, cuánto tardaron en total y cuántas fallaron.
+QVariantList roundUsage(const QJsonArray& rounds) {
+    QVariantList usage;
+    for (const QJsonValue& round : rounds)
+        for (const QJsonValue& call : round.toArray()) {
+            const QString name = call[QLatin1String("name")].toString();
+            if (name.isEmpty())
+                continue;
+            double ms = call[QLatin1String("ms")].toDouble();
+            if (ms <= 0)
+                ms = call[QLatin1String("image")].toObject().value(QLatin1String("ms")).toDouble();
+            const bool failed = call[QLatin1String("failed")].toBool();
+            qsizetype at = 0;
+            while (at < usage.size() && usage.at(at).toMap().value(QStringLiteral("name")).toString() != name)
+                ++at;
+            if (at == usage.size())
+                usage.append(QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("count"), 0},
+                                         {QStringLiteral("ms"), 0.0}, {QStringLiteral("failed"), 0}});
+            QVariantMap entry = usage.at(at).toMap();
+            entry[QStringLiteral("count")] = entry.value(QStringLiteral("count")).toInt() + 1;
+            entry[QStringLiteral("ms")] = entry.value(QStringLiteral("ms")).toDouble() + ms;
+            entry[QStringLiteral("failed")] = entry.value(QStringLiteral("failed")).toInt() + (failed ? 1 : 0);
+            usage[at] = entry;
+        }
+    return usage;
 }
 
 // Los archivos ofrecidos en esas vueltas, en orden y sin repetir.
@@ -354,8 +416,13 @@ QString toolInstructions(bool web, bool images) {
         "create_image. Write the prompt yourself in English and in detail: subject, setting, style, lighting, "
         "colours and framing. Fill in the creative details yourself; ask only when something essential is missing, "
         "never about every detail. To change the last image (\"make it darker\", \"add a hat\"), call create_image "
-        "with edit set to true, the whole prompt rewritten with the change and the same seed. After creating it, say "
-        "in one short sentence that it is ready; do not repeat the prompt.\n"));
+        "with edit set to true, the whole prompt rewritten with the change and the same seed. Images are made at "
+        "about 1 megapixel unless you set resolution: high is about 2 megapixels and max about 4 megapixels "
+        "(2048x2048 square, 2688x1536 landscape), the most the image model can make; 4K (8 megapixels) is not "
+        "possible. If the graphics card has no memory for the size, the image is made at the largest that fits; if "
+        "not even the standard size fits, the tool says so and you can try again once with resolution low. Use high or max when the person asks for more resolution, detail or a wallpaper; to make the "
+        "last image bigger, call create_image with edit set to true, the same prompt and seed, and resolution max. "
+        "After creating it, say in one short sentence that it is ready; do not repeat the prompt.\n"));
     if (!web)
         return QStringLiteral("You are an assistant that runs on the user's computer. Today is %1.\n")
                    .arg(today) +
@@ -496,6 +563,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
     case SourcesRole: return m.sources;
     case FilesRole: return m.files;
     case GeneratedRole: return m.generated;
+    case ToolsUsedRole: return m.toolsUsed;
     case ImagesRole: {
         QStringList urls;
         for (const QString& image : m.images)
@@ -509,7 +577,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
 QHash<int, QByteArray> MessageModel::roleNames() const {
     return {{RoleRole, "role"}, {TextRole, "text"}, {NoteRole, "note"}, {ImagesRole, "images"},
             {ThinkingRole, "thinking"}, {DocumentsRole, "documents"}, {ActivityRole, "activity"}, {ActivityKindRole, "activityKind"},
-            {SourcesRole, "sources"}, {FilesRole, "files"}, {GeneratedRole, "generated"}};
+            {SourcesRole, "sources"}, {FilesRole, "files"}, {GeneratedRole, "generated"}, {ToolsUsedRole, "toolsUsed"}};
 }
 
 int MessageModel::append(const QString& role, const QString& text, const QString& note, const QStringList& images,
@@ -553,6 +621,13 @@ void MessageModel::setSources(int row, const QVariantList& sources) {
         return;
     m_messages[row].sources = sources;
     emit dataChanged(index(row), index(row), {SourcesRole});
+}
+
+void MessageModel::setToolsUsed(int row, const QVariantList& tools) {
+    if (row < 0 || row >= m_messages.size())
+        return;
+    m_messages[row].toolsUsed = tools;
+    emit dataChanged(index(row), index(row), {ToolsUsedRole});
 }
 
 void MessageModel::setFiles(int row, const QVariantList& files) {
@@ -719,6 +794,11 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
             [this](const QString& id, const QString& phase, int step, int steps) {
         if (id != m_imageRequestId)
             return;
+        if (!m_pendingImage.isEmpty() && steps > 0) {
+            m_pendingImage.insert(QStringLiteral("step"), phase == QLatin1String("encode") ? 0 : step);
+            m_pendingImage.insert(QStringLiteral("steps"), steps);
+            showGenerated();
+        }
         if (phase == QLatin1String("denoise") && steps > 0)
             m_messages.setActivity(m_answerRow, tr("Creating the image… %1 of %2").arg(step).arg(steps),
                                    QStringLiteral("image"));
@@ -743,6 +823,19 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
             m_imagePhase = ImagePhase::Parking;
             m_messages.setActivity(m_answerRow, tr("Making room for the image model…"), QStringLiteral("image"));
             m_runtime.shutdown();
+            return;
+        }
+        // Más grande de lo normal y no cabe en la tarjeta: más pequeña, hasta que
+        // quepa o se llegue a la normal. Lo que cabe depende del modelo y de la
+        // tarjeta; el motor lo dice al momento, sin empezar a pintar.
+        if (code == QLatin1String("insufficient_vram") && !m_stopRequested &&
+            qint64(m_imageSentSize.width()) * m_imageSentSize.height() > 1100000) {
+            m_imageShrink *= 0.8;
+            sendImageRequest();
+            return;
+        }
+        if (code == QLatin1String("insufficient_vram")) {
+            imageFailed(message.isEmpty() ? code : message, false, true);
             return;
         }
         imageFailed(message.isEmpty() ? code : message);
@@ -998,6 +1091,7 @@ void ChatSession::resetTools() {
     m_turnFiles.clear();
     m_turnImages = false;
     m_turnGenerated.clear();
+    m_pendingImage.clear();
 }
 
 // Lo que el modelo acaba de generar, si trae llamadas a herramientas: se toman y
@@ -1031,6 +1125,7 @@ bool ChatSession::takeToolCalls(const QString& reason, const QString& visible) {
         m_calls[i].id = QStringLiteral("call_%1_%2").arg(m_toolRounds.size()).arg(i);
     m_results.clear();
     m_runningTools = true;
+    m_toolClock.start();
     runNextTool();
     return true;
 }
@@ -1092,8 +1187,20 @@ void ChatSession::runNextTool() {
             m_imageEdit = (edit.toBool() || edit.toString() == QLatin1String("true")) &&
                           QFileInfo::exists(m_lastImagePath);
             m_imageAspect = call.arguments.value(QLatin1String("aspect")).toString();
+            m_imageResolution = call.arguments.value(QLatin1String("resolution")).toString();
+            if (m_imageResolution == QLatin1String("standard"))
+                m_imageResolution.clear();
             m_imageRetried = false;
+            m_imageShrink = 1.0;
             m_messages.setActivity(m_answerRow, tr("Preparing the image…"), QStringLiteral("image"));
+            // El hueco de la imagen, ya con su forma: el tamaño exacto llega con el motor.
+            const QSize size = imageSize(m_imageAspect, m_imageResolution, lastImageSize(), ImageInfo{});
+            m_pendingImage = {{QStringLiteral("pending"), true},
+                              {QStringLiteral("width"), size.width()},
+                              {QStringLiteral("height"), size.height()},
+                              {QStringLiteral("step"), 0},
+                              {QStringLiteral("steps"), 0}};
+            showGenerated();
             startImage();
             return;
         }
@@ -1116,10 +1223,15 @@ void ChatSession::runNextTool() {
     const bool withoutWeb = std::none_of(round.cbegin(), round.cend(), [](const QJsonValue& call) {
         return call[QLatin1String("name")].toString().startsWith(QLatin1String("web_"));
     });
+    // Tras una imagen, el logo de Hex hasta que empiece a contestar.
+    const bool drew = std::any_of(round.cbegin(), round.cend(), [](const QJsonValue& call) {
+        return call[QLatin1String("name")].toString() == QLatin1String("create_image");
+    });
     if (m_turnWeb && !withoutWeb)
         m_messages.setActivity(m_answerRow, tr("Using the web…"));
     else
-        m_messages.setActivity(m_answerRow, tr("Writing the answer…"), QStringLiteral("document"));
+        m_messages.setActivity(m_answerRow, tr("Writing the answer…"),
+                               drew ? QStringLiteral("image") : QStringLiteral("document"));
     qsizetype added = 0;
     for (const QJsonValue& call : round)
         added += call[QLatin1String("result")].toString().size();
@@ -1135,6 +1247,10 @@ QJsonArray ChatSession::closeRound() {
         QJsonObject entry{{QStringLiteral("name"), m_calls.at(i).name},
                           {QStringLiteral("arguments"), m_calls.at(i).arguments},
                           {QStringLiteral("result"), m_results.at(i).text}};
+        if (m_results.at(i).ms > 0)
+            entry.insert(QStringLiteral("ms"), double(m_results.at(i).ms));
+        if (m_results.at(i).failed)
+            entry.insert(QStringLiteral("failed"), true);
         if (!m_results.at(i).url.isEmpty()) {
             entry.insert(QStringLiteral("url"), m_results.at(i).url);
             entry.insert(QStringLiteral("title"), m_results.at(i).title);
@@ -1154,6 +1270,7 @@ QJsonArray ChatSession::closeRound() {
     }
     m_toolMessages = {};
     m_toolRounds.append(round);
+    m_messages.setToolsUsed(m_answerRow, roundUsage(m_toolRounds));
     for (const QJsonValue& message : roundMessages(m_toolRounds))
         m_toolMessages.append(message);
     m_calls.clear();
@@ -1167,6 +1284,9 @@ void ChatSession::toolFinished(const ToolResult& result) {
         return;
     m_results.append(result);
     m_results.last().text = defuseMarks(result.text, modelMarks());
+    if (m_results.last().ms <= 0 && m_toolClock.isValid())
+        m_results.last().ms = qMax<qint64>(1, m_toolClock.elapsed());
+    m_toolClock.start();
     if (!result.url.isEmpty()) {
         m_turnSources.append(sourceLabel(result.title, result.url));
         m_messages.setSources(m_answerRow, m_turnSources);
@@ -1283,11 +1403,13 @@ void ChatSession::showAnswer(const QString& raw, bool final) {
             thinking = m_turnThinking + (thinking.isEmpty() ? QString() : QStringLiteral("\n\n") + thinking);
         // Un documento largo tarda en escribirse: que se vea qué está haciendo.
         if (scan.open) {
-            // Sin web solo puede ser un documento; con ella, se sabe cuando
-            // asoma el nombre de la herramienta.
-            if (!m_turnWeb || parts.answer.contains(QLatin1String("create_document")))
+            // Sin web ni imágenes solo puede ser un documento; si no, se sabe
+            // cuando asoma el nombre de la herramienta.
+            if (parts.answer.contains(QLatin1String("create_image")))
+                m_messages.setActivity(m_answerRow, tr("Preparing the image…"), QStringLiteral("image"));
+            else if ((!m_turnWeb && !m_turnImages) || parts.answer.contains(QLatin1String("create_document")))
                 m_messages.setActivity(m_answerRow, tr("Writing the document…"), QStringLiteral("document"));
-            else
+            else if (m_turnWeb)
                 m_messages.setActivity(m_answerRow, tr("Using the web…"));
         }
         else if (!answer.trimmed().isEmpty() || !parts.thinking.isEmpty())
@@ -1565,6 +1687,7 @@ void ChatSession::openConversation(qint64 conversation) {
             m_messages.setSources(row, std::exchange(sources, {}) + roundSources(rounds));
             m_messages.setFiles(row, roundFiles(rounds));
             m_messages.setGenerated(row, roundImages(rounds));
+            m_messages.setToolsUsed(row, roundUsage(rounds));
             for (const QJsonValue& round : rounds)
                 for (const QJsonValue& call : round.toArray())
                     if (!call[QLatin1String("image")].toObject().isEmpty()) {
@@ -1769,6 +1892,14 @@ void ChatSession::launchImage() {
     m_imageRuntime.start(m_runtimePath, {QStringLiteral("--model"), m_imageModelPath});
 }
 
+// El tamaño de la última imagen, si se está cambiando; si no, ninguno.
+QSize ChatSession::lastImageSize() const {
+    if (!m_imageEdit)
+        return {};
+    return QSize(m_lastImage.value(QLatin1String("width")).toInt(1024),
+                 m_lastImage.value(QLatin1String("height")).toInt(1024));
+}
+
 void ChatSession::sendImageRequest() {
     if (m_stopRequested) {
         imageFailed({}, true);
@@ -1776,13 +1907,22 @@ void ChatSession::sendImageRequest() {
     }
     const ImageInfo& caps = m_imageRuntime.model().image;
     // Al cambiar la última imagen, su mismo tamaño salvo que se pida otro.
-    const QSize size = m_imageEdit && m_imageAspect.isEmpty()
-                           ? fitImageSize(QSize(m_lastImage[QLatin1String("width")].toInt(1024),
-                                                m_lastImage[QLatin1String("height")].toInt(1024)), caps)
-                           : imageSize(m_imageAspect, caps);
+    QSize size = imageSize(m_imageAspect, m_imageResolution, lastImageSize(), caps);
+    if (m_imageShrink < 1.0) {
+        const double k = std::sqrt(m_imageShrink);
+        size = fitImageSize(QSize(int(size.width() * k), int(size.height() * k)), caps);
+        if (qint64(size.width()) * size.height() < 1100000)
+            size = imageSize(m_imageAspect, QString(), lastImageSize(), caps);
+    }
+    m_imageSentSize = size;
     QJsonObject params = m_imageParams;
     params.insert(QStringLiteral("width"), size.width());
     params.insert(QStringLiteral("height"), size.height());
+    if (!m_pendingImage.isEmpty()) {
+        m_pendingImage.insert(QStringLiteral("width"), size.width());
+        m_pendingImage.insert(QStringLiteral("height"), size.height());
+        showGenerated();
+    }
     if (m_imageEdit && caps.references) {
         RgbImage image;
         QString why;
@@ -1846,24 +1986,42 @@ void ChatSession::imageDone(const QString& id, const QJsonObject& event, const Q
         {QStringLiteral("request"), m_pendingUser.value(QStringLiteral("content")).toString()}};
     m_lastImage = image;
     m_lastImagePath = path;
+    m_pendingImage.clear();
     m_turnGenerated.append(generatedLabel(image));
-    m_messages.setGenerated(m_answerRow, m_turnGenerated);
+    showGenerated();
     ToolResult result;
     result.callId = m_imageCall.id;
     result.name = m_imageCall.name;
     result.image = image;
     result.text = QStringLiteral("The image was created and is shown to the person under your answer (%1x%2, seed "
                                  "%3). Prompt used: \"%4\". If they ask to change it, call create_image again with "
-                                 "edit set to true, the whole prompt rewritten with the change and seed %3. Now tell "
+                                 "edit set to true, the whole prompt rewritten with the change and seed %3; for more "
+                                 "resolution, the same with resolution high or max (max is about 4 megapixels, the "
+                                 "most possible). Now tell "
                                  "them in one short sentence that it is ready; do not repeat the prompt.")
                       .arg(width).arg(height).arg(seed).arg(prompt);
+    if (m_imageShrink < 1.0)
+        result.text += QStringLiteral(" The graphics card did not have memory for the size you asked for, so it was "
+                                      "made at %1x%2, the largest that fits: mention it briefly.")
+                           .arg(width).arg(height);
     if (event.value(QStringLiteral("spilled_mib")).toDouble() > 0)
         result.text += QStringLiteral(" It took longer than usual because another program is using the graphics "
                                       "card memory: mention it briefly.");
     finishImage(result);
 }
 
-void ChatSession::imageFailed(const QString& why, bool cancelled) {
+void ChatSession::showGenerated() {
+    QVariantList shown = m_turnGenerated;
+    if (!m_pendingImage.isEmpty())
+        shown.append(m_pendingImage);
+    m_messages.setGenerated(m_answerRow, shown);
+}
+
+void ChatSession::imageFailed(const QString& why, bool cancelled, bool memory) {
+    if (!m_pendingImage.isEmpty()) {
+        m_pendingImage.clear();
+        showGenerated();
+    }
     ToolResult result;
     result.callId = m_imageCall.id;
     result.name = m_imageCall.name;
@@ -1871,6 +2029,21 @@ void ChatSession::imageFailed(const QString& why, bool cancelled) {
     result.text = cancelled ? QStringLiteral("Error: the person cancelled the image.")
                             : QStringLiteral("Error: the image could not be created: %1. Tell the person in one "
                                              "sentence, with that reason.").arg(why);
+    // Sin memoria en la tarjeta: el modelo lo sabe y puede probar más pequeña.
+    if (memory) {
+        const QSize tried = m_imageSentSize;
+        const bool small = qint64(tried.width()) * tried.height() <= 600000;
+        result.text = small
+            ? QStringLiteral("Error: the graphics card does not have enough free memory for the image model, not even "
+                             "at %1x%2, the smallest size (%3). Do not try again: tell the person in one sentence and "
+                             "suggest closing programs that use the graphics card.")
+                  .arg(tried.width()).arg(tried.height()).arg(why)
+            : QStringLiteral("Error: the graphics card does not have enough free memory to create the image at "
+                             "%1x%2 (%3). Call create_image again right away with the same prompt and resolution "
+                             "low (about 0.5 megapixels), which needs less memory, and then tell the person it was "
+                             "made smaller because of the graphics card.")
+                  .arg(tried.width()).arg(tried.height()).arg(why);
+    }
     finishImage(result);
 }
 

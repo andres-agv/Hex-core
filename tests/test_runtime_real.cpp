@@ -1,7 +1,9 @@
 // El mismo cliente contra helios_runtime y un modelo de verdad. Solo corre si
 // HEXCORE_RUNTIME y HEXCORE_MODEL apuntan al ejecutable y al HNF; necesita GPU.
 #include <QColor>
+#include <QDir>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -54,6 +56,83 @@ static int mustReuse(const QJsonObject& previous, bool rewrites) {
 class RuntimeRealTest : public QObject {
     Q_OBJECT
 private slots:
+    // El modelo de texto pide imágenes con `create_image` y el de imagen las crea,
+    // cerrando el de texto y volviéndolo a cargar (HEXCORE_IMAGE_SWAP=0 deja los dos
+    // cargados). Crea una, la cambia y para una tercera a medias. Con
+    // HEXCORE_IMAGE_OUT=<carpeta> deja allí las imágenes.
+    void creaImagenesConElModeloReal() {
+        using hexcore::ChatSession;
+        using hexcore::MessageModel;
+        const QString imageModel = qEnvironmentVariable("HEXCORE_IMAGE_MODEL");
+        if (qEnvironmentVariable("HEXCORE_RUNTIME").isEmpty() || qEnvironmentVariable("HEXCORE_MODEL").isEmpty() ||
+            imageModel.isEmpty())
+            QSKIP("HEXCORE_RUNTIME, HEXCORE_MODEL y HEXCORE_IMAGE_MODEL sin definir");
+        ChatSession chat;
+        chat.setImageModel(imageModel);
+        chat.setVramGb(qEnvironmentVariable("HEXCORE_IMAGE_SWAP") == QLatin1String("0") ? 1000 : 0);
+        chat.start(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"), {"--ctx", "auto"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+        if (!chat.canUseTools())
+            QSKIP("este modelo no llama a herramientas");
+        chat.setTemperature(0);
+        QStringList activity;
+        connect(chat.messages(), &QAbstractItemModel::dataChanged, this,
+                [&](const QModelIndex& index, const QModelIndex&, const QList<int>& roles) {
+            const QString now = index.data(MessageModel::ActivityRole).toString();
+            if (roles.contains(MessageModel::ActivityRole) && !now.isEmpty() && (activity.isEmpty() || activity.last() != now))
+                activity.append(now);
+        });
+        const QString out = qEnvironmentVariable("HEXCORE_IMAGE_OUT");
+        const auto ask = [&](const QString& text, int row) {
+            activity.clear();
+            QElapsedTimer timer;
+            timer.start();
+            chat.send(text);
+            QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 600000);
+            const QVariantList generated = chat.messages()->data(chat.messages()->index(row),
+                                                                 MessageModel::GeneratedRole).toList();
+            qInfo().noquote() << "\n>>" << text << QStringLiteral("(%1 s)").arg(timer.elapsed() / 1000.0, 0, 'f', 1)
+                              << "\n   actividad:" << activity.join(QStringLiteral(" | "))
+                              << "\n   respuesta:" << chat.messages()->data(chat.messages()->index(row), MessageModel::TextRole).toString()
+                              << "\n   nota:" << chat.messages()->data(chat.messages()->index(row), MessageModel::NoteRole).toString();
+            for (const QVariant& g : generated) {
+                const QVariantMap image = g.toMap();
+                qInfo().noquote() << "   imagen:" << image.value("width").toInt() << "x" << image.value("height").toInt()
+                                  << "semilla" << image.value("seed").toString() << "pasos" << image.value("steps").toInt()
+                                  << QStringLiteral("%1 s").arg(image.value("seconds").toDouble(), 0, 'f', 1)
+                                  << (image.value("edited").toBool() ? "editada" : "nueva")
+                                  << "\n   prompt:" << image.value("prompt").toString();
+                if (!out.isEmpty())
+                    QFile::copy(image.value("path").toString(),
+                                QDir(out).filePath(QStringLiteral("fila%1-%2.png").arg(row).arg(image.value("seed").toString())));
+            }
+            return generated;
+        };
+        const QVariantList first = ask(QStringLiteral("Dibújame un gato naranja durmiendo encima de un libro abierto."), 1);
+        QCOMPARE(first.size(), 1);
+        QVERIFY(QImage(first[0].toMap().value("path").toString()).width() > 0);
+        QVERIFY(chat.runtime().running());
+        const QVariantList second = ask(QStringLiteral("Hazlo de noche, con una lámpara encendida."), 3);
+        QCOMPARE(second.size(), 1);
+        // Lo cambia sobre la anterior: con ella de referencia o con su misma semilla.
+        QVERIFY(second[0].toMap().value("edited").toBool() ||
+                second[0].toMap().value("seed") == first[0].toMap().value("seed"));
+
+        // Parar a medias: el de texto vuelve y se puede seguir.
+        activity.clear();
+        chat.send(QStringLiteral("Ahora dibuja un faro en una tormenta."));
+        QTRY_VERIFY_WITH_TIMEOUT(chat.messages()->data(chat.messages()->index(5), MessageModel::ActivityRole)
+                                     .toString().startsWith(QStringLiteral("Creating the image")), 300000);
+        chat.stop();
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+        qInfo().noquote() << "\n>> parar: actividad:" << activity.join(QStringLiteral(" | ")) << "nota:"
+                          << chat.messages()->data(chat.messages()->index(5), MessageModel::NoteRole).toString();
+        QCOMPARE(chat.messages()->data(chat.messages()->index(5), MessageModel::NoteRole).toString(),
+                 QStringLiteral("cancelled"));
+        QVERIFY(chat.runtime().running());
+        ask(QStringLiteral("¿Qué me dibujaste antes?"), 7);
+    }
+
     void cargaPideLaPlantillaYConversa() {
         const QString runtime = qEnvironmentVariable("HEXCORE_RUNTIME");
         const QString modelPath = qEnvironmentVariable("HEXCORE_MODEL");

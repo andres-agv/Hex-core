@@ -133,6 +133,33 @@ ApplicationWindow {
     palette.dark: Theme.sidebar
     palette.shadow: "#000000"
 
+    // «Búsqueda web ×2 · Página leída ×3 · Imagen creada · 14 s»
+    function toolsUsedText(tools) {
+        const names = {
+            "web_search": qsTr("Web search"),
+            "web_read": qsTr("Page read"),
+            "web_download": qsTr("File offered"),
+            "create_document": qsTr("Document created"),
+            "create_image": qsTr("Image created")
+        }
+        let parts = []
+        let ms = 0
+        for (const tool of tools) {
+            let part = names[tool.name] || tool.name
+            if (tool.count > 1)
+                part += " ×" + tool.count
+            if (tool.failed > 0)
+                part += " (" + (tool.failed === tool.count ? qsTr("failed") : qsTr("%1 failed").arg(tool.failed)) + ")"
+            parts.push(part)
+            ms += tool.ms
+        }
+        if (ms >= 100)
+            parts.push(ms < 10000 ? Number(ms / 1000).toLocaleString(Qt.locale(), "f", 1) + " s"
+                                  : ms < 60000 ? Math.round(ms / 1000) + " s"
+                                               : Math.floor(ms / 60000) + " min " + Math.round(ms % 60000 / 1000) + " s")
+        return parts.join("  ·  ")
+    }
+
     function statusText() {
         if (!settings.configured)
             return qsTr("No engine or model chosen. Open Settings.")
@@ -235,6 +262,12 @@ ApplicationWindow {
 
     // Una imagen que creó el modelo: se copia donde elija la persona (en
     // Imágenes, de entrada).
+    // La imagen, en grande, sin salir del chat.
+    function showImage(picture) {
+        imageViewer.image = picture
+        imageViewer.open()
+    }
+
     function askToSaveImage(picture) {
         saveDialog.sourceUrl = picture.url
         saveDialog.document = null
@@ -891,6 +924,37 @@ ApplicationWindow {
 
     // El dibujo del botón que pliega y despliega la barra: una ventana con su
     // barra a la izquierda.
+    // Un botón redondo con un icono blanco, sobre una imagen.
+    component PictureButton: Rectangle {
+        id: action
+        property string icon: ""
+        property string hint: ""
+        property bool active: false
+        signal clicked()
+        width: 30
+        height: 30
+        radius: 15
+        color: area.containsMouse || active ? Qt.rgba(1, 1, 1, 0.2) : "transparent"
+        Accessible.role: Accessible.Button
+        Accessible.name: hint
+        HxIcon {
+            anchors.centerIn: parent
+            name: action.icon
+            size: 16
+            tone: "white"
+        }
+        MouseArea {
+            id: area
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: action.clicked()
+        }
+        ToolTip.visible: area.containsMouse && hint !== ""
+        ToolTip.text: hint
+        ToolTip.delay: 400
+    }
+
     component SidebarButton: HxButton {
         id: toggle
         kind: "quiet"
@@ -1007,6 +1071,8 @@ ApplicationWindow {
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 10
+                // El botón de plegar, a la altura de la cabecera de la conversación.
+                anchors.topMargin: 0
                 spacing: 4
                 visible: !window.showSettings
 
@@ -1040,7 +1106,7 @@ ApplicationWindow {
                     visible: chat.persistent
                     text: qsTr("Conversations")
                     font.pixelSize: Theme.fontSmall
-                    color: Theme.textDim
+                    color: Theme.textMuted
                     leftPadding: 6
                     topPadding: 10
                     bottomPadding: 2
@@ -1108,7 +1174,7 @@ ApplicationWindow {
                                     text: row.title
                                     elide: Text.ElideRight
                                     font.pixelSize: Theme.fontSize
-                                    color: !row.enabled ? Theme.textDim : row.highlighted ? Theme.text : Theme.textSoft
+                                    color: !row.enabled ? Theme.textDim : Theme.text
                                     Layout.fillWidth: true
                                 }
                                 // Intro (o salir del campo) lo guarda; Esc lo deja como estaba.
@@ -1206,6 +1272,7 @@ ApplicationWindow {
                 HxButton {
                     objectName: "openSettings"
                     kind: "quiet"
+                    quietText: Theme.text
                     align: Text.AlignLeft
                     text: qsTr("Settings")
                     leftPadding: 11 + 16 + 9
@@ -1215,7 +1282,7 @@ ApplicationWindow {
                         objectName: "settingsGear"
                         x: 11
                         anchors.verticalCenter: parent.verticalCenter
-                        tone: parent.hovered ? Theme.text : Theme.textSoft
+                        tone: Theme.text
                     }
                 }
             }
@@ -1256,7 +1323,7 @@ ApplicationWindow {
                             visible: sectionEntry.opensGroup
                             text: sectionEntry.modelData.group
                             font.pixelSize: Theme.fontSmall + 1
-                            color: Theme.textDim
+                            color: Theme.textMuted
                             leftPadding: 10
                             topPadding: sectionEntry.index === 0 ? 6 : 16
                             bottomPadding: 4
@@ -1285,7 +1352,7 @@ ApplicationWindow {
                                 elide: Text.ElideRight
                                 color: sectionEntry.chosen ? Theme.accentText
                                      : !sectionButton.enabled ? Theme.textDim
-                                     : sectionButton.hovered ? Theme.text : Theme.textSoft
+                                     : Theme.text
                             }
                             HxIcon {
                                 x: 10
@@ -1342,7 +1409,7 @@ ApplicationWindow {
             // el nombre del modelo al lado, cuando está listo.
             RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 52
+                Layout.preferredHeight: 40
                 // Con la barra plegada, en la esquina está su botón.
                 Layout.leftMargin: window.sidebarOpen ? 14 : 54
                 Layout.rightMargin: 18
@@ -1352,8 +1419,8 @@ ApplicationWindow {
                     id: engineIcon
                     objectName: "engineIcon"
                     readonly property bool loading: chat.state === ChatSession.Loading
-                    width: 30
-                    height: 30
+                    width: 24
+                    height: 24
                     // Solo el caballo, sin marco: el dibujo es blanco sobre
                     // transparente y se tiñe con el color del texto del tema.
                     color: "transparent"
@@ -1382,14 +1449,31 @@ ApplicationWindow {
                         NumberAnimation { to: 0.3; duration: 900; easing.type: Easing.InOutSine }
                     }
                 }
-                Label {
-                    objectName: "modelInfo"
+                // El modelo de texto, con una nota; al lado, el de imagen. Los dos
+                // iconos del mismo tamaño.
+                Row {
+                    objectName: "textModelInfo"
                     visible: chat.architecture !== "" && chat.state !== ChatSession.Loading
-                    font.pixelSize: Theme.fontSize + 1
-                    font.weight: Font.Medium
-                    color: Theme.text
-                    textFormat: Text.PlainText
-                    text: (chat.vision ? qsTr("%1 · vision") : qsTr("%1 · text only")).arg(window.loadedModelName)
+                    spacing: 5
+                    HxIcon {
+                        objectName: "textModelIcon"
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "file-text"
+                        size: 14
+                        tone: Theme.textSoft
+                    }
+                    Label {
+                        objectName: "modelInfo"
+                        anchors.verticalCenter: parent.verticalCenter
+                        font.pixelSize: Theme.fontSmall + 1
+                        color: Theme.text
+                        textFormat: Text.PlainText
+                        text: (chat.vision ? qsTr("%1 · vision") : qsTr("%1 · text only")).arg(window.loadedModelName)
+                    }
+                    HoverHandler { id: textModelHover }
+                    ToolTip.visible: textModelHover.hovered
+                    ToolTip.text: qsTr("Text model")
+                    ToolTip.delay: 400
                 }
                 // El modelo de imagen elegido, discreto: un icono y su nombre.
                 Row {
@@ -1399,13 +1483,13 @@ ApplicationWindow {
                     HxIcon {
                         anchors.verticalCenter: parent.verticalCenter
                         name: "image"
-                        size: 13
+                        size: 14
                         tone: Theme.textDim
                     }
                     Label {
                         objectName: "imageModelName"
                         anchors.verticalCenter: parent.verticalCenter
-                        font.pixelSize: Theme.fontSmall
+                        font.pixelSize: Theme.fontSmall + 1
                         color: Theme.textDim
                         textFormat: Text.PlainText
                         text: window.modelName(window.settings.imageModelPath)
@@ -1539,7 +1623,7 @@ ApplicationWindow {
                 clip: true
                 spacing: 36
                 topMargin: 24
-                footer: Item { height: 20 }
+                footer: Item { height: 40 }
                 model: chat.messages
                 onCountChanged: positionViewAtEnd()
                 onContentHeightChanged: if (chat.state === ChatSession.Generating) positionViewAtEnd()
@@ -1593,6 +1677,9 @@ ApplicationWindow {
                     required property var sources
                     required property var files
                     required property var generated
+                    required property var toolsUsed
+                    // Hay una imagen creándose: su recuadro ya dice qué se está haciendo.
+                    readonly property bool drawing: generated.some(g => g.pending === true)
                     required property string thinking
                     required property int index
                     width: ListView.view.width
@@ -1719,6 +1806,231 @@ ApplicationWindow {
                                 selectedTextColor: Theme.accentText
                             }
                         }
+                        // La imagen que se está creando: un recuadro de su mismo tamaño
+                        // con el logo de Hex girando, lo que se está haciendo y el tanto
+                        // por ciento en una esquina. Va fuera de la lista de imágenes para
+                        // que el progreso no lo rehaga (y no se reinicie el giro).
+                        Rectangle {
+                            id: drawingBox
+                            objectName: "imageInProgress"
+                            readonly property var job: entry.generated.find(g => g.pending === true) || null
+                            visible: !body.mine && job !== null
+                            width: Math.min(512, body.width)
+                            height: job && job.width > 0 ? Math.round(width * job.height / job.width) : width
+                            radius: 12
+                            color: Theme.surface
+                            border.color: Theme.hairline
+                            Item {
+                                id: drawingLogo
+                                anchors.centerIn: parent
+                                anchors.verticalCenterOffset: -12
+                                width: Math.min(88, drawingBox.height / 3)
+                                height: width
+                                Image {
+                                    id: drawingLogoImage
+                                    anchors.fill: parent
+                                    source: "assets/hex-logo.png"
+                                    sourceSize.width: 256
+                                    sourceSize.height: 256
+                                    smooth: true
+                                    mipmap: true
+                                    visible: false
+                                }
+                                MultiEffect {
+                                    anchors.fill: parent
+                                    source: drawingLogoImage
+                                    colorization: 1
+                                    colorizationColor: Theme.textSoft
+                                }
+                                // Gira despacio y late mientras se crea.
+                                RotationAnimation on rotation {
+                                    running: drawingBox.visible
+                                    from: 0
+                                    to: 360
+                                    duration: 6000
+                                    loops: Animation.Infinite
+                                }
+                                SequentialAnimation on opacity {
+                                    running: drawingBox.visible
+                                    loops: Animation.Infinite
+                                    NumberAnimation { to: 0.4; duration: 900; easing.type: Easing.InOutSine }
+                                    NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutSine }
+                                }
+                            }
+                            Label {
+                                objectName: "imageInProgressText"
+                                anchors.top: drawingLogo.bottom
+                                anchors.topMargin: 16
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: parent.width - 24
+                                horizontalAlignment: Text.AlignHCenter
+                                elide: Text.ElideRight
+                                // Los pasos ya van en la esquina.
+                                text: entry.activity.replace(/\s+\d+\s+\S+\s+\d+$/, "")
+                                font.pixelSize: Theme.fontSmall
+                                color: Theme.textDim
+                            }
+                            Label {
+                                objectName: "imageProgress"
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: 12
+                                visible: text !== ""
+                                text: drawingBox.job && drawingBox.job.steps > 0
+                                      ? Math.round(100 * drawingBox.job.step / drawingBox.job.steps) + " %" : ""
+                                font.pixelSize: Theme.fontSmall
+                                font.features: { "tnum": 1 }
+                                color: Theme.textSoft
+                            }
+                        }
+                        // Las imágenes que creó el modelo, encima de su respuesta: cada una
+                        // con lo que se usó para hacerla, plegado, y para guardarla. Con
+                        // las esquinas redondeadas; pulsarla la abre entera con el visor.
+                        Repeater {
+                            model: body.mine ? [] : entry.generated.filter(g => g.pending !== true)
+                            Column {
+                                id: picture
+                                objectName: "generatedImage"
+                                required property var modelData
+                                readonly property real shownWidth: Math.min(512, body.width)
+                                readonly property real shownHeight: modelData.width > 0
+                                    ? Math.round(shownWidth * modelData.height / modelData.width) : shownWidth
+                                property bool details: false
+                                width: body.width
+                                spacing: 4
+                                bottomPadding: 8
+                                Item {
+                                    objectName: "generatedPicture"
+                                    width: picture.shownWidth
+                                    height: picture.shownHeight
+                                    // La imagen y, abajo, un degradado oscuro para los botones;
+                                    // las dos con las esquinas redondeadas.
+                                    Item {
+                                        id: pictureContent
+                                        anchors.fill: parent
+                                        visible: false
+                                        layer.enabled: true
+                                        Image {
+                                            anchors.fill: parent
+                                            source: picture.modelData.url
+                                            asynchronous: true
+                                            fillMode: Image.PreserveAspectCrop
+                                            sourceSize.width: 1024
+                                        }
+                                        Rectangle {
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            anchors.bottom: parent.bottom
+                                            height: Math.min(64, parent.height / 3)
+                                            gradient: Gradient {
+                                                GradientStop { position: 0; color: "transparent" }
+                                                GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.6) }
+                                            }
+                                        }
+                                    }
+                                    Rectangle {
+                                        id: pictureMask
+                                        anchors.fill: parent
+                                        radius: 12
+                                        visible: false
+                                        layer.enabled: true
+                                    }
+                                    MultiEffect {
+                                        anchors.fill: parent
+                                        source: pictureContent
+                                        maskEnabled: true
+                                        maskSource: pictureMask
+                                        maskThresholdMin: 0.5
+                                        maskSpreadAtMin: 1.0
+                                    }
+                                    // Pulsar la imagen la abre en grande.
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: window.showImage(picture.modelData)
+                                    }
+                                    Row {
+                                        anchors.right: parent.right
+                                        anchors.bottom: parent.bottom
+                                        anchors.margins: 8
+                                        spacing: 2
+                                        PictureButton {
+                                            objectName: "imageDetailsToggle"
+                                            icon: "info"
+                                            hint: qsTr("How the image was made")
+                                            active: picture.details
+                                            onClicked: picture.details = !picture.details
+                                        }
+                                        PictureButton {
+                                            objectName: "saveImage"
+                                            icon: "download"
+                                            hint: qsTr("Save the image where you choose")
+                                            onClicked: window.askToSaveImage(picture.modelData)
+                                        }
+                                        PictureButton {
+                                            objectName: "enlargeImage"
+                                            icon: "maximize-2"
+                                            hint: qsTr("Enlarge")
+                                            onClicked: window.showImage(picture.modelData)
+                                        }
+                                    }
+                                }
+                                Label {
+                                    objectName: "downloadNote"
+                                    readonly property string note: window.downloadNotes[picture.modelData.url] || ""
+                                    visible: note !== ""
+                                    text: note
+                                    font.pixelSize: Theme.fontSmall
+                                    color: Theme.textMuted
+                                    elide: Text.ElideMiddle
+                                    width: Math.min(implicitWidth, picture.shownWidth)
+                                }
+                                TextEdit {
+                                    objectName: "imageDetails"
+                                    visible: picture.details
+                                    width: Math.min(560, body.width)
+                                    readOnly: true
+                                    selectByMouse: true
+                                    wrapMode: TextEdit.Wrap
+                                    textFormat: TextEdit.PlainText
+                                    font.pixelSize: Theme.fontSmall
+                                    color: Theme.textSoft
+                                    selectionColor: Theme.accent
+                                    selectedTextColor: Theme.accentText
+                                    text: [picture.modelData.request ? qsTr("You asked: %1").arg(picture.modelData.request) : "",
+                                           qsTr("Prompt: %1").arg(picture.modelData.prompt),
+                                           qsTr("Seed: %1  ·  Size: %2×%3  ·  Steps: %4").arg(picture.modelData.seed)
+                                               .arg(picture.modelData.width).arg(picture.modelData.height).arg(picture.modelData.steps),
+                                           qsTr("Model: %1  ·  %2 s").arg(picture.modelData.model)
+                                               .arg(Number(picture.modelData.seconds).toLocaleString(Qt.locale(), "f", 1)),
+                                           picture.modelData.edited ? qsTr("Made by changing the previous image") : ""]
+                                          .filter(line => line !== "").join("\n")
+                                }
+                            }
+                        }
+                        // Lo que usó para responder, cuando ya ha terminado: queda con la
+                        // respuesta, también al reabrir la conversación.
+                        Row {
+                            objectName: "toolsUsed"
+                            visible: !body.mine && entry.activity === "" && entry.toolsUsed.length > 0
+                            spacing: 6
+                            bottomPadding: 4
+                            HxIcon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "wrench"
+                                size: 12
+                                tone: Theme.textMuted
+                            }
+                            Label {
+                                objectName: "toolsUsedText"
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.min(implicitWidth, body.width - 20)
+                                elide: Text.ElideRight
+                                font.pixelSize: Theme.fontSmall
+                                color: Theme.textMuted
+                                text: window.toolsUsedText(entry.toolsUsed)
+                            }
+                        }
                         // La búsqueda en la web, encima de la respuesta: mientras se
                         // busca y se lee, lo que se está haciendo; después, cuántas
                         // páginas se visitaron. Pulsarlo las despliega: cada una se abre
@@ -1729,7 +2041,7 @@ ApplicationWindow {
                             property bool open: false
                             readonly property bool working: entry.activity !== ""
                             readonly property int count: entry.sources.length
-                            visible: !body.mine && (working || count > 0)
+                            visible: !body.mine && ((working && !entry.drawing) || count > 0)
                             width: parent.width
                             spacing: 0
                             bottomPadding: 6
@@ -1765,11 +2077,35 @@ ApplicationWindow {
                                         objectName: "webIcon"
                                         visible: !parent.document && !parent.picture
                                     }
-                                    HxIcon {
+                                    // Con una imagen, el logo de Hex pequeño, girando.
+                                    Item {
+                                        id: smallSpinner
                                         objectName: "imageIcon"
                                         visible: parent.picture
-                                        name: "image"
-                                        size: 14
+                                        anchors.fill: parent
+                                        Image {
+                                            id: smallLogo
+                                            anchors.fill: parent
+                                            source: "assets/hex-logo.png"
+                                            sourceSize.width: 64
+                                            sourceSize.height: 64
+                                            smooth: true
+                                            mipmap: true
+                                            visible: false
+                                        }
+                                        MultiEffect {
+                                            anchors.fill: parent
+                                            source: smallLogo
+                                            colorization: 1
+                                            colorizationColor: Theme.textSoft
+                                        }
+                                        RotationAnimation on rotation {
+                                            running: smallSpinner.visible
+                                            from: 0
+                                            to: 360
+                                            duration: 2400
+                                            loops: Animation.Infinite
+                                        }
                                     }
                                     DocumentIcon {
                                         objectName: "documentIcon"
@@ -1849,90 +2185,6 @@ ApplicationWindow {
                                     width: piece.code ? implicitWidth : answer.width
                                     x: piece.code ? Math.round((answer.width - width) / 2) : 0
                                     sourceComponent: piece.code ? codePiece : textPiece
-                                }
-                            }
-                        }
-                        // Las imágenes que creó el modelo, debajo de la respuesta: cada una
-                        // con lo que se usó para hacerla, plegado, y para guardarla.
-                        // Pulsarla la abre con el visor del equipo.
-                        Repeater {
-                            model: body.mine ? [] : entry.generated
-                            Column {
-                                id: picture
-                                objectName: "generatedImage"
-                                required property var modelData
-                                property bool details: false
-                                width: body.width
-                                spacing: 4
-                                Image {
-                                    objectName: "generatedPicture"
-                                    source: picture.modelData.url
-                                    asynchronous: true
-                                    fillMode: Image.PreserveAspectFit
-                                    sourceSize.width: 1024
-                                    width: Math.min(512, body.width)
-                                    height: picture.modelData.width > 0
-                                            ? Math.round(width * picture.modelData.height / picture.modelData.width) : width
-                                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-                                    TapHandler { onTapped: Qt.openUrlExternally(picture.modelData.url) }
-                                }
-                                Row {
-                                    x: -8
-                                    spacing: 2
-                                    HxButton {
-                                        objectName: "imageDetailsToggle"
-                                        kind: "quiet"
-                                        padding: 4
-                                        leftPadding: 8
-                                        rightPadding: 8
-                                        font.pixelSize: Theme.fontSmall
-                                        text: qsTr("Details") + (picture.details ? "  ▾" : "  ▸")
-                                        hint: qsTr("How the image was made")
-                                        onClicked: picture.details = !picture.details
-                                    }
-                                    HxButton {
-                                        objectName: "saveImage"
-                                        kind: "quiet"
-                                        padding: 4
-                                        leftPadding: 8
-                                        rightPadding: 8
-                                        font.pixelSize: Theme.fontSmall
-                                        text: qsTr("Save…")
-                                        hint: qsTr("Save the image where you choose")
-                                        onClicked: window.askToSaveImage(picture.modelData)
-                                    }
-                                    Label {
-                                        objectName: "downloadNote"
-                                        readonly property string note: window.downloadNotes[picture.modelData.url] || ""
-                                        visible: note !== ""
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: note
-                                        font.pixelSize: Theme.fontSmall
-                                        color: Theme.textMuted
-                                        elide: Text.ElideMiddle
-                                        width: Math.min(implicitWidth, 320)
-                                    }
-                                }
-                                TextEdit {
-                                    objectName: "imageDetails"
-                                    visible: picture.details
-                                    width: Math.min(560, body.width)
-                                    readOnly: true
-                                    selectByMouse: true
-                                    wrapMode: TextEdit.Wrap
-                                    textFormat: TextEdit.PlainText
-                                    font.pixelSize: Theme.fontSmall
-                                    color: Theme.textSoft
-                                    selectionColor: Theme.accent
-                                    selectedTextColor: Theme.accentText
-                                    text: [picture.modelData.request ? qsTr("You asked: %1").arg(picture.modelData.request) : "",
-                                           qsTr("Prompt: %1").arg(picture.modelData.prompt),
-                                           qsTr("Seed: %1  ·  Size: %2×%3  ·  Steps: %4").arg(picture.modelData.seed)
-                                               .arg(picture.modelData.width).arg(picture.modelData.height).arg(picture.modelData.steps),
-                                           qsTr("Model: %1  ·  %2 s").arg(picture.modelData.model)
-                                               .arg(Number(picture.modelData.seconds).toLocaleString(Qt.locale(), "f", 1)),
-                                           picture.modelData.edited ? qsTr("Made by changing the previous image") : ""]
-                                          .filter(line => line !== "").join("\n")
                                 }
                             }
                         }
@@ -2289,12 +2541,78 @@ ApplicationWindow {
         }
     }
 
+    // El visor: la imagen en grande sobre el chat, con guardar, abrir fuera y
+    // cerrar. Escape o un clic fuera de la imagen lo cierran.
+    Popup {
+        id: imageViewer
+        objectName: "imageViewer"
+        property var image: null
+        parent: Overlay.overlay
+        x: 0
+        y: 0
+        width: parent ? parent.width : 0
+        height: parent ? parent.height : 0
+        modal: true
+        focus: true
+        padding: 0
+        closePolicy: Popup.CloseOnEscape
+        Overlay.modal: Item {}
+        background: Rectangle { color: Qt.rgba(0, 0, 0, 0.9) }
+        contentItem: Item {
+            MouseArea {
+                anchors.fill: parent
+                onClicked: imageViewer.close()
+            }
+            Image {
+                id: viewerImage
+                objectName: "viewerImage"
+                anchors.fill: parent
+                anchors.margins: 56
+                source: imageViewer.image ? imageViewer.image.url : ""
+                asynchronous: true
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                mipmap: true
+                // Un clic sobre la imagen no la cierra.
+                MouseArea {
+                    anchors.centerIn: parent
+                    width: viewerImage.paintedWidth
+                    height: viewerImage.paintedHeight
+                }
+            }
+            Row {
+                anchors.top: parent.top
+                anchors.right: parent.right
+                anchors.margins: 12
+                spacing: 4
+                PictureButton {
+                    objectName: "viewerSave"
+                    icon: "download"
+                    hint: qsTr("Save the image where you choose")
+                    onClicked: window.askToSaveImage(imageViewer.image)
+                }
+                PictureButton {
+                    objectName: "viewerOpen"
+                    icon: "external-link"
+                    hint: qsTr("Open with the system viewer")
+                    onClicked: Qt.openUrlExternally(imageViewer.image.url)
+                }
+                PictureButton {
+                    objectName: "viewerClose"
+                    icon: "x"
+                    hint: qsTr("Close")
+                    onClicked: imageViewer.close()
+                }
+            }
+        }
+    }
+
     // Con la barra plegada, el botón que la devuelve queda en la esquina.
     SidebarButton {
         objectName: "openSidebar"
         visible: !window.sidebarOpen && !window.showSettings
         x: 10
-        y: 10
+        y: 4
         hint: qsTr("Show the sidebar")
         onClicked: window.sidebarOpen = true
     }

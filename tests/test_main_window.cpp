@@ -688,9 +688,13 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
         QTRY_VERIFY_WITH_TIMEOUT(shown(window->contentItem(), QStringLiteral("generatedPicture")), 5000);
         QVERIFY(!shown(window->contentItem(), QStringLiteral("imageDetails")));
-        QQuickItem* toggle = paintedWith(window->contentItem(), QStringLiteral("imageDetailsToggle"),
-                                         QStringLiteral("Detalles"));
+        // Los botones, dentro de la imagen.
+        QQuickItem* toggle = shown(window->contentItem(), QStringLiteral("imageDetailsToggle"));
         QVERIFY(toggle);
+        QQuickItem* picture = shown(window->contentItem(), QStringLiteral("generatedPicture"));
+        QVERIFY(picture->isAncestorOf(toggle));
+        QVERIFY(picture->isAncestorOf(shown(window->contentItem(), QStringLiteral("saveImage"))));
+        QVERIFY(picture->isAncestorOf(shown(window->contentItem(), QStringLiteral("enlargeImage"))));
         QVERIFY(QMetaObject::invokeMethod(toggle, "clicked"));
         QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("imageDetails")));
         QVERIFY(paintsIn(window->contentItem(), QStringLiteral("imageDetails"),
@@ -698,6 +702,8 @@ private slots:
         QVERIFY(paintsIn(window->contentItem(), QStringLiteral("imageDetails"),
                          QStringLiteral("Pediste: dibújame un zorro en la nieve")));
         QVERIFY(paintsIn(window->contentItem(), QStringLiteral("imageDetails"), QStringLiteral("1344×768")));
+        // Lo que usó queda escrito con la respuesta.
+        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("toolsUsedText"), QStringLiteral("Imagen creada")));
 
         // Guardar: una copia donde se elija, con su nota al lado.
         const QVariantMap image = chat.messages()->data(chat.messages()->index(1),
@@ -713,8 +719,22 @@ private slots:
             QTest::qWait(300);
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_imagen.png")));
         }
-        // Mientras crea una imagen, el cuadro y no el globo.
-        chat.messages()->setActivity(1, QStringLiteral("Creando la imagen… 2 de 4"), QStringLiteral("image"));
+        // Agrandar: el visor, sobre el chat, con la imagen; Escape lo cierra.
+        QObject* viewer = window->findChild<QObject*>("imageViewer");
+        QVERIFY(viewer);
+        QVERIFY(!viewer->property("opened").toBool());
+        QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("enlargeImage")), "clicked"));
+        QTRY_VERIFY(viewer->property("opened").toBool());
+        QCOMPARE(viewer->property("image").toMap().value("url").toString(), image.value("url").toString());
+        if (!folder.isEmpty()) {
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_visor_imagen.png")));
+        }
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!viewer->property("visible").toBool());
+
+        // Mientras el de texto vuelve y contesta, el logo de Hex pequeño, girando.
+        chat.messages()->setActivity(1, QStringLiteral("Escribiendo la respuesta…"), QStringLiteral("image"));
         QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("imageIcon")));
         QVERIFY(!shown(window->contentItem(), QStringLiteral("webIcon")));
         if (!folder.isEmpty()) {
@@ -722,6 +742,57 @@ private slots:
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_creando_imagen.png")));
         }
         chat.messages()->setActivity(1, {});
+    }
+
+    // Mientras se crea la imagen, un recuadro de su tamaño con el logo de Hex,
+    // lo que se está haciendo y los pasos; la línea de actividad no se repite.
+    void elRecuadroMientrasSeCreaLaImagen() {
+        hexui::installTranslation(QLocale("es"));
+        QTemporaryDir dir;
+        const QString flux = dir.filePath(QStringLiteral("flux2-prueba.hnf"));
+        {
+            QFile model(flux);
+            QVERIFY(model.open(QIODevice::WriteOnly) && model.write("x") == 1);
+        }
+        m_settings.setImageModelPath(flux);
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--ctx", "30000", "--tools", "--calls",
+                    "[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a lento forest at sunset\","
+                    "\"aspect\":\"landscape\"}}]"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("dibuja un bosque al atardecer"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QTRY_VERIFY_WITH_TIMEOUT(shown(window->contentItem(), QStringLiteral("imageInProgress")), 10000);
+        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("imageInProgressText"),
+                             QStringLiteral("Creando la imagen")));
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("generatedPicture")));
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("sourcesToggle")));
+        QQuickItem* box = shown(window->contentItem(), QStringLiteral("imageInProgress"));
+        QVERIFY2(box && box->width() > box->height(), qPrintable(QStringLiteral("%1x%2").arg(box ? box->width() : -1).arg(box ? box->height() : -1)));
+        // Va por la mitad, para la captura.
+        chat.messages()->setActivity(1, QStringLiteral("Creando la imagen… 2 de 4"), QStringLiteral("image"));
+        QVariantMap half{{"pending", true}, {"width", 1344}, {"height", 768}, {"step", 2}, {"steps", 4}};
+        chat.messages()->setGenerated(1, {half});
+        // El mismo recuadro: el progreso no lo rehace (y el logo no vuelve a empezar).
+        QCOMPARE(shown(window->contentItem(), QStringLiteral("imageInProgress")), box);
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(700);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_recuadro_imagen.png")));
+        }
+        QObject* percent = box->findChild<QObject*>(QStringLiteral("imageProgress"));
+        QVERIFY(percent);
+        QTRY_COMPARE(percent->property("text").toString(), QStringLiteral("50 %"));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("imageInProgressText"), QStringLiteral("Creando la imagen")));
+        chat.stop();
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QTRY_VERIFY(!shown(window->contentItem(), QStringLiteral("imageInProgress")));
     }
 
     // Un archivo que el modelo ofrece sale debajo de su respuesta: tipo, nombre,
