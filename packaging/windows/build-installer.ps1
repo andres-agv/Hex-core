@@ -54,7 +54,10 @@ if ($cmake -notmatch 'project\(HexCore VERSION (\d+\.\d+\.\d+)') { throw "No enc
 $version = $Matches[1]
 Write-Host "Hex $version"
 
-# 1. Compilar en Release.
+# 1. Compilar en Release, siempre desde cero: una carpeta de compilación vieja
+# llegó a mezclar objetos de versiones distintas y el Hex resultante se caía al
+# arrancar (0.5.3 y 0.5.4).
+if (Test-Path $build) { Remove-Item -Recurse -Force $build -ErrorAction Stop }
 cmd /c "call `"$VsDevCmd`" >nul 2>&1 && cmake -S `"$root`" -B `"$build`" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$Qt >nul && cmake --build `"$build`" --target hex-core"
 if ($LASTEXITCODE -ne 0) { throw "La compilación ha fallado." }
 

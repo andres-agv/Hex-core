@@ -40,7 +40,9 @@ VERSION="$(sed -n 's/^project(HexCore VERSION \([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p'
 [ -n "$VERSION" ] || { echo "No encuentro la versión en CMakeLists.txt." >&2; exit 1; }
 echo "Hex $VERSION"
 
-# 1. Compilar en Release.
+# 1. Compilar en Release, siempre desde cero: una carpeta vieja puede mezclar
+# objetos de versiones distintas (en Windows dio un Hex que se caía al arrancar).
+rm -rf -- "$ROOT/build-appimage"
 "$CMAKE" -S "$ROOT" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT" >/dev/null
 "$CMAKE" --build "$BUILD" --target hex-core
 
