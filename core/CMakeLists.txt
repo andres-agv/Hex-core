@@ -43,8 +43,19 @@ qt_add_library(hexcore STATIC
     src/background_turns.cpp
     include/hexcore/system_prompt.hpp
     src/system_prompt.cpp
+    include/hexcore/message_model.hpp
+    src/message_model.cpp
+    # ChatSession, repartida por asunto; chat_messages y chat_tools son ayudantes internos.
+    src/chat_messages.hpp
+    src/chat_messages.cpp
+    src/chat_tools.hpp
+    src/chat_tools.cpp
     include/hexcore/chat_session.hpp
     src/chat_session.cpp
+    src/chat_session_turn.cpp
+    src/chat_session_tools.cpp
+    src/chat_session_images.cpp
+    src/chat_session_store.cpp
     # La memoria entre conversaciones: módulo aparte; ChatSession solo ve MemoryHooks.
     include/hexcore/memory/memory_types.hpp
     include/hexcore/memory/memory_hooks.hpp

@@ -125,6 +125,11 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   plantilla, turno, cancelación, cierre). `ChatTemplate` interpreta la plantilla
   Jinja del HNF (con minja, en `third_party/`). `ChatSession` lleva una
   conversación encima: lista de mensajes, estado, parar, conversación nueva.
+  Va repartida por asunto para que ningún fichero crezca sin control:
+  `chat_session.cpp` (motor y estado), `_turn` (el turno), `_tools`,
+  `_images` y `_store` (conversaciones guardadas); los ayudantes sin estado, en
+  `chat_messages` y `chat_tools` (internos, en `core/src/`), y los modelos de
+  la vista en `message_model.hpp`.
   `ConversationStore` guarda las conversaciones en un fichero SQLite.
 - **El prompt lo formatea el cliente con la plantilla del HNF.** En cada turno se
   envía la conversación entera ya formateada (`preformatted`, `reuse_prefix`,
@@ -407,7 +412,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   contraseña o un PDF sin texto (escaneado) no se envían: el mensaje se queda
   en pantalla con el porqué. El texto va delante de lo que escribió la persona,
   cada documento entre `<document name="…">` y `</document>`, y lo decide
-  `takeContent` en `chat_session.cpp`, igual formatee el cliente o el motor.
+  `takeContent` en `chat_messages.cpp`, igual formatee el cliente o el motor.
   Entre todos los documentos de un mensaje no pasan de medio contexto (a tres
   caracteres por token): lo que sobra se corta, se dice dentro del texto y la
   ficha lo marca como recortado. En pantalla solo se ve el nombre. El texto

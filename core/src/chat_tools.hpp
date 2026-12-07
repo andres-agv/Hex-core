@@ -1,0 +1,58 @@
+#pragma once
+
+// Ayudantes internos de ChatSession para las herramientas: lo que se le declara
+// y se le dice al modelo, `create_document`, el tamaño de las imágenes y las
+// vueltas de herramientas guardadas con una respuesta. No son API pública.
+
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QSize>
+#include <QString>
+#include <QVariantList>
+
+#include "hexcore/runtime_client.hpp"
+#include "hexcore/tool_calls.hpp"
+#include "hexcore/web_tools.hpp"
+
+namespace hexcore::detail {
+
+// La declaración de `create_document`, al estilo de OpenAI.
+QJsonObject documentDeclaration();
+// La declaración de `create_image`.
+QJsonObject imageDeclaration();
+// Lo que se le dice al modelo cuando puede usar herramientas: la web, si se le
+// deja, y los documentos. En inglés, que es como mejor lo siguen los modelos;
+// él contesta en el idioma de la persona.
+QString toolInstructions(bool web, bool images);
+
+// Una llamada a `create_document`: se comprueba y se describe lo que lleva. El
+// fichero no se escribe aquí: se escribe cuando la persona lo ve o lo guarda.
+ToolResult createDocument(const ToolCall& call);
+
+// Un tamaño que el modelo de imagen acepta: sin pasar de sus píxeles, múltiplo
+// de lo que pide y de al menos 256.
+QSize fitImageSize(QSize size, const ImageInfo& caps);
+// El tamaño de una imagen nueva. En la resolución normal, los tamaños de
+// siempre; en alta (unos 2 MP) y máxima (lo más que admite el modelo), la misma
+// forma con más píxeles. Al cambiar la última imagen sin pedir forma, su forma
+// (y su tamaño, si tampoco se pide resolución).
+QSize imageSize(const QString& aspect, const QString& resolution, const QSize& last, const ImageInfo& caps);
+
+// Las vueltas de herramientas de una respuesta, como se guardan: una lista de
+// vueltas y cada una la lista de sus llamadas, con `name`, `arguments`,
+// `result` y, si se leyó una página, `url` y `title`; si se ofreció un archivo,
+// `file` (`url`, `name`, `size`, `type`).
+QJsonArray parseRounds(const QString& json);
+// Las páginas leídas en esas vueltas, en orden: son las fuentes de la respuesta.
+QVariantList roundSources(const QJsonArray& rounds);
+// Las herramientas usadas en esas vueltas, por orden de primer uso: cuántas
+// veces, cuánto tardaron en total y cuántas fallaron.
+QVariantList roundUsage(const QJsonArray& rounds);
+// Los archivos ofrecidos en esas vueltas, en orden y sin repetir.
+QVariantList roundFiles(const QJsonArray& rounds);
+// Esas vueltas como mensajes para la plantilla: el del modelo con sus llamadas
+// y detrás la respuesta de cada una. Los ids son siempre los mismos para las
+// mismas vueltas, así que el prompt no cambia al reabrir la conversación.
+QJsonArray roundMessages(const QJsonArray& rounds);
+
+}
