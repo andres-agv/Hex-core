@@ -12,6 +12,11 @@ add_subdirectory(core)
 add_subdirectory(app)
 add_subdirectory(tests)
 
+# Ningún fichero propio pasa de 700 líneas (ver cmake/check_file_sizes.cmake).
+add_test(NAME FileSizeTest COMMAND ${CMAKE_COMMAND}
+    -DROOT=${CMAKE_SOURCE_DIR} -DMAX_LINES=700 "-DDIRS=core;app;tests"
+    -P ${CMAKE_SOURCE_DIR}/cmake/check_file_sizes.cmake)
+
 # Los textos del código van en inglés y el español en app/i18n/hexcore_es.ts.
 # `cmake --build build --target update_translations` recoge los textos nuevos.
 qt_add_translations(TARGETS hex-core ${HEXCORE_WINDOW_TEST_TARGETS}

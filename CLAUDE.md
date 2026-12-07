@@ -115,6 +115,10 @@ que portar.
 - Informes, mediciones y notas de diseño internas se quedan en `informes/`, que
   está fuera de Git.
 - Mensajes de commit en inglés.
+- Ningún fichero propio de `core/`, `app/` o `tests/` pasa de 700 líneas: lo
+  comprueba `FileSizeTest` (`cmake/check_file_sizes.cmake`). Cuando uno crece,
+  se parte por responsabilidades en ese momento, no "más adelante": el Hexos
+  viejo se hundió con ficheros de miles de líneas.
 
 ## Estado (2026-12-04)
 
