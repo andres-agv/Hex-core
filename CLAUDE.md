@@ -620,7 +620,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   el texto, sin marcas (títulos subrayados con `=`/`-`, listas con guion o
   número, tablas con `|`, código sangrado); el Markdown, tal cual. PDF y Word
   maquetan texto con fuentes: necesitan una `QGuiApplication` (la app la
-  tiene; por eso `test_chat_session` ya no es `QTEST_GUILESS_MAIN`). La
+  tiene; por eso las `test_chat_session_*` no son `QTEST_GUILESS_MAIN`). La
   llamada en sí no la necesita: el núcleo sigue corriendo sin pantalla.
 
 Las conversaciones guardadas se renombran desde la barra (el lápiz o doble
@@ -647,7 +647,8 @@ CTest, siempre con `-j 1`.
   equipo (con `setChecksForTests`, que es lo único que deja pasar a 127.0.0.1).
   Nada sale a Internet salvo el caso `conInternetDeVerdad`, que solo corre con
   `HEXCORE_WEB_LIVE=1`.
-- `RuntimeClientTest`, `ChatSessionTest`, `MemoryServiceTest` y `MainWindowTest` usan
+- `RuntimeClientTest`, las `ChatSession*Test` (un ejecutable por tema, con lo común en
+  `tests/chat_session_fixture.hpp`), `MemoryServiceTest` y `MainWindowTest` usan
   `tests/fake_runtime.cpp` (la sesión «aux» con `--aux-reply`, `--aux-slow` y `--no-aux`), que habla el protocolo sin modelo ni GPU (con
   `--tools --calls JSON` hace de modelo que llama a herramientas según un guion,
   pero solo a las que el prompt le declara: sin web no llama a la web).

@@ -6,7 +6,7 @@
 // Todo lo que `ChatSession` sabe de la memoria. Es a propósito tan poco: la
 // memoria vive en `core/memory/` y la conversación no depende de ella. Con
 // `ChatSession::setMemoryHooks(nullptr)` (lo de entrada) Hex se comporta
-// exactamente como sin memoria, y `ChatSessionTest` lo comprueba. Añadir otro
+// exactamente como sin memoria, y `ChatSessionMemoryTest` lo comprueba. Añadir otro
 // punto de contacto se discute antes (informes/memoria/DISENO.md §3.3); el
 // tercero, `closingNote`, entró en la fase 1 porque el Qwen 3.5 9B solo hacía
 // caso de «no crees un documento para recordar» si iba después de las
