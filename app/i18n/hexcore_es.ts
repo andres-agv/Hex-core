@@ -2,611 +2,1092 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="es" sourcelanguage="en">
 <context>
-    <name>Main</name>
+    <name>CodeBlock</name>
     <message>
-        <location filename="../Main.qml" line="184"/>
-        <source>Loading the model…</source>
-        <translation>Cargando el modelo…</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="186"/>
-        <source>Ready</source>
-        <translation>Listo</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="187"/>
-        <source>Answering…</source>
-        <translation>Respondiendo…</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="188"/>
-        <location filename="../Main.qml" line="214"/>
-        <source>Error: %1</source>
-        <translation>Error: %1</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="194"/>
-        <source>Light</source>
-        <translation>ligero</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="194"/>
-        <source>Moderate</source>
-        <translation>moderado</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="194"/>
-        <source>Extreme</source>
-        <translation>extremo</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="210"/>
-        <source>Stopped.</source>
-        <translation>Detenido.</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="211"/>
-        <source>Cut off: it reached the answer length limit.</source>
-        <translation>Cortado: llegó al límite de longitud de la respuesta.</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="212"/>
-        <source>Cut off: the context is full.</source>
-        <translation>Cortado: el contexto está lleno.</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1035"/>
-        <source>Images</source>
-        <translation>Imágenes</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1518"/>
-        <source>%1 · vision</source>
-        <translation>%1 · visión</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1518"/>
-        <source>%1 · text only</source>
-        <translation>%1 · solo texto</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="2138"/>
-        <source>Pages visited: %1</source>
-        <translation>Páginas visitadas: %1</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1574"/>
-        <source>context %1 / %2</source>
-        <translation>contexto %1 / %2</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1629"/>
-        <source>%1 tok/s</source>
-        <translation>%1 tok/s</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1323"/>
-        <source>Settings</source>
-        <translation>Configuración</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1122"/>
-        <location filename="../Main.qml" line="2730"/>
-        <source>New conversation</source>
-        <translation>Conversación nueva</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1045"/>
-        <source>Delete conversation</source>
-        <translation>Borrar conversación</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1052"/>
-        <source>Delete “%1”? This cannot be undone.</source>
-        <translation>¿Borrar «%1»? No se puede deshacer.</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1059"/>
-        <location filename="../Main.qml" line="1265"/>
-        <source>Delete</source>
-        <translation>Borrar</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1067"/>
-        <source>Cancel</source>
-        <translation>Cancelar</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="182"/>
-        <source>No engine or model chosen. Open Settings.</source>
-        <translation>No hay motor ni modelo elegidos. Abre la configuración.</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="71"/>
-        <source>Engine and model</source>
-        <translation>Motor y modelo</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="72"/>
-        <source>Models</source>
-        <translation>Modelos</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="73"/>
-        <source>Conversation</source>
-        <translation>Conversación</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="78"/>
-        <source>Interface</source>
-        <translation>Interfaz</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="79"/>
-        <source>Data</source>
-        <translation>Datos</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="80"/>
-        <source>Updates</source>
-        <translation>Actualizaciones</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="77"/>
-        <source>Tools</source>
-        <translation>Herramientas</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="71"/>
-        <location filename="../Main.qml" line="72"/>
-        <source>Model</source>
-        <translation>Modelo</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="73"/>
-        <location filename="../Main.qml" line="74"/>
-        <location filename="../Main.qml" line="75"/>
-        <location filename="../Main.qml" line="76"/>
-        <location filename="../Main.qml" line="77"/>
-        <source>Assistant</source>
-        <translation>Asistente</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="74"/>
-        <source>Personality</source>
-        <translation>Personalidad</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="75"/>
-        <source>Memory</source>
-        <translation>Memoria</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="78"/>
-        <location filename="../Main.qml" line="79"/>
-        <location filename="../Main.qml" line="80"/>
-        <source>Application</source>
-        <translation>Aplicación</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="81"/>
-        <source>External access</source>
-        <translation>Acceso externo</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="81"/>
-        <source>Devices</source>
-        <translation>Dispositivos</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="146"/>
-        <source>New versions: Hex %1 and the Héctor engine %2</source>
-        <translation>Versiones nuevas: Hex %1 y el motor Héctor %2</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="150"/>
-        <source>New version of the Héctor engine: %1</source>
-        <translation>Versión nueva del motor Héctor: %1</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="156"/>
-        <source>Web search</source>
-        <translation>Búsqueda web</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="157"/>
-        <source>Page read</source>
-        <translation>Página leída</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="158"/>
-        <source>File offered</source>
-        <translation>Archivo ofrecido</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="159"/>
-        <source>Document created</source>
-        <translation>Documento creado</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="160"/>
-        <source>Image created</source>
-        <translation>Imagen creada</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="169"/>
-        <source>failed</source>
-        <translation>falló</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="169"/>
-        <source>%1 failed</source>
-        <translation>%1 fallaron</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="186"/>
-        <source>Released to free memory; your next message loads it again.</source>
-        <translation>Descargado para liberar memoria; tu próximo mensaje lo vuelve a cargar.</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="194"/>
-        <source>Off</source>
-        <translation>no</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="197"/>
-        <source>Without thinking</source>
-        <translation>Sin pensar</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="197"/>
-        <source>Answers straight away.</source>
-        <translation>Contesta enseguida.</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="198"/>
-        <source>Reasons a little before answering.</source>
-        <translation>Razona un poco antes de contestar.</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="199"/>
-        <source>Reasons calmly; takes a while longer.</source>
-        <translation>Razona con calma; tarda algo más.</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="200"/>
-        <source>Reasons in depth, for hard problems; takes much longer.</source>
-        <translation>Razona a fondo, para problemas difíciles; tarda bastante más.</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="293"/>
-        <source>image</source>
-        <translation>imagen</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="306"/>
-        <source>Could not open the document</source>
-        <translation>No se pudo abrir el documento</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="331"/>
-        <source>%1 bytes</source>
-        <translation>%1 bytes</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="333"/>
-        <source>%1 KB</source>
-        <translation>%1 KB</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="335"/>
-        <source>%1 MB</source>
-        <translation>%1 MB</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="336"/>
-        <source>%1 GB</source>
-        <translation>%1 GB</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="348"/>
-        <location filename="../Main.qml" line="1027"/>
-        <source>Saved to %1</source>
-        <translation>Guardado en %1</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="350"/>
-        <source>Could not download: %1</source>
-        <translation>No se pudo descargar: %1</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="149"/>
-        <source>New version of Hex: %1</source>
-        <translation>Nueva versión de Hex: %1</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="403"/>
-        <source>See the update</source>
-        <translation>Ver la actualización</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="421"/>
-        <location filename="../Main.qml" line="2703"/>
-        <source>Close</source>
-        <translation>Cerrar</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="422"/>
-        <source>Hide until the next start</source>
-        <translation>Ocultar hasta el próximo arranque</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="678"/>
-        <source>trimmed to fit</source>
-        <translation>recortado para caber</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="692"/>
-        <source>Remove document</source>
-        <translation>Quitar el documento</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="802"/>
+        <location filename="../CodeBlock.qml" line="79"/>
         <source>Copy</source>
         <translation>Copiar</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="803"/>
+        <location filename="../CodeBlock.qml" line="80"/>
         <source>Copy this code</source>
         <translation>Copiar este código</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="806"/>
+        <location filename="../CodeBlock.qml" line="83"/>
         <source>Copied</source>
         <translation>Copiado</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="816"/>
-        <location filename="../Main.qml" line="911"/>
+        <location filename="../CodeBlock.qml" line="93"/>
         <source>Save…</source>
         <translation>Guardar…</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="817"/>
+        <location filename="../CodeBlock.qml" line="94"/>
         <source>Save this code to a file</source>
         <translation>Guardar este código en un fichero</translation>
     </message>
+</context>
+<context>
+    <name>Composer</name>
     <message>
-        <location filename="../Main.qml" line="848"/>
-        <source>FILE</source>
-        <translation>ARCHIVO</translation>
+        <location filename="../Composer.qml" line="23"/>
+        <source>Off</source>
+        <translation>no</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="888"/>
-        <source>Written by the model</source>
-        <translation>Escrito por el modelo</translation>
+        <location filename="../Composer.qml" line="23"/>
+        <source>Light</source>
+        <translation>ligero</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="900"/>
-        <source>View</source>
-        <translation>Ver</translation>
+        <location filename="../Composer.qml" line="23"/>
+        <source>Moderate</source>
+        <translation>moderado</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="905"/>
-        <source>Open it with the program this computer uses for this kind of file</source>
-        <translation>Abrirlo con el programa que usa este equipo para este tipo de archivo</translation>
+        <location filename="../Composer.qml" line="23"/>
+        <source>Extreme</source>
+        <translation>extremo</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="911"/>
-        <source>Download…</source>
-        <translation>Descargar…</translation>
+        <location filename="../Composer.qml" line="26"/>
+        <source>Without thinking</source>
+        <translation>Sin pensar</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="916"/>
-        <source>Save the document where you choose</source>
-        <translation>Guardar el documento donde elijas</translation>
+        <location filename="../Composer.qml" line="26"/>
+        <source>Answers straight away.</source>
+        <translation>Contesta enseguida.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="931"/>
-        <source>Open folder</source>
-        <translation>Abrir carpeta</translation>
+        <location filename="../Composer.qml" line="27"/>
+        <source>Reasons a little before answering.</source>
+        <translation>Razona un poco antes de contestar.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="931"/>
-        <source>Open</source>
-        <translation>Abrir</translation>
+        <location filename="../Composer.qml" line="28"/>
+        <source>Reasons calmly; takes a while longer.</source>
+        <translation>Razona con calma; tarda algo más.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="1009"/>
-        <source>Save the file</source>
-        <translation>Guardar el fichero</translation>
+        <location filename="../Composer.qml" line="29"/>
+        <source>Reasons in depth, for hard problems; takes much longer.</source>
+        <translation>Razona a fondo, para problemas difíciles; tarda bastante más.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="1009"/>
-        <source>Save the document</source>
-        <translation>Guardar el documento</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1009"/>
-        <source>Save the image</source>
-        <translation>Guardar la imagen</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1020"/>
-        <source>Save the code</source>
-        <translation>Guardar el código</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="349"/>
-        <location filename="../Main.qml" line="1027"/>
-        <source>Could not save: %1</source>
-        <translation>No se pudo guardar: %1</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1033"/>
+        <location filename="../Composer.qml" line="47"/>
         <source>Choose files</source>
         <translation>Elige ficheros</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="1036"/>
+        <location filename="../Composer.qml" line="49"/>
+        <source>Images</source>
+        <translation>Imágenes</translation>
+    </message>
+    <message>
+        <location filename="../Composer.qml" line="50"/>
         <source>Documents</source>
         <translation>Documentos</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="1036"/>
+        <location filename="../Composer.qml" line="50"/>
         <source>All files</source>
         <translation>Todos los ficheros</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="1100"/>
-        <source>Hide the sidebar</source>
-        <translation>Ocultar la barra lateral</translation>
+        <location filename="../Composer.qml" line="107"/>
+        <source>Remove image</source>
+        <translation>Quitar la imagen</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="1139"/>
-        <source>Conversations</source>
-        <translation>Conversaciones</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1150"/>
-        <source>Search conversations</source>
-        <translation>Buscar conversaciones</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1160"/>
-        <source>No saved conversations yet.</source>
-        <translation>Todavía no hay conversaciones guardadas.</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1160"/>
-        <source>Nothing found.</source>
-        <translation>No se encontró nada.</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1252"/>
-        <source>Rename</source>
-        <translation>Renombrar</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1302"/>
-        <source>Hex and engine updates</source>
-        <translation>Actualizaciones de Hex y del motor</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1303"/>
-        <source>Hex %1 is available</source>
-        <translation>Hex %1 disponible</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1304"/>
-        <source>Engine %1 is available</source>
-        <translation>Motor %1 disponible</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1348"/>
-        <location filename="../Main.qml" line="1349"/>
-        <source>Back to the conversation</source>
-        <translation>Volver a la conversación</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1522"/>
-        <source>Text model</source>
-        <translation>Modelo de texto</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1546"/>
-        <source>Image model</source>
-        <translation>Modelo de imagen</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1645"/>
-        <source>Conversations are not being saved: %1</source>
-        <translation>Las conversaciones no se están guardando: %1</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1656"/>
-        <source>Older messages no longer sent to the model, to fit its context: %1</source>
-        <translation>Mensajes antiguos que ya no se envían al modelo, para caber en su contexto: %1</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1806"/>
-        <source>Thinking…</source>
-        <translation>Pensando…</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1806"/>
-        <source>Thought process</source>
-        <translation>Razonamiento</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1855"/>
-        <source>Saved to memory</source>
-        <translation>Guardado en la memoria</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="2053"/>
-        <source>Enlarge</source>
-        <translation>Agrandar</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="2229"/>
-        <source>Save PDF…</source>
-        <translation>Guardar PDF…</translation>
-    </message>
-    <message>
-        <source>Details</source>
-        <translation type="vanished">Detalles</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="2040"/>
-        <source>How the image was made</source>
-        <translation>Cómo se hizo la imagen</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="2047"/>
-        <location filename="../Main.qml" line="2691"/>
-        <source>Save the image where you choose</source>
-        <translation>Guardar la imagen donde elijas</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="2080"/>
-        <source>You asked: %1</source>
-        <translation>Pediste: %1</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="2081"/>
-        <source>Prompt: %1</source>
-        <translation>Prompt: %1</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="2082"/>
-        <source>Seed: %1  ·  Size: %2×%3  ·  Steps: %4</source>
-        <translation>Semilla: %1  ·  Tamaño: %2×%3  ·  Pasos: %4</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="2084"/>
-        <source>Model: %1  ·  %2 s</source>
-        <translation>Modelo: %1  ·  %2 s</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="2086"/>
-        <source>Made by changing the previous image</source>
-        <translation>Hecha cambiando la imagen anterior</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="2318"/>
-        <source>Little context left: the oldest turns will stop being sent to the model to make room.</source>
-        <translation>Queda poco contexto: los turnos más antiguos dejarán de enviarse al modelo para hacer sitio.</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="2446"/>
+        <location filename="../Composer.qml" line="166"/>
         <source>Attach images, PDF or text</source>
         <translation>Adjuntar imágenes, PDF o texto</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="2447"/>
+        <location filename="../Composer.qml" line="167"/>
         <source>Attach PDF or text</source>
         <translation>Adjuntar PDF o texto</translation>
+    </message>
+    <message>
+        <location filename="../Composer.qml" line="208"/>
+        <source>Write a message</source>
+        <translation>Escribe un mensaje</translation>
+    </message>
+    <message>
+        <location filename="../Composer.qml" line="209"/>
+        <source>Enter sends, Shift+Enter adds a line.</source>
+        <translation>Intro envía; Mayús+Intro añade una línea.</translation>
+    </message>
+    <message>
+        <location filename="../Composer.qml" line="248"/>
+        <source>Thinking: %1</source>
+        <translation>Pensar: %1</translation>
+    </message>
+    <message>
+        <location filename="../Composer.qml" line="253"/>
+        <source>How much the model reasons before it answers</source>
+        <translation>Cuánto razona el modelo antes de contestar</translation>
+    </message>
+    <message>
+        <location filename="../Composer.qml" line="292"/>
+        <source>Thinking before answering</source>
+        <translation>Pensar antes de contestar</translation>
+    </message>
+    <message>
+        <location filename="../Composer.qml" line="325"/>
+        <source>Send</source>
+        <translation>Enviar</translation>
+    </message>
+    <message>
+        <location filename="../Composer.qml" line="334"/>
+        <source>Stop</source>
+        <translation>Parar</translation>
+    </message>
+</context>
+<context>
+    <name>ConversationHeader</name>
+    <message>
+        <location filename="../ConversationHeader.qml" line="27"/>
+        <source>No engine or model chosen. Open Settings.</source>
+        <translation>No hay motor ni modelo elegidos. Abre la configuración.</translation>
+    </message>
+    <message>
+        <location filename="../ConversationHeader.qml" line="29"/>
+        <source>Loading the model…</source>
+        <translation>Cargando el modelo…</translation>
+    </message>
+    <message>
+        <location filename="../ConversationHeader.qml" line="31"/>
+        <source>Released to free memory; your next message loads it again.</source>
+        <translation>Descargado para liberar memoria; tu próximo mensaje lo vuelve a cargar.</translation>
+    </message>
+    <message>
+        <location filename="../ConversationHeader.qml" line="31"/>
+        <source>Ready</source>
+        <translation>Listo</translation>
+    </message>
+    <message>
+        <location filename="../ConversationHeader.qml" line="32"/>
+        <source>Answering…</source>
+        <translation>Respondiendo…</translation>
+    </message>
+    <message>
+        <location filename="../ConversationHeader.qml" line="33"/>
+        <source>Error: %1</source>
+        <translation>Error: %1</translation>
+    </message>
+    <message>
+        <location filename="../ConversationHeader.qml" line="95"/>
+        <source>%1 · vision</source>
+        <translation>%1 · visión</translation>
+    </message>
+    <message>
+        <location filename="../ConversationHeader.qml" line="95"/>
+        <source>%1 · text only</source>
+        <translation>%1 · solo texto</translation>
+    </message>
+    <message>
+        <location filename="../ConversationHeader.qml" line="99"/>
+        <source>Text model</source>
+        <translation>Modelo de texto</translation>
+    </message>
+    <message>
+        <location filename="../ConversationHeader.qml" line="123"/>
+        <source>Image model</source>
+        <translation>Modelo de imagen</translation>
+    </message>
+    <message>
+        <location filename="../ConversationHeader.qml" line="151"/>
+        <source>context %1 / %2</source>
+        <translation>contexto %1 / %2</translation>
+    </message>
+    <message>
+        <location filename="../ConversationHeader.qml" line="152"/>
+        <source>Times trimmed to fit: %1</source>
+        <translation>Veces que se ha recortado para caber: %1</translation>
+    </message>
+    <message>
+        <location filename="../ConversationHeader.qml" line="206"/>
+        <source>%1 tok/s</source>
+        <translation>%1 tok/s</translation>
+    </message>
+</context>
+<context>
+    <name>ConversationRow</name>
+    <message>
+        <location filename="../ConversationRow.qml" line="85"/>
+        <source>Rename</source>
+        <translation>Renombrar</translation>
+    </message>
+    <message>
+        <location filename="../ConversationRow.qml" line="98"/>
+        <source>Delete</source>
+        <translation>Borrar</translation>
+    </message>
+</context>
+<context>
+    <name>ConversationSettingsPage</name>
+    <message>
+        <location filename="../ConversationSettingsPage.qml" line="29"/>
+        <source>Answers</source>
+        <translation>Respuestas</translation>
+    </message>
+    <message>
+        <location filename="../ConversationSettingsPage.qml" line="31"/>
+        <source>Temperature</source>
+        <translation>Temperatura</translation>
+    </message>
+    <message>
+        <location filename="../ConversationSettingsPage.qml" line="32"/>
+        <source>Lower is more predictable, higher more varied. It applies from the next message.</source>
+        <translation>Más baja, más previsible; más alta, más variada. Se aplica desde el mensaje siguiente.</translation>
+    </message>
+    <message>
+        <location filename="../ConversationSettingsPage.qml" line="37"/>
+        <location filename="../ConversationSettingsPage.qml" line="54"/>
+        <source>0 to 2</source>
+        <translation>de 0 a 2</translation>
+    </message>
+    <message>
+        <location filename="../ConversationSettingsPage.qml" line="47"/>
+        <source>The engine&apos;s</source>
+        <translation>La del motor</translation>
+    </message>
+    <message>
+        <location filename="../ConversationSettingsPage.qml" line="53"/>
+        <source>Custom</source>
+        <translation>Propia</translation>
+    </message>
+</context>
+<context>
+    <name>ConversationView</name>
+    <message>
+        <location filename="../ConversationView.qml" line="57"/>
+        <source>Conversations are not being saved: %1</source>
+        <translation>Las conversaciones no se están guardando: %1</translation>
+    </message>
+    <message>
+        <location filename="../ConversationView.qml" line="68"/>
+        <source>Older messages no longer sent to the model, to fit its context: %1</source>
+        <translation>Mensajes antiguos que ya no se envían al modelo, para caber en su contexto: %1</translation>
+    </message>
+    <message>
+        <location filename="../ConversationView.qml" line="141"/>
+        <source>Little context left: the oldest turns will stop being sent to the model to make room.</source>
+        <translation>Queda poco contexto: los turnos más antiguos dejarán de enviarse al modelo para hacer sitio.</translation>
+    </message>
+</context>
+<context>
+    <name>DataPage</name>
+    <message>
+        <location filename="../DataPage.qml" line="12"/>
+        <source>Storage</source>
+        <translation>Almacenamiento</translation>
+    </message>
+    <message>
+        <location filename="../DataPage.qml" line="14"/>
+        <source>Data folder</source>
+        <translation>Carpeta de datos</translation>
+    </message>
+    <message>
+        <location filename="../DataPage.qml" line="16"/>
+        <source>Nothing is being saved to disk in this session.</source>
+        <translation>En esta sesión no se guarda nada en disco.</translation>
+    </message>
+    <message>
+        <location filename="../DataPage.qml" line="17"/>
+        <source>Conversations, their images and these settings are kept in:</source>
+        <translation>Las conversaciones, sus imágenes y estos ajustes se guardan en:</translation>
+    </message>
+</context>
+<context>
+    <name>DocumentChip</name>
+    <message>
+        <location filename="../DocumentChip.qml" line="53"/>
+        <source>trimmed to fit</source>
+        <translation>recortado para caber</translation>
+    </message>
+    <message>
+        <location filename="../DocumentChip.qml" line="67"/>
+        <source>Remove document</source>
+        <translation>Quitar el documento</translation>
+    </message>
+</context>
+<context>
+    <name>EngineGroup</name>
+    <message>
+        <location filename="../EngineGroup.qml" line="15"/>
+        <source>Héctor engine</source>
+        <translation>Motor Héctor</translation>
+    </message>
+    <message>
+        <location filename="../EngineGroup.qml" line="23"/>
+        <source>Installed version</source>
+        <translation>Versión instalada</translation>
+    </message>
+    <message>
+        <location filename="../EngineGroup.qml" line="26"/>
+        <source>Not installed on this computer.</source>
+        <translation>No está instalado en este equipo.</translation>
+    </message>
+    <message>
+        <location filename="../EngineGroup.qml" line="27"/>
+        <source>Installed: version %1</source>
+        <translation>Instalado: versión %1</translation>
+    </message>
+    <message>
+        <location filename="../EngineGroup.qml" line="28"/>
+        <source>in use</source>
+        <translation>en uso</translation>
+    </message>
+    <message>
+        <location filename="../EngineGroup.qml" line="35"/>
+        <source>Pause</source>
+        <translation>Pausa</translation>
+    </message>
+    <message>
+        <location filename="../EngineGroup.qml" line="36"/>
+        <source>Resume</source>
+        <translation>Reanudar</translation>
+    </message>
+    <message>
+        <location filename="../EngineGroup.qml" line="37"/>
+        <source>Try again</source>
+        <translation>Reintentar</translation>
+    </message>
+    <message>
+        <location filename="../EngineGroup.qml" line="38"/>
+        <source>Download and install</source>
+        <translation>Descargar e instalar</translation>
+    </message>
+    <message>
+        <location filename="../EngineGroup.qml" line="39"/>
+        <source>Update</source>
+        <translation>Actualizar</translation>
+    </message>
+    <message>
+        <location filename="../EngineGroup.qml" line="46"/>
+        <source>Use this engine</source>
+        <translation>Usar este motor</translation>
+    </message>
+    <message>
+        <location filename="../EngineGroup.qml" line="54"/>
+        <source>Check for updates</source>
+        <translation>Buscar actualizaciones</translation>
+    </message>
+    <message>
+        <location filename="../EngineGroup.qml" line="65"/>
+        <source>There is no engine published for this computer.</source>
+        <translation>No hay ningún motor publicado para este equipo.</translation>
+    </message>
+    <message>
+        <location filename="../EngineGroup.qml" line="66"/>
+        <source>Looking for the published engine…</source>
+        <translation>Buscando el motor publicado…</translation>
+    </message>
+    <message>
+        <location filename="../EngineGroup.qml" line="70"/>
+        <source>Version %1 is available (%2).</source>
+        <translation>Está disponible la versión %1 (%2).</translation>
+    </message>
+    <message>
+        <location filename="../EngineGroup.qml" line="73"/>
+        <source>It is the latest version.</source>
+        <translation>Es la última versión.</translation>
+    </message>
+    <message>
+        <location filename="../EngineGroup.qml" line="85"/>
+        <source>Checking what was already downloaded… %1 of %2</source>
+        <translation>Comprobando lo ya bajado… %1 de %2</translation>
+    </message>
+    <message>
+        <location filename="../EngineGroup.qml" line="87"/>
+        <source>Downloading… %1 of %2</source>
+        <translation>Descargando… %1 de %2</translation>
+    </message>
+    <message>
+        <location filename="../EngineGroup.qml" line="90"/>
+        <source>Paused at %1 of %2.</source>
+        <translation>En pausa en %1 de %2.</translation>
+    </message>
+</context>
+<context>
+    <name>EnginePage</name>
+    <message>
+        <location filename="../EnginePage.qml" line="88"/>
+        <source>Choose the engine first, in Engine and model.</source>
+        <translation>Elige antes el motor, en Motor y modelo.</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="96"/>
+        <source>Choose the models folder</source>
+        <translation>Elige la carpeta de modelos</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="104"/>
+        <source>Delete model</source>
+        <translation>Borrar modelo</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="109"/>
+        <source>Delete “%1” from the models folder? To use it again it will have to be downloaded again.</source>
+        <translation>¿Borrar «%1» de la carpeta de modelos? Para volver a usarlo habrá que bajarlo otra vez.</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="115"/>
+        <source>Delete</source>
+        <translation>Borrar</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="123"/>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="131"/>
+        <source>Choose the engine</source>
+        <translation>Elige el motor</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="136"/>
+        <source>Choose the model</source>
+        <translation>Elige el modelo</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="137"/>
+        <source>HNF models</source>
+        <translation>Modelos HNF</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="137"/>
+        <source>All files</source>
+        <translation>Todos los ficheros</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="152"/>
+        <source>What is loaded</source>
+        <translation>Qué se carga</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="154"/>
+        <source>Engine</source>
+        <translation>Motor</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="155"/>
+        <source>The helios_runtime program that runs the model.</source>
+        <translation>El programa helios_runtime, que ejecuta el modelo.</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="159"/>
+        <source>Path to helios_runtime</source>
+        <translation>Ruta de helios_runtime</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="162"/>
+        <location filename="../EnginePage.qml" line="208"/>
+        <source>Browse…</source>
+        <translation>Examinar…</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="178"/>
+        <source>Chat model</source>
+        <translation>Modelo de chat</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="183"/>
+        <source>There are no models in the models folder: download one from Models, or choose a file with Browse….</source>
+        <translation>No hay modelos en la carpeta de modelos: baja uno en Modelos o elige un archivo con Examinar….</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="184"/>
+        <source>The model you talk to. Changing it reloads it when you save.</source>
+        <translation>El modelo con el que hablas. Si lo cambias, se recarga al guardar.</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="201"/>
+        <source>Choose a model</source>
+        <translation>Elige un modelo</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="215"/>
+        <source>None</source>
+        <translation>Ninguno</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="225"/>
+        <source>Image model</source>
+        <translation>Modelo de imagen</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="228"/>
+        <source>There are no image models in the models folder: download one from Models › Image.</source>
+        <translation>No hay modelos de imagen en la carpeta de modelos: descarga uno en Modelos › Imagen.</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="229"/>
+        <source>Creates the images you ask for in the chat. It is kept apart: changing it does not reload the chat model.</source>
+        <translation>Crea las imágenes que pidas en el chat. Va aparte: cambiarlo no recarga el modelo de chat.</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="248"/>
+        <source>Context</source>
+        <translation>Contexto</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="249"/>
+        <source>How many tokens of conversation the model keeps in mind.</source>
+        <translation>Cuántos tokens de la conversación tiene presentes el modelo.</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="251"/>
+        <source>%1 tokens with this model</source>
+        <translation>%1 tokens con este modelo</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="252"/>
+        <source>The engine chooses it from the free memory.</source>
+        <translation>Lo elige el motor según la memoria libre.</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="266"/>
+        <source>Automatic</source>
+        <translation>Automático</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="272"/>
+        <source>Fixed</source>
+        <translation>Fijo</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="279"/>
+        <source>Nothing loaded.</source>
+        <translation>No hay nada cargado.</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="280"/>
+        <source>Loaded now: %1</source>
+        <translation>Cargado ahora: %1</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="281"/>
+        <source>vision</source>
+        <translation>visión</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="281"/>
+        <source>text only</source>
+        <translation>solo texto</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="285"/>
+        <source>Not saved yet: press Save and reload to apply these changes. If you leave, they are lost.</source>
+        <translation>Aún sin guardar: pulsa «Guardar y recargar» para aplicar estos cambios. Si sales, se pierden.</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="286"/>
+        <source>Engine, model and context change together, reloading the model. The conversation on screen is kept.</source>
+        <translation>Motor, modelo y contexto cambian juntos y recargan el modelo. La conversación en pantalla se conserva.</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="290"/>
+        <source>Save and reload</source>
+        <translation>Guardar y recargar</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="296"/>
+        <source>That is an image model: it cannot be loaded to chat. Choose it as the image model.</source>
+        <translation>Ese es un modelo de imagen: no se puede cargar para conversar. Elígelo como modelo de imagen.</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="308"/>
+        <source>Models on this computer</source>
+        <translation>Modelos en este equipo</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="312"/>
+        <source>Text</source>
+        <translation>Texto</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="313"/>
+        <source>Models to chat with</source>
+        <translation>Modelos para conversar</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="319"/>
+        <source>Image</source>
+        <translation>Imagen</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="320"/>
+        <source>Models that create images</source>
+        <translation>Modelos que crean imágenes</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="326"/>
+        <source>Folder</source>
+        <translation>Carpeta</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="328"/>
+        <source>Change…</source>
+        <translation>Cambiar…</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="334"/>
+        <source>None: nothing is being saved to disk.</source>
+        <translation>Ninguna: no se guarda nada en disco.</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="341"/>
+        <source>There are no image models in this folder yet. Download one in Models › Image.</source>
+        <translation>Aún no hay modelos de imagen en esta carpeta. Descarga uno en Modelos › Imagen.</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="342"/>
+        <source>There are no models in this folder yet. Download one in Models.</source>
+        <translation>Aún no hay modelos en esta carpeta. Descarga uno en Modelos.</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="345"/>
+        <source>Open the catalog</source>
+        <translation>Abrir el catálogo</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="363"/>
+        <source>in use</source>
+        <translation>en uso</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="417"/>
+        <location filename="../EnginePage.qml" line="425"/>
+        <source>In use</source>
+        <translation>En uso</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="425"/>
+        <source>Use</source>
+        <translation>Usar</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="432"/>
+        <source>Delete…</source>
+        <translation>Borrar…</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="452"/>
+        <source>Memory</source>
+        <translation>Memoria</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="454"/>
+        <source>Release the model when unused</source>
+        <translation>Soltar el modelo sin uso</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="456"/>
+        <source>The model stays loaded while Hex-core is open.</source>
+        <translation>El modelo se queda cargado mientras Hex-core está abierto.</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="457"/>
+        <source>After this long without use the engine closes and frees the VRAM and RAM. Your next message loads it again; the conversation is kept.</source>
+        <translation>Pasado este tiempo sin uso, el motor se cierra y libera la VRAM y la RAM. Tu próximo mensaje lo vuelve a cargar; la conversación se conserva.</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="464"/>
+        <source>Never</source>
+        <translation>Nunca</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="465"/>
+        <source>1 h</source>
+        <translation>1 h</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="466"/>
+        <source>%1 min</source>
+        <translation>%1 min</translation>
+    </message>
+</context>
+<context>
+    <name>FileActions</name>
+    <message>
+        <location filename="../FileActions.qml" line="49"/>
+        <source>image</source>
+        <translation>imagen</translation>
+    </message>
+    <message>
+        <location filename="../FileActions.qml" line="62"/>
+        <source>Could not open the document</source>
+        <translation>No se pudo abrir el documento</translation>
+    </message>
+    <message>
+        <location filename="../FileActions.qml" line="85"/>
+        <location filename="../FileActions.qml" line="115"/>
+        <source>Saved to %1</source>
+        <translation>Guardado en %1</translation>
+    </message>
+    <message>
+        <location filename="../FileActions.qml" line="86"/>
+        <location filename="../FileActions.qml" line="115"/>
+        <source>Could not save: %1</source>
+        <translation>No se pudo guardar: %1</translation>
+    </message>
+    <message>
+        <location filename="../FileActions.qml" line="87"/>
+        <source>Could not download: %1</source>
+        <translation>No se pudo descargar: %1</translation>
+    </message>
+    <message>
+        <location filename="../FileActions.qml" line="97"/>
+        <source>Save the image</source>
+        <translation>Guardar la imagen</translation>
+    </message>
+    <message>
+        <location filename="../FileActions.qml" line="97"/>
+        <source>Save the document</source>
+        <translation>Guardar el documento</translation>
+    </message>
+    <message>
+        <location filename="../FileActions.qml" line="97"/>
+        <source>Save the file</source>
+        <translation>Guardar el fichero</translation>
+    </message>
+    <message>
+        <location filename="../FileActions.qml" line="108"/>
+        <source>Save the code</source>
+        <translation>Guardar el código</translation>
+    </message>
+</context>
+<context>
+    <name>FileCard</name>
+    <message>
+        <location filename="../FileCard.qml" line="20"/>
+        <source>%1 bytes</source>
+        <translation>%1 bytes</translation>
+    </message>
+    <message>
+        <location filename="../FileCard.qml" line="22"/>
+        <source>%1 KB</source>
+        <translation>%1 KB</translation>
+    </message>
+    <message>
+        <location filename="../FileCard.qml" line="24"/>
+        <source>%1 MB</source>
+        <translation>%1 MB</translation>
+    </message>
+    <message>
+        <location filename="../FileCard.qml" line="25"/>
+        <source>%1 GB</source>
+        <translation>%1 GB</translation>
+    </message>
+    <message>
+        <location filename="../FileCard.qml" line="30"/>
+        <source>FILE</source>
+        <translation>ARCHIVO</translation>
+    </message>
+    <message>
+        <location filename="../FileCard.qml" line="70"/>
+        <source>Written by the model</source>
+        <translation>Escrito por el modelo</translation>
+    </message>
+    <message>
+        <location filename="../FileCard.qml" line="82"/>
+        <source>View</source>
+        <translation>Ver</translation>
+    </message>
+    <message>
+        <location filename="../FileCard.qml" line="87"/>
+        <source>Open it with the program this computer uses for this kind of file</source>
+        <translation>Abrirlo con el programa que usa este equipo para este tipo de archivo</translation>
+    </message>
+    <message>
+        <location filename="../FileCard.qml" line="93"/>
+        <source>Save…</source>
+        <translation>Guardar…</translation>
+    </message>
+    <message>
+        <location filename="../FileCard.qml" line="93"/>
+        <source>Download…</source>
+        <translation>Descargar…</translation>
+    </message>
+    <message>
+        <location filename="../FileCard.qml" line="98"/>
+        <source>Save the document where you choose</source>
+        <translation>Guardar el documento donde elijas</translation>
+    </message>
+    <message>
+        <location filename="../FileCard.qml" line="99"/>
+        <source>Download this file from %1 and save it where you choose</source>
+        <translation>Descarga este fichero de %1 y lo guarda donde elijas</translation>
+    </message>
+    <message>
+        <location filename="../FileCard.qml" line="113"/>
+        <source>Open folder</source>
+        <translation>Abrir carpeta</translation>
+    </message>
+    <message>
+        <location filename="../FileCard.qml" line="113"/>
+        <source>Open</source>
+        <translation>Abrir</translation>
+    </message>
+</context>
+<context>
+    <name>GeneratedImage</name>
+    <message>
+        <location filename="../GeneratedImage.qml" line="96"/>
+        <source>How the image was made</source>
+        <translation>Cómo se hizo la imagen</translation>
+    </message>
+    <message>
+        <location filename="../GeneratedImage.qml" line="103"/>
+        <source>Save the image where you choose</source>
+        <translation>Guardar la imagen donde elijas</translation>
+    </message>
+    <message>
+        <location filename="../GeneratedImage.qml" line="109"/>
+        <source>Enlarge</source>
+        <translation>Agrandar</translation>
+    </message>
+    <message>
+        <location filename="../GeneratedImage.qml" line="136"/>
+        <source>You asked: %1</source>
+        <translation>Pediste: %1</translation>
+    </message>
+    <message>
+        <location filename="../GeneratedImage.qml" line="137"/>
+        <source>Prompt: %1</source>
+        <translation>Prompt: %1</translation>
+    </message>
+    <message>
+        <location filename="../GeneratedImage.qml" line="138"/>
+        <source>Seed: %1  ·  Size: %2×%3  ·  Steps: %4</source>
+        <translation>Semilla: %1  ·  Tamaño: %2×%3  ·  Pasos: %4</translation>
+    </message>
+    <message>
+        <location filename="../GeneratedImage.qml" line="140"/>
+        <source>Model: %1  ·  %2 s</source>
+        <translation>Modelo: %1  ·  %2 s</translation>
+    </message>
+    <message>
+        <location filename="../GeneratedImage.qml" line="142"/>
+        <source>Made by changing the previous image</source>
+        <translation>Hecha cambiando la imagen anterior</translation>
+    </message>
+</context>
+<context>
+    <name>Helpers</name>
+    <message>
+        <location filename="../Helpers.qml" line="9"/>
+        <source>%1 GB</source>
+        <translation>%1 GB</translation>
+    </message>
+    <message>
+        <location filename="../Helpers.qml" line="13"/>
+        <source>%1 MB</source>
+        <translation>%1 MB</translation>
+    </message>
+</context>
+<context>
+    <name>ImageViewer</name>
+    <message>
+        <location filename="../ImageViewer.qml" line="77"/>
+        <source>Save the image where you choose</source>
+        <translation>Guardar la imagen donde elijas</translation>
+    </message>
+    <message>
+        <location filename="../ImageViewer.qml" line="83"/>
+        <source>Open with the system viewer</source>
+        <translation>Abrir con el visor del sistema</translation>
+    </message>
+    <message>
+        <location filename="../ImageViewer.qml" line="89"/>
+        <source>Close</source>
+        <translation>Cerrar</translation>
+    </message>
+</context>
+<context>
+    <name>InterfacePage</name>
+    <message>
+        <location filename="../InterfacePage.qml" line="13"/>
+        <source>Appearance</source>
+        <translation>Aspecto</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml" line="15"/>
+        <source>Theme</source>
+        <translation>Tema</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml" line="16"/>
+        <source>The colours of the whole window.</source>
+        <translation>Los colores de toda la ventana.</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml" line="24"/>
+        <source>Graphite</source>
+        <translation>Grafito</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml" line="25"/>
+        <source>Black</source>
+        <translation>Negro</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml" line="26"/>
+        <source>Light</source>
+        <comment>theme</comment>
+        <translation>Claro</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml" line="114"/>
+        <source>Accent colour</source>
+        <translation>Color de acento</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml" line="115"/>
+        <source>For the selection, the main buttons and the links.</source>
+        <translation>Para lo elegido, los botones principales y los enlaces.</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml" line="123"/>
+        <source>Mint</source>
+        <translation>Menta</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml" line="124"/>
+        <source>Blue</source>
+        <translation>Azul</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml" line="125"/>
+        <source>Violet</source>
+        <translation>Violeta</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml" line="126"/>
+        <source>Amber</source>
+        <translation>Ámbar</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml" line="127"/>
+        <source>Rose</source>
+        <translation>Rosa</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml" line="128"/>
+        <source>Neutral</source>
+        <comment>accent</comment>
+        <translation>Neutro</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml" line="174"/>
+        <source>Language</source>
+        <translation>Idioma</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml" line="175"/>
+        <source>It changes at once, without reloading anything.</source>
+        <translation>Cambia al momento, sin recargar nada.</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml" line="179"/>
+        <source>System</source>
+        <translation>El del sistema</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <location filename="../Main.qml" line="298"/>
+        <source>New conversation</source>
+        <translation>Conversación nueva</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="61"/>
+        <source>Engine and model</source>
+        <translation>Motor y modelo</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="62"/>
+        <source>Models</source>
+        <translation>Modelos</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="63"/>
+        <source>Conversation</source>
+        <translation>Conversación</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="68"/>
+        <source>Interface</source>
+        <translation>Interfaz</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="69"/>
+        <source>Data</source>
+        <translation>Datos</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="70"/>
+        <source>Updates</source>
+        <translation>Actualizaciones</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="67"/>
+        <source>Tools</source>
+        <translation>Herramientas</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="61"/>
+        <location filename="../Main.qml" line="62"/>
+        <source>Model</source>
+        <translation>Modelo</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="63"/>
+        <location filename="../Main.qml" line="64"/>
+        <location filename="../Main.qml" line="65"/>
+        <location filename="../Main.qml" line="66"/>
+        <location filename="../Main.qml" line="67"/>
+        <source>Assistant</source>
+        <translation>Asistente</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="64"/>
+        <source>Personality</source>
+        <translation>Personalidad</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="65"/>
+        <source>Memory</source>
+        <translation>Memoria</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="68"/>
+        <location filename="../Main.qml" line="69"/>
+        <location filename="../Main.qml" line="70"/>
+        <source>Application</source>
+        <translation>Aplicación</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="71"/>
+        <source>External access</source>
+        <translation>Acceso externo</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="71"/>
+        <source>Devices</source>
+        <translation>Dispositivos</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation type="vanished">Detalles</translation>
     </message>
     <message>
         <source>Attach and web</source>
@@ -641,33 +1122,7 @@
         <translation type="vanished">Búsqueda web encendida. Pulsa para apagarla.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="2488"/>
-        <source>Write a message</source>
-        <translation>Escribe un mensaje</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="2489"/>
-        <source>Enter sends, Shift+Enter adds a line.</source>
-        <translation>Intro envía; Mayús+Intro añade una línea.</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="917"/>
-        <location filename="../Main.qml" line="2230"/>
-        <source>Download this file from %1 and save it where you choose</source>
-        <translation>Descarga este fichero de %1 y lo guarda donde elijas</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="1575"/>
-        <source>Times trimmed to fit: %1</source>
-        <translation>Veces que se ha recortado para caber: %1</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="2387"/>
-        <source>Remove image</source>
-        <translation>Quitar la imagen</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="76"/>
+        <location filename="../Main.qml" line="66"/>
         <source>Web</source>
         <translation>Web</translation>
     </message>
@@ -676,27 +1131,7 @@
         <translation type="vanished">Buscar en la web antes de contestar. Lo que se busca se envía al buscador.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="2528"/>
-        <source>Thinking: %1</source>
-        <translation>Pensar: %1</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="2533"/>
-        <source>How much the model reasons before it answers</source>
-        <translation>Cuánto razona el modelo antes de contestar</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="2572"/>
-        <source>Thinking before answering</source>
-        <translation>Pensar antes de contestar</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="2697"/>
-        <source>Open with the system viewer</source>
-        <translation>Abrir con el visor del sistema</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="2716"/>
+        <location filename="../Main.qml" line="284"/>
         <source>Show the sidebar</source>
         <translation>Mostrar la barra lateral</translation>
     </message>
@@ -716,15 +1151,510 @@
         <source>Attach documents (text, PDF)</source>
         <translation type="vanished">Adjuntar documentos (texto, PDF)</translation>
     </message>
+</context>
+<context>
+    <name>MemoryPage</name>
     <message>
-        <location filename="../Main.qml" line="2605"/>
-        <source>Send</source>
-        <translation>Enviar</translation>
+        <location filename="../MemoryPage.qml" line="19"/>
+        <location filename="../MemoryPage.qml" line="30"/>
+        <location filename="../MemoryPage.qml" line="108"/>
+        <source>Forget everything</source>
+        <translation>Olvidarlo todo</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="2614"/>
-        <source>Stop</source>
-        <translation>Parar</translation>
+        <location filename="../MemoryPage.qml" line="24"/>
+        <source>Forget everything Hex remembers about you? This cannot be undone. Your conversations are not touched.</source>
+        <translation>¿Olvidar todo lo que Hex recuerda de ti? No se puede deshacer. Tus conversaciones no se tocan.</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="38"/>
+        <location filename="../MemoryPage.qml" line="168"/>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="48"/>
+        <source>What Hex remembers about you between conversations. It saves something when you ask it to (“remember that…”) or when you write it here. It is kept only on this computer.</source>
+        <translation>Lo que Hex recuerda de ti entre conversaciones. Guarda algo cuando se lo pides («recuerda que…») o cuando lo escribes aquí. Se queda solo en este ordenador.</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="51"/>
+        <source>Memory</source>
+        <translation>Memoria</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="53"/>
+        <source>Remember between conversations</source>
+        <translation>Recordar entre conversaciones</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="55"/>
+        <source>The memory could not be opened on this computer.</source>
+        <translation>No se pudo abrir la memoria en este ordenador.</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="56"/>
+        <source>New conversations start with what it remembers.</source>
+        <translation>Las conversaciones nuevas empiezan con lo que recuerda.</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="57"/>
+        <source>It does not use or save anything. What it already remembers is kept.</source>
+        <translation>No usa ni guarda nada. Lo que ya recuerda se conserva.</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="64"/>
+        <source>On</source>
+        <translation>Activada</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="70"/>
+        <source>Turned off</source>
+        <translation>Apagado</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="77"/>
+        <source>Add something</source>
+        <translation>Añadir algo</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="78"/>
+        <source>One sentence about you, as you would say it.</source>
+        <translation>Una frase sobre ti, como la dirías tú.</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="87"/>
+        <source>For example: I am vegetarian</source>
+        <translation>Por ejemplo: soy vegetariano</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="93"/>
+        <source>Add</source>
+        <translation>Añadir</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="104"/>
+        <source>What it remembers</source>
+        <translation>Lo que recuerda</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="114"/>
+        <source>Nothing yet.</source>
+        <translation>Nada todavía.</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="129"/>
+        <source>Added by you</source>
+        <translation>Añadido por ti</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="129"/>
+        <source>You asked to remember it</source>
+        <translation>Pediste que lo recordara</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="134"/>
+        <source>Edit</source>
+        <translation>Editar</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="145"/>
+        <source>Forget</source>
+        <translation>Olvidar</translation>
+    </message>
+    <message>
+        <location filename="../MemoryPage.qml" line="159"/>
+        <source>Save</source>
+        <translation>Guardar</translation>
+    </message>
+</context>
+<context>
+    <name>MessageItem</name>
+    <message>
+        <location filename="../MessageItem.qml" line="40"/>
+        <source>Web search</source>
+        <translation>Búsqueda web</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="41"/>
+        <source>Page read</source>
+        <translation>Página leída</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="42"/>
+        <source>File offered</source>
+        <translation>Archivo ofrecido</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="43"/>
+        <source>Document created</source>
+        <translation>Documento creado</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="44"/>
+        <source>Image created</source>
+        <translation>Imagen creada</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="53"/>
+        <source>failed</source>
+        <translation>falló</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="53"/>
+        <source>%1 failed</source>
+        <translation>%1 fallaron</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="67"/>
+        <source>Stopped.</source>
+        <translation>Detenido.</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="68"/>
+        <source>Cut off: it reached the answer length limit.</source>
+        <translation>Cortado: llegó al límite de longitud de la respuesta.</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="69"/>
+        <source>Cut off: the context is full.</source>
+        <translation>Cortado: el contexto está lleno.</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="71"/>
+        <source>Error: %1</source>
+        <translation>Error: %1</translation>
+    </message>
+</context>
+<context>
+    <name>ModelsPage</name>
+    <message>
+        <location filename="../ModelsPage.qml" line="29"/>
+        <source>creates images</source>
+        <translation>crea imágenes</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="30"/>
+        <source>text only</source>
+        <translation>solo texto</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="32"/>
+        <source>made for %1 GB of VRAM</source>
+        <translation>hecho para %1 GB de VRAM</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="33"/>
+        <source>needs about %1 GB of memory</source>
+        <translation>pide unos %1 GB de memoria</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="34"/>
+        <source>engine %1 or later</source>
+        <translation>motor %1 o posterior</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="62"/>
+        <source>None of its versions fits in your graphics card (%1 GB): the smallest may run slowly or not load.</source>
+        <translation>Ninguna de sus versiones cabe en tu tarjeta gráfica (%1 GB): la más pequeña puede ir lenta o no cargar.</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="63"/>
+        <source>It does not fit in your graphics card (%1 GB): it may run slowly or not load.</source>
+        <translation>No cabe en tu tarjeta gráfica (%1 GB): puede ir lento o no cargar.</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="67"/>
+        <source>Recommended for your graphics card (%1 GB): %2.</source>
+        <translation>Recomendada para tu tarjeta (%1 GB): %2.</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="73"/>
+        <source>The catalog: models are downloaded only when you ask, and kept in the models folder. Once downloaded, choose which one is used for text and which for images in Engine and model. Without Internet, the ones already downloaded keep working.</source>
+        <translation>El catálogo: los modelos se bajan solo cuando lo pides y se guardan en la carpeta de modelos. Una vez bajados, elige en Motor y modelo cuál se usa para texto y cuál para imágenes. Sin Internet, los que ya están bajados siguen funcionando.</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="79"/>
+        <source>Text</source>
+        <translation>Texto</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="80"/>
+        <source>Models to chat with</source>
+        <translation>Modelos para conversar</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="86"/>
+        <source>Image</source>
+        <translation>Imagen</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="87"/>
+        <source>Models that create images</source>
+        <translation>Modelos que crean imágenes</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="95"/>
+        <source>Catalog</source>
+        <translation>Catálogo</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="98"/>
+        <source>Refresh</source>
+        <translation>Actualizar</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="105"/>
+        <source>Your graphics card: %1, %2 GB of VRAM. The catalog recommends the version of each model that fits.</source>
+        <translation>Tu tarjeta gráfica: %1, %2 GB de VRAM. El catálogo recomienda la versión de cada modelo que cabe.</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="107"/>
+        <source>The VRAM of your graphics card is not known: choose the version of each model yourself.</source>
+        <translation>No se sabe la VRAM de tu tarjeta gráfica: elige tú la versión de cada modelo.</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="113"/>
+        <source>There is no published catalog yet.</source>
+        <translation>Todavía no hay un catálogo publicado.</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="114"/>
+        <source>Getting the catalog…</source>
+        <translation>Leyendo el catálogo…</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="117"/>
+        <source>The catalog has no image models yet.</source>
+        <translation>El catálogo aún no tiene modelos de imagen.</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="117"/>
+        <source>The catalog is empty.</source>
+        <translation>El catálogo está vacío.</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="200"/>
+        <source>Sees images</source>
+        <translation>Ve imágenes</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="201"/>
+        <source>Uses tools</source>
+        <translation>Usa herramientas</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="202"/>
+        <source>Thinks before answering</source>
+        <translation>Piensa antes de responder</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="221"/>
+        <source>Paused</source>
+        <translation>En pausa</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="222"/>
+        <source>Downloaded</source>
+        <translation>Descargado</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="262"/>
+        <source>recommended</source>
+        <translation>recomendada</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="263"/>
+        <source>downloaded</source>
+        <translation>descargada</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="281"/>
+        <source>Converted with: %1</source>
+        <translation>Convertido con: %1</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="294"/>
+        <source>Checking what was already downloaded… %1 of %2</source>
+        <translation>Comprobando lo ya bajado… %1 de %2</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="296"/>
+        <source>Downloading… %1 of %2</source>
+        <translation>Descargando… %1 de %2</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="299"/>
+        <source>Paused at %1 of %2.</source>
+        <translation>En pausa en %1 de %2.</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="300"/>
+        <source>Downloaded.</source>
+        <translation>Descargado.</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="309"/>
+        <source>Pause</source>
+        <translation>Pausa</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="310"/>
+        <source>Resume</source>
+        <translation>Reanudar</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="311"/>
+        <source>Try again</source>
+        <translation>Reintentar</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="312"/>
+        <source>Download</source>
+        <translation>Descargar</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="318"/>
+        <source>Discard</source>
+        <translation>Descartar</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="325"/>
+        <source>Choose in Engine and model</source>
+        <translation>Elegir en Motor y modelo</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="340"/>
+        <source>Catalog address</source>
+        <translation>Dirección del catálogo</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="341"/>
+        <source>A catalog.json with the models that can be downloaded.</source>
+        <translation>Un catalog.json con los modelos que se pueden bajar.</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="343"/>
+        <source>Save</source>
+        <translation>Guardar</translation>
+    </message>
+</context>
+<context>
+    <name>PersonalityPage</name>
+    <message>
+        <location filename="../PersonalityPage.qml" line="16"/>
+        <source>How you want the assistant to be. It goes at the start of every conversation; changes apply from the next new conversation.</source>
+        <translation>Cómo quieres que sea el asistente. Va al principio de cada conversación; los cambios valen desde la siguiente conversación nueva.</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="19"/>
+        <source>The assistant</source>
+        <translation>El asistente</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="21"/>
+        <source>Its name</source>
+        <translation>Su nombre</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="22"/>
+        <source>Empty: it has no name of its own.</source>
+        <translation>Vacío: no tiene nombre propio.</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="27"/>
+        <source>For example, Hex</source>
+        <translation>Por ejemplo, Hex</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="33"/>
+        <source>What to call you</source>
+        <translation>Cómo llamarte</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="34"/>
+        <source>Empty: it does not use a name for you.</source>
+        <translation>Vacío: no te llama por ningún nombre.</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="39"/>
+        <source>Your name</source>
+        <translation>Tu nombre</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="45"/>
+        <source>Tone</source>
+        <translation>Tono</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="46"/>
+        <source>Friendly and close, without overdoing it.</source>
+        <translation>Amable y cercano, sin pasarse.</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="47"/>
+        <source>Polite and careful.</source>
+        <translation>Educado y cuidadoso.</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="48"/>
+        <source>Brief and to the point.</source>
+        <translation>Breve y al grano.</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="49"/>
+        <source>The model&apos;s own way of speaking.</source>
+        <translation>La forma de hablar del propio modelo.</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="54"/>
+        <source>Neutral</source>
+        <translation>Neutro</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="55"/>
+        <source>Warm</source>
+        <translation>Cercano</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="56"/>
+        <source>Formal</source>
+        <translation>Formal</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="57"/>
+        <source>Direct</source>
+        <translation>Directo</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="71"/>
+        <source>Your instructions</source>
+        <translation>Tus instrucciones</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="73"/>
+        <source>Anything else you want it to keep in mind, in your own words: how long the answers should be, what to avoid, what you work on.</source>
+        <translation>Lo que quieras que tenga en cuenta, con tus palabras: lo largas que quieres las respuestas, qué evitar, en qué trabajas.</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="89"/>
+        <source>For example: answer briefly unless I ask for detail.</source>
+        <translation>Por ejemplo: contesta breve salvo que te pida detalle.</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="103"/>
+        <source>%1 of %2 characters</source>
+        <translation>%1 de %2 caracteres</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="104"/>
+        <source>not saved</source>
+        <translation>sin guardar</translation>
+    </message>
+    <message>
+        <location filename="../PersonalityPage.qml" line="108"/>
+        <source>Save</source>
+        <translation>Guardar</translation>
     </message>
 </context>
 <context>
@@ -809,36 +1739,6 @@
 <context>
     <name>SettingsView</name>
     <message>
-        <location filename="../SettingsView.qml" line="81"/>
-        <source>Free and without a key. Sometimes it answers with an anti-robot check, and then searches fail for a while.</source>
-        <translation>Gratis y sin clave. A veces contesta con una comprobación antirrobots, y entonces las búsquedas fallan durante un rato.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="83"/>
-        <source>A search service made for AI models. Its free plan gives 1,000 searches a month, without a card.</source>
-        <translation>Un servicio de búsqueda hecho para modelos de IA. Su plan gratuito da 1.000 búsquedas al mes, sin tarjeta.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="85"/>
-        <source>Brave&apos;s own index of the web, through its Search API. It has a free plan with a monthly limit; the key is in its dashboard.</source>
-        <translation>El índice propio de la web de Brave, a través de su Search API. Tiene un plan gratuito con un límite al mes; la clave está en su panel.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="87"/>
-        <source>A metasearch engine you run yourself, or one you trust. Give the address of the server; it must have the JSON format enabled (formats: json, under search, in its settings.yml).</source>
-        <translation>Un metabuscador que montas tú, o uno de confianza. Pon la dirección del servidor; tiene que tener activado el formato JSON (formats: json, dentro de search, en su settings.yml).</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="123"/>
-        <source>It works: the test search gave %1 results.</source>
-        <translation>Funciona: la búsqueda de prueba dio %1 resultados.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="180"/>
-        <source>%1 GB</source>
-        <translation>%1 GB</translation>
-    </message>
-    <message>
         <source>tools</source>
         <translation type="vanished">herramientas</translation>
     </message>
@@ -847,632 +1747,24 @@
         <translation type="vanished">piensa</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="198"/>
-        <source>made for %1 GB of VRAM</source>
-        <translation>hecho para %1 GB de VRAM</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="199"/>
-        <source>needs about %1 GB of memory</source>
-        <translation>pide unos %1 GB de memoria</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="200"/>
-        <source>engine %1 or later</source>
-        <translation>motor %1 o posterior</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="236"/>
-        <source>None of its versions fits in your graphics card (%1 GB): the smallest may run slowly or not load.</source>
-        <translation>Ninguna de sus versiones cabe en tu tarjeta gráfica (%1 GB): la más pequeña puede ir lenta o no cargar.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="237"/>
-        <source>It does not fit in your graphics card (%1 GB): it may run slowly or not load.</source>
-        <translation>No cabe en tu tarjeta gráfica (%1 GB): puede ir lento o no cargar.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="241"/>
-        <source>Recommended for your graphics card (%1 GB): %2.</source>
-        <translation>Recomendada para tu tarjeta (%1 GB): %2.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="252"/>
-        <source>Choose the engine first, in Engine and model.</source>
-        <translation>Elige antes el motor, en Motor y modelo.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="260"/>
-        <source>Choose the models folder</source>
-        <translation>Elige la carpeta de modelos</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="267"/>
-        <source>Delete model</source>
-        <translation>Borrar modelo</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="272"/>
-        <source>Delete “%1” from the models folder? To use it again it will have to be downloaded again.</source>
-        <translation>¿Borrar «%1» de la carpeta de modelos? Para volver a usarlo habrá que bajarlo otra vez.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="278"/>
-        <source>Delete</source>
-        <translation>Borrar</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="286"/>
-        <location filename="../SettingsView.qml" line="315"/>
-        <location filename="../SettingsView.qml" line="2051"/>
-        <source>Cancel</source>
-        <translation>Cancelar</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="324"/>
-        <source>Choose the engine</source>
-        <translation>Elige el motor</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="329"/>
-        <source>Choose the model</source>
-        <translation>Elige el modelo</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="330"/>
-        <source>HNF models</source>
-        <translation>Modelos HNF</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="330"/>
-        <source>All files</source>
-        <translation>Todos los ficheros</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="752"/>
-        <source>Chat model</source>
-        <translation>Modelo de chat</translation>
-    </message>
-    <message>
         <source>The HNF file with the weights of the model you talk to.</source>
         <translation type="vanished">El archivo HNF con los pesos del modelo con el que hablas.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="789"/>
-        <source>None</source>
-        <translation>Ninguno</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="799"/>
-        <source>Image model</source>
-        <translation>Modelo de imagen</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="802"/>
-        <source>There are no image models in the models folder: download one from Models › Image.</source>
-        <translation>No hay modelos de imagen en la carpeta de modelos: descarga uno en Modelos › Imagen.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="803"/>
-        <source>Creates the images you ask for in the chat. It is kept apart: changing it does not reload the chat model.</source>
-        <translation>Crea las imágenes que pidas en el chat. Va aparte: cambiarlo no recarga el modelo de chat.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="859"/>
-        <source>Not saved yet: press Save and reload to apply these changes. If you leave, they are lost.</source>
-        <translation>Aún sin guardar: pulsa «Guardar y recargar» para aplicar estos cambios. Si sales, se pierden.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="870"/>
-        <source>That is an image model: it cannot be loaded to chat. Choose it as the image model.</source>
-        <translation>Ese es un modelo de imagen: no se puede cargar para conversar. Elígelo como modelo de imagen.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="882"/>
-        <source>Models on this computer</source>
-        <translation>Modelos en este equipo</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="915"/>
-        <source>There are no image models in this folder yet. Download one in Models › Image.</source>
-        <translation>Aún no hay modelos de imagen en esta carpeta. Descarga uno en Modelos › Imagen.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="916"/>
-        <source>There are no models in this folder yet. Download one in Models.</source>
-        <translation>Aún no hay modelos en esta carpeta. Descarga uno en Modelos.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="919"/>
-        <source>Open the catalog</source>
-        <translation>Abrir el catálogo</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1027"/>
-        <location filename="../SettingsView.qml" line="1934"/>
-        <source>Memory</source>
-        <translation>Memoria</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1029"/>
-        <source>Release the model when unused</source>
-        <translation>Soltar el modelo sin uso</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1031"/>
-        <source>The model stays loaded while Hex-core is open.</source>
-        <translation>El modelo se queda cargado mientras Hex-core está abierto.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1032"/>
-        <source>After this long without use the engine closes and frees the VRAM and RAM. Your next message loads it again; the conversation is kept.</source>
-        <translation>Pasado este tiempo sin uso, el motor se cierra y libera la VRAM y la RAM. Tu próximo mensaje lo vuelve a cargar; la conversación se conserva.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1040"/>
-        <source>1 h</source>
-        <translation>1 h</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1041"/>
-        <source>%1 min</source>
-        <translation>%1 min</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="886"/>
-        <location filename="../SettingsView.qml" line="1065"/>
-        <source>Text</source>
-        <translation>Texto</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="887"/>
-        <location filename="../SettingsView.qml" line="1066"/>
-        <source>Models to chat with</source>
-        <translation>Modelos para conversar</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="893"/>
-        <location filename="../SettingsView.qml" line="1072"/>
-        <source>Image</source>
-        <translation>Imagen</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="894"/>
-        <location filename="../SettingsView.qml" line="1073"/>
-        <source>Models that create images</source>
-        <translation>Modelos que crean imágenes</translation>
     </message>
     <message>
         <source>There are no image models in this folder yet.</source>
         <translation type="vanished">Aún no hay modelos de imagen en esta carpeta.</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="1091"/>
-        <source>Your graphics card: %1, %2 GB of VRAM. The catalog recommends the version of each model that fits.</source>
-        <translation>Tu tarjeta gráfica: %1, %2 GB de VRAM. El catálogo recomienda la versión de cada modelo que cabe.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1093"/>
-        <source>The VRAM of your graphics card is not known: choose the version of each model yourself.</source>
-        <translation>No se sabe la VRAM de tu tarjeta gráfica: elige tú la versión de cada modelo.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1103"/>
-        <source>The catalog has no image models yet.</source>
-        <translation>El catálogo aún no tiene modelos de imagen.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1186"/>
-        <source>Sees images</source>
-        <translation>Ve imágenes</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1187"/>
-        <source>Uses tools</source>
-        <translation>Usa herramientas</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1188"/>
-        <source>Thinks before answering</source>
-        <translation>Piensa antes de responder</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1311"/>
-        <source>Choose in Engine and model</source>
-        <translation>Elegir en Motor y modelo</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1248"/>
-        <source>recommended</source>
-        <translation>recomendada</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="296"/>
-        <location filename="../SettingsView.qml" line="307"/>
-        <location filename="../SettingsView.qml" line="1991"/>
-        <source>Forget everything</source>
-        <translation>Olvidarlo todo</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="301"/>
-        <source>Forget everything Hex remembers about you? This cannot be undone. Your conversations are not touched.</source>
-        <translation>¿Olvidar todo lo que Hex recuerda de ti? No se puede deshacer. Tus conversaciones no se tocan.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="757"/>
-        <source>There are no models in the models folder: download one from Models, or choose a file with Browse….</source>
-        <translation>No hay modelos en la carpeta de modelos: baja uno en Modelos o elige un archivo con Examinar….</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="758"/>
-        <source>The model you talk to. Changing it reloads it when you save.</source>
-        <translation>El modelo con el que hablas. Si lo cambias, se recarga al guardar.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="775"/>
-        <source>Choose a model</source>
-        <translation>Elige un modelo</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1207"/>
-        <source>Paused</source>
-        <translation>En pausa</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1208"/>
-        <source>Downloaded</source>
-        <translation>Descargado</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1249"/>
-        <source>downloaded</source>
-        <translation>descargada</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1267"/>
-        <source>Converted with: %1</source>
-        <translation>Convertido con: %1</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1522"/>
-        <source>Appearance</source>
-        <translation>Aspecto</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1712"/>
-        <source>Storage</source>
-        <translation>Almacenamiento</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1714"/>
-        <source>Data folder</source>
-        <translation>Carpeta de datos</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1739"/>
-        <source>This version: %1</source>
-        <translation>Esta versión: %1</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1742"/>
-        <source>Updates install by themselves: Hex closes, updates and opens again. Your conversations and settings are kept.</source>
-        <translation>Las actualizaciones se instalan solas: Hex se cierra, se actualiza y vuelve a abrirse. Tus conversaciones y ajustes se quedan.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1744"/>
-        <source>This copy is not the Hex AppImage: the update opens the new AppImage from the updates folder. This copy is not touched.</source>
-        <translation>Esta copia no es el AppImage de Hex: la actualización abre el AppImage nuevo desde la carpeta de actualizaciones. Esta copia no se toca.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1745"/>
-        <source>This copy was not installed with the installer: the update opens the installer, which puts Hex in its place. This copy is not touched.</source>
-        <translation>Esta copia no se instaló con el instalador: la actualización abre el instalador, que pone Hex en su sitio. Esta copia no se toca.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1752"/>
-        <source>Restart and update</source>
-        <translation>Reiniciar y actualizar</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1753"/>
-        <source>Open the installer</source>
-        <translation>Abrir el instalador</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1753"/>
-        <source>Open the new version</source>
-        <translation>Abrir la versión nueva</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1756"/>
-        <source>Download update</source>
-        <translation>Descargar actualización</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1776"/>
-        <source>Looking for a new version…</source>
-        <translation>Buscando una versión nueva…</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1801"/>
-        <source>Downloaded and checked. The conversation is saved before closing.</source>
-        <translation>Descargada y comprobada. La conversación queda guardada antes de cerrar.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1822"/>
-        <source>How you want the assistant to be. It goes at the start of every conversation; changes apply from the next new conversation.</source>
-        <translation>Cómo quieres que sea el asistente. Va al principio de cada conversación; los cambios valen desde la siguiente conversación nueva.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1825"/>
-        <source>The assistant</source>
-        <translation>El asistente</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1827"/>
-        <source>Its name</source>
-        <translation>Su nombre</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1828"/>
-        <source>Empty: it has no name of its own.</source>
-        <translation>Vacío: no tiene nombre propio.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1833"/>
-        <source>For example, Hex</source>
-        <translation>Por ejemplo, Hex</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1839"/>
-        <source>What to call you</source>
-        <translation>Cómo llamarte</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1840"/>
-        <source>Empty: it does not use a name for you.</source>
-        <translation>Vacío: no te llama por ningún nombre.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1845"/>
-        <source>Your name</source>
-        <translation>Tu nombre</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1851"/>
-        <source>Tone</source>
-        <translation>Tono</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1852"/>
-        <source>Friendly and close, without overdoing it.</source>
-        <translation>Amable y cercano, sin pasarse.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1853"/>
-        <source>Polite and careful.</source>
-        <translation>Educado y cuidadoso.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1854"/>
-        <source>Brief and to the point.</source>
-        <translation>Breve y al grano.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1855"/>
-        <source>The model&apos;s own way of speaking.</source>
-        <translation>La forma de hablar del propio modelo.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1860"/>
-        <source>Neutral</source>
-        <translation>Neutro</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1861"/>
-        <source>Warm</source>
-        <translation>Cercano</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1862"/>
-        <source>Formal</source>
-        <translation>Formal</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1863"/>
-        <source>Direct</source>
-        <translation>Directo</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1877"/>
-        <source>Your instructions</source>
-        <translation>Tus instrucciones</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1879"/>
-        <source>Anything else you want it to keep in mind, in your own words: how long the answers should be, what to avoid, what you work on.</source>
-        <translation>Lo que quieras que tenga en cuenta, con tus palabras: lo largas que quieres las respuestas, qué evitar, en qué trabajas.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1895"/>
-        <source>For example: answer briefly unless I ask for detail.</source>
-        <translation>Por ejemplo: contesta breve salvo que te pida detalle.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1909"/>
-        <source>%1 of %2 characters</source>
-        <translation>%1 de %2 caracteres</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1910"/>
-        <source>not saved</source>
-        <translation>sin guardar</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1931"/>
-        <source>What Hex remembers about you between conversations. It saves something when you ask it to (“remember that…”) or when you write it here. It is kept only on this computer.</source>
-        <translation>Lo que Hex recuerda de ti entre conversaciones. Guarda algo cuando se lo pides («recuerda que…») o cuando lo escribes aquí. Se queda solo en este ordenador.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1936"/>
-        <source>Remember between conversations</source>
-        <translation>Recordar entre conversaciones</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1938"/>
-        <source>The memory could not be opened on this computer.</source>
-        <translation>No se pudo abrir la memoria en este ordenador.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1939"/>
-        <source>New conversations start with what it remembers.</source>
-        <translation>Las conversaciones nuevas empiezan con lo que recuerda.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1940"/>
-        <source>It does not use or save anything. What it already remembers is kept.</source>
-        <translation>No usa ni guarda nada. Lo que ya recuerda se conserva.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1947"/>
-        <source>On</source>
-        <translation>Activada</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1960"/>
-        <source>Add something</source>
-        <translation>Añadir algo</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1961"/>
-        <source>One sentence about you, as you would say it.</source>
-        <translation>Una frase sobre ti, como la dirías tú.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1970"/>
-        <source>For example: I am vegetarian</source>
-        <translation>Por ejemplo: soy vegetariano</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1976"/>
-        <source>Add</source>
-        <translation>Añadir</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1987"/>
-        <source>What it remembers</source>
-        <translation>Lo que recuerda</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1997"/>
-        <source>Nothing yet.</source>
-        <translation>Nada todavía.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="2012"/>
-        <source>Added by you</source>
-        <translation>Añadido por ti</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="2012"/>
-        <source>You asked to remember it</source>
-        <translation>Pediste que lo recordara</translation>
-    </message>
-    <message>
         <source>You said: “%1”</source>
         <translation type="vanished">Dijiste: «%1»</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="2017"/>
-        <source>Edit</source>
-        <translation>Editar</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="2028"/>
-        <source>Forget</source>
-        <translation>Olvidar</translation>
     </message>
     <message>
         <source>Engine and model</source>
         <translation type="vanished">Motor y modelo</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="556"/>
-        <source>Héctor engine</source>
-        <translation>Motor Héctor</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="579"/>
-        <source>Download and install</source>
-        <translation>Descargar e instalar</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="580"/>
-        <source>Update</source>
-        <translation>Actualizar</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="587"/>
-        <source>Use this engine</source>
-        <translation>Usar este motor</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="595"/>
-        <location filename="../SettingsView.qml" line="1765"/>
-        <source>Check for updates</source>
-        <translation>Buscar actualizaciones</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="567"/>
-        <source>Not installed on this computer.</source>
-        <translation>No está instalado en este equipo.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="568"/>
-        <source>Installed: version %1</source>
-        <translation>Instalado: versión %1</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="606"/>
-        <source>There is no engine published for this computer.</source>
-        <translation>No hay ningún motor publicado para este equipo.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="607"/>
-        <source>Looking for the published engine…</source>
-        <translation>Buscando el motor publicado…</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="611"/>
-        <location filename="../SettingsView.qml" line="1780"/>
-        <source>Version %1 is available (%2).</source>
-        <translation>Está disponible la versión %1 (%2).</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="614"/>
-        <location filename="../SettingsView.qml" line="1783"/>
-        <source>It is the latest version.</source>
-        <translation>Es la última versión.</translation>
-    </message>
-    <message>
         <source>Installed.</source>
         <translation type="vanished">Instalado.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="728"/>
-        <source>Engine</source>
-        <translation>Motor</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="733"/>
-        <source>Path to helios_runtime</source>
-        <translation>Ruta de helios_runtime</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="736"/>
-        <location filename="../SettingsView.qml" line="782"/>
-        <source>Browse…</source>
-        <translation>Examinar…</translation>
     </message>
     <message>
         <source>Model</source>
@@ -1483,59 +1775,8 @@
         <translation type="vanished">Ruta del modelo HNF</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="822"/>
-        <source>Context</source>
-        <translation>Contexto</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="840"/>
-        <source>Automatic</source>
-        <translation>Automático</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="846"/>
-        <source>Fixed</source>
-        <translation>Fijo</translation>
-    </message>
-    <message>
         <source>tokens</source>
         <translation type="vanished">tokens</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="825"/>
-        <source>%1 tokens with this model</source>
-        <translation>%1 tokens con este modelo</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="826"/>
-        <source>The engine chooses it from the free memory.</source>
-        <translation>Lo elige el motor según la memoria libre.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="853"/>
-        <source>Nothing loaded.</source>
-        <translation>No hay nada cargado.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="854"/>
-        <source>Loaded now: %1</source>
-        <translation>Cargado ahora: %1</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="855"/>
-        <source>vision</source>
-        <translation>visión</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="196"/>
-        <location filename="../SettingsView.qml" line="855"/>
-        <source>text only</source>
-        <translation>solo texto</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="864"/>
-        <source>Save and reload</source>
-        <translation>Guardar y recargar</translation>
     </message>
     <message>
         <source>The conversation on screen is kept.</source>
@@ -1550,21 +1791,6 @@
         <translation type="vanished">Los modelos se bajan del catálogo solo cuando lo pides y se guardan en la carpeta de modelos. Sin Internet, los que ya están bajados siguen funcionando.</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="900"/>
-        <source>Folder</source>
-        <translation>Carpeta</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="908"/>
-        <source>None: nothing is being saved to disk.</source>
-        <translation>Ninguna: no se guarda nada en disco.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="902"/>
-        <source>Change…</source>
-        <translation>Cambiar…</translation>
-    </message>
-    <message>
         <source>On this computer</source>
         <translation type="vanished">En este equipo</translation>
     </message>
@@ -1573,320 +1799,20 @@
         <translation type="vanished">Todavía no hay modelos en esta carpeta.</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="569"/>
-        <location filename="../SettingsView.qml" line="938"/>
-        <source>in use</source>
-        <translation>en uso</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="183"/>
-        <source>%1 MB</source>
-        <translation>%1 MB</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="564"/>
-        <source>Installed version</source>
-        <translation>Versión instalada</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="726"/>
-        <source>What is loaded</source>
-        <translation>Qué se carga</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="729"/>
-        <source>The helios_runtime program that runs the model.</source>
-        <translation>El programa helios_runtime, que ejecuta el modelo.</translation>
-    </message>
-    <message>
         <source>The HNF file with the model&apos;s weights.</source>
         <translation type="vanished">El fichero HNF con los pesos del modelo.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="823"/>
-        <source>How many tokens of conversation the model keeps in mind.</source>
-        <translation>Cuántos tokens de la conversación tiene presentes el modelo.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="860"/>
-        <source>Engine, model and context change together, reloading the model. The conversation on screen is kept.</source>
-        <translation>Motor, modelo y contexto cambian juntos y recargan el modelo. La conversación en pantalla se conserva.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="992"/>
-        <location filename="../SettingsView.qml" line="1000"/>
-        <source>In use</source>
-        <translation>En uso</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1000"/>
-        <source>Use</source>
-        <translation>Usar</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1007"/>
-        <source>Delete…</source>
-        <translation>Borrar…</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1081"/>
-        <source>Catalog</source>
-        <translation>Catálogo</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1084"/>
-        <source>Refresh</source>
-        <translation>Actualizar</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1099"/>
-        <source>There is no published catalog yet.</source>
-        <translation>Todavía no hay un catálogo publicado.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1100"/>
-        <source>Getting the catalog…</source>
-        <translation>Leyendo el catálogo…</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1103"/>
-        <source>The catalog is empty.</source>
-        <translation>El catálogo está vacío.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="576"/>
-        <location filename="../SettingsView.qml" line="1295"/>
-        <location filename="../SettingsView.qml" line="1751"/>
-        <source>Pause</source>
-        <translation>Pausa</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="577"/>
-        <location filename="../SettingsView.qml" line="1296"/>
-        <location filename="../SettingsView.qml" line="1754"/>
-        <source>Resume</source>
-        <translation>Reanudar</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="578"/>
-        <location filename="../SettingsView.qml" line="1297"/>
-        <location filename="../SettingsView.qml" line="1755"/>
-        <source>Try again</source>
-        <translation>Reintentar</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1298"/>
-        <source>Download</source>
-        <translation>Descargar</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1304"/>
-        <source>Discard</source>
-        <translation>Descartar</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="626"/>
-        <location filename="../SettingsView.qml" line="1280"/>
-        <location filename="../SettingsView.qml" line="1795"/>
-        <source>Checking what was already downloaded… %1 of %2</source>
-        <translation>Comprobando lo ya bajado… %1 de %2</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="628"/>
-        <location filename="../SettingsView.qml" line="1282"/>
-        <location filename="../SettingsView.qml" line="1797"/>
-        <source>Downloading… %1 of %2</source>
-        <translation>Descargando… %1 de %2</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="631"/>
-        <location filename="../SettingsView.qml" line="1285"/>
-        <location filename="../SettingsView.qml" line="1800"/>
-        <source>Paused at %1 of %2.</source>
-        <translation>En pausa en %1 de %2.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1286"/>
-        <source>Downloaded.</source>
-        <translation>Descargado.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1327"/>
-        <source>Catalog address</source>
-        <translation>Dirección del catálogo</translation>
     </message>
     <message>
         <source>Conversation</source>
         <translation type="vanished">Conversación</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="1354"/>
-        <source>Temperature</source>
-        <translation>Temperatura</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1370"/>
-        <source>The engine&apos;s</source>
-        <translation>La del motor</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1376"/>
-        <source>Custom</source>
-        <translation>Propia</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1360"/>
-        <location filename="../SettingsView.qml" line="1377"/>
-        <source>0 to 2</source>
-        <translation>de 0 a 2</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1355"/>
-        <source>Lower is more predictable, higher more varied. It applies from the next message.</source>
-        <translation>Más baja, más previsible; más alta, más variada. Se aplica desde el mensaje siguiente.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1394"/>
-        <source>Web search</source>
-        <translation>Búsqueda en la web</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1391"/>
-        <source>The model decides in each message whether it needs to search or read a page; what it searches goes to the search engine chosen here. DuckDuckGo needs nothing, the others need your key or your own server. Keys are kept in a separate file on this computer and are not shown again.</source>
-        <translation>El modelo decide en cada mensaje si le hace falta buscar o leer una página; lo que busca va al buscador elegido aquí. DuckDuckGo no necesita nada; los demás, tu clave o tu propio servidor. Las claves se guardan en un fichero aparte en este equipo y no se vuelven a enseñar.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1396"/>
-        <source>Use the web</source>
-        <translation>Usar la web</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1410"/>
-        <source>Auto</source>
-        <translation>Auto</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1411"/>
-        <source>The model searches when it needs to</source>
-        <translation>El modelo busca cuando le hace falta</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1417"/>
-        <location filename="../SettingsView.qml" line="1953"/>
-        <source>Turned off</source>
-        <translation>Apagado</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1418"/>
-        <source>The model never uses the web</source>
-        <translation>El modelo no usa nunca la web</translation>
-    </message>
-    <message>
         <source>When needed</source>
         <translation type="vanished">Cuando haga falta</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="1039"/>
-        <source>Never</source>
-        <translation>Nunca</translation>
-    </message>
-    <message>
         <source>With the Web button on, the model can search and read pages before answering. Choose the search engine: DuckDuckGo needs nothing, the others need your key or your own server. Keys are kept in a separate file on this computer and are not shown again.</source>
         <translation type="vanished">Con el botón Web encendido, el modelo puede buscar y leer páginas antes de contestar. Elige el buscador: DuckDuckGo no necesita nada; los demás, tu clave o tu propio servidor. Las claves se guardan en un fichero aparte en este equipo y no se vuelven a enseñar.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1425"/>
-        <source>Search with</source>
-        <translation>Buscar con</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1399"/>
-        <source>The model does not use the web.</source>
-        <translation>El modelo no usa la web.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="195"/>
-        <source>creates images</source>
-        <translation>crea imágenes</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1059"/>
-        <source>The catalog: models are downloaded only when you ask, and kept in the models folder. Once downloaded, choose which one is used for text and which for images in Engine and model. Without Internet, the ones already downloaded keep working.</source>
-        <translation>El catálogo: los modelos se bajan solo cuando lo pides y se guardan en la carpeta de modelos. Una vez bajados, elige en Motor y modelo cuál se usa para texto y cuál para imágenes. Sin Internet, los que ya están bajados siguen funcionando.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1328"/>
-        <source>A catalog.json with the models that can be downloaded.</source>
-        <translation>Un catalog.json con los modelos que se pueden bajar.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1352"/>
-        <source>Answers</source>
-        <translation>Respuestas</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1401"/>
-        <source>Searching now with %1.</source>
-        <translation>Ahora se busca con %1.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1402"/>
-        <source>Searching with DuckDuckGo until you save the %1 %2.</source>
-        <translation>Se busca con DuckDuckGo hasta que guardes %2 de %1.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1404"/>
-        <source>server address</source>
-        <translation>la dirección del servidor</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1404"/>
-        <source>key</source>
-        <translation>la clave</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1450"/>
-        <source>Get a key at %1</source>
-        <translation>Conseguir una clave en %1</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1457"/>
-        <source>Server</source>
-        <translation>Servidor</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1457"/>
-        <source>Key</source>
-        <translation>Clave</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1330"/>
-        <location filename="../SettingsView.qml" line="1483"/>
-        <location filename="../SettingsView.qml" line="1914"/>
-        <location filename="../SettingsView.qml" line="2042"/>
-        <source>Save</source>
-        <translation>Guardar</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1490"/>
-        <source>Test</source>
-        <translation>Probar</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1490"/>
-        <source>Testing…</source>
-        <translation>Probando…</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1458"/>
-        <location filename="../SettingsView.qml" line="1491"/>
-        <source>Make one real search to see that it works</source>
-        <translation>Hacer una búsqueda de verdad para ver que funciona</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1502"/>
-        <source>Remove</source>
-        <translation>Quitar</translation>
     </message>
     <message>
         <source>With the Web button on, Hex-core searches before answering: the model writes the query, the first pages are read and given to it as sources. Searches go to DuckDuckGo, or to Tavily if you put your own key here. The key is kept in the settings file on this computer.</source>
@@ -1905,100 +1831,391 @@
         <translation type="vanished">Interfaz</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="1524"/>
-        <source>Theme</source>
-        <translation>Tema</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1525"/>
-        <source>The colours of the whole window.</source>
-        <translation>Los colores de toda la ventana.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1533"/>
-        <source>Graphite</source>
-        <translation>Grafito</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1534"/>
-        <source>Black</source>
-        <translation>Negro</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1535"/>
-        <source>Light</source>
-        <comment>theme</comment>
-        <translation>Claro</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1623"/>
-        <source>Accent colour</source>
-        <translation>Color de acento</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1624"/>
-        <source>For the selection, the main buttons and the links.</source>
-        <translation>Para lo elegido, los botones principales y los enlaces.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1632"/>
-        <source>Mint</source>
-        <translation>Menta</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1633"/>
-        <source>Blue</source>
-        <translation>Azul</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1634"/>
-        <source>Violet</source>
-        <translation>Violeta</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1635"/>
-        <source>Amber</source>
-        <translation>Ámbar</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1636"/>
-        <source>Rose</source>
-        <translation>Rosa</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1637"/>
-        <source>Neutral</source>
-        <comment>accent</comment>
-        <translation>Neutro</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1683"/>
-        <source>Language</source>
-        <translation>Idioma</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1684"/>
-        <source>It changes at once, without reloading anything.</source>
-        <translation>Cambia al momento, sin recargar nada.</translation>
-    </message>
-    <message>
-        <location filename="../SettingsView.qml" line="1688"/>
-        <source>System</source>
-        <translation>El del sistema</translation>
-    </message>
-    <message>
         <source>Data</source>
         <translation type="vanished">Datos</translation>
     </message>
+</context>
+<context>
+    <name>Sidebar</name>
     <message>
-        <location filename="../SettingsView.qml" line="1716"/>
-        <source>Nothing is being saved to disk in this session.</source>
-        <translation>En esta sesión no se guarda nada en disco.</translation>
+        <location filename="../Sidebar.qml" line="36"/>
+        <source>Delete conversation</source>
+        <translation>Borrar conversación</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="1717"/>
-        <source>Conversations, their images and these settings are kept in:</source>
-        <translation>Las conversaciones, sus imágenes y estos ajustes se guardan en:</translation>
+        <location filename="../Sidebar.qml" line="43"/>
+        <source>Delete “%1”? This cannot be undone.</source>
+        <translation>¿Borrar «%1»? No se puede deshacer.</translation>
+    </message>
+    <message>
+        <location filename="../Sidebar.qml" line="50"/>
+        <source>Delete</source>
+        <translation>Borrar</translation>
+    </message>
+    <message>
+        <location filename="../Sidebar.qml" line="58"/>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <location filename="../Sidebar.qml" line="84"/>
+        <source>Hide the sidebar</source>
+        <translation>Ocultar la barra lateral</translation>
+    </message>
+    <message>
+        <location filename="../Sidebar.qml" line="106"/>
+        <source>New conversation</source>
+        <translation>Conversación nueva</translation>
+    </message>
+    <message>
+        <location filename="../Sidebar.qml" line="123"/>
+        <source>Conversations</source>
+        <translation>Conversaciones</translation>
+    </message>
+    <message>
+        <location filename="../Sidebar.qml" line="134"/>
+        <source>Search conversations</source>
+        <translation>Buscar conversaciones</translation>
+    </message>
+    <message>
+        <location filename="../Sidebar.qml" line="144"/>
+        <source>Nothing found.</source>
+        <translation>No se encontró nada.</translation>
+    </message>
+    <message>
+        <location filename="../Sidebar.qml" line="144"/>
+        <source>No saved conversations yet.</source>
+        <translation>Todavía no hay conversaciones guardadas.</translation>
+    </message>
+    <message>
+        <location filename="../Sidebar.qml" line="195"/>
+        <source>Hex and engine updates</source>
+        <translation>Actualizaciones de Hex y del motor</translation>
+    </message>
+    <message>
+        <location filename="../Sidebar.qml" line="196"/>
+        <source>Hex %1 is available</source>
+        <translation>Hex %1 disponible</translation>
+    </message>
+    <message>
+        <location filename="../Sidebar.qml" line="197"/>
+        <source>Engine %1 is available</source>
+        <translation>Motor %1 disponible</translation>
+    </message>
+    <message>
+        <location filename="../Sidebar.qml" line="213"/>
+        <source>Settings</source>
+        <translation>Configuración</translation>
+    </message>
+    <message>
+        <location filename="../Sidebar.qml" line="238"/>
+        <location filename="../Sidebar.qml" line="239"/>
+        <source>Back to the conversation</source>
+        <translation>Volver a la conversación</translation>
+    </message>
+</context>
+<context>
+    <name>SourcesBlock</name>
+    <message>
+        <location filename="../SourcesBlock.qml" line="34"/>
+        <source>Pages visited: %1</source>
+        <translation>Páginas visitadas: %1</translation>
+    </message>
+    <message>
+        <location filename="../SourcesBlock.qml" line="125"/>
+        <source>Save PDF…</source>
+        <translation>Guardar PDF…</translation>
+    </message>
+    <message>
+        <location filename="../SourcesBlock.qml" line="126"/>
+        <source>Download this file from %1 and save it where you choose</source>
+        <translation>Descarga este fichero de %1 y lo guarda donde elijas</translation>
+    </message>
+</context>
+<context>
+    <name>ThinkingBlock</name>
+    <message>
+        <location filename="../ThinkingBlock.qml" line="25"/>
+        <source>Thinking…</source>
+        <translation>Pensando…</translation>
+    </message>
+    <message>
+        <location filename="../ThinkingBlock.qml" line="25"/>
+        <source>Thought process</source>
+        <translation>Razonamiento</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateBanner</name>
+    <message>
+        <location filename="../UpdateBanner.qml" line="23"/>
+        <source>New versions: Hex %1 and the Héctor engine %2</source>
+        <translation>Versiones nuevas: Hex %1 y el motor Héctor %2</translation>
+    </message>
+    <message>
+        <location filename="../UpdateBanner.qml" line="26"/>
+        <source>New version of Hex: %1</source>
+        <translation>Nueva versión de Hex: %1</translation>
+    </message>
+    <message>
+        <location filename="../UpdateBanner.qml" line="27"/>
+        <source>New version of the Héctor engine: %1</source>
+        <translation>Versión nueva del motor Héctor: %1</translation>
+    </message>
+    <message>
+        <location filename="../UpdateBanner.qml" line="62"/>
+        <source>See the update</source>
+        <translation>Ver la actualización</translation>
+    </message>
+    <message>
+        <location filename="../UpdateBanner.qml" line="77"/>
+        <source>Close</source>
+        <translation>Cerrar</translation>
+    </message>
+    <message>
+        <location filename="../UpdateBanner.qml" line="78"/>
+        <source>Hide until the next start</source>
+        <translation>Ocultar hasta el próximo arranque</translation>
+    </message>
+</context>
+<context>
+    <name>UpdatesPage</name>
+    <message>
+        <location filename="../UpdatesPage.qml" line="24"/>
+        <source>This version: %1</source>
+        <translation>Esta versión: %1</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="27"/>
+        <source>Updates install by themselves: Hex closes, updates and opens again. Your conversations and settings are kept.</source>
+        <translation>Las actualizaciones se instalan solas: Hex se cierra, se actualiza y vuelve a abrirse. Tus conversaciones y ajustes se quedan.</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="29"/>
+        <source>This copy is not the Hex AppImage: the update opens the new AppImage from the updates folder. This copy is not touched.</source>
+        <translation>Esta copia no es el AppImage de Hex: la actualización abre el AppImage nuevo desde la carpeta de actualizaciones. Esta copia no se toca.</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="30"/>
+        <source>This copy was not installed with the installer: the update opens the installer, which puts Hex in its place. This copy is not touched.</source>
+        <translation>Esta copia no se instaló con el instalador: la actualización abre el instalador, que pone Hex en su sitio. Esta copia no se toca.</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="36"/>
+        <source>Pause</source>
+        <translation>Pausa</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="37"/>
+        <source>Restart and update</source>
+        <translation>Reiniciar y actualizar</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="38"/>
+        <source>Open the new version</source>
+        <translation>Abrir la versión nueva</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="38"/>
+        <source>Open the installer</source>
+        <translation>Abrir el instalador</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="39"/>
+        <source>Resume</source>
+        <translation>Reanudar</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="40"/>
+        <source>Try again</source>
+        <translation>Reintentar</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="41"/>
+        <source>Download update</source>
+        <translation>Descargar actualización</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="50"/>
+        <source>Check for updates</source>
+        <translation>Buscar actualizaciones</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="61"/>
+        <source>Looking for a new version…</source>
+        <translation>Buscando una versión nueva…</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="65"/>
+        <source>Version %1 is available (%2).</source>
+        <translation>Está disponible la versión %1 (%2).</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="68"/>
+        <source>It is the latest version.</source>
+        <translation>Es la última versión.</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="80"/>
+        <source>Checking what was already downloaded… %1 of %2</source>
+        <translation>Comprobando lo ya bajado… %1 de %2</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="82"/>
+        <source>Downloading… %1 of %2</source>
+        <translation>Descargando… %1 de %2</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="85"/>
+        <source>Paused at %1 of %2.</source>
+        <translation>En pausa en %1 de %2.</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="86"/>
+        <source>Downloaded and checked. The conversation is saved before closing.</source>
+        <translation>Descargada y comprobada. La conversación queda guardada antes de cerrar.</translation>
+    </message>
+</context>
+<context>
+    <name>UserBubble</name>
+    <message>
+        <location filename="../UserBubble.qml" line="30"/>
+        <source>Saved to memory</source>
+        <translation>Guardado en la memoria</translation>
+    </message>
+</context>
+<context>
+    <name>WebPage</name>
+    <message>
+        <location filename="../WebPage.qml" line="15"/>
+        <source>Free and without a key. Sometimes it answers with an anti-robot check, and then searches fail for a while.</source>
+        <translation>Gratis y sin clave. A veces contesta con una comprobación antirrobots, y entonces las búsquedas fallan durante un rato.</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="17"/>
+        <source>A search service made for AI models. Its free plan gives 1,000 searches a month, without a card.</source>
+        <translation>Un servicio de búsqueda hecho para modelos de IA. Su plan gratuito da 1.000 búsquedas al mes, sin tarjeta.</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="19"/>
+        <source>Brave&apos;s own index of the web, through its Search API. It has a free plan with a monthly limit; the key is in its dashboard.</source>
+        <translation>El índice propio de la web de Brave, a través de su Search API. Tiene un plan gratuito con un límite al mes; la clave está en su panel.</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="21"/>
+        <source>A metasearch engine you run yourself, or one you trust. Give the address of the server; it must have the JSON format enabled (formats: json, under search, in its settings.yml).</source>
+        <translation>Un metabuscador que montas tú, o uno de confianza. Pon la dirección del servidor; tiene que tener activado el formato JSON (formats: json, dentro de search, en su settings.yml).</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="57"/>
+        <source>It works: the test search gave %1 results.</source>
+        <translation>Funciona: la búsqueda de prueba dio %1 resultados.</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="64"/>
+        <source>The model decides in each message whether it needs to search or read a page; what it searches goes to the search engine chosen here. DuckDuckGo needs nothing, the others need your key or your own server. Keys are kept in a separate file on this computer and are not shown again.</source>
+        <translation>El modelo decide en cada mensaje si le hace falta buscar o leer una página; lo que busca va al buscador elegido aquí. DuckDuckGo no necesita nada; los demás, tu clave o tu propio servidor. Las claves se guardan en un fichero aparte en este equipo y no se vuelven a enseñar.</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="67"/>
+        <source>Web search</source>
+        <translation>Búsqueda en la web</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="69"/>
+        <source>Use the web</source>
+        <translation>Usar la web</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="72"/>
+        <source>The model does not use the web.</source>
+        <translation>El modelo no usa la web.</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="74"/>
+        <source>Searching now with %1.</source>
+        <translation>Ahora se busca con %1.</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="75"/>
+        <source>Searching with DuckDuckGo until you save the %1 %2.</source>
+        <translation>Se busca con DuckDuckGo hasta que guardes %2 de %1.</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="77"/>
+        <source>server address</source>
+        <translation>la dirección del servidor</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="77"/>
+        <source>key</source>
+        <translation>la clave</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="83"/>
+        <source>Auto</source>
+        <translation>Auto</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="84"/>
+        <source>The model searches when it needs to</source>
+        <translation>El modelo busca cuando le hace falta</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="90"/>
+        <source>Turned off</source>
+        <translation>Apagado</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="91"/>
+        <source>The model never uses the web</source>
+        <translation>El modelo no usa nunca la web</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="98"/>
+        <source>Search with</source>
+        <translation>Buscar con</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="123"/>
+        <source>Get a key at %1</source>
+        <translation>Conseguir una clave en %1</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="130"/>
+        <source>Server</source>
+        <translation>Servidor</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="130"/>
+        <source>Key</source>
+        <translation>Clave</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="131"/>
+        <location filename="../WebPage.qml" line="164"/>
+        <source>Make one real search to see that it works</source>
+        <translation>Hacer una búsqueda de verdad para ver que funciona</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="156"/>
+        <source>Save</source>
+        <translation>Guardar</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="163"/>
+        <source>Test</source>
+        <translation>Probar</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="163"/>
+        <source>Testing…</source>
+        <translation>Probando…</translation>
+    </message>
+    <message>
+        <location filename="../WebPage.qml" line="175"/>
+        <source>Remove</source>
+        <translation>Quitar</translation>
     </message>
 </context>
 <context>
@@ -2128,81 +2345,81 @@
     </message>
     <message>
         <location filename="../../core/src/chat_session.cpp" line="849"/>
-        <location filename="../../core/src/chat_session.cpp" line="2039"/>
+        <location filename="../../core/src/chat_session.cpp" line="1977"/>
         <source>Making room for the image model…</source>
         <translation>Haciendo sitio al modelo de imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="1070"/>
+        <location filename="../../core/src/chat_session.cpp" line="1046"/>
         <source>Image</source>
         <translation>Imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="1114"/>
-        <location filename="../../core/src/chat_session.cpp" line="2310"/>
+        <location filename="../../core/src/chat_session.cpp" line="1090"/>
+        <location filename="../../core/src/chat_session.cpp" line="2248"/>
         <source>that is not a folder on this computer</source>
         <translation>eso no es una carpeta de este equipo</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="1231"/>
+        <location filename="../../core/src/chat_session.cpp" line="1207"/>
         <source>Creating the document…</source>
         <translation>Creando el documento…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="1270"/>
-        <location filename="../../core/src/chat_session.cpp" line="1486"/>
+        <location filename="../../core/src/chat_session.cpp" line="1246"/>
+        <location filename="../../core/src/chat_session.cpp" line="1462"/>
         <source>Preparing the image…</source>
         <translation>Preparando la imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="1306"/>
-        <location filename="../../core/src/chat_session.cpp" line="1490"/>
+        <location filename="../../core/src/chat_session.cpp" line="1282"/>
+        <location filename="../../core/src/chat_session.cpp" line="1466"/>
         <source>Using the web…</source>
         <translation>Usando la web…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="1308"/>
+        <location filename="../../core/src/chat_session.cpp" line="1284"/>
         <source>Writing the answer…</source>
         <translation>Escribiendo la respuesta…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="1488"/>
+        <location filename="../../core/src/chat_session.cpp" line="1464"/>
         <source>Writing the document…</source>
         <translation>Escribiendo el documento…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2048"/>
+        <location filename="../../core/src/chat_session.cpp" line="1986"/>
         <source>Loading the image model…</source>
         <translation>Cargando el modelo de imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2101"/>
+        <location filename="../../core/src/chat_session.cpp" line="2039"/>
         <source>Creating the image…</source>
         <translation>Creando la imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2116"/>
+        <location filename="../../core/src/chat_session.cpp" line="2054"/>
         <source>the image engine sent an incomplete image</source>
         <translation>el motor de imagen mandó una imagen incompleta</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2127"/>
+        <location filename="../../core/src/chat_session.cpp" line="2065"/>
         <source>the image could not be saved</source>
         <translation>no se pudo guardar la imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2238"/>
-        <location filename="../../core/src/chat_session.cpp" line="2252"/>
+        <location filename="../../core/src/chat_session.cpp" line="2176"/>
+        <location filename="../../core/src/chat_session.cpp" line="2190"/>
         <source>Loading the chat model again…</source>
         <translation>Volviendo a cargar el modelo de chat…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2320"/>
+        <location filename="../../core/src/chat_session.cpp" line="2258"/>
         <source>the image could not be copied</source>
         <translation>no se pudo copiar la imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2340"/>
+        <location filename="../../core/src/chat_session.cpp" line="2278"/>
         <source>The model tried to use a tool but wrote the call wrong.</source>
         <translation>El modelo intentó usar una herramienta pero escribió mal la llamada.</translation>
     </message>

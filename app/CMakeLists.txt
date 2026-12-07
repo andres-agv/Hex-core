@@ -2,7 +2,7 @@
 # cargar las mismas pantallas.
 qt_add_library(hexui STATIC backend.hpp backend.cpp markdown.hpp markdown.cpp title_bar.hpp title_bar.cpp
                desktop_entry.hpp desktop_entry.cpp)
-set_source_files_properties(Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(Theme.qml Helpers.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(hexui
     URI HexCore
     VERSION 1.0
@@ -10,6 +10,14 @@ qt_add_qml_module(hexui
               SettingsPage.qml SettingsGroup.qml SettingRow.qml SegmentBar.qml Segment.qml
               SettingsButton.qml SettingsField.qml SettingsNote.qml
               PersonalityPage.qml MemoryPage.qml
+              Helpers.qml EnginePage.qml EngineGroup.qml ModelsPage.qml ModelTile.qml AbilityIcon.qml
+              CopyablePath.qml DownloadProgress.qml ConversationSettingsPage.qml WebPage.qml
+              InterfacePage.qml DataPage.qml UpdatesPage.qml
+              Sidebar.qml ConversationRow.qml SidebarButton.qml GearIcon.qml UpdateBanner.qml
+              ConversationView.qml ConversationHeader.qml MessageItem.qml ThinkingBlock.qml
+              UserBubble.qml ImageInProgress.qml GeneratedImage.qml PictureButton.qml SourcesBlock.qml
+              WebIcon.qml DocumentIcon.qml AnswerText.qml CodeBlock.qml FileCard.qml DocumentChip.qml
+              FileActions.qml Composer.qml PopupCard.qml ChoiceRow.qml BrainIcon.qml ImageViewer.qml
     RESOURCES assets/hector.png assets/hex.png assets/hex-logo.png
 )
 target_include_directories(hexui PUBLIC .)

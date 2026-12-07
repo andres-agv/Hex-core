@@ -1,0 +1,304 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import HexCore.Backend
+
+// La barra lateral. Con la conversación: conversación nueva, las guardadas
+// (con su buscador), el aviso de versión nueva y Ajustes. Con los ajustes
+// abiertos es su menú de secciones. Lo que se pulsa se pide con señales: la
+// ventana decide qué se enseña.
+Rectangle {
+    id: sidebar
+    required property ChatSession chat
+    required property AppUpdater updater
+    required property EngineManager engines
+    // Hay un motor más nuevo que el instalado.
+    property bool engineUpdate: false
+    readonly property bool anyUpdate: updater.updateAvailable || engineUpdate
+    // Se enseñan los ajustes: la barra es su menú.
+    property bool showSettings: false
+    // Las secciones de los ajustes (`sections` de Main.qml) y la elegida.
+    property var sections: []
+    property int settingsSection: 0
+    signal hideRequested()
+    signal settingsRequested()
+    signal updatesRequested()
+    signal conversationRequested()
+    signal sectionChosen(int page)
+
+    Dialog {
+        id: confirmDelete
+        objectName: "confirmDelete"
+        // Sobre toda la ventana, no solo sobre la barra.
+        parent: Overlay.overlay
+        property var target: 0
+        property string targetTitle: ""
+        title: qsTr("Delete conversation")
+        modal: true
+        anchors.centerIn: parent
+        width: Math.min(420, (parent ? parent.width : 468) - 48)
+
+        Label {
+            width: confirmDelete.availableWidth
+            text: qsTr("Delete “%1”? This cannot be undone.").arg(confirmDelete.targetTitle)
+            wrapMode: Text.Wrap
+        }
+
+        footer: DialogButtonBox {
+            HxButton {
+                objectName: "confirmDeleteButton"
+                text: qsTr("Delete")
+                DialogButtonBox.buttonRole: DialogButtonBox.DestructiveRole
+                onClicked: {
+                    sidebar.chat.deleteConversation(confirmDelete.target)
+                    confirmDelete.close()
+                }
+            }
+            HxButton {
+                text: qsTr("Cancel")
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+                onClicked: confirmDelete.close()
+            }
+        }
+    }
+
+    objectName: "sidebar"
+    // Con los ajustes abiertos es su menú: entonces siempre está.
+    Layout.preferredWidth: Theme.sidebarWidth
+    Layout.fillHeight: true
+    color: Theme.sidebar
+
+    // Con la conversación: las conversaciones guardadas.
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 10
+        // El botón de plegar, a la altura de la cabecera de la conversación.
+        anchors.topMargin: 0
+        spacing: 4
+        visible: !sidebar.showSettings
+
+        RowLayout {
+            spacing: 4
+            SidebarButton {
+                objectName: "closeSidebar"
+                hint: qsTr("Hide the sidebar")
+                onClicked: sidebar.hideRequested()
+            }
+            // El nombre del modo; más adelante será un desplegable
+            // (código, vídeo…). Es un nombre propio: no se traduce.
+            Label {
+                objectName: "modeTitle"
+                text: "HexChat"
+                font.pixelSize: 16
+                font.weight: Font.Bold
+                color: Theme.text
+                leftPadding: 2
+                Layout.fillWidth: true
+            }
+        }
+
+        // Conversación nueva: una fila con su icono, como la de Ajustes.
+        HxButton {
+            id: newConversationRow
+            objectName: "newConversation"
+            kind: "quiet"
+            align: Text.AlignLeft
+            text: qsTr("New conversation")
+            quietText: Theme.text
+            leftPadding: 11 + 16 + 9
+            Layout.fillWidth: true
+            Layout.topMargin: 4
+            enabled: sidebar.chat.state === ChatSession.Ready
+            onClicked: sidebar.chat.newConversation()
+            HxIcon {
+                x: 11
+                anchors.verticalCenter: parent.verticalCenter
+                name: "plus"
+                tone: newConversationRow.enabled ? Theme.text : Theme.textDim
+            }
+        }
+
+        Label {
+            visible: sidebar.chat.persistent
+            text: qsTr("Conversations")
+            font.pixelSize: Theme.fontSmall
+            color: Theme.textMuted
+            leftPadding: 6
+            topPadding: 10
+            bottomPadding: 2
+        }
+        HxField {
+            id: search
+            objectName: "conversationSearch"
+            visible: sidebar.chat.persistent && (saved.count > 0 || text !== "")
+            placeholderText: qsTr("Search conversations")
+            font.pixelSize: Theme.fontSmall
+            padding: 5
+            Layout.fillWidth: true
+            Layout.bottomMargin: 4
+            onTextChanged: sidebar.chat.conversationFilter = text
+            Keys.onEscapePressed: text = ""
+        }
+        Label {
+            visible: sidebar.chat.persistent && saved.count === 0
+            text: search.text !== "" ? qsTr("Nothing found.") : qsTr("No saved conversations yet.")
+            font.pixelSize: Theme.fontSmall
+            color: Theme.textDim
+            leftPadding: 6
+            wrapMode: Text.Wrap
+            Layout.fillWidth: true
+        }
+        ListView {
+            id: saved
+            objectName: "conversations"
+            visible: sidebar.chat.persistent
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            spacing: 2
+            model: sidebar.chat.conversations
+            ScrollBar.vertical: ScrollBar {}
+
+            delegate: ConversationRow {
+                chat: sidebar.chat
+                onDeleteRequested: (conversationId, title) => {
+                    confirmDelete.target = conversationId
+                    confirmDelete.targetTitle = title
+                    confirmDelete.open()
+                }
+            }
+        }
+        Item {
+            visible: !sidebar.chat.persistent
+            Layout.fillHeight: true
+        }
+
+        // Una raya separa de la lista el pie de la barra (aviso de
+        // versión nueva, si lo hay, y Ajustes).
+        Rectangle {
+            objectName: "sidebarFooterLine"
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            Layout.topMargin: 4
+            Layout.bottomMargin: 4
+            color: Theme.hairline
+        }
+
+        // Hay una versión nueva de Hex: se dice aquí, sin molestar, y
+        // lleva a Ajustes › Actualizaciones.
+        HxButton {
+            objectName: "updateNotice"
+            visible: sidebar.anyUpdate
+            kind: "quiet"
+            align: Text.AlignLeft
+            text: sidebar.updater.updateAvailable && sidebar.engineUpdate
+                  ? qsTr("Hex and engine updates")
+                  : sidebar.updater.updateAvailable ? qsTr("Hex %1 is available").arg(sidebar.updater.available.version || "")
+                  : qsTr("Engine %1 is available").arg(sidebar.engines.available.version || "")
+            leftPadding: 11 + 16 + 9
+            Layout.fillWidth: true
+            onClicked: sidebar.updatesRequested()
+            HxIcon {
+                x: 11
+                anchors.verticalCenter: parent.verticalCenter
+                name: "refresh-cw"
+                tone: Theme.accent
+            }
+        }
+        HxButton {
+            objectName: "openSettings"
+            kind: "quiet"
+            quietText: Theme.text
+            align: Text.AlignLeft
+            text: qsTr("Settings")
+            leftPadding: 11 + 16 + 9
+            Layout.fillWidth: true
+            onClicked: sidebar.settingsRequested()
+            GearIcon {
+                objectName: "settingsGear"
+                x: 11
+                anchors.verticalCenter: parent.verticalCenter
+                tone: Theme.text
+            }
+        }
+    }
+
+    // Con los ajustes: su menú.
+    // Arriba, volver; debajo, las secciones por grupos, con la elegida
+    // pintada del acento.
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 12
+        spacing: 2
+        visible: sidebar.showSettings
+
+        HxButton {
+            objectName: "closeSettings"
+            align: Text.AlignLeft
+            text: "←  " + qsTr("Back to the conversation")
+            hint: qsTr("Back to the conversation")
+            padding: 6
+            leftPadding: 12
+            rightPadding: 14
+            Layout.bottomMargin: 8
+            onClicked: sidebar.conversationRequested()
+        }
+        Repeater {
+            model: sidebar.sections
+            ColumnLayout {
+                id: sectionEntry
+                required property var modelData
+                required property int index
+                // El nombre del grupo, encima de su primera sección.
+                readonly property bool opensGroup: index === 0
+                                                   || sidebar.sections[index - 1].group !== modelData.group
+                readonly property bool chosen: modelData.page === sidebar.settingsSection
+                Layout.fillWidth: true
+                spacing: 2
+                Label {
+                    visible: sectionEntry.opensGroup
+                    text: sectionEntry.modelData.group
+                    font.pixelSize: Theme.fontSmall + 1
+                    color: Theme.textMuted
+                    leftPadding: 10
+                    topPadding: sectionEntry.index === 0 ? 6 : 16
+                    bottomPadding: 4
+                }
+                AbstractButton {
+                    id: sectionButton
+                    objectName: "settingsSection"
+                    text: sectionEntry.modelData.name
+                    enabled: sectionEntry.modelData.ready
+                    checked: sectionEntry.chosen
+                    Layout.fillWidth: true
+                    implicitHeight: 36
+                    Accessible.name: text
+                    onClicked: sidebar.sectionChosen(sectionEntry.modelData.page)
+                    background: Rectangle {
+                        radius: Theme.radius
+                        color: sectionEntry.chosen ? Theme.accent
+                             : sectionButton.hovered && sectionButton.enabled ? Theme.surface : "transparent"
+                    }
+                    contentItem: Text {
+                        text: sectionButton.text
+                        leftPadding: 10 + 16 + 10
+                        font.pixelSize: Theme.fontSize + 1
+                        font.weight: sectionEntry.chosen ? Font.Medium : Font.Normal
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                        color: sectionEntry.chosen ? Theme.accentText
+                             : !sectionButton.enabled ? Theme.textDim
+                             : Theme.text
+                    }
+                    HxIcon {
+                        x: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: sectionEntry.modelData.icon
+                        tone: sectionButton.contentItem.color
+                    }
+                }
+            }
+        }
+        Item { Layout.fillHeight: true }
+    }
+}
