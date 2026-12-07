@@ -4,6 +4,7 @@
 #include <QQmlApplicationEngine>
 
 #include "hexcore/chat_session.hpp"
+#include "hexcore/memory/memory_service.hpp"
 #include "hexcore/settings.hpp"
 #include "hexcore/web_client.hpp"
 
@@ -21,7 +22,10 @@ bool installTranslation(const QLocale& locale);
 // búsquedas de prueba que se piden desde la pantalla de ajustes.
 void connectWebSettings(hexcore::WebClient& web, hexcore::Settings& settings);
 
+// `memory`: la memoria entre conversaciones, si la hay; sigue a los ajustes
+// (encendida o no) y sale en Configuración › Memoria. La personalidad de los
+// ajustes pasa a la sesión aquí también.
 void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, hexcore::Settings& settings,
-                    const QString& storageError = {});
+                    const QString& storageError = {}, hexcore::memory::MemoryService* memory = nullptr);
 
 }

@@ -11,6 +11,9 @@
 #include "desktop_entry.hpp"
 #include "hexcore/chat_session.hpp"
 #include "hexcore/conversation_store.hpp"
+#include "hexcore/memory/memory_service.hpp"
+#include "hexcore/memory/memory_store.hpp"
+#include "hexcore/memory_wiring.hpp"
 #include "hexcore/settings.hpp"
 #include "hexcore/version.hpp"
 
@@ -54,6 +57,8 @@ int main(int argc, char* argv[]) {
     // no se puede abrir el fichero de conversaciones se conversa igual, sin
     // guardar, y la ventana lo dice.
     hexcore::ConversationStore store;
+    // La memoria, en su propio fichero: nunca toca conversations.db.
+    hexcore::memory::MemoryStore memoryStore;
     hexcore::Settings settings;
     QString storageError;
     const QDir data(parser.value(QStringLiteral("data")));
@@ -63,6 +68,9 @@ int main(int argc, char* argv[]) {
         hexui::startLog(data.filePath(QStringLiteral("hex-core.log")));
         hexui::watchInterface();
         store.open(data.filePath(QStringLiteral("conversations.db")), &storageError);
+        QString memoryError;
+        if (!memoryStore.open(data.filePath(QStringLiteral("memory.db")), &memoryError))
+            qWarning().noquote() << "memoria: no se pudo abrir memory.db:" << memoryError;
         settings.open(data.filePath(QStringLiteral("settings.ini")));
     }
     const QString runtime = parser.value(QStringLiteral("runtime"));
@@ -85,6 +93,12 @@ int main(int argc, char* argv[]) {
     hexcore::ChatSession chat;
     chat.setStore(&store);
     chat.setWeb(&web);
+    // Sin memory.db no hay memoria: la sesión queda como siempre.
+    hexcore::memory::MemoryService memory(&memoryStore);
+    if (memoryStore.isOpen())
+        hexcore::attachMemory(chat, memory, &store);
+    QObject::connect(&memory, &hexcore::memory::MemoryService::remembered, &app,
+                     [](const QString&) { qInfo().noquote() << "memoria: recuerdo guardado"; });
     // Al registro: lo que dice el motor, cómo cambia la conversación y lo que
     // se va añadiendo (sin el texto).
     QObject::connect(&chat.runtime(), &hexcore::RuntimeClient::diagnostic, &app,
@@ -99,7 +113,7 @@ int main(int argc, char* argv[]) {
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-    hexui::loadMainWindow(engine, chat, settings, storageError);
+    hexui::loadMainWindow(engine, chat, settings, storageError, memoryStore.isOpen() ? &memory : nullptr);
     if (settings.configured())
         chat.start(settings.runtimePath(), settings.modelPath(), settings.engineArguments());
     return app.exec();

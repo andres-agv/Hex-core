@@ -37,6 +37,8 @@ ApplicationWindow {
     }
     required property EngineManager engines
     required property AppUpdater updater
+    // La memoria entre conversaciones; null si no se pudo abrir memory.db.
+    property MemoryService memory: null
     // Por qué no se guardan las conversaciones, si no se pudo abrir el fichero.
     required property string storageError
     // Las imágenes que acompañarán al mensaje siguiente (URL), en su orden.
@@ -69,6 +71,8 @@ ApplicationWindow {
         { group: qsTr("Model"), name: qsTr("Engine and model"), icon: "cpu", page: 0, ready: true },
         { group: qsTr("Model"), name: qsTr("Models"), icon: "boxes", page: 1, ready: true },
         { group: qsTr("Assistant"), name: qsTr("Conversation"), icon: "message-square", page: 2, ready: true },
+        { group: qsTr("Assistant"), name: qsTr("Personality"), icon: "user", page: 9, ready: true },
+        { group: qsTr("Assistant"), name: qsTr("Memory"), icon: "bookmark", page: 10, ready: true },
         { group: qsTr("Assistant"), name: qsTr("Web"), icon: "globe", page: 3, ready: true },
         { group: qsTr("Assistant"), name: qsTr("Tools"), icon: "wrench", page: 7, ready: false },
         { group: qsTr("Application"), name: qsTr("Interface"), icon: "palette", page: 4, ready: true },
@@ -1425,6 +1429,7 @@ ApplicationWindow {
             loadedModelName: window.loadedModelName
             engineManager: window.engines
             updater: window.updater
+            memory: window.memory
             section: window.settingsSection
             onSectionRequested: page => window.settingsSection = page
             title: window.settingsTitle

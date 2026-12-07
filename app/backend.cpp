@@ -73,7 +73,7 @@ void connectWebSettings(hexcore::WebClient& web, hexcore::Settings& settings) {
 }
 
 void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, hexcore::Settings& settings,
-                    const QString& storageError) {
+                    const QString& storageError, hexcore::memory::MemoryService* memory) {
     // Un estilo fijo, el mismo en Windows y en Linux, que sigue entero el tema
     // claro u oscuro del sistema. El que Qt elige por defecto en Windows mezclaba
     // fondo oscuro con texto negro. Solo se puede elegir antes de cargar QML.
@@ -186,6 +186,18 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
         if (settings.configured())
             chat.restart(settings.runtimePath(), settings.modelPath(), settings.engineArguments());
     });
+    // La personalidad va al principio del prompt; vale desde la conversación siguiente.
+    chat.setPersonality(hexcore::personalityBlock(settings.personality()));
+    QObject::connect(&settings, &hexcore::Settings::personalityChanged, &chat, [&chat, &settings] {
+        chat.setPersonality(hexcore::personalityBlock(settings.personality()));
+    });
+    qmlRegisterUncreatableType<hexcore::memory::MemoryService>("HexCore.Backend", 1, 0, "MemoryService",
+                                                              QStringLiteral("la crea la aplicación"));
+    if (memory) {
+        memory->setEnabled(settings.memoryEnabled());
+        QObject::connect(&settings, &hexcore::Settings::memoryEnabledChanged, memory,
+                         [memory, &settings] { memory->setEnabled(settings.memoryEnabled()); });
+    }
     QObject::connect(&settings, &hexcore::Settings::languageChanged, &engine, [&engine, &settings] {
         installTranslation(settings.language().isEmpty() ? QLocale() : QLocale(settings.language()));
         engine.retranslate();
@@ -197,6 +209,7 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
                                  {QStringLiteral("models"), QVariant::fromValue(models)},
                                  {QStringLiteral("engines"), QVariant::fromValue(engines)},
                                  {QStringLiteral("updater"), QVariant::fromValue(updater)},
+                                 {QStringLiteral("memory"), QVariant::fromValue(memory)},
                                  {QStringLiteral("storageError"), storageError}});
     engine.loadFromModule("HexCore", "Main");
 }

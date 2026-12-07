@@ -33,8 +33,8 @@ que portar.
   persona, consolidación fuera del turno) ni a una política de turno (cuándo
   parar, cuánto presupuesto dar). El historial de conversaciones se guarda de
   forma que la memoria pueda leerlo luego.
-- **Memoria entre conversaciones** (rama `memoria`, fase 0 desde el
-  2026-12-07: solo la estructura, sin nada visible). Módulo aparte en
+- **Memoria entre conversaciones** (rama `memoria`, fases 0 y 1 desde el
+  2026-12-07). Módulo aparte en
   `core/memory/` y fichero propio, `memory.db`, junto a `conversations.db`:
   la memoria nunca escribe en las conversaciones ni cambia su esquema.
   `ChatSession` solo ve `memory::MemoryHooks` (dos funciones: el bloque para
@@ -51,7 +51,21 @@ que portar.
   confirmado por clave sujeto/atributo; lo deducido entra como candidato y
   solo lo pedido o escrito por la persona entra confirmado; corregir sustituye
   en una transacción; cola de trabajos idempotente que cede sin gastar
-  intento. Nada de esto se conecta todavía a la ventana ni al motor.
+  intento. Fase 1: `MemoryService` (los `MemoryHooks` de verdad) solo
+  extrae de los mensajes que piden recordar (`asksToRemember`: «recuerda
+  que…», «apunta…», «remember that…»), con un turno de fondo
+  (`ChatSession::runBackground`) en la sesión «aux» del motor: no toca el KV
+  de la conversación, se cancela y vuelve a la cola sin gastar intento si la
+  persona escribe, reinicia o se suelta el modelo, y si el motor no tiene
+  sitio para otra sesión la memoria se queda sin correr y el chat sigue igual.
+  Lo que contesta el extractor (`extraction`) se juzga con las reglas antes de
+  guardar. `attachMemory` (memory_wiring.hpp) lo monta; `main.cpp` abre
+  `memory.db` y, si no puede, sigue sin memoria. Configuración › Memoria
+  (encender/apagar, añadir, editar, olvidar, olvidarlo todo) y › Personalidad
+  (nombre, cómo llamar a la persona, tono, instrucciones; `personality.hpp`,
+  claves `assistant/*`), las dos desde la conversación siguiente. El tope del
+  bloque (`memoryBudgetChars`) cuenta solo las líneas de los hechos. Lo
+  deducido sin pedirlo (candidatos) es la fase 2.
 - **Todo texto visible va en español e inglés**, con el sistema de traducción de
   Qt (`qsTr`) desde el principio.
 - **Soltar el modelo tras un rato sin uso** (decidido y hecho el 2026-12-05).
@@ -575,15 +589,15 @@ CTest, siempre con `-j 1`.
 - `ChatTemplateTest`, `ThinkingTest`, `ToolCallsTest` (lector de llamadas y
   `WebTools` con una web de mentira), `DocumentTest`, `SettingsTest` y
   `ConversationStoreTest` no necesitan nada; tampoco `MemoryRulesTest` (reglas
-  de los hechos y bloque de sistema) ni `MemoryStoreTest` (`memory.db` en `:memory:`). Los PDF de prueba se hacen a mano
+  de los hechos, extractor, personalidad y bloque de sistema) ni `MemoryStoreTest` (`memory.db` en `:memory:`). Los PDF de prueba se hacen a mano
   en `tests/pdf_fixture.hpp`.
 - `WebTest` prueba el lector de HTML, el de resultados y el filtro de
   direcciones sin red, y `WebClient` contra un servidor HTTP que levanta en este
   equipo (con `setChecksForTests`, que es lo único que deja pasar a 127.0.0.1).
   Nada sale a Internet salvo el caso `conInternetDeVerdad`, que solo corre con
   `HEXCORE_WEB_LIVE=1`.
-- `RuntimeClientTest`, `ChatSessionTest` y `MainWindowTest` usan
-  `tests/fake_runtime.cpp`, que habla el protocolo sin modelo ni GPU (con
+- `RuntimeClientTest`, `ChatSessionTest`, `MemoryServiceTest` y `MainWindowTest` usan
+  `tests/fake_runtime.cpp` (la sesión «aux» con `--aux-reply`, `--aux-slow` y `--no-aux`), que habla el protocolo sin modelo ni GPU (con
   `--tools --calls JSON` hace de modelo que llama a herramientas según un guion,
   pero solo a las que el prompt le declara: sin web no llama a la web).
   `MainWindowTest` carga la ventana de verdad y la maneja en los dos idiomas.

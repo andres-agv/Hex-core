@@ -22,6 +22,8 @@ Item {
     required property ModelLibrary models
     required property EngineManager engineManager
     required property AppUpdater updater
+    // La memoria entre conversaciones; null si no se pudo abrir memory.db.
+    property MemoryService memory: null
     // El nombre del modelo cargado, como lo enseña la cabecera del chat.
     property string loadedModelName: ""
     // Qué sección se enseña: su página (`page` en `sections` de Main.qml).
@@ -284,6 +286,35 @@ Item {
                 text: qsTr("Cancel")
                 DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
                 onClicked: confirmModelDelete.close()
+            }
+        }
+    }
+
+    Dialog {
+        id: confirmForgetAll
+        objectName: "confirmForgetAll"
+        title: qsTr("Forget everything")
+        modal: true
+        anchors.centerIn: parent
+        width: Math.max(280, Math.min(440, view.width - 48))
+        contentItem: Label {
+            text: qsTr("Forget everything Hex remembers about you? This cannot be undone. Your conversations are not touched.")
+            wrapMode: Text.Wrap
+        }
+        footer: DialogButtonBox {
+            HxButton {
+                objectName: "confirmForgetAllButton"
+                text: qsTr("Forget everything")
+                DialogButtonBox.buttonRole: DialogButtonBox.DestructiveRole
+                onClicked: {
+                    if (view.memory) view.memory.forgetAll()
+                    confirmForgetAll.close()
+                }
+            }
+            HxButton {
+                text: qsTr("Cancel")
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+                onClicked: confirmForgetAll.close()
             }
         }
     }
@@ -1775,6 +1806,252 @@ Item {
             }
             EngineGroup {
                 objectName: "engineUpdates"
+            }
+        }
+
+        // ---- Herramientas y Acceso externo: aún sin página ----
+        Item {}
+        Item {}
+
+        // ---- Personalidad ----
+        Page {
+            objectName: "personalityPage"
+            Note {
+                Layout.fillWidth: true
+                leftPadding: 2
+                text: qsTr("How you want the assistant to be. It goes at the start of every conversation; changes apply from the next new conversation.")
+            }
+            Group {
+                title: qsTr("The assistant")
+                SettingRow {
+                    title: qsTr("Its name")
+                    description: qsTr("Empty: it has no name of its own.")
+                    SettingsField {
+                        objectName: "settingsAssistantName"
+                        Layout.preferredWidth: Math.min(260, view.columnWidth * 0.4)
+                        maximumLength: 40
+                        placeholderText: qsTr("For example, Hex")
+                        text: view.settings.assistantName
+                        onEditingFinished: view.settings.assistantName = text.trim()
+                    }
+                }
+                SettingRow {
+                    title: qsTr("What to call you")
+                    description: qsTr("Empty: it does not use a name for you.")
+                    SettingsField {
+                        objectName: "settingsUserName"
+                        Layout.preferredWidth: Math.min(260, view.columnWidth * 0.4)
+                        maximumLength: 40
+                        placeholderText: qsTr("Your name")
+                        text: view.settings.userName
+                        onEditingFinished: view.settings.userName = text.trim()
+                    }
+                }
+                SettingRow {
+                    title: qsTr("Tone")
+                    description: view.settings.assistantTone === "warm" ? qsTr("Friendly and close, without overdoing it.")
+                               : view.settings.assistantTone === "formal" ? qsTr("Polite and careful.")
+                               : view.settings.assistantTone === "direct" ? qsTr("Brief and to the point.")
+                               : qsTr("The model's own way of speaking.")
+                    SegmentBar {
+                        objectName: "settingsTonePill"
+                        Repeater {
+                            model: [
+                                { id: "neutral", name: qsTr("Neutral") },
+                                { id: "warm", name: qsTr("Warm") },
+                                { id: "formal", name: qsTr("Formal") },
+                                { id: "direct", name: qsTr("Direct") }
+                            ]
+                            Segment {
+                                required property var modelData
+                                objectName: "settingsTone_" + modelData.id
+                                text: modelData.name
+                                checked: view.settings.assistantTone === modelData.id
+                                onClicked: view.settings.assistantTone = modelData.id
+                            }
+                        }
+                    }
+                }
+            }
+            Group {
+                title: qsTr("Your instructions")
+                SettingRow {
+                    description: qsTr("Anything else you want it to keep in mind, in your own words: how long the answers should be, what to avoid, what you work on.")
+                    below: [
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: Math.max(110, instructionsArea.implicitHeight + 4)
+                            radius: Theme.radius
+                            color: Theme.window
+                            border.width: 1
+                            border.color: instructionsArea.activeFocus ? Theme.accent : Theme.hairline
+                            TextArea {
+                                id: instructionsArea
+                                objectName: "settingsInstructions"
+                                anchors.fill: parent
+                                wrapMode: TextEdit.Wrap
+                                font.pixelSize: view.fontSmall
+                                color: Theme.text
+                                placeholderText: qsTr("For example: answer briefly unless I ask for detail.")
+                                placeholderTextColor: Theme.textDim
+                                selectionColor: Theme.accent
+                                selectedTextColor: Theme.accentText
+                                background: null
+                                text: view.settings.assistantInstructions
+                                onTextChanged: if (length > 1500) remove(1500, length)
+                            }
+                        },
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Note {
+                                objectName: "settingsInstructionsCount"
+                                Layout.fillWidth: true
+                                text: qsTr("%1 of %2 characters").arg(instructionsArea.length).arg(1500)
+                                    + (instructionsArea.text !== view.settings.assistantInstructions ? " · " + qsTr("not saved") : "")
+                            }
+                            SettingsButton {
+                                objectName: "settingsInstructionsSave"
+                                text: qsTr("Save")
+                                kind: "accent"
+                                enabled: instructionsArea.text !== view.settings.assistantInstructions
+                                onClicked: view.settings.assistantInstructions = instructionsArea.text.trim()
+                            }
+                        }
+                    ]
+                }
+            }
+        }
+
+        // ---- Memoria ----
+        Page {
+            objectName: "memoryPage"
+            Note {
+                Layout.fillWidth: true
+                leftPadding: 2
+                text: qsTr("What Hex remembers about you between conversations. It saves something when you ask it to (“remember that…”) or when you write it here. It is kept only on this computer.")
+            }
+            Group {
+                title: qsTr("Memory")
+                SettingRow {
+                    title: qsTr("Remember between conversations")
+                    descriptionName: "settingsMemoryState"
+                    description: !view.memory ? qsTr("The memory could not be opened on this computer.")
+                               : view.settings.memoryEnabled ? qsTr("New conversations start with what it remembers.")
+                               : qsTr("It does not use or save anything. What it already remembers is kept.")
+                    descriptionColor: !view.memory ? Theme.danger : Theme.textMuted
+                    SegmentBar {
+                        objectName: "settingsMemoryPill"
+                        enabled: view.memory !== null
+                        Segment {
+                            objectName: "settingsMemoryOn"
+                            text: qsTr("On")
+                            checked: view.settings.memoryEnabled
+                            onClicked: view.settings.memoryEnabled = true
+                        }
+                        Segment {
+                            objectName: "settingsMemoryOff"
+                            text: qsTr("Turned off")
+                            checked: !view.settings.memoryEnabled
+                            onClicked: view.settings.memoryEnabled = false
+                        }
+                    }
+                }
+                SettingRow {
+                    title: qsTr("Add something")
+                    description: qsTr("One sentence about you, as you would say it.")
+                    below: RowLayout {
+                        Layout.fillWidth: true
+                        SettingsField {
+                            id: memoryNew
+                            objectName: "settingsMemoryNew"
+                            Layout.fillWidth: true
+                            maximumLength: 200
+                            enabled: view.memory !== null
+                            placeholderText: qsTr("For example: I am vegetarian")
+                            onAccepted: memoryAdd.clicked()
+                        }
+                        SettingsButton {
+                            id: memoryAdd
+                            objectName: "settingsMemoryAdd"
+                            text: qsTr("Add")
+                            enabled: view.memory !== null && memoryNew.text.trim() !== ""
+                            onClicked: {
+                                if (view.memory.add(memoryNew.text.trim()))
+                                    memoryNew.text = ""
+                            }
+                        }
+                    }
+                }
+            }
+            Group {
+                title: qsTr("What it remembers")
+                actions: SettingsButton {
+                    objectName: "settingsMemoryForgetAll"
+                    visible: view.memory !== null && view.memory.facts.length > 0
+                    text: qsTr("Forget everything")
+                    onClicked: confirmForgetAll.open()
+                }
+                SettingRow {
+                    visible: !view.memory || view.memory.facts.length === 0
+                    descriptionName: "settingsMemoryEmpty"
+                    description: qsTr("Nothing yet.")
+                }
+                Repeater {
+                    objectName: "settingsMemoryList"
+                    model: view.memory ? view.memory.facts : []
+                    SettingRow {
+                        id: factRow
+                        required property var modelData
+                        property bool editing: false
+                        objectName: "settingsFact_" + modelData.id
+                        title: editing ? "" : modelData.sentence
+                        description: editing ? ""
+                            : (modelData.origin === "manual" ? qsTr("Added by you")
+                               : qsTr("You said: “%1”").arg(modelData.quote))
+                              + " · " + new Date(modelData.confirmedAt).toLocaleDateString(Qt.locale(), Locale.ShortFormat)
+                        SettingsButton {
+                            visible: !factRow.editing
+                            kind: "quiet"
+                            text: qsTr("Edit")
+                            onClicked: {
+                                factEdit.text = factRow.modelData.sentence
+                                factRow.editing = true
+                                factEdit.forceActiveFocus()
+                            }
+                        }
+                        SettingsButton {
+                            visible: !factRow.editing
+                            objectName: "settingsFactForget"
+                            kind: "quiet"
+                            text: qsTr("Forget")
+                            onClicked: view.memory.forget(factRow.modelData.id)
+                        }
+                        below: RowLayout {
+                            visible: factRow.editing
+                            Layout.fillWidth: true
+                            SettingsField {
+                                id: factEdit
+                                Layout.fillWidth: true
+                                maximumLength: 200
+                                onAccepted: factSave.clicked()
+                            }
+                            SettingsButton {
+                                id: factSave
+                                text: qsTr("Save")
+                                kind: "accent"
+                                enabled: factEdit.text.trim() !== ""
+                                onClicked: {
+                                    if (view.memory.edit(factRow.modelData.id, factEdit.text.trim()))
+                                        factRow.editing = false
+                                }
+                            }
+                            SettingsButton {
+                                text: qsTr("Cancel")
+                                onClicked: factRow.editing = false
+                            }
+                        }
+                    }
+                }
             }
         }
     }
