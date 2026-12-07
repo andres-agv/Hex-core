@@ -187,8 +187,11 @@ class MainWindowTest : public QObject {
             QTest::qWait(200);
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_plegada.png")));
         }
+        // Plegada, conversación nueva sigue a mano, solo con su icono.
+        QVERIFY(window->findChild<QQuickItem*>("newConversationFolded")->isVisible());
         QVERIFY(QMetaObject::invokeMethod(reopen, "clicked"));
         QVERIFY(sidebar->isVisible());
+        QVERIFY(!window->findChild<QQuickItem*>("newConversationFolded")->isVisible());
 
         // «Conversación nueva» vacía la lista.
         QObject* fresh = window->findChild<QObject*>("newConversation");
@@ -1020,7 +1023,7 @@ private slots:
         chat.send(QStringLiteral("hola"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
 
-        QCOMPARE(textOf(window, "openSettings"), QStringLiteral("Ajustes"));
+        QCOMPARE(textOf(window, "openSettings"), QStringLiteral("Configuración"));
         auto* gear = window->findChild<QQuickItem*>("settingsGear");
         QVERIFY(gear && gear->isVisible() && gear->width() > 0);
         QObject* model = window->findChild<QObject*>("settingsModel");
@@ -1176,7 +1179,7 @@ private slots:
         hexui::loadMainWindow(engine, chat, empty);
         QCOMPARE(engine.rootObjects().size(), 1);
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
-        QVERIFY(textOf(window, "status").contains(QStringLiteral("Ajustes")));
+        QVERIFY(textOf(window, "status").contains(QStringLiteral("configuración")));
         QCOMPARE(chat.state(), ChatSession::State::Idle);
 
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("openSettings"), "clicked"));

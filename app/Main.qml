@@ -1107,14 +1107,26 @@ ApplicationWindow {
                         leftPadding: 2
                         Layout.fillWidth: true
                     }
-                    HxButton {
-                        objectName: "newConversation"
-                        kind: "quiet"
-                        text: "+"
-                        font.pixelSize: 18
-                        hint: qsTr("New conversation")
-                        enabled: chat.state === ChatSession.Ready
-                        onClicked: chat.newConversation()
+                }
+
+                // Conversación nueva: una fila con su icono, como la de Ajustes.
+                HxButton {
+                    id: newConversationRow
+                    objectName: "newConversation"
+                    kind: "quiet"
+                    align: Text.AlignLeft
+                    text: qsTr("New conversation")
+                    quietText: Theme.text
+                    leftPadding: 11 + 16 + 9
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    enabled: chat.state === ChatSession.Ready
+                    onClicked: chat.newConversation()
+                    HxIcon {
+                        x: 11
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "plus"
+                        tone: newConversationRow.enabled ? Theme.text : Theme.textDim
                     }
                 }
 
@@ -1262,6 +1274,17 @@ ApplicationWindow {
                 Item {
                     visible: !chat.persistent
                     Layout.fillHeight: true
+                }
+
+                // Una raya separa de la lista el pie de la barra (aviso de
+                // versión nueva, si lo hay, y Ajustes).
+                Rectangle {
+                    objectName: "sidebarFooterLine"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    Layout.topMargin: 4
+                    Layout.bottomMargin: 4
+                    color: Theme.hairline
                 }
 
                 // Hay una versión nueva de Hex: se dice aquí, sin molestar, y
@@ -1429,8 +1452,8 @@ ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 40
-                // Con la barra plegada, en la esquina está su botón.
-                Layout.leftMargin: window.sidebarOpen ? 14 : 54
+                // Con la barra plegada, en la esquina están sus dos botones.
+                Layout.leftMargin: window.sidebarOpen ? 14 : 92
                 Layout.rightMargin: 18
                 spacing: 10
 
@@ -2668,5 +2691,30 @@ ApplicationWindow {
         y: 4
         hint: qsTr("Show the sidebar")
         onClicked: window.sidebarOpen = true
+    }
+    // Y a su lado, conversación nueva, solo con el icono.
+    HxButton {
+        id: newConversationFolded
+        objectName: "newConversationFolded"
+        visible: !window.sidebarOpen && !window.showSettings
+        x: 10 + 34 + 4
+        y: 4
+        kind: "quiet"
+        padding: 7
+        leftPadding: 8
+        rightPadding: 8
+        hint: qsTr("New conversation")
+        enabled: chat.state === ChatSession.Ready
+        onClicked: chat.newConversation()
+        contentItem: Item {
+            implicitWidth: 18
+            implicitHeight: 18
+            HxIcon {
+                anchors.centerIn: parent
+                name: "plus"
+                size: 18
+                tone: newConversationFolded.enabled ? Theme.text : Theme.textDim
+            }
+        }
     }
 }
