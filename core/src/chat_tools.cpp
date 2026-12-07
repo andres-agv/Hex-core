@@ -78,11 +78,13 @@ QJsonObject imageDeclaration() {
                                          "put on something else. Also write \"isolated on a transparent background\" "
                                          "in the prompt. Only some image models can do it."))},
         {QStringLiteral("edit"),
-         field("boolean", QStringLiteral("true to change the last image created in this conversation, keeping what "
-                                         "the person did not ask to change, instead of making a new one."))},
+         field("boolean", QStringLiteral("true to retouch the last image created in this conversation (colours, "
+                                         "light, an object added or removed, more resolution), keeping its "
+                                         "composition and point of view. For another viewpoint, angle, framing or "
+                                         "scene, leave it out and make a new image."))},
         {QStringLiteral("seed"),
-         field("integer", QStringLiteral("The seed of a previous image, to keep it similar when only the prompt "
-                                         "changes. Leave it out for a new image."))}};
+         field("integer", QStringLiteral("The seed of a previous image, with edit, to keep it similar. Leave it "
+                                         "out for a new image or a new viewpoint."))}};
     const QJsonObject parameters{{QStringLiteral("type"), QStringLiteral("object")},
                                  {QStringLiteral("properties"), properties},
                                  {QStringLiteral("required"), QJsonArray{QStringLiteral("prompt")}}};
@@ -109,8 +111,13 @@ QString toolInstructions(bool web, bool images) {
         "When the user asks for an image (a picture, drawing, illustration, photo, logo, wallpaper), create it with "
         "create_image. Write the prompt yourself in English and in detail: subject, setting, style, lighting, "
         "colours and framing. Fill in the creative details yourself; ask only when something essential is missing, "
-        "never about every detail. To change the last image (\"make it darker\", \"add a hat\"), call create_image "
-        "with edit set to true, the whole prompt rewritten with the change and the same seed. Images are made at "
+        "never about every detail. To retouch the last image (\"make it darker\", \"add a hat\"), call create_image "
+        "with edit set to true, the whole prompt rewritten with the change and the same seed. Editing keeps the "
+        "composition and point of view, so for another viewpoint, angle, framing or scene (\"from street level\", "
+        "\"a close-up\") make a new image, without edit or seed. When you decide to create or change an image, "
+        "call create_image in that same answer: never say that you are going to make it, or ask the person to "
+        "wait, and end your answer without the call. When the person accepts something you proposed (\"ok\", "
+        "\"go ahead\"), call create_image right away. Images are made at "
         "about 1 megapixel unless you set resolution: high is about 2 megapixels and max about 4 megapixels "
         "(2048x2048 square, 2688x1536 landscape), the most the image model can make; 4K (8 megapixels) is not "
         "possible. If the graphics card has no memory for the size, the image is made at the largest that fits; if "

@@ -304,8 +304,9 @@ void ChatSession::imageDone(const QString& id, const QJsonObject& event, const Q
     result.name = m_imageCall.name;
     result.image = kept;
     result.text = QStringLiteral("The image was created and is shown to the person under your answer (%1x%2, seed "
-                                 "%3). Prompt used: \"%4\". If they ask to change it, call create_image again with "
-                                 "edit set to true, the whole prompt rewritten with the change and seed %3; for more "
+                                 "%3). Prompt used: \"%4\". If they ask to retouch it, call create_image again with "
+                                 "edit set to true, the whole prompt rewritten with the change and seed %3; for "
+                                 "another viewpoint, angle or framing, a new image without edit or seed; for more "
                                  "resolution, the same with resolution high or max (max is about 4 megapixels, the "
                                  "most possible). Now tell "
                                  "them in one short sentence that it is ready; do not repeat the prompt.")

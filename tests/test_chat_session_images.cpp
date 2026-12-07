@@ -286,6 +286,11 @@ private slots:
         QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)create_document;create_image;</tools><system>")),
                  qPrintable(prompt.left(200)));
         QVERIFY(prompt.contains(QStringLiteral("create it with create_image")));
+        // Retocar no es cambiar de encuadre (con edit sale la misma foto), y lo que
+        // decide hacer lo hace en esa respuesta, sin anunciarlo y pararse.
+        QVERIFY(prompt.contains(QStringLiteral("for another viewpoint, angle, framing or scene")));
+        QVERIFY(prompt.contains(QStringLiteral("call create_image in that same answer")));
+        QVERIFY(prompt.contains(QStringLiteral("for another viewpoint, angle or framing, a new image without edit or seed")));
         QVERIFY(prompt.contains(QStringLiteral("(tool_response)The image was created and is shown to the person "
                                                "under your answer (1344x768, seed 42). Prompt used: \"a red fox in the snow\".")));
         QVERIFY(textAt(chat, 1, MessageModel::ActivityRole).isEmpty());
