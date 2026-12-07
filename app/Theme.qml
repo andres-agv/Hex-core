@@ -107,6 +107,10 @@ QtObject {
 
     readonly property int fontSize: 14
     readonly property int fontSmall: 12
+    // Lo que se lee: la conversación y la caja de escritura; la lista de
+    // conversaciones, un punto por debajo.
+    readonly property int fontChat: 16
+    readonly property int fontList: 15
     // Las explicaciones, botones y campos de los ajustes.
     readonly property int fontSettings: fontSmall + 1
     readonly property int radius: 8

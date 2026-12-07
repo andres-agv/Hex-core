@@ -212,7 +212,7 @@ Rectangle {
                     HoverHandler { id: inputHover }
                     placeholderTextColor: Theme.textDim
                     wrapMode: TextEdit.Wrap
-                    font.pixelSize: 15
+                    font.pixelSize: Theme.fontChat
                     color: Theme.text
                     selectionColor: Theme.accent
                     selectedTextColor: Theme.accentText

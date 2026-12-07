@@ -38,7 +38,7 @@ ItemDelegate {
                 visible: !row.editing
                 text: row.title
                 elide: Text.ElideRight
-                font.pixelSize: Theme.fontSize
+                font.pixelSize: Theme.fontList
                 color: !row.enabled ? Theme.textDim : Theme.text
                 Layout.fillWidth: true
             }
