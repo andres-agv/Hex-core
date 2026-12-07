@@ -14,7 +14,7 @@ add_subdirectory(tests)
 
 # Los textos del código van en inglés y el español en app/i18n/hexcore_es.ts.
 # `cmake --build build --target update_translations` recoge los textos nuevos.
-qt_add_translations(TARGETS hex-core test_main_window
+qt_add_translations(TARGETS hex-core ${HEXCORE_WINDOW_TEST_TARGETS}
     SOURCE_TARGETS hexui hexcore
     TS_FILES app/i18n/hexcore_es.ts
     RESOURCE_PREFIX /i18n

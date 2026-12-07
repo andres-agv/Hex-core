@@ -648,17 +648,19 @@ CTest, siempre con `-j 1`.
   Nada sale a Internet salvo el caso `conInternetDeVerdad`, que solo corre con
   `HEXCORE_WEB_LIVE=1`.
 - `RuntimeClientTest`, las `ChatSession*Test` (un ejecutable por tema, con lo común en
-  `tests/chat_session_fixture.hpp`), `MemoryServiceTest` y `MainWindowTest` usan
+  `tests/chat_session_fixture.hpp`), `MemoryServiceTest` y las `MainWindow*Test` usan
   `tests/fake_runtime.cpp` (la sesión «aux» con `--aux-reply`, `--aux-slow` y `--no-aux`), que habla el protocolo sin modelo ni GPU (con
   `--tools --calls JSON` hace de modelo que llama a herramientas según un guion,
   pero solo a las que el prompt le declara: sin web no llama a la web).
-  `MainWindowTest` carga la ventana de verdad y la maneja en los dos idiomas.
+  Las `MainWindow*Test` cargan la ventana de verdad y la manejan en los dos idiomas;
+  van por temas (`tests/test_main_window_<tema>.cpp`, un ejecutable cada uno) y
+  comparten `tests/window_test_support`.
   Las que guardan conversaciones usan un almacén en memoria (`:memory:`):
   ninguna prueba toca la carpeta de datos del usuario.
 - `DocumentWriterTest` crea los cuatro formatos y los lee de vuelta (el PDF
   con Qt PDF, el Word abriendo su zip); con `HEXCORE_DOCUMENTS=<carpeta>` los
   deja allí para mirarlos.
-- `RuntimeRealTest` y el caso `conElMotorReal` de `MainWindowTest` van contra el
+- `RuntimeRealTest` y el caso `conElMotorReal` de `MainWindowChatTest` van contra el
   motor: solo corren con `HEXCORE_RUNTIME` y `HEXCORE_MODEL` definidas (y las DLL
   de CUDA en el `PATH`). Sin ellas, la primera sale como saltada. Cada caso
   arranca su propio `helios_runtime` y carga el modelo de cero, para que ninguno
@@ -666,7 +668,7 @@ CTest, siempre con `-j 1`.
   unos 15 minutos (medido en Linux el 2026-12-05), casi todo en cargas. Su caso
   `usaLaWebSiLeHaceFalta` hace varias preguntas con la web puesta contra
   Internet, y solo corre si además está `HEXCORE_WEB_LIVE=1`.
-- Con `HEXCORE_SCREENSHOT=<carpeta>`, `MainWindowTest` deja capturas de la
+- Con `HEXCORE_SCREENSHOT=<carpeta>`, las `MainWindow*Test` dejan capturas de la
   ventana: es la forma de verla sin estar delante.
 - Los ejecutables de prueba no escriben en la consola en Windows: para leer su
   informe, `-o fichero.txt,txt`.

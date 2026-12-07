@@ -1,0 +1,371 @@
+// Las páginas de Ajustes: modelo, idioma, buscador, interfaz, personalidad y memoria.
+// La ventana de verdad sobre el runtime de mentira; lo común, en window_test_support.
+#include "window_test_support.hpp"
+
+class MainWindowSettingsTest : public WindowTestBase {
+    Q_OBJECT
+
+private slots:
+    void init() { resetSettings(); }
+
+    // La pantalla de ajustes: enseña lo que hay, y al guardar recarga el modelo
+    // con lo nuevo sin perder la conversación.
+    void losAjustesCambianElModelo() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+
+        QCOMPARE(textOf(window, "openSettings"), QStringLiteral("Configuración"));
+        auto* gear = window->findChild<QQuickItem*>("settingsGear");
+        QVERIFY(gear && gear->isVisible() && gear->width() > 0);
+        QObject* model = window->findChild<QObject*>("settingsModel");
+        QObject* contextAuto = window->findChild<QObject*>("settingsContextAuto");
+        QObject* contextFixed = window->findChild<QObject*>("settingsContextFixed");
+        QObject* context = window->findChild<QObject*>("settingsContext");
+        QObject* temperatureDefault = window->findChild<QObject*>("settingsTemperatureDefault");
+        QObject* temperatureCustom = window->findChild<QObject*>("settingsTemperatureCustom");
+        QObject* temperature = window->findChild<QObject*>("settingsTemperature");
+        QObject* save = window->findChild<QObject*>("settingsSave");
+        QVERIFY(model && contextAuto && contextFixed && context && temperatureDefault && temperatureCustom
+                && temperature && save);
+        QVERIFY(!window->property("showSettings").toBool());
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("openSettings"), "clicked"));
+        // Los ajustes ocupan el sitio de la conversación, con lo que hay.
+        QVERIFY(window->property("showSettings").toBool());
+        QVERIFY(paints(window->contentItem(), QStringLiteral("Motor y modelo")));
+        QCOMPARE(textOf(window, "settingsRuntime"), m_settings.runtimePath());
+        QCOMPARE(model->property("text").toString(), QStringLiteral("modelo.hnf"));
+        QVERIFY(contextAuto->property("checked").toBool());
+        QVERIFY(temperatureDefault->property("checked").toBool());
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(400);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_ajustes.png")));
+        }
+
+        // Sin cambios no hay nada que avisar.
+        QVERIFY(!textOf(window, "settingsUnsaved").contains(QStringLiteral("sin guardar")));
+        // Solo con cambiar el contexto ya se avisa de que falta guardar.
+        QVERIFY(QMetaObject::invokeMethod(contextFixed, "clicked"));
+        QTRY_VERIFY(textOf(window, "settingsUnsaved").startsWith(QStringLiteral("Aún sin guardar")));
+        QVERIFY(QMetaObject::invokeMethod(contextAuto, "clicked"));
+        QTRY_VERIFY(!textOf(window, "settingsUnsaved").contains(QStringLiteral("sin guardar")));
+        model->setProperty("text", QStringLiteral("otro.hnf"));
+        QVERIFY(QMetaObject::invokeMethod(contextFixed, "clicked"));
+        context->setProperty("value", 2048);
+        // El motor no cambia hasta pulsar su botón.
+        QCOMPARE(m_settings.modelPath(), QStringLiteral("modelo.hnf"));
+        QVERIFY(QMetaObject::invokeMethod(save, "clicked"));
+        QTRY_VERIFY(!textOf(window, "settingsUnsaved").contains(QStringLiteral("sin guardar")));
+        // La temperatura se aplica según se escribe; lo que no vale se ignora.
+        QVERIFY(QMetaObject::invokeMethod(temperatureCustom, "clicked"));
+        QCOMPARE(chat.temperature(), 0.7);
+        temperature->setProperty("text", QStringLiteral("0,2"));
+        QCOMPARE(chat.temperature(), 0.2);
+        temperature->setProperty("text", QStringLiteral("abc"));
+        temperature->setProperty("text", QStringLiteral("7"));
+        QCOMPARE(chat.temperature(), 0.2);
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("closeSettings"), "clicked"));
+        QVERIFY(!window->property("showSettings").toBool());
+
+        QCOMPARE(m_settings.modelPath(), QStringLiteral("otro.hnf"));
+        QCOMPARE(m_settings.contextTokens(), 2048);
+        QCOMPARE(chat.temperature(), 0.2);
+        // El modelo se recarga con el contexto nuevo y la conversación sigue ahí.
+        QTRY_COMPARE_WITH_TIMEOUT(chat.contextLength(), 2048, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(chat.messages()->rowCount(), 2);
+    }
+
+    // Cambiar el idioma se ve al momento y no recarga nada.
+    void cambiarElIdiomaNoRecargaElModelo() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(textOf(window, "status"), QStringLiteral("Listo"), 5000);
+        QSignalSpy states(&chat, &ChatSession::stateChanged);
+
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("openSettings"), "clicked"));
+        QVERIFY(window->property("showSettings").toBool());
+        QObject* system = window->findChild<QObject*>("settingsLanguageSystem");
+        QObject* english = window->findChild<QObject*>("settingsLanguageEn");
+        QVERIFY(system && english);
+        QVERIFY(system->property("checked").toBool());
+        QVERIFY(QMetaObject::invokeMethod(english, "clicked"));
+        QVERIFY(english->property("checked").toBool());
+        QVERIFY(paints(window->contentItem(), QStringLiteral("Engine and model")));
+        QTRY_COMPARE(textOf(window, "status"), QStringLiteral("Ready"));
+        QCOMPARE(textOf(window, "openSettings"), QStringLiteral("Settings"));
+        QCOMPARE(m_settings.language(), QStringLiteral("en"));
+        QCOMPARE(states.count(), 0);
+    }
+
+    // En Ajustes › Web se elige el buscador y se guarda su clave: la que no
+    // tiene forma se rechaza diciendo por qué, la buena se enseña solo por su
+    // final y se puede probar y quitar.
+    void enAjustesSeEligeElBuscador() {
+        hexui::installTranslation(QLocale("es"));
+        hexcore::Settings settings;
+        QObject::connect(&settings, &hexcore::Settings::searchTestRequested, &settings,
+                         [&settings](const QString& engine) { settings.reportSearchTest(engine, 3, {}); });
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("openSettings"), "clicked"));
+        window->setProperty("settingsSection", 3);
+        QTRY_VERIFY(painted(window->contentItem(), QStringLiteral("settingsSearch_tavily")));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("settingsSearchActive"), QStringLiteral("DuckDuckGo")));
+        // La web, permitida de entrada; se puede quitar del todo.
+        QVERIFY(settings.webAllowed());
+        QVERIFY(QMetaObject::invokeMethod(painted(window->contentItem(), QStringLiteral("settingsWebOff")), "clicked"));
+        QVERIFY(!settings.webAllowed());
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("settingsSearchActive"), QStringLiteral("no usa la web")));
+        QVERIFY(QMetaObject::invokeMethod(painted(window->contentItem(), QStringLiteral("settingsWebOn")), "clicked"));
+        QVERIFY(settings.webAllowed());
+
+        QVERIFY(QMetaObject::invokeMethod(painted(window->contentItem(), QStringLiteral("settingsSearch_tavily")), "clicked"));
+        QCOMPARE(settings.searchEngine(), QStringLiteral("tavily"));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("settingsSearchActive"), QStringLiteral("hasta que")));
+        QObject* field = window->findChild<QObject*>("settingsSearchCredential");
+        QVERIFY(field && field->property("visible").toBool());
+        field->setProperty("text", QStringLiteral("no-es-de-tavily"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("settingsSearchSave"), "clicked"));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("settingsSearchNote"), QStringLiteral("tvly-")));
+        QVERIFY(!settings.hasSearchCredential("tavily"));
+
+        field->setProperty("text", QStringLiteral("tvly-de-prueba-9876"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("settingsSearchSave"), "clicked"));
+        QCOMPARE(settings.activeSearchEngine(), QStringLiteral("tavily"));
+        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("settingsSearchSaved"), QStringLiteral("…9876")));
+        QVERIFY(!field->property("visible").toBool());
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("settingsSearchActive"), QStringLiteral("Tavily")));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("settingsSearchTest"), "clicked"));
+        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("settingsSearchNote"), QStringLiteral("3")));
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_ajustes_web.png")));
+        }
+
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("settingsSearchRemove"), "clicked"));
+        QCOMPARE(settings.activeSearchEngine(), QStringLiteral("duckduckgo"));
+        QTRY_VERIFY(field->property("visible").toBool());
+    }
+
+    // Sin motor ni modelo, la ventana lo dice y desde ajustes se arregla.
+    void sinMotorNiModeloSeEligenEnAjustes() {
+        hexui::installTranslation(QLocale("es"));
+        hexcore::Settings empty;
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, empty);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(textOf(window, "status").contains(QStringLiteral("configuración")));
+        QCOMPARE(chat.state(), ChatSession::State::Idle);
+
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("openSettings"), "clicked"));
+        QVERIFY(window->property("showSettings").toBool());
+        window->findChild<QObject*>("settingsRuntime")->setProperty("text", QStringLiteral(FAKE_RUNTIME));
+        window->findChild<QObject*>("settingsModel")->setProperty("text", QStringLiteral("modelo.hnf"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("settingsSave"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(textOf(window, "status"), QStringLiteral("Listo"), 5000);
+    }
+
+    // Las tarjetas de los ajustes se ensanchan con la ventana, hasta un tope,
+    // en vez de quedarse en una columna estrecha; la letra no cambia.
+    void losAjustesCrecenConLaVentana() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->setProperty("showSettings", true);
+        window->setProperty("settingsSection", 4);
+        QObject* view = window->findChild<QObject*>("settingsView");
+        QVERIFY(view);
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        auto shot = [&](const QString& name) {
+            if (folder.isEmpty())
+                return;
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath(name)));
+        };
+        window->resize(1100, 760);
+        QQuickItem* column = nullptr;
+        QTRY_VERIFY((column = shown(window->contentItem(), QStringLiteral("settingsColumn"))));
+        QTRY_VERIFY(column->width() > 600);
+        const qreal small = column->width();
+        const int font = view->property("fontSize").toInt();
+        shot(QStringLiteral("hex-core_ajustes_1100.png"));
+        window->resize(1700, 1000);
+        QTRY_COMPARE(column->width(), 960.0);
+        QVERIFY(column->width() > small);
+        QCOMPARE(view->property("fontSize").toInt(), font);
+        shot(QStringLiteral("hex-core_ajustes_1700.png"));
+    }
+
+    // Ajustes › Personalidad y › Memoria (cada una en su fichero): el tono se
+    // elige con su píldora; un recuerdo se añade a mano, sale en la lista y
+    // «Olvidarlo todo» lo borra tras confirmarlo.
+    void personalidadYMemoriaEnAjustes() {
+        hexui::installTranslation(QLocale("es"));
+        hexcore::memory::MemoryStore store;
+        QVERIFY(store.open(QStringLiteral(":memory:")));
+        hexcore::memory::MemoryService memory(&store);
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings, {}, &memory);
+        QObject* root = engine.rootObjects().first();
+        auto* window = qobject_cast<QQuickWindow*>(root);
+        QVERIFY(window);
+        const QString tone = m_settings.assistantTone();
+        window->setProperty("showSettings", true);
+        window->setProperty("settingsSection", 9);
+        QQuickItem* warm = nullptr;
+        QTRY_VERIFY((warm = shown(window->contentItem(), QStringLiteral("settingsTone_warm"))));
+        QVERIFY(QMetaObject::invokeMethod(warm, "clicked"));
+        QCOMPARE(m_settings.assistantTone(), QStringLiteral("warm"));
+        m_settings.setAssistantTone(tone);
+
+        window->setProperty("settingsSection", 10);
+        QQuickItem* field = nullptr;
+        QTRY_VERIFY((field = shown(window->contentItem(), QStringLiteral("settingsMemoryNew"))));
+        QVERIFY(shown(window->contentItem(), QStringLiteral("settingsMemoryEmpty")));
+        field->setProperty("text", QStringLiteral("Soy vegetariano"));
+        QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("settingsMemoryAdd")), "clicked"));
+        QCOMPARE(store.facts(hexcore::memory::FactState::Confirmed).size(), 1);
+        const qint64 id = store.facts(hexcore::memory::FactState::Confirmed).first().id;
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("settingsFact_%1").arg(id)));
+        QVERIFY(field->property("text").toString().isEmpty());
+
+        QQuickItem* forgetAll = nullptr;
+        QTRY_VERIFY((forgetAll = shown(window->contentItem(), QStringLiteral("settingsMemoryForgetAll"))));
+        QVERIFY(QMetaObject::invokeMethod(forgetAll, "clicked"));
+        QObject* dialog = root->findChild<QObject*>(QStringLiteral("confirmForgetAll"));
+        QVERIFY(dialog);
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QObject* confirm = root->findChild<QObject*>(QStringLiteral("confirmForgetAllButton"));
+        QVERIFY(confirm);
+        QVERIFY(QMetaObject::invokeMethod(confirm, "clicked"));
+        QVERIFY(store.facts(hexcore::memory::FactState::Confirmed).isEmpty());
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("settingsMemoryEmpty")));
+    }
+
+    // Soltar el modelo: se elige en Ajustes › Motor y modelo, y arriba se dice
+    // cuándo está soltado.
+    void soltarElModeloDesdeAjustes() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QQuickItem* root = window->contentItem();
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        window->setProperty("showSettings", true);
+        window->setProperty("settingsSection", 0);
+        QTRY_VERIFY(painted(root, QStringLiteral("unloadAfter30")));
+        QVERIFY(painted(root, QStringLiteral("unloadAfter10"))->property("checked").toBool());
+        QCOMPARE(painted(root, QStringLiteral("unloadAfter0"))->property("text").toString(), QStringLiteral("Nunca"));
+        QVERIFY(QMetaObject::invokeMethod(painted(root, QStringLiteral("unloadAfter30")), "clicked"));
+        QCOMPARE(m_settings.unloadMinutes(), 30);
+        QTRY_VERIFY(painted(root, QStringLiteral("unloadAfter30"))->property("checked").toBool());
+        // Soltado: la barra de arriba lo dice.
+        window->setProperty("showSettings", false);
+        chat.setUnloadAfterMs(100);
+        QTRY_VERIFY_WITH_TIMEOUT(chat.asleep(), 5000);
+        QTRY_VERIFY(paintsIn(root, QStringLiteral("status"), QStringLiteral("liberar memoria")));
+        QVERIFY(painted(root, QStringLiteral("status"))->isVisible());
+    }
+
+    // El tema se elige en Ajustes › Interfaz y cambia los colores al momento,
+    // también los del código.
+    void losTemasCambianLosColores() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), {"--bos", "<bos>", "--think", "--ctx", "30000"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        chat.send(QStringLiteral("Mira el [manual](https://example.org/m) y esto:\n\n```python\ndef hola():\n"
+                                 "    return \"hola\"  # saluda\n```"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QQuickItem* code = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((code = paintedWith(window->contentItem(), QStringLiteral("codeText"), QStringLiteral("hola"))), 5000);
+        QCOMPARE(window->color(), QColor("#17181b"));
+        QVERIFY(code->property("text").toString().contains(QStringLiteral("#c3a6e0")));
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        auto shot = [&](const QString& name) {
+            if (folder.isEmpty())
+                return;
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(250);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath(name)));
+        };
+        shot(QStringLiteral("hex-core_tema_grafito.png"));
+
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("openSettings"), "clicked"));
+        window->setProperty("settingsSection", 4);
+        QQuickItem* light = nullptr;
+        QTRY_VERIFY((light = painted(window->contentItem(), QStringLiteral("settingsTheme_light"))));
+        QVERIFY(QMetaObject::invokeMethod(light, "clicked"));
+        QCOMPARE(m_settings.theme(), QStringLiteral("light"));
+        QTRY_COMPARE(window->color(), QColor("#fafaf9"));
+        shot(QStringLiteral("hex-core_tema_ajustes_claro.png"));
+        window->setProperty("showSettings", false);
+        QTRY_VERIFY((code = paintedWith(window->contentItem(), QStringLiteral("codeText"), QStringLiteral("hola"))));
+        QTRY_VERIFY(code->property("text").toString().contains(QStringLiteral("#8a4fb8")));
+        shot(QStringLiteral("hex-core_tema_claro.png"));
+
+        m_settings.setTheme(QStringLiteral("black"));
+        QTRY_COMPARE(window->color(), QColor("#0b0b0b"));
+        QTRY_VERIFY(code->property("text").toString().contains(QStringLiteral("#c3a6e0")));
+        shot(QStringLiteral("hex-core_tema_negro.png"));
+
+        // El acento va aparte del tema: en negro, violeta claro; en claro, el
+        // violeta hondo. Los enlaces lo siguen.
+        QQuickItem* message = paintedWith(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("manual"));
+        QVERIFY(message);
+        QVERIFY(message->property("text").toString().contains(QStringLiteral("#7fd1b9")));
+        window->setProperty("showSettings", true);
+        QQuickItem* violet = nullptr;
+        QTRY_VERIFY((violet = painted(window->contentItem(), QStringLiteral("settingsAccent_violet"))));
+        QVERIFY(QMetaObject::invokeMethod(violet, "clicked"));
+        QCOMPARE(m_settings.accent(), QStringLiteral("violet"));
+        shot(QStringLiteral("hex-core_acento_ajustes_negro.png"));
+        window->setProperty("showSettings", false);
+        QTRY_VERIFY((message = paintedWith(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("manual"))));
+        QTRY_VERIFY(message->property("text").toString().contains(QStringLiteral("#b9a3ec")));
+        shot(QStringLiteral("hex-core_acento_violeta_negro.png"));
+        m_settings.setTheme(QStringLiteral("light"));
+        QTRY_VERIFY(message->property("text").toString().contains(QStringLiteral("#7350c8")));
+        shot(QStringLiteral("hex-core_acento_violeta_claro.png"));
+    }
+};
+
+QTEST_MAIN(MainWindowSettingsTest)
+#include "test_main_window_settings.moc"
