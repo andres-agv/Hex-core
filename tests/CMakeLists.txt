@@ -82,7 +82,8 @@ add_dependencies(test_main_window fake_runtime)
 add_test(NAME MainWindowTest COMMAND test_main_window)
 
 # Contra el motor y un modelo reales. Sin HEXCORE_RUNTIME y HEXCORE_MODEL se salta.
-qt_add_executable(test_runtime_real test_runtime_real.cpp)
+qt_add_executable(test_runtime_real test_runtime_real.hpp test_runtime_real.cpp test_runtime_real_memoria.cpp
+    test_runtime_real_chat.cpp test_runtime_real_web.cpp test_runtime_real_imagenes.cpp)
 target_link_libraries(test_runtime_real PRIVATE Qt6::Test Qt6::Gui hexcore)
 add_test(NAME RuntimeRealTest COMMAND test_runtime_real)
 set_tests_properties(RuntimeRealTest PROPERTIES SKIP_RETURN_CODE 77)
