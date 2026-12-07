@@ -1,4 +1,5 @@
 #include "hexcore/chat_session.hpp"
+#include "hexcore/memory/memory_context.hpp"
 
 #include <cmath>
 #include <limits>
@@ -1467,10 +1468,16 @@ void ChatSession::dispatchTurn() {
         m_attachments.append(m_runtime.sendImage(image.pixels, image.width, image.height, image.stride));
         return true;
     };
-    // Las instrucciones de las herramientas van al principio del prompt: si
-    // cambian (se pone o se quita la web), el motor reprocesa todo, imágenes
-    // incluidas.
-    const QString system = m_turnTools ? toolInstructions(m_turnWeb, m_turnImages) : QString();
+    // La memoria se pide una vez por conversación y se congela (ver MemoryHooks).
+    if (!m_memoryFrozen) {
+        m_memoryBlock = m_memory && m_useTemplate ? m_memory->contextFor(m_conversation, contextLength()) : QString();
+        m_memoryFrozen = true;
+    }
+    // Las instrucciones de las herramientas y la memoria van al principio del
+    // prompt: si cambian (se pone o se quita la web, se reabre la conversación
+    // con otra memoria), el motor reprocesa todo, imágenes incluidas.
+    const QString system = memory::systemPreamble(
+        {}, m_memoryBlock, m_turnTools ? toolInstructions(m_turnWeb, m_turnImages) : QString());
     if (m_useTemplate && system != m_lastSystem) {
         m_engineImages = 0;
         m_lastSystem = system;
@@ -1514,11 +1521,12 @@ void ChatSession::dispatchTurn() {
     QJsonArray payload = forEngine({m_pendingUser});
     if (m_useTemplate) {
         ChatTemplate::Inputs inputs;
-        // Con la web, las instrucciones de las herramientas van delante como
-        // mensaje de sistema y las herramientas se declaran con la plantilla.
-        if (m_turnTools) {
+        // La memoria y las instrucciones de las herramientas van delante como
+        // mensaje de sistema; las herramientas se declaran con la plantilla.
+        if (!system.isEmpty())
             inputs.messages.append(QJsonObject{{QStringLiteral("role"), QStringLiteral("system")},
                                                {QStringLiteral("content"), system}});
+        if (m_turnTools) {
             if (m_turnWeb)
                 inputs.tools = WebTools::declarations();
             inputs.tools.append(documentDeclaration());
@@ -1775,6 +1783,8 @@ void ChatSession::clearConversation() {
     m_contextUsed = 0;
     m_lastPrefillReused = 0;
     m_tokensPerSecond = 0;
+    m_memoryBlock.clear();
+    m_memoryFrozen = false;
     emit statsChanged();
     if (m_conversation != 0) {
         m_conversation = 0;
@@ -2210,7 +2220,11 @@ void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool
     // Tras un fallo no se sabe qué quedó en el KV: el turno siguiente lo rehace.
     if (!m_useTemplate)
         m_synced = !failed;
+    const qint64 userMessage = m_userMessage;
     saveTurn(accepted ? answer : m_messages.text(m_answerRow), why, accepted);
+    // La memoria se entera del turno ya guardado; solo encola.
+    if (m_memory && accepted && persistent() && userMessage != 0)
+        m_memory->turnSaved(m_conversation, userMessage);
     resetTools();
     m_pendingUser = {};
     m_turnId.clear();

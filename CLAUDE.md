@@ -33,6 +33,25 @@ que portar.
   persona, consolidación fuera del turno) ni a una política de turno (cuándo
   parar, cuánto presupuesto dar). El historial de conversaciones se guarda de
   forma que la memoria pueda leerlo luego.
+- **Memoria entre conversaciones** (rama `memoria`, fase 0 desde el
+  2026-12-07: solo la estructura, sin nada visible). Módulo aparte en
+  `core/memory/` y fichero propio, `memory.db`, junto a `conversations.db`:
+  la memoria nunca escribe en las conversaciones ni cambia su esquema.
+  `ChatSession` solo ve `memory::MemoryHooks` (dos funciones: el bloque para
+  el sistema y «se guardó un turno»); con `setMemoryHooks(nullptr)`, lo de
+  entrada, el prompt es el de siempre. El bloque se pide una vez por
+  conversación y se congela, para no mover el prefijo del KV; va en el mismo
+  mensaje de sistema, delante de las instrucciones de las herramientas
+  (`memory::systemPreamble`: personalidad, memoria, herramientas), y solo
+  cuando formatea el cliente. Reglas (`fact_rules`): un hecho solo vale si su
+  cita está tal cual en el mensaje de la persona y, en esa misma frase, el
+  sujeto, cada palabra del valor y la misma polaridad (mirando el trozo de la
+  frase donde está el valor, para que «ya no soy fontanero, ahora soy
+  electricista» deje guardar la corrección). `MemoryStore`: un solo
+  confirmado por clave sujeto/atributo; lo deducido entra como candidato y
+  solo lo pedido o escrito por la persona entra confirmado; corregir sustituye
+  en una transacción; cola de trabajos idempotente que cede sin gastar
+  intento. Nada de esto se conecta todavía a la ventana ni al motor.
 - **Todo texto visible va en español e inglés**, con el sistema de traducción de
   Qt (`qsTr`) desde el principio.
 - **Soltar el modelo tras un rato sin uso** (decidido y hecho el 2026-12-05).
@@ -551,11 +570,12 @@ que no sean PDF.
 
 ## Pruebas
 
-CTest, siempre con `-j 1`. Doce pruebas:
+CTest, siempre con `-j 1`.
 
 - `ChatTemplateTest`, `ThinkingTest`, `ToolCallsTest` (lector de llamadas y
   `WebTools` con una web de mentira), `DocumentTest`, `SettingsTest` y
-  `ConversationStoreTest` no necesitan nada. Los PDF de prueba se hacen a mano
+  `ConversationStoreTest` no necesitan nada; tampoco `MemoryRulesTest` (reglas
+  de los hechos y bloque de sistema) ni `MemoryStoreTest` (`memory.db` en `:memory:`). Los PDF de prueba se hacen a mano
   en `tests/pdf_fixture.hpp`.
 - `WebTest` prueba el lector de HTML, el de resultados y el filtro de
   direcciones sin red, y `WebClient` contra un servidor HTTP que levanta en este

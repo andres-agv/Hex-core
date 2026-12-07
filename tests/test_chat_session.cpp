@@ -63,6 +63,23 @@ QVariantList generatedAt(ChatSession& chat, int row) {
 const char* kDrawFox =
     "[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a red fox in the snow\",\"aspect\":\"landscape\"}}]";
 
+// Una memoria de mentira: da el bloque que se le diga y apunta lo que le llega.
+class FakeMemory : public hexcore::memory::MemoryHooks {
+public:
+    QString block;
+    int asked = 0;
+    qint64 askedFor = -1;
+    int contextTokens = 0;
+    QList<QPair<qint64, qint64>> saved;
+    QString contextFor(qint64 conversation, int tokens) override {
+        ++asked;
+        askedFor = conversation;
+        contextTokens = tokens;
+        return block;
+    }
+    void turnSaved(qint64 conversation, qint64 userMessage) override { saved.append({conversation, userMessage}); }
+};
+
 bool startReady(ChatSession& chat, const QStringList& extra = {}) {
     chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), extra);
     return QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 5000);
@@ -2083,6 +2100,114 @@ private slots:
         QVERIFY(!textAt(chat, 1).contains(QStringLiteral("create_image.")));
         QVERIFY(generatedAt(chat, 1).isEmpty());
         QVERIFY(!chat.imageRuntime().running());
+    }
+
+    // --- Memoria (fase 0: solo el enganche) ---
+
+    // Sin memoria el prompt es el de siempre: lo comprueban las pruebas de
+    // arriba, que no ponen ninguna. Con memoria, su bloque va como sistema.
+    void conMemoriaElBloqueVaComoSistema() {
+        FakeMemory memory;
+        memory.block = QStringLiteral("MEM-1");
+        ChatSession chat;
+        chat.setMemoryHooks(&memory);
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("pre: <bos><system>MEM-1\n<user>hola\nñ"));
+        QCOMPARE(memory.asked, 1);
+        QCOMPARE(memory.askedFor, qint64(0));  // sin almacén, la conversación no tiene id
+        QVERIFY(memory.contextTokens > 0);
+    }
+
+    void unBloqueVacioNoPoneSistema() {
+        FakeMemory memory;
+        ChatSession chat;
+        chat.setMemoryHooks(&memory);
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("pre: <bos><user>hola\nñ"));
+    }
+
+    // El bloque se congela durante la conversación (el prefijo del KV no cambia)
+    // y se vuelve a pedir en la siguiente.
+    void elBloqueSeCongelaPorConversacion() {
+        FakeMemory memory;
+        memory.block = QStringLiteral("MEM-1");
+        ChatSession chat;
+        chat.setMemoryHooks(&memory);
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        memory.block = QStringLiteral("MEM-2");
+        chat.send(QStringLiteral("sigue"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY2(textAt(chat, 3).startsWith(QStringLiteral("pre: <bos><system>MEM-1\n<user>hola\n")),
+                 qPrintable(textAt(chat, 3)));
+        QCOMPARE(memory.asked, 1);
+        // Todo el prefijo se reaprovecha: el sistema no cambió.
+        QVERIFY(chat.lastPrefillReused() > 0);
+
+        chat.newConversation();
+        chat.send(QStringLiteral("otra"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("pre: <bos><system>MEM-2\n<user>otra\nñ"));
+        QCOMPARE(memory.asked, 2);
+    }
+
+    // Con herramientas, la memoria va delante de sus instrucciones, en el mismo
+    // mensaje de sistema.
+    void laMemoriaVaDelanteDeLasHerramientas() {
+        FakeMemory memory;
+        memory.block = QStringLiteral("MEM-1");
+        ChatSession chat;
+        chat.setMemoryHooks(&memory);
+        QVERIFY(startReady(chat, withTools(QStringLiteral("[]"))));
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY2(textAt(chat, 1).startsWith(QStringLiteral(
+                     "pre: <bos>(tools)create_document;</tools><system>MEM-1\n\nYou are an assistant")),
+                 qPrintable(textAt(chat, 1)));
+    }
+
+    // Cuando formatea el motor no hay mensaje de sistema que poner: ni se pide.
+    void sinPlantillaNoHayMemoria() {
+        FakeMemory memory;
+        memory.block = QStringLiteral("MEM-1");
+        ChatSession chat;
+        chat.setMemoryHooks(&memory);
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--no-template"}));
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("eco: hola"));
+        QCOMPARE(memory.asked, 0);
+    }
+
+    // Cada turno guardado se le cuenta, con el mensaje de la persona; uno
+    // rechazado o sin almacén, no.
+    void laMemoriaSeEnteraDeCadaTurnoGuardado() {
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        FakeMemory memory;
+        ChatSession chat;
+        chat.setStore(&store);
+        chat.setMemoryHooks(&memory);
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        chat.send(QStringLiteral("mi perro se llama Byte"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        const qint64 id = chat.currentConversation();
+        QCOMPARE(memory.saved.size(), 1);
+        QCOMPARE(memory.saved.first().first, id);
+        QCOMPARE(memory.saved.first().second, store.messages(id).first().id);
+
+        ChatSession loose;
+        FakeMemory other;
+        loose.setMemoryHooks(&other);
+        QVERIFY(startReady(loose, {"--bos", "<bos>"}));
+        loose.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(loose.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(other.saved.isEmpty());
     }
 };
 

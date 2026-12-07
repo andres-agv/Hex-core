@@ -14,6 +14,7 @@
 
 #include "hexcore/chat_template.hpp"
 #include "hexcore/conversation_store.hpp"
+#include "hexcore/memory/memory_hooks.hpp"
 #include "hexcore/runtime_client.hpp"
 #include "hexcore/web_client.hpp"
 #include "hexcore/web_tools.hpp"
@@ -204,6 +205,11 @@ public:
     bool canUseTools() const { return m_useTemplate && m_runtime.model().tools.usable(); }
     // La conversación guardada que hay en pantalla; 0 si aún no se ha guardado.
     qint64 currentConversation() const { return m_conversation; }
+
+    // La memoria entre conversaciones. Es de quien llama y debe vivir más que la
+    // sesión. nullptr (lo de entrada): sin memoria, el prompt es el de siempre.
+    void setMemoryHooks(memory::MemoryHooks* hooks) { m_memory = hooks; }
+    memory::MemoryHooks* memoryHooks() const { return m_memory; }
 
     // El .hnf del modelo de imagen; vacío, sin imágenes. Se carga cuando hace falta.
     void setImageModel(const QString& path);
@@ -436,6 +442,10 @@ private:
     QJsonObject m_lastImage;
     // Las instrucciones de sistema con las que se formateó el último prompt.
     QString m_lastSystem;
+    // La memoria y su bloque, congelado al empezar la conversación (ver MemoryHooks).
+    memory::MemoryHooks* m_memory = nullptr;
+    QString m_memoryBlock;
+    bool m_memoryFrozen = false;
 
     ConversationStore* m_store = nullptr;
     ConversationListModel m_conversations;
