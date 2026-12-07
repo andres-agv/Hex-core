@@ -1096,10 +1096,13 @@ ApplicationWindow {
                         hint: qsTr("Hide the sidebar")
                         onClicked: window.sidebarOpen = false
                     }
+                    // El nombre del modo; más adelante será un desplegable
+                    // (código, vídeo…). Es un nombre propio: no se traduce.
                     Label {
-                        text: "Hex-core"
-                        font.pixelSize: 15
-                        font.weight: Font.Medium
+                        objectName: "modeTitle"
+                        text: "HexChat"
+                        font.pixelSize: 16
+                        font.weight: Font.Bold
                         color: Theme.text
                         leftPadding: 2
                         Layout.fillWidth: true
