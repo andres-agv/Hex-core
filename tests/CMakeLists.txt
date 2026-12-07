@@ -40,6 +40,14 @@ qt_add_executable(test_conversation_store test_conversation_store.cpp)
 target_link_libraries(test_conversation_store PRIVATE Qt6::Test Qt6::Sql hexcore)
 add_test(NAME ConversationStoreTest COMMAND test_conversation_store)
 
+qt_add_executable(test_memory_rules test_memory_rules.cpp)
+target_link_libraries(test_memory_rules PRIVATE Qt6::Test hexcore)
+add_test(NAME MemoryRulesTest COMMAND test_memory_rules)
+
+qt_add_executable(test_memory_store test_memory_store.cpp)
+target_link_libraries(test_memory_store PRIVATE Qt6::Test Qt6::Sql hexcore)
+add_test(NAME MemoryStoreTest COMMAND test_memory_store)
+
 qt_add_executable(test_settings test_settings.cpp)
 target_link_libraries(test_settings PRIVATE Qt6::Test hexcore)
 add_test(NAME SettingsTest COMMAND test_settings)
@@ -71,7 +79,7 @@ set_tests_properties(RuntimeRealTest MainWindowTest PROPERTIES TIMEOUT 900)
 # Las pruebas necesitan las DLL de Qt a mano.
 get_target_property(_qt_core_location Qt6::Core LOCATION)
 get_filename_component(_qt_bin "${_qt_core_location}" DIRECTORY)
-set_tests_properties(VersionTest RuntimeClientTest ChatTemplateTest ThinkingTest DocumentTest WebTest SettingsTest ConversationStoreTest ChatSessionTest MainWindowTest RuntimeRealTest PROPERTIES
+set_tests_properties(VersionTest MemoryRulesTest MemoryStoreTest RuntimeClientTest ChatTemplateTest ThinkingTest DocumentTest WebTest SettingsTest ConversationStoreTest ChatSessionTest MainWindowTest RuntimeRealTest PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_qt_bin}")
 
 qt_add_executable(test_model_library test_model_library.cpp)

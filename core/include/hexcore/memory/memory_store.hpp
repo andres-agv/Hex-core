@@ -1,0 +1,119 @@
+#pragma once
+
+#include "hexcore/memory/fact_rules.hpp"
+#include "hexcore/memory/memory_types.hpp"
+
+#include <QDateTime>
+#include <QList>
+#include <QString>
+
+// Los recuerdos en disco, en `memory.db` junto a `conversations.db`. Fichero
+// propio a propósito: la memoria nunca escribe en las conversaciones ni cambia
+// su esquema, así que un Hex sin memoria las sigue abriendo, y borrar
+// `memory.db` deja la memoria a cero sin tocar nada más.
+//
+// Reglas que garantiza este almacén (y prueba `MemoryStoreTest`):
+//  - Como mucho un hecho `Confirmed` por clave (sujeto, atributo).
+//  - Confirmar o corregir sobre una clave con vigente lo pasa a `Superseded`
+//    en la misma transacción.
+//  - Lo que propone el modelo entra como `Candidate`; solo lo pedido por la
+//    persona («recuerda que…») o escrito por ella entra `Confirmed`.
+namespace hexcore::memory {
+
+// Un trabajo de la cola (extraer de un mensaje; más adelante, resumir).
+struct Job {
+    enum class State { Pending, Running, Done, Failed };
+    qint64 id = 0;
+    QString kind;  // "extract"
+    qint64 conversationId = 0;
+    qint64 messageId = 0;
+    State state = State::Pending;
+    int attempts = 0;
+    QString error;
+    QDateTime createdAt;
+};
+
+class MemoryStore {
+public:
+    MemoryStore();
+    ~MemoryStore();
+    MemoryStore(const MemoryStore&) = delete;
+    MemoryStore& operator=(const MemoryStore&) = delete;
+
+    // Abre o crea el fichero. `:memory:` vale para pruebas. Los trabajos que
+    // quedaron a medias (Hex se cerró) vuelven a la cola.
+    bool open(const QString& path, QString* error = nullptr);
+    bool isOpen() const;
+    void close();
+
+    // --- Hechos ---
+
+    // Todos los hechos, del más nuevo al más antiguo.
+    QList<Fact> facts() const;
+    QList<Fact> facts(FactState state) const;
+    // 0 si no existe.
+    Fact fact(qint64 id) const;
+
+    // Una propuesta del extractor sobre `message` (lo que escribió la persona).
+    // La juzga (`judge`) contra lo que ya hay y, si vale, la guarda: pedida por
+    // la persona, confirmada (y si corrige, sustituye al vigente); deducida,
+    // como candidato. Devuelve el id nuevo o 0, y el veredicto en `verdict`.
+    // `now` es para las pruebas.
+    qint64 propose(const Proposal& proposal, const QString& message, qint64 conversationId, qint64 messageId,
+                   Verdict* verdict = nullptr, const QDateTime& now = {});
+
+    // Uno escrito o editado por la persona en Configuración: entra confirmado,
+    // con lo que escribió como cita. Si su clave tenía vigente, lo sustituye.
+    qint64 addManual(const QString& subject, const QString& attribute, const QString& value,
+                     const QString& sentence, const QDateTime& now = {});
+    // Cambia uno confirmado: el viejo pasa a sustituido y entra el nuevo, manual.
+    qint64 edit(qint64 id, const QString& value, const QString& sentence, const QDateTime& now = {});
+
+    // La persona dice que sí a un candidato. Si su clave tenía vigente, lo sustituye.
+    bool confirm(qint64 id, const QDateTime& now = {});
+    // La persona lo descarta.
+    bool reject(qint64 id);
+    // Olvidar: borra el hecho y su historial (lo que sustituyó).
+    bool forget(qint64 id);
+    // Olvidar todo.
+    bool forgetAll();
+
+    // Los candidatos creados desde `since` (para la cuota diaria).
+    int candidatesSince(const QDateTime& since) const;
+    // Los candidatos sin respuesta desde antes de `before` pasan a rechazados.
+    int expireCandidates(const QDateTime& before);
+
+    // Se borró una conversación: sus hechos se quedan (llevan la cita copiada)
+    // y pierden el enlace.
+    void conversationRemoved(qint64 conversationId);
+
+    // Se le dieron al modelo (orden aproximado de uso).
+    void markUsed(const QList<qint64>& ids, const QDateTime& now = {});
+
+    // --- Cola ---
+
+    // Encola un trabajo; si ya existe uno igual (tipo y mensaje), no hace nada.
+    // Devuelve su id (el nuevo o el que ya había); 0 si falla.
+    qint64 enqueue(const QString& kind, qint64 conversationId, qint64 messageId);
+    // El primer pendiente, en orden; id 0 si no hay.
+    Job nextJob() const;
+    Job job(qint64 id) const;
+    void startJob(qint64 id);
+    void finishJob(qint64 id);
+    // Falló: cuenta un intento; con `maxAttempts` gastados queda `Failed`.
+    void failJob(qint64 id, const QString& error, int maxAttempts = 3);
+    // Se apartó para dejar paso a la persona: vuelve a pendiente sin gastar intento.
+    void yieldJob(qint64 id);
+
+private:
+    qint64 insert(const Fact& fact);
+    bool supersede(qint64 id, const QDateTime& when);
+    qint64 currentFor(const QString& subject, const QString& attribute) const;
+    QList<Fact> query(const QString& where, const QVariantList& values) const;
+
+    QString m_connection;
+};
+
+QString jobStateName(Job::State state);
+
+}

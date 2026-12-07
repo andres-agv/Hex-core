@@ -1,0 +1,29 @@
+#pragma once
+
+#include <QString>
+#include <QtGlobal>
+
+// Todo lo que `ChatSession` sabe de la memoria. Es a propósito tan poco: la
+// memoria vive en `core/memory/` y la conversación no depende de ella. Con
+// `ChatSession::setMemoryHooks(nullptr)` (lo de entrada) Hex se comporta
+// exactamente como sin memoria, y `ChatSessionTest` lo comprueba. Añadir un
+// tercer punto de contacto se discute antes (informes/memoria/DISENO.md §3.3).
+namespace hexcore::memory {
+
+class MemoryHooks {
+public:
+    virtual ~MemoryHooks() = default;
+
+    // El bloque de memoria para el mensaje de sistema de una conversación (0:
+    // aún sin guardar). `ChatSession` lo pide una vez al empezar o reabrir la
+    // conversación y lo congela hasta que acaba: así confirmar un recuerdo a
+    // media conversación no cambia el prompt ni obliga al motor a reprocesarla.
+    // Vacío: nada que decir.
+    virtual QString contextFor(qint64 conversation, int contextTokens) = 0;
+
+    // Un turno quedó guardado y el modelo lo procesó. Solo encola: tiene que
+    // volver al momento, nunca hacer esperar a la persona.
+    virtual void turnSaved(qint64 conversation, qint64 userMessage) = 0;
+};
+
+}

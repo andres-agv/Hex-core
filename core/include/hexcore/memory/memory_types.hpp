@@ -1,0 +1,64 @@
+#pragma once
+
+#include <QDateTime>
+#include <QString>
+
+// Tipos de la memoria entre conversaciones. Sin dependencias: los usan el
+// almacén, las reglas, el bloque de sistema y la interfaz.
+//
+// Diseño y motivos: informes/memoria/DISENO.md (fuera de Git).
+namespace hexcore::memory {
+
+// En qué punto está un hecho.
+enum class FactState {
+    Candidate,   // lo propuso el modelo; no se usa hasta que la persona diga que sí
+    Confirmed,   // vigente: se le da al modelo
+    Superseded,  // lo sustituyó una corrección; se guarda como historial
+    Rejected,    // la persona lo descartó, o caducó sin respuesta
+};
+
+// De dónde salió.
+enum class FactOrigin {
+    Explicit,   // la persona pidió recordarlo («recuerda que…»)
+    Extracted,  // lo dedujo el extractor de un mensaje suyo
+    Manual,     // lo escribió o editó ella en Configuración
+};
+
+// Por qué se rechaza una propuesta. Se guarda para medir el extractor.
+enum class Verdict {
+    Accepted,
+    NotLiteral,     // la cita no está tal cual en el mensaje de la persona
+    ValueMissing,   // alguna palabra del valor no está en la frase citada
+    ForeignSubject, // el sujeto no aparece en la frase citada
+    Polarity,       // la frase niega y el hecho no, o al revés
+    Duplicate,      // ya hay uno igual vigente o propuesto
+    NoCurrent,      // es una corrección y no hay nada vigente que corregir
+    Invalid,        // campos vacíos, demasiado largos o con forma mala
+};
+
+struct Fact {
+    qint64 id = 0;
+    QString subject;    // «yo», «perro», «hermana»… en minúsculas
+    QString attribute;  // «nombre», «trabajo», «ciudad»…
+    QString value;      // «Byte»
+    QString sentence;   // en tercera persona: «Su perro se llama Byte»
+    FactState state = FactState::Candidate;
+    FactOrigin origin = FactOrigin::Extracted;
+    QString quote;      // la frase literal de la persona; copiada, sobrevive a su conversación
+    qint64 conversationId = 0;  // 0: sin conversación (manual, o se borró)
+    qint64 messageId = 0;
+    qint64 replaces = 0;        // el hecho al que sustituye, si es una corrección
+    QDateTime createdAt;
+    QDateTime confirmedAt;
+    QDateTime supersededAt;
+    QDateTime lastUsedAt;
+    int uses = 0;
+};
+
+QString stateName(FactState state);
+FactState stateFromName(const QString& name, bool* ok = nullptr);
+QString originName(FactOrigin origin);
+FactOrigin originFromName(const QString& name, bool* ok = nullptr);
+QString verdictName(Verdict verdict);
+
+}

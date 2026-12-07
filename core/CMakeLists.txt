@@ -41,6 +41,15 @@ qt_add_library(hexcore STATIC
     src/settings.cpp
     include/hexcore/chat_session.hpp
     src/chat_session.cpp
+    # La memoria entre conversaciones: módulo aparte; ChatSession solo ve MemoryHooks.
+    include/hexcore/memory/memory_types.hpp
+    include/hexcore/memory/memory_hooks.hpp
+    include/hexcore/memory/fact_rules.hpp
+    src/memory/fact_rules.cpp
+    include/hexcore/memory/memory_store.hpp
+    src/memory/memory_store.cpp
+    include/hexcore/memory/memory_context.hpp
+    src/memory/memory_context.cpp
 )
 target_include_directories(hexcore PUBLIC include)
 # minja y nlohmann/json solo se ven desde dentro: las cabeceras públicas usan tipos de Qt.

@@ -1,0 +1,264 @@
+#include <QTest>
+
+#include "hexcore/memory/fact_rules.hpp"
+#include "hexcore/memory/memory_context.hpp"
+
+using namespace hexcore::memory;
+
+namespace {
+
+Proposal proposal(const QString& subject, const QString& attribute, const QString& value, const QString& sentence,
+                  const QString& quote) {
+    Proposal p;
+    p.subject = subject;
+    p.attribute = attribute;
+    p.value = value;
+    p.sentence = sentence;
+    p.quote = quote;
+    return p;
+}
+
+Fact fact(qint64 id, const QString& sentence, FactState state = FactState::Confirmed, int uses = 0,
+          const QDateTime& confirmedAt = QDateTime::fromSecsSinceEpoch(1000)) {
+    Fact f;
+    f.id = id;
+    f.sentence = sentence;
+    f.state = state;
+    f.uses = uses;
+    f.confirmedAt = confirmedAt;
+    return f;
+}
+
+}
+
+// Las reglas que deciden si un hecho propuesto se sostiene con lo que dijo la
+// persona. Muchos casos vienen de hexos-core/hera/tools/hera_store_test.c; otros,
+// de los fallos del experimento de memoria dentro del motor.
+class MemoryRulesTest : public QObject {
+    Q_OBJECT
+private slots:
+    void normalizaSinAcentosNiSignos() {
+        QCOMPARE(normalize(QStringLiteral("¡Mi PERRO se llama Byté!")), QStringLiteral("mi perro se llama byte"));
+        QCOMPARE(normalize(QStringLiteral("  I don't   know.  ")), QStringLiteral("i dont know"));
+        QCOMPARE(normalize(QString()), QString());
+    }
+
+    void parteEnFrases() {
+        const QStringList s = sentences(QStringLiteral("Ana es mi hermana. Luis vive en Girona!\n¿Y tú? Mide 3.5 metros"));
+        QCOMPARE(s, (QStringList{QStringLiteral("Ana es mi hermana"), QStringLiteral("Luis vive en Girona"),
+                                 QStringLiteral("Y tú"), QStringLiteral("Mide 3.5 metros")}));
+    }
+
+    void claves() {
+        QCOMPARE(normalizeKeyPart(QStringLiteral("Proyecto Hex")), QStringLiteral("proyecto_hex"));
+        QCOMPARE(normalizeKeyPart(QStringLiteral("Ciudad")), QStringLiteral("ciudad"));
+        QVERIFY(normalizeKeyPart(QString()).isEmpty());
+        QVERIFY(normalizeKeyPart(QString(31, QLatin1Char('a'))).isEmpty());
+    }
+
+    // --- Literalidad ---
+
+    void laCitaTieneQueEstarTalCual() {
+        const QString said = QStringLiteral("Ana es mi hermana y trabaja de enfermera");
+        QCOMPARE(checkAgainstMessage(proposal("ana", "ciudad", "Bilbao", "Ana vive en Bilbao", "Ana vive en Bilbao"), said),
+                 Verdict::NotLiteral);
+        QCOMPARE(checkAgainstMessage(proposal("ana", "oficio", "enfermera", "Ana trabaja de enfermera",
+                                              "Ana es mi hermana y trabaja de enfermera"),
+                                     said),
+                 Verdict::Accepted);
+    }
+
+    void elValorDebeEstarEnLaFraseCitada() {
+        const QString said = QStringLiteral("Ana es mi hermana y trabaja de enfermera");
+        QCOMPARE(checkAgainstMessage(proposal("ana", "ciudad", "Bilbao", "Ana vive en Bilbao", "Ana es mi hermana"), said),
+                 Verdict::ValueMissing);
+    }
+
+    void palabraEnteraNoTrozo() {
+        // «Ana» no cuela dentro de «manzana».
+        QCOMPARE(checkAgainstMessage(proposal("yo", "nombre", "Ana", "Se llama Ana", "me comí una manzana"),
+                                     QStringLiteral("me comí una manzana en el parque")),
+                 Verdict::ValueMissing);
+        QCOMPARE(checkAgainstMessage(proposal("yo", "nombre", "Ana", "Se llama Ana", "me llamo Ana"),
+                                     QStringLiteral("me llamo Ana")),
+                 Verdict::Accepted);
+    }
+
+    // --- Sujeto ---
+
+    void loDeOtroNoEsDeEsteSujeto() {
+        const QString said = QStringLiteral("Luis vive en Bilbao");
+        QCOMPARE(checkAgainstMessage(proposal("ana", "ciudad", "Bilbao", "Ana vive en Bilbao", "Luis vive en Bilbao"), said),
+                 Verdict::ForeignSubject);
+        QCOMPARE(checkAgainstMessage(proposal("luis", "ciudad", "Bilbao", "Luis vive en Bilbao", "Luis vive en Bilbao"), said),
+                 Verdict::Accepted);
+    }
+
+    void todoEnLaMismaFrase() {
+        // Las dos palabras están en el mensaje, pero hablando de personas distintas.
+        const QString said = QStringLiteral("Ana es mi hermana. Luis vive en Girona");
+        QCOMPARE(checkAgainstMessage(proposal("ana", "ciudad", "Girona", "Ana vive en Girona", "Luis vive en Girona"), said),
+                 Verdict::ForeignSubject);
+    }
+
+    void yoNoNecesitaNombrarse() {
+        QCOMPARE(checkAgainstMessage(proposal("yo", "ciudad", "Sevilla", "Vive en Sevilla", "vivo en Sevilla"),
+                                     QStringLiteral("vivo en Sevilla desde hace años")),
+                 Verdict::Accepted);
+    }
+
+    // --- Polaridad ---
+
+    void laNegacionNoSePierde() {
+        QCOMPARE(checkAgainstMessage(proposal("yo", "gusto", "café", "No le gusta el café", "me gusta el café"),
+                                     QStringLiteral("me gusta el café")),
+                 Verdict::Polarity);
+        QCOMPARE(checkAgainstMessage(proposal("yo", "gusto", "café", "Le gusta el café", "me gusta el café"),
+                                     QStringLiteral("me gusta el café")),
+                 Verdict::Accepted);
+        QCOMPARE(checkAgainstMessage(proposal("yo", "gusto", "té", "Le gusta el té", "no me gusta el té"),
+                                     QStringLiteral("no me gusta el té")),
+                 Verdict::Polarity);
+        QCOMPARE(checkAgainstMessage(proposal("yo", "gusto", "té", "No le gusta el té", "no me gusta el té"),
+                                     QStringLiteral("no me gusta el té")),
+                 Verdict::Accepted);
+    }
+
+    void unaCorreccionNoEsUnaNegacion() {
+        // HERA miraba la frase entera y esto no se podía guardar.
+        const QString said = QStringLiteral("Ya no soy fontanero, ahora soy electricista");
+        QCOMPARE(checkAgainstMessage(proposal("yo", "trabajo", "electricista", "Trabaja de electricista",
+                                              "ahora soy electricista"),
+                                     said),
+                 Verdict::Accepted);
+        // Pero «fontanero» sigue negado en su trozo.
+        QCOMPARE(checkAgainstMessage(proposal("yo", "trabajo", "fontanero", "Trabaja de fontanero", "Ya no soy fontanero"),
+                                     said),
+                 Verdict::Polarity);
+    }
+
+    void elPeroSeparaLoNegado() {
+        QCOMPARE(checkAgainstMessage(proposal("yo", "gusto", "café", "Le gusta el café", "me gusta el café"),
+                                     QStringLiteral("no tengo perro pero me gusta el café")),
+                 Verdict::Accepted);
+    }
+
+    void negacionEnIngles() {
+        QCOMPARE(checkAgainstMessage(proposal("yo", "drink", "coffee", "They like coffee", "I don't like coffee"),
+                                     QStringLiteral("I don't like coffee")),
+                 Verdict::Polarity);
+    }
+
+    // --- Fallos del experimento antiguo ---
+
+    void datosInventadosConElPerfilVacio() {
+        // «Se llama Ana y vive en Bilbao», con un saludo de la persona.
+        QCOMPARE(checkAgainstMessage(proposal("yo", "nombre", "Ana", "Se llama Ana", "hola"), QStringLiteral("hola")),
+                 Verdict::ValueMissing);
+        QCOMPARE(checkAgainstMessage(proposal("yo", "nombre", "Ana", "Se llama Ana", "Se llama Ana"), QStringLiteral("hola")),
+                 Verdict::NotLiteral);
+    }
+
+    void unRelatoNoCabeComoHecho() {
+        // El destilador copió un capítulo entero: un valor así no pasa la forma.
+        const QString chapter = QString(300, QLatin1Char('x'));
+        QCOMPARE(checkAgainstMessage(proposal("yo", "historia", chapter, "Escribe una historia", "escribe"),
+                                     QStringLiteral("escribe")),
+                 Verdict::Invalid);
+    }
+
+    void camposVacios() {
+        QCOMPARE(checkAgainstMessage(proposal("", "nombre", "Byte", "Se llama Byte", "Byte"), QStringLiteral("Byte")),
+                 Verdict::Invalid);
+        QCOMPARE(checkAgainstMessage(proposal("perro", "nombre", "Byte", "", "Byte"), QStringLiteral("Byte")),
+                 Verdict::Invalid);
+    }
+
+    // --- Lo que ya hay ---
+
+    void duplicadoYCorreccion() {
+        Fact current;
+        current.id = 7;
+        current.subject = QStringLiteral("perro");
+        current.attribute = QStringLiteral("nombre");
+        current.value = QStringLiteral("Byteazul");
+        current.state = FactState::Confirmed;
+        const QString said = QStringLiteral("mi perro se llama Byteazul");
+        qint64 id = -1;
+        QCOMPARE(judge(proposal("perro", "nombre", "byteazul", "Su perro se llama Byteazul", "mi perro se llama Byteazul"),
+                       said, {current}, &id),
+                 Verdict::Duplicate);
+
+        Proposal fix = proposal("perro", "nombre", "Rufo", "Su perro se llama Rufo", "el perro se llama Rufo");
+        fix.correction = true;
+        QCOMPARE(judge(fix, QStringLiteral("me equivoqué, el perro se llama Rufo"), {current}, &id), Verdict::Accepted);
+        QCOMPARE(id, qint64(7));
+        // Corregir sin nada vigente no vale.
+        QCOMPARE(judge(fix, QStringLiteral("me equivoqué, el perro se llama Rufo"), {}, &id), Verdict::NoCurrent);
+        // Uno ya sustituido no cuenta como duplicado.
+        current.state = FactState::Superseded;
+        QCOMPARE(judge(proposal("perro", "nombre", "Byteazul", "Su perro se llama Byteazul", "mi perro se llama Byteazul"),
+                       said, {current}, &id),
+                 Verdict::Accepted);
+    }
+
+    // --- El bloque para el modelo ---
+
+    void bloqueSoloConConfirmados() {
+        const MemoryBlock block = memoryBlock(
+            {fact(1, "Su perro se llama Byte"), fact(2, "Vive en Bilbao", FactState::Candidate),
+             fact(3, "Era fontanero", FactState::Superseded)},
+            2000);
+        QVERIFY(block.text.contains(QStringLiteral("- Su perro se llama Byte.")));
+        QVERIFY(!block.text.contains(QStringLiteral("Bilbao")));
+        QVERIFY(!block.text.contains(QStringLiteral("fontanero")));
+        QCOMPARE(block.used, QList<qint64>{1});
+        QVERIFY(block.text.contains(QStringLiteral("do not list it or recite it")));
+    }
+
+    void bloqueVacioSinNada() {
+        QVERIFY(memoryBlock({}, 2000).text.isEmpty());
+        QVERIFY(memoryBlock({fact(1, "x", FactState::Candidate)}, 2000).text.isEmpty());
+        // Ni siquiera cabe la cabecera: nada.
+        QVERIFY(memoryBlock({fact(1, "Su perro se llama Byte")}, 50).text.isEmpty());
+    }
+
+    void bloqueRespetaElTopePorHechoEntero() {
+        QList<Fact> facts;
+        for (int i = 1; i <= 50; ++i)
+            facts.append(fact(i, QStringLiteral("Hecho número %1 con algo de texto para ocupar sitio").arg(i)));
+        const MemoryBlock block = memoryBlock(facts, 900);
+        QVERIFY(block.text.size() <= 900);
+        QVERIFY(!block.used.isEmpty());
+        QVERIFY(block.used.size() < 50);
+        for (qint64 id : block.used)
+            QVERIFY(block.text.contains(QStringLiteral("Hecho número %1 con algo de texto para ocupar sitio.").arg(id)));
+    }
+
+    void bloqueOrdenaPorUsoYRecencia() {
+        const MemoryBlock block = memoryBlock(
+            {fact(1, "Uno", FactState::Confirmed, 0, QDateTime::fromSecsSinceEpoch(100)),
+             fact(2, "Dos", FactState::Confirmed, 5, QDateTime::fromSecsSinceEpoch(50)),
+             fact(3, "Tres", FactState::Confirmed, 0, QDateTime::fromSecsSinceEpoch(200))},
+            2000);
+        QCOMPARE(block.used, (QList<qint64>{2, 3, 1}));
+    }
+
+    void topeDelBloque() {
+        QCOMPARE(memoryBudgetChars(4096), 4096 * 3 / 100 * 3);
+        QCOMPARE(memoryBudgetChars(61440), 600 * 3);
+        QCOMPARE(memoryBudgetChars(0), 0);
+    }
+
+    void preambuloSinMemoriaEsElDeSiempre() {
+        const QString tools = QStringLiteral("You are an assistant…");
+        QCOMPARE(systemPreamble({}, {}, tools), tools);
+        QCOMPARE(systemPreamble({}, {}, {}), QString());
+        QCOMPARE(systemPreamble({}, QStringLiteral("M"), tools), QStringLiteral("M\n\n") + tools);
+        QCOMPARE(systemPreamble(QStringLiteral("P"), QStringLiteral("M"), {}), QStringLiteral("P\n\nM"));
+        QCOMPARE(systemPreamble(QStringLiteral("P"), {}, tools), QStringLiteral("P\n\n") + tools);
+    }
+};
+
+QTEST_GUILESS_MAIN(MemoryRulesTest)
+#include "test_memory_rules.moc"
