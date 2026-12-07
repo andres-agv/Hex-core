@@ -1725,6 +1725,8 @@ ApplicationWindow {
                     required property var files
                     required property var generated
                     required property var toolsUsed
+                    // La memoria guardó algo de este mensaje: un disquete al lado.
+                    required property bool remembered
                     // Hay una imagen creándose: su recuadro ya dice qué se está haciendo.
                     readonly property bool drawing: generated.some(g => g.pending === true)
                     required property string thinking
@@ -1837,6 +1839,23 @@ ApplicationWindow {
                             height: mineText.height + 22
                             radius: 16
                             color: Theme.surface
+                            // Sin texto, solo el disquete: lo guardado se ve
+                            // en Configuración › Memoria.
+                            HxIcon {
+                                objectName: "rememberedMark"
+                                visible: entry.remembered
+                                name: "save"
+                                size: 14
+                                tone: Theme.textMuted
+                                anchors.right: parent.left
+                                anchors.rightMargin: 8
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: 6
+                                HoverHandler { id: rememberedHover }
+                                ToolTip.text: qsTr("Saved to memory")
+                                ToolTip.visible: rememberedHover.hovered
+                                ToolTip.delay: 500
+                            }
                             TextEdit {
                                 id: mineText
                                 x: 16

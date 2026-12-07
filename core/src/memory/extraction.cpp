@@ -129,4 +129,17 @@ bool asksToRemember(const QString& personMessage) {
     return false;
 }
 
+bool asksForDocument(const QString& personMessage) {
+    static const char* const kPhrases[] = {
+        "documento", "documentos", "archivo", "fichero", "pdf", "word", "docx", "txt", "markdown",
+        "una nota", "la nota", "nueva nota", "nota nueva", "mis notas",
+        "document", "documents", "file", "a note file", "new note", "my notes", "write a note",
+    };
+    const QString text = QLatin1Char(' ') + normalize(personMessage) + QLatin1Char(' ');
+    for (const char* phrase : kPhrases)
+        if (text.contains(QLatin1Char(' ') + QLatin1String(phrase) + QLatin1Char(' ')))
+            return true;
+    return false;
+}
+
 }

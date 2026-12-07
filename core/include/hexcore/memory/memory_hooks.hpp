@@ -10,7 +10,8 @@
 // punto de contacto se discute antes (informes/memoria/DISENO.md §3.3); el
 // tercero, `closingNote`, entró en la fase 1 porque el Qwen 3.5 9B solo hacía
 // caso de «no crees un documento para recordar» si iba después de las
-// instrucciones de las herramientas.
+// instrucciones de las herramientas. El cuarto, `keepsMessage`, porque aun así
+// a veces lo creaba: ahora lo comprueba Hex y no lo crea.
 namespace hexcore::memory {
 
 class MemoryHooks {
@@ -31,6 +32,16 @@ public:
     // Lo que va al final del mensaje de sistema, detrás de las instrucciones
     // de las herramientas. Se congela con el bloque. Vacío: nada.
     virtual QString closingNote() { return {}; }
+
+    // La memoria se queda con este mensaje de la persona (pide recordar algo y
+    // no pide un documento). Entonces `create_document` no se ejecuta: el
+    // modelo recibe que no hace falta y contesta. Quitar la herramienta en ese
+    // turno cambiaría el principio del prompt y el motor reprocesaría la
+    // conversación entera.
+    virtual bool keepsMessage(const QString& personMessage) {
+        Q_UNUSED(personMessage);
+        return false;
+    }
 };
 
 }

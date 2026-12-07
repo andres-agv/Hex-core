@@ -5,6 +5,7 @@
 #include <QJsonArray>
 #include <QList>
 #include <QObject>
+#include <QSet>
 #include <QSize>
 #include <QString>
 #include <QStringList>
@@ -25,7 +26,7 @@ namespace hexcore {
 class MessageModel : public QAbstractListModel {
     Q_OBJECT
 public:
-    enum Roles { RoleRole = Qt::UserRole + 1, TextRole, NoteRole, ImagesRole, ThinkingRole, DocumentsRole, ActivityRole, SourcesRole, FilesRole, ActivityKindRole, GeneratedRole, ToolsUsedRole };
+    enum Roles { RoleRole = Qt::UserRole + 1, TextRole, NoteRole, ImagesRole, ThinkingRole, DocumentsRole, ActivityRole, SourcesRole, FilesRole, ActivityKindRole, GeneratedRole, ToolsUsedRole, RememberedRole };
 
     using QAbstractListModel::QAbstractListModel;
 
@@ -60,6 +61,10 @@ public:
     // Cómo acabó un mensaje cuando no fue de la forma normal: "cancelled",
     // "max_tokens", "context_full" o el texto de un error.
     void setNote(int row, const QString& note);
+    // El id del mensaje en el almacén (0: sin guardar).
+    void setStoredId(int row, qint64 id);
+    // Marca los mensajes de los que la memoria guardó algo; desmarca el resto.
+    void setRemembered(const QSet<qint64>& storedIds);
     void clear();
 
 private:
@@ -76,6 +81,8 @@ private:
         QVariantList files;
         QVariantList generated;
         QVariantList toolsUsed;
+        qint64 storedId = 0;
+        bool remembered = false;
     };
     QList<Message> m_messages;
 };

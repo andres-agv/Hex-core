@@ -21,6 +21,9 @@ struct ToolResult {
     QString url;
     QString title;
     bool failed = false;
+    // Hex no la ejecutó a propósito (no hacía falta): no sale entre las
+    // herramientas usadas.
+    bool declined = false;
     qint64 ms = 0;          // lo que tardó, puesto por ChatSession
     bool offered = false;   // `file` es un archivo ofrecido a la persona
     WebFile file;

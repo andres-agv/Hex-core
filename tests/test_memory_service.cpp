@@ -13,6 +13,7 @@
 // pone `--aux-reply`.
 using hexcore::ChatSession;
 using hexcore::ConversationStore;
+using hexcore::MessageModel;
 using hexcore::memory::Fact;
 using hexcore::memory::FactState;
 using hexcore::memory::Job;
@@ -66,6 +67,59 @@ private slots:
         QCOMPARE(facts.first().origin, hexcore::memory::FactOrigin::Explicit);
         QVERIFY(facts.first().conversationId > 0);
         QCOMPARE(rig.service.factsForView().size(), 1);
+    }
+
+    // Qué mensajes se quedó la memoria (no hay que crear un documento para
+    // ellos) y de cuáles guardó algo (el disquete en el chat).
+    void sabeQueMensajesSeQueda() {
+        Rig rig;
+        QVERIFY(rig.start({"--aux-reply", kLucia}));
+        QVERIFY(rig.service.keepsMessage(QStringLiteral("Recuerda que mi hermana se llama Lucía.")));
+        QVERIFY(!rig.service.keepsMessage(QStringLiteral("Recuerda la lista y hazme un PDF")));
+        QVERIFY(!rig.service.keepsMessage(QStringLiteral("Mi hermana se llama Lucía.")));
+
+        rig.chat.send(QStringLiteral("hola"));
+        QVERIFY(rig.idle());
+        rig.chat.send(QStringLiteral("Recuerda que mi hermana se llama Lucía."));
+        QVERIFY(rig.idle());
+        QTRY_COMPARE_WITH_TIMEOUT(rig.memory.facts(FactState::Confirmed).size(), 1, 5000);
+        const qint64 conversation = rig.chat.currentConversation();
+        const QSet<qint64> remembered = rig.service.rememberedMessages(conversation);
+        QCOMPARE(remembered.size(), 1);
+        QCOMPARE(*remembered.cbegin(), rig.memory.facts(FactState::Confirmed).first().messageId);
+
+        // En el chat: el disquete solo en el segundo mensaje de la persona.
+        const auto marked = [&](int row) {
+            return rig.chat.messages()->index(row).data(MessageModel::RememberedRole).toBool();
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(marked(2), 5000);
+        QVERIFY(!marked(0));
+        QVERIFY(!marked(1));
+        QVERIFY(!marked(3));
+
+        // Olvidado, se quita; y al reabrir la conversación sale como esté.
+        QVERIFY(rig.service.forget(rig.memory.facts(FactState::Confirmed).first().id));
+        QVERIFY(!marked(2));
+        QVERIFY(rig.service.rememberedMessages(conversation).isEmpty());
+
+        // Apagada, no se queda con nada.
+        rig.service.setEnabled(false);
+        QVERIFY(!rig.service.keepsMessage(QStringLiteral("Recuerda que mi hermana se llama Lucía.")));
+    }
+
+    // Al reabrir una conversación, el disquete vuelve a su mensaje.
+    void elDisqueteVuelveAlReabrir() {
+        Rig rig;
+        QVERIFY(rig.start({"--aux-reply", kLucia}));
+        rig.chat.send(QStringLiteral("Recuerda que mi hermana se llama Lucía."));
+        QVERIFY(rig.idle());
+        QTRY_COMPARE_WITH_TIMEOUT(rig.memory.facts(FactState::Confirmed).size(), 1, 5000);
+        const qint64 conversation = rig.chat.currentConversation();
+        rig.chat.newConversation();
+        QCOMPARE(rig.chat.messages()->rowCount(), 0);
+        rig.chat.openConversation(conversation);
+        QTRY_VERIFY_WITH_TIMEOUT(rig.chat.messages()->index(0).data(MessageModel::RememberedRole).toBool(), 5000);
+        QVERIFY(!rig.chat.messages()->index(1).data(MessageModel::RememberedRole).toBool());
     }
 
     // La siguiente conversación empieza con lo recordado.

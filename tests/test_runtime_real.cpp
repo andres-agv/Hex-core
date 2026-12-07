@@ -145,6 +145,14 @@ private slots:
             dog = dog || f.value == QLatin1String("Byte");
         }
         QVERIFY(dog);
+        // Ni documento (si el modelo lo intenta, Hex no lo crea) ni texto: el disquete en su mensaje.
+        const int answer = chat.messages()->rowCount() - 1;
+        QVERIFY(chat.messages()->data(chat.messages()->index(answer), hexcore::MessageModel::FilesRole)
+                    .toList().isEmpty());
+        QVERIFY(chat.messages()->data(chat.messages()->index(answer - 1), hexcore::MessageModel::RememberedRole)
+                    .toBool());
+        QVERIFY(!chat.messages()->data(chat.messages()->index(answer - 3), hexcore::MessageModel::RememberedRole)
+                    .toBool());
         if (qEnvironmentVariable("HEXCORE_MEMORY_ONLY") == QLatin1String("1"))
             qInfo() << "solo memoria: el resto se salta";
     }

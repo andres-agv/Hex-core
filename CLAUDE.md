@@ -66,11 +66,22 @@ que portar.
   nombra al sujeto) y va al bloque como `They said: "…"`. Si pidió recordarlo
   lo decide `asksToRemember`, no el modelo. JSON corto (unos 25 tokens por
   hecho) porque con el 26B cada token es ~0,1 s. La sesión «aux» no se
-  resetea: con `reuse_prefix` el E4B reaprovecha las instrucciones (~330
-  tokens); el 9B y el 26B no (0), habría que mirarlo en el motor. Con la
+  resetea: con `reuse_prefix` reaprovecha las instrucciones (~330 tokens);
+  el 9B, el 35B y el 26B solo desde el motor de la rama `anclas-fondo` (con
+  el de la release actual, 0). Con la
   memoria encendida, `MemoryHooks::closingNote` pone al final del sistema
   (detrás de las herramientas) que «recuerda que…» no es pedir un documento:
-  sin eso el Qwen 3.5 9B creaba uno. Probado con el 9B y el E4B en español e
+  sin eso el Qwen 3.5 9B creaba uno. Aun así a veces lo creaba, así que lo
+  comprueba Hex: si `MemoryHooks::keepsMessage` (pide recordar y no pide un
+  documento, `asksForDocument`), `create_document` no se ejecuta y el modelo
+  recibe que no hace falta; no sale entre las herramientas usadas
+  (`ToolResult::declined`). No se quita la herramienta del turno: cambiaría
+  el principio del prompt y el motor reprocesaría la conversación entera. Lo
+  guardado no se dice con texto bajo la respuesta: un disquete liso (`save`
+  de Lucide) junto al mensaje de la persona, con aviso al pasar el ratón
+  (`MessageModel::RememberedRole`, que `attachMemory` pone con
+  `MemoryService::rememberedMessages` al abrir la conversación y cada vez que
+  cambian los recuerdos; olvidado, se quita). Probado con el 9B y el E4B en español e
   inglés (`RuntimeRealTest::memoriaConElModeloDeVerdad`, con
   `HEXCORE_MEMORY_ONLY=1` y `HEXCORE_MEMORY_LANG=en|es`). `attachMemory` (memory_wiring.hpp) lo monta; `main.cpp` abre
   `memory.db` y, si no puede, sigue sin memoria. Configuración › Memoria

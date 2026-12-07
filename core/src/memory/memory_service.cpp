@@ -96,6 +96,20 @@ QString MemoryService::closingNote() {
     return m_enabled && available() ? rememberNote() : QString();
 }
 
+bool MemoryService::keepsMessage(const QString& personMessage) {
+    return m_enabled && available() && asksToRemember(personMessage) && !asksForDocument(personMessage);
+}
+
+QSet<qint64> MemoryService::rememberedMessages(qint64 conversation) const {
+    QSet<qint64> messages;
+    if (!m_enabled || !available() || conversation <= 0)
+        return messages;
+    for (const Fact& fact : m_store->facts(FactState::Confirmed))
+        if (fact.conversationId == conversation && fact.messageId > 0)
+            messages.insert(fact.messageId);
+    return messages;
+}
+
 void MemoryService::turnSaved(qint64 conversation, qint64 userMessage) {
     if (!m_enabled || !available() || !m_read)
         return;

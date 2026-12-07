@@ -329,7 +329,7 @@ QVariantList roundUsage(const QJsonArray& rounds) {
     for (const QJsonValue& round : rounds)
         for (const QJsonValue& call : round.toArray()) {
             const QString name = call[QLatin1String("name")].toString();
-            if (name.isEmpty())
+            if (name.isEmpty() || call[QLatin1String("declined")].toBool())
                 continue;
             double ms = call[QLatin1String("ms")].toDouble();
             if (ms <= 0)
@@ -571,6 +571,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
     case FilesRole: return m.files;
     case GeneratedRole: return m.generated;
     case ToolsUsedRole: return m.toolsUsed;
+    case RememberedRole: return m.remembered;
     case ImagesRole: {
         QStringList urls;
         for (const QString& image : m.images)
@@ -584,7 +585,8 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
 QHash<int, QByteArray> MessageModel::roleNames() const {
     return {{RoleRole, "role"}, {TextRole, "text"}, {NoteRole, "note"}, {ImagesRole, "images"},
             {ThinkingRole, "thinking"}, {DocumentsRole, "documents"}, {ActivityRole, "activity"}, {ActivityKindRole, "activityKind"},
-            {SourcesRole, "sources"}, {FilesRole, "files"}, {GeneratedRole, "generated"}, {ToolsUsedRole, "toolsUsed"}};
+            {SourcesRole, "sources"}, {FilesRole, "files"}, {GeneratedRole, "generated"}, {ToolsUsedRole, "toolsUsed"},
+            {RememberedRole, "remembered"}};
 }
 
 int MessageModel::append(const QString& role, const QString& text, const QString& note, const QStringList& images,
@@ -656,6 +658,22 @@ void MessageModel::setNote(int row, const QString& note) {
         return;
     m_messages[row].note = note;
     emit dataChanged(index(row), index(row), {NoteRole});
+}
+
+void MessageModel::setStoredId(int row, qint64 id) {
+    if (row >= 0 && row < m_messages.size())
+        m_messages[row].storedId = id;
+}
+
+void MessageModel::setRemembered(const QSet<qint64>& storedIds) {
+    for (int row = 0; row < m_messages.size(); ++row) {
+        Message& m = m_messages[row];
+        const bool remembered = m.storedId > 0 && storedIds.contains(m.storedId);
+        if (remembered == m.remembered)
+            continue;
+        m.remembered = remembered;
+        emit dataChanged(index(row), index(row), {RememberedRole});
+    }
 }
 
 void MessageModel::clear() {
@@ -1031,7 +1049,7 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
         storedPapers.append({document.name, document.text, truncated});
     }
     m_pendingUser = chatMessage(QStringLiteral("user"), trimmed, pictures, papers);
-    m_messages.append(QStringLiteral("user"), trimmed, {}, pictures, documentLabels(papers));
+    const int userRow = m_messages.append(QStringLiteral("user"), trimmed, {}, pictures, documentLabels(papers));
     m_answerRow = m_messages.append(QStringLiteral("assistant"), {});
     m_stopRequested = false;
     m_imagesRetried = false;
@@ -1055,6 +1073,7 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
         }
         m_userMessage = m_store->appendMessage(m_conversation, QStringLiteral("user"), trimmed, stored,
                                                storedPapers);
+        m_messages.setStoredId(userRow, m_userMessage);
         m_answerMessage = m_store->appendMessage(m_conversation, QStringLiteral("assistant"), {});
         reloadConversations();
     }
@@ -1189,6 +1208,20 @@ void ChatSession::runNextTool() {
             return;
         }
         if (call.name == QLatin1String("create_document")) {
+            // Pidió recordar algo y no un documento: lo guarda la memoria. El
+            // modelo a veces creaba además un documento con ello.
+            if (m_memory && m_memory->keepsMessage(m_pendingUser.value(QLatin1String("content")).toString())) {
+                ToolResult result;
+                result.callId = call.id;
+                result.name = call.name;
+                result.declined = true;
+                result.text = QStringLiteral(
+                    "Not created: Hex's memory keeps what the person asked you to remember, so no document is "
+                    "needed. Do not call create_document for it. Just acknowledge it in one short sentence, in "
+                    "the language they are writing in.");
+                toolFinished(result);
+                return;
+            }
             if (m_documentFailures >= kMaxDocumentFailures) {
                 refuse(QStringLiteral("Error: the document could not be created after %1 tries. Do not try again: "
                                       "tell the person in one sentence what went wrong, according to the last "
@@ -1293,6 +1326,8 @@ QJsonArray ChatSession::closeRound() {
             entry.insert(QStringLiteral("ms"), double(m_results.at(i).ms));
         if (m_results.at(i).failed)
             entry.insert(QStringLiteral("failed"), true);
+        if (m_results.at(i).declined)
+            entry.insert(QStringLiteral("declined"), true);
         if (!m_results.at(i).url.isEmpty()) {
             entry.insert(QStringLiteral("url"), m_results.at(i).url);
             entry.insert(QStringLiteral("title"), m_results.at(i).title);
@@ -1731,6 +1766,7 @@ void ChatSession::openConversation(qint64 conversation) {
         for (const StoredDocument& document : m.documents)
             papers.append(documentEntry(document.name, document.text, document.truncated, document.url));
         const int row = m_messages.append(m.role, m.text, m.note, pictures, documentLabels(papers));
+        m_messages.setStoredId(row, m.id);
         // Las fuentes de la web se enseñan con la respuesta a ese mensaje: las
         // páginas que leyó con las herramientas o, en una conversación de antes
         // de ellas, las que iban con la pregunta.

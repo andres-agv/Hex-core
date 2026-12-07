@@ -43,4 +43,9 @@ QString literalSentence(const Proposal& proposal, const QString& message);
 // estos: lo demás sería un candidato, y los candidatos llegan en la fase 2.
 bool asksToRemember(const QString& personMessage);
 
+// Si el mensaje pide un documento o un fichero («en un documento», «hazme un
+// PDF», «a note file»…). Con eso, aunque diga «apunta», crear el documento es
+// lo que quiere.
+bool asksForDocument(const QString& personMessage);
+
 }

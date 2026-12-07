@@ -5,6 +5,7 @@
 
 #include <QJsonArray>
 #include <QObject>
+#include <QSet>
 #include <QVariantList>
 
 #include <functional>
@@ -63,6 +64,11 @@ public:
     QString contextFor(qint64 conversation, int contextTokens) override;
     void turnSaved(qint64 conversation, qint64 userMessage) override;
     QString closingNote() override;
+    bool keepsMessage(const QString& personMessage) override;
+
+    // Los mensajes de esa conversación de los que salió un recuerdo vigente
+    // (para marcarlos en el chat).
+    QSet<qint64> rememberedMessages(qint64 conversation) const;
 
     // Del turno de fondo y de las conversaciones (los conecta `attachMemory`).
     void backgroundFinished(const QString& id, const QString& answer);

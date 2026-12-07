@@ -80,6 +80,12 @@ public:
     void turnSaved(qint64 conversation, qint64 userMessage) override { saved.append({conversation, userMessage}); }
     QString note;
     QString closingNote() override { return note; }
+    bool keeps = false;
+    QStringList checked;
+    bool keepsMessage(const QString& message) override {
+        checked.append(message);
+        return keeps;
+    }
 };
 
 bool startReady(ChatSession& chat, const QStringList& extra = {}) {
@@ -2156,6 +2162,35 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QCOMPARE(textAt(chat, 1), QStringLiteral("pre: <bos><system>MEM-2\n<user>otra\nñ"));
         QCOMPARE(memory.asked, 2);
+    }
+
+    // Pidió recordar algo y el modelo quiere crear un documento con ello: Hex
+    // no lo crea, se lo dice, y no sale entre las herramientas usadas. El
+    // prompt no cambia (la herramienta sigue declarada).
+    void unDocumentoParaRecordarNoSeCrea() {
+        FakeMemory memory;
+        memory.keeps = true;
+        ChatSession chat;
+        chat.setMemoryHooks(&memory);
+        QVERIFY(startReady(chat, withTools(
+            "[{\"name\":\"create_document\",\"arguments\":{\"name\":\"Perro\",\"format\":\"txt\","
+            "\"content\":\"Byte\"}}]")));
+        chat.send(QStringLiteral("recuerda que mi perro se llama Byte"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        const QString prompt = textAt(chat, 1);
+        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)create_document;</tools><system>")), qPrintable(prompt));
+        QVERIFY2(prompt.contains(QStringLiteral("Not created: Hex's memory keeps what the person asked you to remember")),
+                 qPrintable(prompt));
+        QCOMPARE(memory.checked, QStringList{QStringLiteral("recuerda que mi perro se llama Byte")});
+        QVERIFY(chat.messages()->index(1).data(MessageModel::FilesRole).toList().isEmpty());
+        QVERIFY(chat.messages()->index(1).data(MessageModel::ToolsUsedRole).toList().isEmpty());
+
+        // Si la memoria no se lo queda, se crea como siempre.
+        memory.keeps = false;
+        chat.newConversation();
+        chat.send(QStringLiteral("hazme un txt con el nombre de mi perro"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(chat.messages()->index(1).data(MessageModel::FilesRole).toList().size(), 1);
     }
 
     // Con herramientas, la memoria va delante de sus instrucciones, en el mismo

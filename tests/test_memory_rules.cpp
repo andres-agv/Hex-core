@@ -364,6 +364,17 @@ private slots:
         QVERIFY(!asksToRemember(QStringLiteral("I remembered my keys")));
     }
 
+    // Pedir un documento gana a «apunta»: entonces sí se crea.
+    void reconoceQueSePideUnDocumento() {
+        QVERIFY(asksForDocument(QStringLiteral("Apunta en un documento la lista de la compra")));
+        QVERIFY(asksForDocument(QStringLiteral("recuerda que mañana hay reunión y hazme un PDF")));
+        QVERIFY(asksForDocument(QStringLiteral("anótalo en una nota")));
+        QVERIFY(asksForDocument(QStringLiteral("Remember this and save it to a file")));
+        QVERIFY(!asksForDocument(QStringLiteral("Recuerda que mi perro se llama Byte")));
+        QVERIFY(!asksForDocument(QStringLiteral("Remember that I live in Oviedo")));
+        QVERIFY(!asksForDocument(QStringLiteral("Apunta que el lunes tengo médico")));
+    }
+
     void elExtractorSoloVeElMensajeDeLaPersona() {
         const QJsonArray messages = extractionMessages(QStringLiteral("Recuerda que vivo en Oviedo"));
         QCOMPARE(messages.size(), 2);
