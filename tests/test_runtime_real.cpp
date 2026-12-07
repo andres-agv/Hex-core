@@ -14,6 +14,9 @@
 #include "hexcore/chat_session.hpp"
 #include "hexcore/chat_template.hpp"
 #include "hexcore/conversation_store.hpp"
+#include "hexcore/memory/memory_service.hpp"
+#include "hexcore/memory/memory_store.hpp"
+#include "hexcore/memory_wiring.hpp"
 #include "hexcore/runtime_client.hpp"
 #include "hexcore/web_client.hpp"
 
@@ -56,6 +59,65 @@ static int mustReuse(const QJsonObject& previous, bool rewrites) {
 class RuntimeRealTest : public QObject {
     Q_OBJECT
 private slots:
+    // La memoria con el modelo de verdad: «recuerda que…» deja el hecho por un
+    // turno de fondo en la sesión «aux», ese turno no estropea el KV de la
+    // conversación (el turno siguiente reaprovecha el prefijo) y una
+    // conversación nueva lo sabe. HEXCORE_MEMORY_ONLY=1 corre solo esta.
+    void memoriaConElModeloDeVerdad() {
+        const QString runtime = qEnvironmentVariable("HEXCORE_RUNTIME");
+        const QString modelPath = qEnvironmentVariable("HEXCORE_MODEL");
+        if (runtime.isEmpty() || modelPath.isEmpty())
+            QSKIP("HEXCORE_RUNTIME y HEXCORE_MODEL sin definir");
+        hexcore::ConversationStore conversations;
+        hexcore::memory::MemoryStore memory;
+        QVERIFY(conversations.open(QStringLiteral(":memory:")));
+        QVERIFY(memory.open(QStringLiteral(":memory:")));
+        hexcore::ChatSession chat;
+        chat.setStore(&conversations);
+        hexcore::memory::MemoryService service(&memory);
+        hexcore::attachMemory(chat, service, &conversations);
+        QElapsedTimer bgClock;
+        connect(&chat, &hexcore::ChatSession::backgroundFinished, this, [&](const QString&, const QString& answer) {
+            qInfo().noquote() << "extractor (" << bgClock.elapsed() << "ms):" << answer;
+        });
+        connect(&chat, &hexcore::ChatSession::backgroundFailed, this,
+                [](const QString&, const QString& why, bool yielded) { qInfo() << "fondo falló" << why << yielded; });
+        chat.start(runtime, modelPath, {"--ctx", "auto"});
+        QVERIFY2(QTest::qWaitFor([&] { return chat.state() == hexcore::ChatSession::State::Ready; }, 300000),
+                 "el modelo no llegó a estar listo");
+        auto say = [&](const QString& text) {
+            chat.send(text);
+            QVERIFY(QTest::qWaitFor([&] { return chat.state() == hexcore::ChatSession::State::Ready; }, 180000));
+            const int last = chat.messages()->rowCount() - 1;
+            qInfo().noquote() << ">" << text << "\n<"
+                              << chat.messages()->data(chat.messages()->index(last), hexcore::MessageModel::TextRole).toString()
+                              << "\n  reaprovechado" << chat.lastPrefillReused();
+        };
+        say(QStringLiteral("Hola. Contesta en una sola frase: ¿qué tal?"));
+        bgClock.start();
+        say(QStringLiteral("Recuerda que mi hermana se llama Lucía y que vive en Gijón."));
+        QVERIFY2(QTest::qWaitFor([&] { return !service.working(); }, 180000), "el trabajo de fondo no terminó");
+        for (const auto& f : memory.facts())
+            qInfo().noquote() << "hecho:" << hexcore::memory::stateName(f.state) << f.subject << f.attribute << f.value
+                              << "|" << f.sentence << "| cita:" << f.quote;
+        QVERIFY(!memory.facts(hexcore::memory::FactState::Confirmed).isEmpty());
+        // El turno de fondo fue en otra sesión: este reaprovecha el KV de la conversación.
+        say(QStringLiteral("Gracias. Contesta en una sola frase: ¿qué tiempo suele hacer allí?"));
+        QVERIFY2(chat.lastPrefillReused() > 0, "el turno de fondo estropeó el KV de la conversación");
+        chat.newConversation();
+        say(QStringLiteral("¿Cómo se llama mi hermana? Contesta en una sola frase."));
+        const int last = chat.messages()->rowCount() - 1;
+        QVERIFY(chat.messages()->data(chat.messages()->index(last), hexcore::MessageModel::TextRole)
+                    .toString().contains(QStringLiteral("Lucía")));
+        if (qEnvironmentVariable("HEXCORE_MEMORY_ONLY") == QLatin1String("1"))
+            qInfo() << "solo memoria: el resto se salta";
+    }
+
+    void init() {
+        if (qEnvironmentVariable("HEXCORE_MEMORY_ONLY") == QLatin1String("1") &&
+            QLatin1String(QTest::currentTestFunction()) != QLatin1String("memoriaConElModeloDeVerdad"))
+            QSKIP("HEXCORE_MEMORY_ONLY=1");
+    }
     // El modelo de texto pide imágenes con `create_image` y el de imagen las crea,
     // cerrando el de texto y volviéndolo a cargar (HEXCORE_IMAGE_SWAP=0 deja los dos
     // cargados). Crea una, la cambia y para una tercera a medias. Con

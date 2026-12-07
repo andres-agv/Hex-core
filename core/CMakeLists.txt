@@ -50,6 +50,13 @@ qt_add_library(hexcore STATIC
     src/memory/memory_store.cpp
     include/hexcore/memory/memory_context.hpp
     src/memory/memory_context.cpp
+    include/hexcore/memory/extraction.hpp
+    src/memory/extraction.cpp
+    include/hexcore/memory/memory_service.hpp
+    src/memory/memory_service.cpp
+    include/hexcore/memory_wiring.hpp
+    include/hexcore/personality.hpp
+    src/personality.cpp
 )
 target_include_directories(hexcore PUBLIC include)
 # minja y nlohmann/json solo se ven desde dentro: las cabeceras públicas usan tipos de Qt.

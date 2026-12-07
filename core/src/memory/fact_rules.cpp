@@ -206,8 +206,17 @@ QString normalizeKeyPart(const QString& part) {
     return key;
 }
 
+QString subjectKey(const QString& subject) {
+    static const QStringList kSelf = {QStringLiteral("yo"), QStringLiteral("me"), QStringLiteral("mi"),
+                                      QStringLiteral("i"), QStringLiteral("myself"), QStringLiteral("user"),
+                                      QStringLiteral("usuario"), QStringLiteral("usuaria"), QStringLiteral("persona"),
+                                      QStringLiteral("person")};
+    const QString key = normalizeKeyPart(subject);
+    return kSelf.contains(key) ? QStringLiteral("yo") : key;
+}
+
 Verdict checkAgainstMessage(const Proposal& proposal, const QString& message) {
-    const QString subject = normalizeKeyPart(proposal.subject);
+    const QString subject = subjectKey(proposal.subject);
     const QString attribute = normalizeKeyPart(proposal.attribute);
     const QString value = proposal.value.trimmed();
     const QString sentence = proposal.sentence.trimmed();
@@ -228,7 +237,7 @@ Verdict judge(const Proposal& proposal, const QString& message, const QList<Fact
     const Verdict verdict = checkAgainstMessage(proposal, message);
     if (verdict != Verdict::Accepted)
         return verdict;
-    const QString subject = normalizeKeyPart(proposal.subject);
+    const QString subject = subjectKey(proposal.subject);
     const QString attribute = normalizeKeyPart(proposal.attribute);
     const QString value = normalize(proposal.value);
     qint64 vigente = 0;

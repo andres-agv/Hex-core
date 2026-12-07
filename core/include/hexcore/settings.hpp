@@ -11,6 +11,8 @@
 
 class QSettings;
 
+#include "hexcore/personality.hpp"
+
 namespace hexcore {
 
 // Los ajustes de la persona: qué motor y qué modelo se cargan, con cuánto
@@ -32,6 +34,11 @@ class Settings : public QObject {
     Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY themeChanged)
     Q_PROPERTY(QString accent READ accent WRITE setAccent NOTIFY accentChanged)
     Q_PROPERTY(bool webAllowed READ webAllowed WRITE setWebAllowed NOTIFY webAllowedChanged)
+    Q_PROPERTY(bool memoryEnabled READ memoryEnabled WRITE setMemoryEnabled NOTIFY memoryEnabledChanged)
+    Q_PROPERTY(QString assistantName READ assistantName WRITE setAssistantName NOTIFY personalityChanged)
+    Q_PROPERTY(QString userName READ userName WRITE setUserName NOTIFY personalityChanged)
+    Q_PROPERTY(QString assistantTone READ assistantTone WRITE setAssistantTone NOTIFY personalityChanged)
+    Q_PROPERTY(QString assistantInstructions READ assistantInstructions WRITE setAssistantInstructions NOTIFY personalityChanged)
     Q_PROPERTY(QString searchEngine READ searchEngine WRITE setSearchEngine NOTIFY searchChanged)
     Q_PROPERTY(QString activeSearchEngine READ activeSearchEngine NOTIFY searchChanged)
     Q_PROPERTY(QString dataFolder READ dataFolder NOTIFY dataFolderChanged)
@@ -100,6 +107,22 @@ public:
     bool webAllowed() const { return m_webAllowed; }
     void setWebAllowed(bool allowed);
 
+    // La memoria entre conversaciones (Configuración › Memoria). Encendida de entrada.
+    bool memoryEnabled() const { return m_memoryEnabled; }
+    void setMemoryEnabled(bool enabled);
+
+    // Configuración › Personalidad. El tono: "neutral", "warm", "formal" o
+    // "direct". Las instrucciones se cortan a `kMaxInstructions`.
+    QString assistantName() const { return m_personality.name; }
+    void setAssistantName(const QString& name);
+    QString userName() const { return m_personality.userName; }
+    void setUserName(const QString& name);
+    QString assistantTone() const { return m_personality.tone; }
+    void setAssistantTone(const QString& tone);
+    QString assistantInstructions() const { return m_personality.instructions; }
+    void setAssistantInstructions(const QString& text);
+    const Personality& personality() const { return m_personality; }
+
     // El buscador elegido: "duckduckgo", "tavily", "brave" o "searxng".
     QString searchEngine() const { return m_searchEngine; }
     void setSearchEngine(const QString& engine);
@@ -158,6 +181,8 @@ signals:
     void themeChanged();
     void accentChanged();
     void webAllowedChanged();
+    void memoryEnabledChanged();
+    void personalityChanged();
     void searchChanged();
     void searchTestRequested(const QString& engine, const QString& credential);
     void searchTested(const QString& engine, int results, const QString& error);
@@ -182,6 +207,8 @@ private:
     void storeCredentials();
 
     bool m_webAllowed = true;
+    bool m_memoryEnabled = true;
+    Personality m_personality;
     QString m_searchEngine = QStringLiteral("duckduckgo");
     QHash<QString, QString> m_credentials;
     QString m_keysFile;

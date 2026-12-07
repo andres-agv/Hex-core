@@ -58,6 +58,12 @@ target_compile_definitions(test_chat_session PRIVATE FAKE_RUNTIME="$<TARGET_FILE
 add_dependencies(test_chat_session fake_runtime)
 add_test(NAME ChatSessionTest COMMAND test_chat_session)
 
+qt_add_executable(test_memory_service test_memory_service.cpp)
+target_link_libraries(test_memory_service PRIVATE Qt6::Test Qt6::Gui hexcore)
+target_compile_definitions(test_memory_service PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
+add_dependencies(test_memory_service fake_runtime)
+add_test(NAME MemoryServiceTest COMMAND test_memory_service)
+
 qt_add_executable(test_markdown test_markdown.cpp)
 target_link_libraries(test_markdown PRIVATE Qt6::Test hexui)
 add_test(NAME MarkdownTest COMMAND test_markdown)
@@ -79,7 +85,7 @@ set_tests_properties(RuntimeRealTest MainWindowTest PROPERTIES TIMEOUT 900)
 # Las pruebas necesitan las DLL de Qt a mano.
 get_target_property(_qt_core_location Qt6::Core LOCATION)
 get_filename_component(_qt_bin "${_qt_core_location}" DIRECTORY)
-set_tests_properties(VersionTest MemoryRulesTest MemoryStoreTest RuntimeClientTest ChatTemplateTest ThinkingTest DocumentTest WebTest SettingsTest ConversationStoreTest ChatSessionTest MainWindowTest RuntimeRealTest PROPERTIES
+set_tests_properties(VersionTest MemoryRulesTest MemoryStoreTest RuntimeClientTest ChatTemplateTest ThinkingTest DocumentTest WebTest SettingsTest ConversationStoreTest ChatSessionTest MemoryServiceTest MainWindowTest RuntimeRealTest PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_qt_bin}")
 
 qt_add_executable(test_model_library test_model_library.cpp)

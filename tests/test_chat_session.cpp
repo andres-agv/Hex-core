@@ -2172,6 +2172,35 @@ private slots:
     }
 
     // Cuando formatea el motor no hay mensaje de sistema que poner: ni se pide.
+    void laPersonalidadVaDelanteDeLaMemoria() {
+        FakeMemory memory;
+        memory.block = QStringLiteral("MEM-1");
+        ChatSession chat;
+        chat.setMemoryHooks(&memory);
+        chat.setPersonality(QStringLiteral("SOY-HEX"));
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("pre: <bos><system>SOY-HEX\n\nMEM-1\n<user>hola\nñ"));
+    }
+
+    // Cambiarla a media conversación no toca el prefijo: vale desde la siguiente.
+    void laPersonalidadSeCongelaPorConversacion() {
+        ChatSession chat;
+        chat.setPersonality(QStringLiteral("UNO"));
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        chat.setPersonality(QStringLiteral("DOS"));
+        chat.send(QStringLiteral("otra"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(textAt(chat, 3).startsWith(QStringLiteral("pre: <bos><system>UNO\n")));
+        chat.newConversation();
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("pre: <bos><system>DOS\n<user>hola\nñ"));
+    }
+
     void sinPlantillaNoHayMemoria() {
         FakeMemory memory;
         memory.block = QStringLiteral("MEM-1");

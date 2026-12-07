@@ -1,7 +1,11 @@
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QTest>
 
+#include "hexcore/memory/extraction.hpp"
 #include "hexcore/memory/fact_rules.hpp"
 #include "hexcore/memory/memory_context.hpp"
+#include "hexcore/personality.hpp"
 
 using namespace hexcore::memory;
 
@@ -219,8 +223,8 @@ private slots:
     void bloqueVacioSinNada() {
         QVERIFY(memoryBlock({}, 2000).text.isEmpty());
         QVERIFY(memoryBlock({fact(1, "x", FactState::Candidate)}, 2000).text.isEmpty());
-        // Ni siquiera cabe la cabecera: nada.
-        QVERIFY(memoryBlock({fact(1, "Su perro se llama Byte")}, 50).text.isEmpty());
+        // No cabe ni un hecho entero: nada, ni la cabecera.
+        QVERIFY(memoryBlock({fact(1, "Su perro se llama Byte")}, 20).text.isEmpty());
     }
 
     void bloqueRespetaElTopePorHechoEntero() {
@@ -228,7 +232,13 @@ private slots:
         for (int i = 1; i <= 50; ++i)
             facts.append(fact(i, QStringLiteral("Hecho número %1 con algo de texto para ocupar sitio").arg(i)));
         const MemoryBlock block = memoryBlock(facts, 900);
-        QVERIFY(block.text.size() <= 900);
+        // El tope cuenta las líneas de los hechos, con su salto.
+        qsizetype lines = 0;
+        for (const QString& line : block.text.split(QLatin1Char('\n')))
+            if (line.startsWith(QStringLiteral("- ")))
+                lines += line.size() + 1;
+        QVERIFY(lines <= 900);
+        QVERIFY(lines > 800);
         QVERIFY(!block.used.isEmpty());
         QVERIFY(block.used.size() < 50);
         for (qint64 id : block.used)
@@ -257,6 +267,89 @@ private slots:
         QCOMPARE(systemPreamble({}, QStringLiteral("M"), tools), QStringLiteral("M\n\n") + tools);
         QCOMPARE(systemPreamble(QStringLiteral("P"), QStringLiteral("M"), {}), QStringLiteral("P\n\nM"));
         QCOMPARE(systemPreamble(QStringLiteral("P"), {}, tools), QStringLiteral("P\n\n") + tools);
+    }
+
+    // ---- Extractor ----
+
+    void leeElJsonDelExtractor() {
+        const Extraction e = parseExtraction(QStringLiteral(
+            "```json\n{\"facts\":[{\"op\":\"add\",\"subject\":\"hermana\",\"attribute\":\"nombre\","
+            "\"value\":\"Lucía\",\"sentence\":\"Su hermana se llama Lucía.\",\"quote\":\"mi hermana se llama Lucía\","
+            "\"explicit\":true},{\"op\":\"correct\",\"subject\":\"yo\",\"attribute\":\"ciudad\",\"value\":\"Oviedo\","
+            "\"sentence\":\"Vive en Oviedo.\",\"quote\":\"ya no vivo en Gijón, vivo en Oviedo\"}]}\n```"));
+        QVERIFY2(e.ok, qPrintable(e.error));
+        QCOMPARE(e.proposals.size(), 2);
+        QCOMPARE(e.proposals[0].value, QStringLiteral("Lucía"));
+        QVERIFY(e.proposals[0].explicitRequest);
+        QVERIFY(!e.proposals[0].correction);
+        QVERIFY(e.proposals[1].correction);
+        QVERIFY(!e.proposals[1].explicitRequest);
+    }
+
+    void unaListaVaciaEsValida() {
+        const Extraction e = parseExtraction(QStringLiteral("{\"facts\":[]}"));
+        QVERIFY(e.ok);
+        QVERIFY(e.proposals.isEmpty());
+    }
+
+    void loQueNoEsJsonNoValeYLoMalFormadoSeSalta() {
+        QVERIFY(!parseExtraction(QStringLiteral("No hay nada que recordar.")).ok);
+        QVERIFY(!parseExtraction(QStringLiteral("{\"facts\": 3}")).ok);
+        const Extraction e = parseExtraction(QStringLiteral(
+            "{\"facts\":[{\"op\":\"add\",\"subject\":\"yo\"},{\"op\":\"borrar\",\"subject\":\"yo\",\"attribute\":\"a\","
+            "\"value\":\"b\",\"sentence\":\"c\",\"quote\":\"d\"}]}"));
+        QVERIFY(e.ok);
+        QVERIFY(e.proposals.isEmpty());
+        QCOMPARE(e.skipped, 2);
+    }
+
+    void tomaComoMuchoTres() {
+        QString list;
+        for (int i = 0; i < 5; ++i)
+            list += QStringLiteral("%1{\"op\":\"add\",\"subject\":\"yo\",\"attribute\":\"a%2\",\"value\":\"v\","
+                                   "\"sentence\":\"s\",\"quote\":\"q\"}").arg(i ? "," : "").arg(i);
+        const Extraction e = parseExtraction(QStringLiteral("{\"facts\":[") + list + QStringLiteral("]}"));
+        QCOMPARE(e.proposals.size(), kMaxProposals);
+    }
+
+    void reconoceQueSePideRecordar() {
+        QVERIFY(asksToRemember(QStringLiteral("Recuerda que mi hermana se llama Lucía")));
+        QVERIFY(asksToRemember(QStringLiteral("oye, apunta que el lunes tengo médico")));
+        QVERIFY(asksToRemember(QStringLiteral("No olvides que soy alérgico")));
+        QVERIFY(asksToRemember(QStringLiteral("Please remember that I live in Oviedo")));
+        QVERIFY(asksToRemember(QStringLiteral("Don't forget I'm vegetarian")));
+        QVERIFY(!asksToRemember(QStringLiteral("Mi hermana se llama Lucía")));
+        QVERIFY(!asksToRemember(QStringLiteral("¿Recuerdas la película de ayer?")));
+        QVERIFY(!asksToRemember(QStringLiteral("I remembered my keys")));
+    }
+
+    void elExtractorSoloVeElMensajeDeLaPersona() {
+        const QJsonArray messages = extractionMessages(QStringLiteral("Recuerda que vivo en Oviedo"));
+        QCOMPARE(messages.size(), 2);
+        QCOMPARE(messages[0].toObject().value("role").toString(), QStringLiteral("system"));
+        QVERIFY(messages[1].toObject().value("content").toString().contains(QStringLiteral("Recuerda que vivo en Oviedo")));
+    }
+
+    // ---- Personalidad ----
+
+    void sinPersonalidadNoHayBloque() {
+        QVERIFY(hexcore::personalityBlock({}).isEmpty());
+        hexcore::Personality p;
+        p.tone = QStringLiteral("neutral");
+        QVERIFY(hexcore::personalityBlock(p).isEmpty());
+    }
+
+    void elBloqueDePersonalidadLlevaLoQueSeDijo() {
+        hexcore::Personality p;
+        p.name = QStringLiteral("Hex");
+        p.userName = QStringLiteral("Andrés");
+        p.tone = QStringLiteral("direct");
+        p.instructions = QStringLiteral("Contesta corto.");
+        const QString block = hexcore::personalityBlock(p);
+        QVERIFY(block.contains(QStringLiteral("Hex")));
+        QVERIFY(block.contains(QStringLiteral("Andrés")));
+        QVERIFY(block.contains(QStringLiteral("Contesta corto.")));
+        QVERIFY(block.contains(QStringLiteral("direct"), Qt::CaseInsensitive) || block.contains(QStringLiteral("brief"), Qt::CaseInsensitive));
     }
 };
 

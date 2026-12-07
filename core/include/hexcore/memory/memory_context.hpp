@@ -14,8 +14,8 @@ struct MemoryBlock {
     QList<qint64> used;    // los hechos que entraron, en su orden
 };
 
-// Los hechos confirmados que quepan en `maxChars`, siempre enteros (nunca se
-// corta una frase). Primero los más usados y, a igualdad, los confirmados más
+// Los hechos confirmados que quepan en `maxChars` (solo sus líneas: la
+// cabecera y el pie van aparte), siempre enteros (nunca se corta una frase). Primero los más usados y, a igualdad, los confirmados más
 // recientemente. En tercera persona y atribuidos a la persona: en el
 // experimento antiguo, los hechos en primera persona hacían que el modelo se
 // creyera la persona. Con la orden de no recitarlos y de no decir que ha
@@ -24,7 +24,7 @@ struct MemoryBlock {
 // Solo cuenta lo que llega en estado `Confirmed`.
 MemoryBlock memoryBlock(const QList<Fact>& facts, int maxChars);
 
-// El tope para el bloque, en caracteres, para un contexto de `contextTokens`:
+// El tope para los hechos del bloque, en caracteres, para un contexto de `contextTokens`:
 // el menor entre 600 tokens y el 3 % del contexto, a 3 caracteres por token.
 int memoryBudgetChars(int contextTokens);
 

@@ -255,7 +255,7 @@ qint64 MemoryStore::propose(const Proposal& proposal, const QString& message, qi
         return 0;
     }
     Fact f;
-    f.subject = normalizeKeyPart(proposal.subject);
+    f.subject = subjectKey(proposal.subject);
     f.attribute = normalizeKeyPart(proposal.attribute);
     const QList<Fact> known = query(QStringLiteral("WHERE subject = ? AND attribute = ?"), {f.subject, f.attribute});
     qint64 current = 0;
@@ -311,7 +311,7 @@ qint64 MemoryStore::addManual(const QString& subject, const QString& attribute, 
     if (!isOpen())
         return 0;
     Fact f;
-    f.subject = normalizeKeyPart(subject);
+    f.subject = subjectKey(subject);
     f.attribute = normalizeKeyPart(attribute);
     f.value = value.trimmed();
     f.sentence = sentence.trimmed();

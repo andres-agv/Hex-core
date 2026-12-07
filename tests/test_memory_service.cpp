@@ -1,0 +1,195 @@
+#include <QSignalSpy>
+#include <QTest>
+
+#include "hexcore/chat_session.hpp"
+#include "hexcore/conversation_store.hpp"
+#include "hexcore/memory/memory_service.hpp"
+#include "hexcore/memory/memory_store.hpp"
+#include "hexcore/memory_wiring.hpp"
+
+// La memoria montada sobre una sesión de verdad y el motor de mentira: los
+// turnos de fondo van por la sesión «aux» y lo que contesta el extractor lo
+// pone `--aux-reply`.
+using hexcore::ChatSession;
+using hexcore::ConversationStore;
+using hexcore::memory::Fact;
+using hexcore::memory::FactState;
+using hexcore::memory::Job;
+using hexcore::memory::MemoryService;
+using hexcore::memory::MemoryStore;
+
+namespace {
+
+// Lo que contestaría el modelo a «recuerda que mi hermana se llama Lucía».
+const char* kLucia =
+    "{\"facts\":[{\"op\":\"add\",\"subject\":\"hermana\",\"attribute\":\"nombre\",\"value\":\"Lucía\","
+    "\"sentence\":\"Su hermana se llama Lucía.\",\"quote\":\"mi hermana se llama Lucía\",\"explicit\":true}]}";
+
+struct Rig {
+    ConversationStore conversations;
+    MemoryStore memory;
+    ChatSession chat;
+    MemoryService service{&memory};
+
+    bool start(const QStringList& extra) {
+        if (!conversations.open(QStringLiteral(":memory:")) || !memory.open(QStringLiteral(":memory:")))
+            return false;
+        chat.setStore(&conversations);
+        hexcore::attachMemory(chat, service, &conversations);
+        QStringList args{"--bos", "<bos>"};
+        args += extra;
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), args);
+        return QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 5000);
+    }
+    bool idle() {
+        return QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready && !service.working(); }, 5000);
+    }
+};
+
+}
+
+class MemoryServiceTest : public QObject {
+    Q_OBJECT
+private slots:
+    void recuerdaQueGuardaElHecho() {
+        Rig rig;
+        QVERIFY(rig.start({"--aux-reply", kLucia}));
+        QSignalSpy remembered(&rig.service, &MemoryService::remembered);
+        rig.chat.send(QStringLiteral("Recuerda que mi hermana se llama Lucía."));
+        QVERIFY(rig.idle());
+        QTRY_COMPARE_WITH_TIMEOUT(remembered.count(), 1, 5000);
+        const QList<Fact> facts = rig.memory.facts(FactState::Confirmed);
+        QCOMPARE(facts.size(), 1);
+        QCOMPARE(facts.first().value, QStringLiteral("Lucía"));
+        QCOMPARE(facts.first().sentence, QStringLiteral("Su hermana se llama Lucía."));
+        QVERIFY(facts.first().conversationId > 0);
+        QCOMPARE(rig.service.factsForView().size(), 1);
+    }
+
+    // La siguiente conversación empieza con lo recordado.
+    void loRecordadoVaEnLaSiguienteConversacion() {
+        Rig rig;
+        QVERIFY(rig.start({"--aux-reply", kLucia}));
+        rig.chat.send(QStringLiteral("Recuerda que mi hermana se llama Lucía."));
+        QVERIFY(rig.idle());
+        QTRY_COMPARE_WITH_TIMEOUT(rig.memory.facts(FactState::Confirmed).size(), 1, 5000);
+        rig.chat.newConversation();
+        rig.chat.send(QStringLiteral("hola"));
+        QVERIFY(rig.idle());
+        const QString answer = rig.chat.messages()->data(rig.chat.messages()->index(1), hexcore::MessageModel::TextRole).toString();
+        QVERIFY2(answer.contains(QStringLiteral("Su hermana se llama Lucía.")), qPrintable(answer));
+    }
+
+    // Lo que no pide recordar no gasta ni un turno de fondo.
+    void unMensajeNormalNoEncolaNada() {
+        Rig rig;
+        QVERIFY(rig.start({"--aux-reply", kLucia}));
+        QSignalSpy finished(&rig.chat, &ChatSession::backgroundFinished);
+        rig.chat.send(QStringLiteral("Mi hermana se llama Lucía."));
+        QVERIFY(rig.idle());
+        QTest::qWait(200);
+        QCOMPARE(finished.count(), 0);
+        QVERIFY(rig.memory.facts().isEmpty());
+        QCOMPARE(rig.memory.nextJob().id, qint64(0));
+    }
+
+    // Si el modelo se inventa algo que la persona no dijo, no se guarda.
+    void loQueNoDijoNoSeGuarda() {
+        Rig rig;
+        QVERIFY(rig.start({"--aux-reply", kLucia}));
+        rig.chat.send(QStringLiteral("Recuerda que mañana tengo médico."));
+        QVERIFY(rig.idle());
+        QTest::qWait(200);
+        QVERIFY(rig.memory.facts().isEmpty());
+    }
+
+    // Si la persona escribe mientras corre un turno de fondo, este se aparta
+    // sin gastar intento y el suyo sale como siempre.
+    void laPersonaTienePrioridad() {
+        Rig rig;
+        QVERIFY(rig.start({"--aux-slow"}));
+        QSignalSpy started(&rig.chat, &ChatSession::backgroundFailed);
+        rig.chat.send(QStringLiteral("Recuerda que me gusta el té."));
+        QTRY_VERIFY_WITH_TIMEOUT(rig.service.working() && rig.chat.state() == ChatSession::State::Ready, 5000);
+        QTest::qWait(100);  // el turno de fondo ya está en el motor
+        rig.chat.send(QStringLiteral("otra cosa"));
+        QTRY_COMPARE_WITH_TIMEOUT(started.count(), 1, 5000);
+        QVERIFY(started.first().at(2).toBool());  // apartado, no fallado
+        QTRY_COMPARE_WITH_TIMEOUT(rig.chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(rig.chat.messages()->rowCount(), 4);
+        const Job job = rig.memory.job(1);
+        QCOMPARE(job.attempts, 0);
+        QVERIFY(job.state != Job::State::Failed);
+    }
+
+    // Sin sitio para otra sesión, la memoria no corre, pero el chat sí.
+    void sinSesionAuxiliarNoSeRompeNada() {
+        Rig rig;
+        QVERIFY(rig.start({"--no-aux", "--aux-reply", kLucia}));
+        rig.chat.send(QStringLiteral("Recuerda que mi hermana se llama Lucía."));
+        QTRY_COMPARE_WITH_TIMEOUT(rig.chat.state(), ChatSession::State::Ready, 5000);
+        QTest::qWait(300);
+        QVERIFY(rig.memory.facts().isEmpty());
+        QVERIFY(!rig.chat.backgroundReady());
+        rig.chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(rig.chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(rig.chat.messages()->rowCount(), 4);
+    }
+
+    // Apagada, ni da bloque ni encola.
+    void apagadaNoHaceNada() {
+        Rig rig;
+        QVERIFY(rig.start({"--aux-reply", kLucia}));
+        QVERIFY(rig.service.add(QStringLiteral("Soy vegetariano")));
+        rig.service.setEnabled(false);
+        rig.chat.send(QStringLiteral("Recuerda que mi hermana se llama Lucía."));
+        QVERIFY(rig.idle());
+        QTest::qWait(200);
+        QCOMPARE(rig.memory.facts().size(), 1);
+        const QString answer = rig.chat.messages()->data(rig.chat.messages()->index(1), hexcore::MessageModel::TextRole).toString();
+        QVERIFY2(!answer.contains(QStringLiteral("vegetariano")), qPrintable(answer));
+    }
+
+    // Lo que se escribe en Configuración: añadir, editar, olvidar.
+    void configuracionAnadeEditaYOlvida() {
+        MemoryStore store;
+        QVERIFY(store.open(QStringLiteral(":memory:")));
+        MemoryService service(&store);
+        QSignalSpy changed(&service, &MemoryService::factsChanged);
+        QVERIFY(!service.add(QStringLiteral("   ")));
+        QVERIFY(service.add(QStringLiteral("Soy vegetariano")));
+        QCOMPARE(changed.count(), 1);
+        const qint64 first = service.factsForView().first().toMap().value("id").toLongLong();
+        QVERIFY(service.edit(first, QStringLiteral("Soy vegano")));
+        // Editar deja uno nuevo que sustituye al anterior: sigue habiendo uno.
+        QCOMPARE(service.factsForView().size(), 1);
+        QCOMPARE(service.factsForView().first().toMap().value("sentence").toString(), QStringLiteral("Soy vegano"));
+        const qint64 id = service.factsForView().first().toMap().value("id").toLongLong();
+        QVERIFY(id != first);
+        const QString block = service.contextFor(1, 8192);
+        QVERIFY2(block.contains(QStringLiteral("Soy vegano")), qPrintable(block));
+        QVERIFY(service.forget(id));
+        QVERIFY(service.factsForView().isEmpty());
+        QVERIFY(store.facts().isEmpty());  // olvidar se lleva también la versión vieja
+        QVERIFY(service.add(QStringLiteral("Vivo en Oviedo")));
+        QVERIFY(service.forgetAll());
+        QVERIFY(service.factsForView().isEmpty());
+        QVERIFY(service.contextFor(1, 8192).isEmpty());
+    }
+
+    // Borrar una conversación no borra lo que se recordó en ella.
+    void borrarLaConversacionNoBorraElRecuerdo() {
+        Rig rig;
+        QVERIFY(rig.start({"--aux-reply", kLucia}));
+        rig.chat.send(QStringLiteral("Recuerda que mi hermana se llama Lucía."));
+        QVERIFY(rig.idle());
+        QTRY_COMPARE_WITH_TIMEOUT(rig.memory.facts(FactState::Confirmed).size(), 1, 5000);
+        const qint64 conversation = rig.memory.facts().first().conversationId;
+        rig.chat.deleteConversation(conversation);
+        QTRY_COMPARE_WITH_TIMEOUT(rig.memory.facts().first().conversationId, qint64(0), 5000);
+        QCOMPARE(rig.memory.facts(FactState::Confirmed).size(), 1);
+    }
+};
+
+QTEST_MAIN(MemoryServiceTest)
+#include "test_memory_service.moc"

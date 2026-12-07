@@ -210,6 +210,21 @@ public:
     // sesión. nullptr (lo de entrada): sin memoria, el prompt es el de siempre.
     void setMemoryHooks(memory::MemoryHooks* hooks) { m_memory = hooks; }
     memory::MemoryHooks* memoryHooks() const { return m_memory; }
+    // Lo que se dice al modelo de cómo ser (Configuración › Personalidad): va
+    // delante en el mensaje de sistema. Como la memoria, se congela por
+    // conversación: un cambio vale desde la conversación siguiente.
+    void setPersonality(const QString& text) { m_personality = text; }
+
+    // Turnos de fondo (la memoria): en una sesión auxiliar del motor, para no
+    // tocar el KV de la conversación. Solo con el motor listo, sin turno de la
+    // persona, sin estar soltado y formateando con la plantilla del modelo.
+    // Uno a la vez. Se apartan solos en cuanto la persona escribe, se recarga o
+    // se suelta el motor: llega `backgroundFailed` con `yielded` y se puede
+    // repetir más tarde. `backgroundAvailable` avisa de cuándo volver a probar.
+    bool backgroundReady() const;
+    // `messages` como para la plantilla (role y content). Devuelve el id del
+    // turno, o vacío si ahora no se puede.
+    QString runBackground(const QJsonArray& messages, int maxTokens, int thinkingTokens = 0);
 
     // El .hnf del modelo de imagen; vacío, sin imágenes. Se carga cuando hace falta.
     void setImageModel(const QString& path);
@@ -296,6 +311,12 @@ signals:
     void webChanged();
     void asleepChanged();
     void sourceSaved(const QString& url, const QString& path, const QString& error);
+    // Se borró una conversación guardada.
+    void conversationRemoved(qint64 conversation);
+    // Turnos de fondo (ver `runBackground`).
+    void backgroundFinished(const QString& id, const QString& answer);
+    void backgroundFailed(const QString& id, const QString& reason, bool yielded);
+    void backgroundAvailable();
 
 private:
     void setState(State state, const QString& error = {});
@@ -446,6 +467,16 @@ private:
     memory::MemoryHooks* m_memory = nullptr;
     QString m_memoryBlock;
     bool m_memoryFrozen = false;
+    QString m_personality;
+    QString m_personalityBlock;    // la que vale en esta conversación
+    // El turno de fondo en curso y la sesión auxiliar.
+    QString m_bgId;
+    QString m_bgOpenId;
+    bool m_bgSession = false;      // ya se pidió abrirla a este motor
+    bool m_bgUnavailable = false;  // este motor no puede abrirla (sin VRAM)
+    bool m_bgStartsOpen = false;
+    QStringList m_bgCancelled;     // cancelados antes de que el motor los activara
+    void dropBackground(bool cancelInEngine);
 
     ConversationStore* m_store = nullptr;
     ConversationListModel m_conversations;

@@ -33,6 +33,10 @@
 // con referencias, el rojo a 255) y semilla 42 si no se pide otra. Un prompt con «lento»
 // espera la cancelación; con «sin vram» falla con `insufficient_vram`; con «derrame» avisa
 // de `spilled_mib`. Un turno es `not_text_model`.
+// Sesión auxiliar (turnos de fondo, la memoria): `session_open` de «aux» vale, salvo con
+// --no-aux, que contesta `insufficient_vram`. Sus turnos no tocan el KV de la sesión 0 y
+// se contestan con «fondo: » y el prompt, o con el texto de --aux-reply tal cual. Uno que
+// acaba en «lento», o cualquiera con --aux-slow, espera la cancelación, como en la sesión 0.
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -188,6 +192,7 @@ int main(int argc, char* argv[]) {
     emitEvent({{"type", "ready"}, {"protocol", protocol}, {"model", model}});
     emitEvent({{"type", "session_opened"}, {"session", "0"}});
 
+    bool auxOpen = false;
     QJsonObject request;
     while (readRequest(request)) {
         const QString type = request.value("type").toString();
@@ -195,6 +200,52 @@ int main(int argc, char* argv[]) {
         if (type == "shutdown") {
             emitEvent({{"type", "result"}, {"request_id", id}, {"ok", true}, {"model_state", state()}});
             return 0;
+        }
+        if (type == "reset" && request.value("session").toString("0") != "0") {
+            emitEvent({{"type", "result"}, {"request_id", id}, {"ok", true}, {"model_state", state()}});
+            continue;
+        }
+        if (type == "session_open") {
+            if (args.contains("--no-aux")) {
+                emitEvent({{"type", "error"}, {"request_id", id}, {"code", "insufficient_vram"},
+                           {"message", "no cabe otra sesión"}, {"model_state", state()}});
+                continue;
+            }
+            auxOpen = true;
+            emitEvent({{"type", "result"}, {"request_id", id}, {"ok", true}, {"model_state", state()}});
+            continue;
+        }
+        if (type == "turn" && request.value("session").toString("0") != "0") {
+            const QJsonArray messages = request.value("messages").toArray();
+            const QString text = messages.last().toObject().value("content").toString();
+            if (!auxOpen) {
+                emitEvent({{"type", "error"}, {"request_id", id}, {"code", "unknown_session"},
+                           {"message", "esa sesión no existe"}, {"model_state", state()}});
+                continue;
+            }
+            if (request.value("generation").toObject().value("prefill_progress").toBool())
+                emitEvent({{"type", "turn_started"}, {"request_id", id}});
+            QString finish = "eos";
+            QString visible;
+            if (args.contains("--aux-slow") || text.endsWith(QStringLiteral("lento\nñ"))) {
+                QJsonObject next;
+                if (!readRequest(next) || next.value("type").toString() == "shutdown")
+                    return 0;
+                const bool mine = next.value("type").toString() == "cancel" &&
+                                  next.value("target").toString() == id;
+                emitEvent({{"type", "result"}, {"request_id", next.value("request_id")},
+                           {"ok", mine}, {"model_state", state()}});
+                finish = mine ? "cancelled" : "eos";
+            } else {
+                const int replyAt = args.indexOf("--aux-reply");
+                visible = replyAt >= 0 ? args.value(replyAt + 1) : QStringLiteral("fondo: ") + text;
+                emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible}});
+            }
+            emitEvent({{"type", "completed"}, {"request_id", id}, {"visible_text", visible},
+                       {"finish_reason", finish},
+                       {"usage", QJsonObject{{"prefill_tokens", 4}, {"prefill_reused", 0}, {"generated_tokens", 2}}},
+                       {"model_state", state()}});
+            continue;
         }
         if (type == "reset") {
             g_position = 0;

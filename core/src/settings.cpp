@@ -27,6 +27,13 @@ const QLatin1String kAccent("interface/accent");
 const QStringList kAccents = {QStringLiteral("mint"), QStringLiteral("blue"), QStringLiteral("violet"),
                               QStringLiteral("amber"), QStringLiteral("rose"), QStringLiteral("neutral")};
 const QLatin1String kWebAllowed("web/allowed");
+const QLatin1String kMemoryEnabled("memory/enabled");
+const QLatin1String kAssistantName("assistant/name");
+const QLatin1String kUserName("assistant/user_name");
+const QLatin1String kAssistantTone("assistant/tone");
+const QLatin1String kAssistantInstructions("assistant/instructions");
+const QStringList kTones = {QStringLiteral("neutral"), QStringLiteral("warm"), QStringLiteral("formal"),
+                            QStringLiteral("direct")};
 const QLatin1String kModelsFolder("models/folder");
 const QLatin1String kCatalog("models/catalog");
 const QLatin1String kEngineManifest("engine/manifest");
@@ -84,6 +91,13 @@ void Settings::open(const QString& file) {
                 m_credentials.insert(engine, value);
     }
     m_webAllowed = m_file->value(kWebAllowed, true).toBool();
+    m_memoryEnabled = m_file->value(kMemoryEnabled, true).toBool();
+    m_personality.name = m_file->value(kAssistantName).toString().simplified().left(kMaxPersonalityName);
+    m_personality.userName = m_file->value(kUserName).toString().simplified().left(kMaxPersonalityName);
+    m_personality.tone = m_file->value(kAssistantTone, QStringLiteral("neutral")).toString();
+    if (!kTones.contains(m_personality.tone))
+        m_personality.tone = QStringLiteral("neutral");
+    m_personality.instructions = m_file->value(kAssistantInstructions).toString().left(kMaxInstructions);
     m_modelsFolder = clean(m_file->value(kModelsFolder).toString());
     m_catalogUrl = m_file->value(kCatalog, QString::fromLatin1(kDefaultCatalog)).toString().trimmed();
     m_engineManifest = m_file->value(kEngineManifest, defaultEngineManifest()).toString().trimmed();
@@ -110,6 +124,8 @@ void Settings::open(const QString& file) {
     emit themeChanged();
     emit accentChanged();
     emit webAllowedChanged();
+    emit memoryEnabledChanged();
+    emit personalityChanged();
     emit searchChanged();
     emit dataFolderChanged();
     emit modelsChanged();
@@ -246,6 +262,49 @@ void Settings::setWebAllowed(bool allowed) {
     m_webAllowed = allowed;
     store(kWebAllowed, allowed);
     emit webAllowedChanged();
+}
+
+void Settings::setMemoryEnabled(bool enabled) {
+    if (enabled == m_memoryEnabled)
+        return;
+    m_memoryEnabled = enabled;
+    store(kMemoryEnabled, enabled);
+    emit memoryEnabledChanged();
+}
+
+void Settings::setAssistantName(const QString& name) {
+    const QString clean = name.simplified().left(kMaxPersonalityName);
+    if (clean == m_personality.name)
+        return;
+    m_personality.name = clean;
+    store(kAssistantName, clean);
+    emit personalityChanged();
+}
+
+void Settings::setUserName(const QString& name) {
+    const QString clean = name.simplified().left(kMaxPersonalityName);
+    if (clean == m_personality.userName)
+        return;
+    m_personality.userName = clean;
+    store(kUserName, clean);
+    emit personalityChanged();
+}
+
+void Settings::setAssistantTone(const QString& tone) {
+    if (!kTones.contains(tone) || tone == m_personality.tone)
+        return;
+    m_personality.tone = tone;
+    store(kAssistantTone, tone);
+    emit personalityChanged();
+}
+
+void Settings::setAssistantInstructions(const QString& text) {
+    const QString clean = text.left(kMaxInstructions);
+    if (clean == m_personality.instructions)
+        return;
+    m_personality.instructions = clean;
+    store(kAssistantInstructions, clean);
+    emit personalityChanged();
 }
 
 void Settings::setSearchEngine(const QString& engine) {

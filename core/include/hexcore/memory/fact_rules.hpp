@@ -53,6 +53,9 @@ constexpr int kMaxSentence = 200;
 // Clave en minúsculas, sin acentos, palabras unidas con «_»; vacía si no vale
 // (vacía, demasiado larga o con algo que no sea letra, número o «_»).
 QString normalizeKeyPart(const QString& part);
+// El sujeto como clave: `normalizeKeyPart`, y la propia persona siempre «yo»
+// (el modelo puede decir «me», «I», «user»…).
+QString subjectKey(const QString& subject);
 
 // Comprueba la forma y que se sostiene con `message`, lo que escribió la
 // persona en ese turno. No mira duplicados ni lo vigente: eso es `judge`.
