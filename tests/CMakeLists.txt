@@ -68,24 +68,38 @@ qt_add_executable(test_markdown test_markdown.cpp)
 target_link_libraries(test_markdown PRIVATE Qt6::Test hexui)
 add_test(NAME MarkdownTest COMMAND test_markdown)
 
-# La ventana de verdad sobre el runtime de mentira.
-qt_add_executable(test_main_window test_main_window.cpp)
-target_link_libraries(test_main_window PRIVATE Qt6::Test Qt6::Network hexui hexuiplugin)
-target_compile_definitions(test_main_window PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
-add_dependencies(test_main_window fake_runtime)
-add_test(NAME MainWindowTest COMMAND test_main_window)
+# La ventana de verdad sobre el runtime de mentira, un ejecutable por tema
+# (test_main_window_<tema>.cpp) con lo común en window_test_support.
+qt_add_library(window_test_support STATIC window_test_support.hpp window_test_support.cpp)
+target_link_libraries(window_test_support PUBLIC Qt6::Test Qt6::Network hexui)
+target_compile_definitions(window_test_support PUBLIC FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
+set(window_test_targets)
+set(window_tests)
+foreach(topic IN ITEMS chat composer messages images settings models updates)
+    qt_add_executable(test_main_window_${topic} test_main_window_${topic}.cpp)
+    target_link_libraries(test_main_window_${topic} PRIVATE window_test_support Qt6::Test Qt6::Network hexui hexuiplugin)
+    add_dependencies(test_main_window_${topic} fake_runtime)
+    string(SUBSTRING ${topic} 0 1 first)
+    string(TOUPPER ${first} first)
+    string(SUBSTRING ${topic} 1 -1 rest)
+    add_test(NAME MainWindow${first}${rest}Test COMMAND test_main_window_${topic})
+    list(APPEND window_test_targets test_main_window_${topic})
+    list(APPEND window_tests MainWindow${first}${rest}Test)
+endforeach()
+# Las traducciones se meten en cada uno desde el CMakeLists de arriba.
+set(HEXCORE_WINDOW_TEST_TARGETS ${window_test_targets} PARENT_SCOPE)
 
 # Contra el motor y un modelo reales. Sin HEXCORE_RUNTIME y HEXCORE_MODEL se salta.
 qt_add_executable(test_runtime_real test_runtime_real.cpp)
 target_link_libraries(test_runtime_real PRIVATE Qt6::Test Qt6::Gui hexcore)
 add_test(NAME RuntimeRealTest COMMAND test_runtime_real)
 set_tests_properties(RuntimeRealTest PROPERTIES SKIP_RETURN_CODE 77)
-set_tests_properties(RuntimeRealTest MainWindowTest PROPERTIES TIMEOUT 900)
+set_tests_properties(RuntimeRealTest ${window_tests} PROPERTIES TIMEOUT 900)
 
 # Las pruebas necesitan las DLL de Qt a mano.
 get_target_property(_qt_core_location Qt6::Core LOCATION)
 get_filename_component(_qt_bin "${_qt_core_location}" DIRECTORY)
-set_tests_properties(VersionTest MemoryRulesTest MemoryStoreTest RuntimeClientTest ChatTemplateTest ThinkingTest DocumentTest WebTest SettingsTest ConversationStoreTest ChatSessionTest MemoryServiceTest MainWindowTest RuntimeRealTest PROPERTIES
+set_tests_properties(VersionTest MemoryRulesTest MemoryStoreTest RuntimeClientTest ChatTemplateTest ThinkingTest DocumentTest WebTest SettingsTest ConversationStoreTest ChatSessionTest MemoryServiceTest ${window_tests} RuntimeRealTest PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_qt_bin}")
 
 qt_add_executable(test_model_library test_model_library.cpp)

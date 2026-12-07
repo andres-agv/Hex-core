@@ -1,0 +1,336 @@
+// Cómo se pinta la respuesta: fuentes de la web, archivos, Markdown, enlaces y código.
+// La ventana de verdad sobre el runtime de mentira; lo común, en window_test_support.
+#include "window_test_support.hpp"
+#include "canned_web.hpp"
+
+class MainWindowMessagesTest : public WindowTestBase {
+    Q_OBJECT
+
+private slots:
+    void init() { resetSettings(); }
+
+    // El botón Web: con él puesto el modelo puede buscar y leer antes de
+    // contestar, y las páginas que leyó se ven con la respuesta. Un PDF se
+    // puede guardar donde la persona diga.
+    void conWebSeVenLasFuentes() {
+        hexui::installTranslation(QLocale("es"));
+        CannedWeb web;
+        web.results = {{"Precios del café", "https://example.org/precios", "resumen"},
+                       {"Informe anual", "https://example.net/docs/informe.pdf", "resumen"}};
+        web.pages["https://example.org/precios"] = {{"https://example.org/precios", "Precios del café", "El kilo está a 9 €.", false}, {}};
+        web.pages["https://example.net/docs/informe.pdf"] = {{"https://example.net/docs/informe.pdf", "informe.pdf", "Subió un 4 %.", true}, {}};
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--ctx", "30000", "--reply", "El kilo está a **9 €** [1] y subió un 4 % [2].",
+                    "--tools", "--calls",
+                    "[{\"name\":\"web_search\",\"arguments\":{\"query\":\"precio cafe\"}},"
+                    "[{\"name\":\"web_read\",\"arguments\":{\"url\":\"https://example.org/precios\"}},"
+                    "{\"name\":\"web_read\",\"arguments\":{\"url\":\"https://example.net/docs/informe.pdf\"}}]]"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+
+        chat.setWeb(&web);
+        // Con la web no permitida en Ajustes, un mensaje no la toca.
+        m_settings.setWebAllowed(false);
+        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("hola"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(web.asked.isEmpty());
+
+        // Permitida (lo de entrada), el modelo la usa cuando quiere, sin botón.
+        m_settings.setWebAllowed(true);
+        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("¿cuánto cuesta el café?"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(web.asked.size(), 1);
+        QTRY_VERIFY_WITH_TIMEOUT(paintsIn(window->contentItem(), QStringLiteral("sourceLink"),
+                                          QStringLiteral("Precios del café")), 5000);
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("sourceLink"), QStringLiteral("example.net")));
+        // Recogidas en un contador encima de la respuesta; pulsarlo las despliega.
+        QQuickItem* toggle = paintedWith(window->contentItem(), QStringLiteral("sourcesToggle"),
+                                         QStringLiteral("Páginas visitadas: 2"));
+        QVERIFY(toggle && toggle->isVisible());
+        // La respuesta de ese mismo mensaje: cuelga del mismo cuerpo que el contador.
+        QQuickItem* answer = paintedWith(toggle->parentItem()->parentItem(), QStringLiteral("modelMessage"), QStringLiteral("subió"));
+        QQuickItem* link = paintedWith(window->contentItem(), QStringLiteral("sourceLink"), QStringLiteral("example.net"));
+        QVERIFY(answer && link);
+        // La respuesta va en trozos que se colocan un instante después.
+        QTRY_VERIFY(toggle->mapToScene({0, 0}).y() < answer->mapToScene({0, 0}).y());
+        QVERIFY(!link->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(toggle, "clicked"));
+        QVERIFY(link->isVisible());
+        QVERIFY(link->mapToScene({0, 0}).y() < answer->mapToScene({0, 0}).y());
+
+        // Guardar el PDF: va a donde se elija, y se dice cómo acabó.
+        QVERIFY(chat.metaObject()->indexOfMethod("saveSource(QString,QUrl)") >= 0);
+        const QString report = absolute("tmp/informe.pdf");
+        chat.saveSource(QStringLiteral("https://example.net/docs/informe.pdf"), QUrl::fromLocalFile(report));
+        QCOMPARE(web.downloads, QStringList{"https://example.net/docs/informe.pdf -> " + report});
+        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("downloadNote"), "Guardado en " + report));
+        web.downloadError = QStringLiteral("no está");
+        chat.saveSource(QStringLiteral("https://example.net/docs/informe.pdf"), QUrl::fromLocalFile(report));
+        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("downloadNote"), QStringLiteral("No se pudo descargar: no está")));
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_web.png")));
+        }
+    }
+
+    // Un documento que crea el modelo sale como un archivo, con «Ver» y
+    // «Guardar…»: se ve sin guardarlo y se guarda donde se elija.
+    void elModeloCreaUnDocumento() {
+        hexui::installTranslation(QLocale("es"));
+        UrlCatcher catcher;
+        QDesktopServices::setUrlHandler(QStringLiteral("file"), &catcher, "open");
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--ctx", "30000", "--reply", "Listo: una carta con saludo y despedida.",
+                    "--tools", "--calls",
+                    "[{\"name\":\"create_document\",\"arguments\":{\"name\":\"Carta al casero\",\"format\":\"docx\","
+                    "\"content\":\"# Carta\n\nEstimado señor:\n\n**Un saludo.**\n\"}}]"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("hazme una carta en word"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(paintsIn(window->contentItem(), QStringLiteral("fileName"),
+                                          QStringLiteral("Carta al casero.docx")), 5000);
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("fileDetails"), QStringLiteral("Escrito por el modelo")));
+        // Mientras trabaja con un documento, la hoja y no el globo.
+        auto* model = chat.messages();
+        model->setActivity(1, QStringLiteral("Escribiendo el documento…"), QStringLiteral("document"));
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("documentIcon")));
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("webIcon")));
+        const QString shots = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!shots.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(shots).filePath("hex-core_escribiendo_documento.png")));
+        }
+        model->setActivity(1, QStringLiteral("Buscando en la web: algo"));
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("webIcon")));
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("documentIcon")));
+        model->setActivity(1, {});
+        QQuickItem* view = paintedWith(window->contentItem(), QStringLiteral("viewDocument"), QStringLiteral("Ver"));
+        QVERIFY(view && view->isVisible());
+        QQuickItem* save = paintedWith(window->contentItem(), QStringLiteral("saveFile"), QStringLiteral("Guardar…"));
+        QVERIFY(save && save->isVisible());
+
+        // Ver: se escribe aparte y se abre con lo que tenga el equipo.
+        QVERIFY(QMetaObject::invokeMethod(view, "clicked"));
+        QCOMPARE(catcher.urls.size(), 1);
+        const QString preview = catcher.urls.first().toLocalFile();
+        QVERIFY2(preview.endsWith(QStringLiteral("/Carta al casero.docx")), qPrintable(preview));
+        QVERIFY(QFileInfo(preview).size() > 0);
+
+        // Guardar: como una descarga, con su nota debajo y el botón de abrir.
+        const QVariantList files = chat.messages()->data(chat.messages()->index(1), hexcore::MessageModel::FilesRole).toList();
+        QCOMPARE(files.size(), 1);
+        QTemporaryDir dir;
+        const QString target = QDir::toNativeSeparators(dir.filePath("Carta al casero.docx"));
+        chat.saveDocument(files.first().toMap(), QUrl::fromLocalFile(target));
+        QVERIFY(QFileInfo(target).size() > 0);
+        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("downloadNote"), "Guardado en " + target));
+        QQuickItem* open = paintedWith(window->contentItem(), QStringLiteral("openFile"), QStringLiteral("Abrir"));
+        QTRY_VERIFY(open && open->isVisible());
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_documento.png")));
+        }
+        QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
+    }
+
+    // Un archivo que el modelo ofrece sale debajo de su respuesta: tipo, nombre,
+    // tamaño y sitio, y el botón para descargarlo.
+    void conWebSeOfreceUnArchivo() {
+        hexui::installTranslation(QLocale("es"));
+        CannedWeb web;
+        hexcore::WebPage page{"https://archivo.org/details/manual", "Manual del Apple I", "El manual de 1976.", false, {}};
+        page.files = {{"Apple I manual.pdf", "https://archivo.org/download/manual/Apple%20I%20manual.pdf"}};
+        web.pages["https://archivo.org/details/manual"] = {page, {}};
+        web.files["https://archivo.org/download/manual/Apple%20I%20manual.pdf"] =
+            {{"https://archivo.org/download/manual/Apple%20I%20manual.pdf", "Apple I manual.pdf", 2516582,
+              "application/pdf"}, {}};
+        ChatSession chat;
+        chat.setWeb(&web);
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--ctx", "30000", "--reply", "Aquí tienes el manual.", "--tools", "--calls",
+                    "[{\"name\":\"web_read\",\"arguments\":{\"url\":\"https://archivo.org/details/manual\"}},"
+                    "{\"name\":\"web_download\",\"arguments\":{\"url\":\"https://archivo.org/download/manual/Apple%20I%20manual.pdf\"}}]"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("consígueme el manual del Apple I"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(paintsIn(window->contentItem(), QStringLiteral("fileName"),
+                                          QStringLiteral("Apple I manual.pdf")), 5000);
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("fileDetails"), QStringLiteral("2,4 MB  ·  archivo.org")));
+        QQuickItem* save = paintedWith(window->contentItem(), QStringLiteral("saveFile"), QStringLiteral("Descargar…"));
+        QVERIFY(save && save->isVisible());
+        // Debajo de la respuesta.
+        QQuickItem* answer = paintedWith(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("Aquí tienes"));
+        QVERIFY(answer);
+        QVERIFY(save->mapToScene({0, 0}).y() > answer->mapToScene({0, 0}).y());
+        // Nada se ha bajado todavía, y no hay nada que abrir.
+        QVERIFY(web.downloads.isEmpty());
+        QQuickItem* open = paintedWith(window->contentItem(), QStringLiteral("openFile"), QStringLiteral("Abrir"));
+        QVERIFY(open && !open->isVisible());
+        // Descargado, se puede abrir desde la misma ficha.
+        const QString manual = absolute("tmp/Apple I manual.pdf");
+        chat.saveSource(QStringLiteral("https://archivo.org/download/manual/Apple%20I%20manual.pdf"),
+                        QUrl::fromLocalFile(manual));
+        QCOMPARE(web.downloads.size(), 1);
+        QTRY_VERIFY(open->isVisible());
+        // Cómo acabó, debajo de la ficha y no en la caja de escritura.
+        QQuickItem* note = paintedWith(window->contentItem(), QStringLiteral("downloadNote"), "Guardado en " + manual);
+        QVERIFY(note && note->isVisible());
+        QTRY_VERIFY(note->mapToScene({0, 0}).y() > save->mapToScene({0, 0}).y() + save->height());
+        QVERIFY(note->mapToScene({0, 0}).y() < window->findChild<QQuickItem*>("input")->mapToScene({0, 0}).y());
+        QCOMPARE(open->property("hint").toString(), manual);
+        QVERIFY(!open->property("runnable").toBool());
+        // La dirección de un fichero, con ruta de Windows o de Linux.
+        QVariant address;
+        QVERIFY(QMetaObject::invokeMethod(window, "localFile", Q_RETURN_ARG(QVariant, address),
+                                          Q_ARG(QVariant, QStringLiteral("C:\\tmp\\a b#1.pdf"))));
+        QCOMPARE(address.toString(), QStringLiteral("file:///C:/tmp/a%20b%231.pdf"));
+#ifdef Q_OS_WIN
+        QCOMPARE(QUrl(address.toString()).toLocalFile(), QStringLiteral("C:/tmp/a b#1.pdf"));
+#endif
+        QVERIFY(QMetaObject::invokeMethod(window, "localFile", Q_RETURN_ARG(QVariant, address),
+                                          Q_ARG(QVariant, QStringLiteral("/tmp/a b#1.pdf"))));
+        QCOMPARE(address.toString(), QStringLiteral("file:///tmp/a%20b%231.pdf"));
+#ifndef Q_OS_WIN
+        QCOMPARE(QUrl(address.toString()).toLocalFile(), QStringLiteral("/tmp/a b#1.pdf"));
+#endif
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_archivo.png")));
+        }
+    }
+
+    // La respuesta se pinta como Markdown, pero una imagen enlazada en ella no
+    // hace que la ventana salga a la red.
+    void elTextoDelModeloNoSaleALaRed() {
+        hexui::installTranslation(QLocale("es"));
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        chat.send(QStringLiteral("**hola** ![x](http://127.0.0.1:%1/a.png)\n\nUn párrafo largo para ver cómo "
+                                 "parte la línea cuando no cabe en la columna de lectura y hay que seguir abajo, "
+                                 "con *cursiva* y `código` y un <b>ángulo</b> que no es formato.\n\n"
+                                 "**Tres cosas:**\n\n1. **Primera** cosa\n2. Segunda cosa\n3. Tercera\n\n"
+                                 "Y sueltas:\n\n* **Una** con asterisco\n* Otra\n  - Dentro de otra\n\n"
+                                 "```\nint x = 1;\nreturn x;\n```\n\nFin.")
+                      .arg(server.serverPort()));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(painted(window->contentItem(), QStringLiteral("modelMessage")), 5000);
+        QVERIFY(!server.waitForNewConnection(700));
+        // Lo que va entre ángulos se ve, no se interpreta.
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("&lt;b&gt;")));
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("messages"), "positionViewAtEnd"));
+            QTest::qWait(200);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_markdown.png")));
+        }
+    }
+
+    // Un enlace de la respuesta se abre en el navegador; uno a un fichero del
+    // equipo, no.
+    void losEnlacesSeAbren() {
+        hexui::installTranslation(QLocale("es"));
+        UrlCatcher catcher;
+        QDesktopServices::setUrlHandler(QStringLiteral("https"), &catcher, "open");
+        QDesktopServices::setUrlHandler(QStringLiteral("file"), &catcher, "open");
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        chat.send(QStringLiteral("El [manual](https://archive.org/details/applei_manual)."));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QQuickItem* answer = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((answer = paintedWith(window->contentItem(), QStringLiteral("modelMessage"),
+                                                       QStringLiteral("applei_manual"))), 5000);
+        QVERIFY(QMetaObject::invokeMethod(answer, "linkActivated",
+                                          Q_ARG(QString, QStringLiteral("https://archive.org/details/applei_manual"))));
+        QVERIFY(QMetaObject::invokeMethod(answer, "linkActivated", Q_ARG(QString, QStringLiteral("file:///C:/Windows"))));
+        QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
+        QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
+        QCOMPARE(catcher.urls, QList<QUrl>{QUrl(QStringLiteral("https://archive.org/details/applei_manual"))});
+    }
+
+    // El código va en su recuadro, con el lenguaje, sus colores y para copiarlo;
+    // el texto de alrededor, aparte.
+    void elCodigoVaEnSuRecuadro() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        chat.send(QStringLiteral("Un ejemplo:\n\n```python\n# Saluda\ndef saluda(nombre):\n    return f\"Hola, {nombre}\" * 2\n"
+                                 "```\n\nY en C:\n\n```c\n#include <stdio.h>\nint main(void) {\n    printf(\"%d\\n\", 42);\n"
+                                 "    return 0;\n}\n```\n\nEso es todo."));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(painted(window->contentItem(), QStringLiteral("codeBlock")), 5000);
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("Un ejemplo:")));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("Eso es todo.")));
+        QVERIFY(!paintsIn(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("saluda")));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("codeLanguage"), QStringLiteral("python")));
+        QQuickItem* code = paintedWith(window->contentItem(), QStringLiteral("codeText"), QStringLiteral("saluda"));
+        QVERIFY(code);
+        QVERIFY(code->property("text").toString().contains(QStringLiteral("color:#c3a6e0;\">def</span>")));
+
+        QQuickItem* block = code->parentItem()->parentItem();
+        QQuickItem* copy = painted(block, QStringLiteral("copyCode"));
+        QVERIFY(copy);
+        QVERIFY(QMetaObject::invokeMethod(copy, "clicked"));
+        QCOMPARE(QGuiApplication::clipboard()->text(),
+                 QStringLiteral("# Saluda\ndef saluda(nombre):\n    return f\"Hola, {nombre}\" * 2"));
+        QVERIFY(paintsIn(block, QStringLiteral("codeNote"), QStringLiteral("Copiado")));
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("messages"), "positionViewAtEnd"));
+            QTest::qWait(200);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_codigo.png")));
+        }
+    }
+};
+
+QTEST_MAIN(MainWindowMessagesTest)
+#include "test_main_window_messages.moc"

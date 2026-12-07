@@ -1,0 +1,320 @@
+// Conversar en los dos idiomas, la barra lateral y las conversaciones guardadas.
+// La ventana de verdad sobre el runtime de mentira; lo común, en window_test_support.
+#include "window_test_support.hpp"
+
+class MainWindowChatTest : public WindowTestBase {
+    Q_OBJECT
+
+    void converse(const QString& language, const QString& ready, const QString& send) {
+        QCOMPARE(hexui::installTranslation(QLocale(language)), language != QLatin1String("en"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"));
+        QTRY_COMPARE_WITH_TIMEOUT(textOf(window, "status"), ready, 5000);
+        QCOMPARE(textOf(window, "send"), send);
+        // Fuera del catálogo, el nombre del fichero; la arquitectura del motor («fake») no se enseña.
+        QVERIFY(textOf(window, "modelInfo").startsWith(QStringLiteral("modelo · ")));
+        // Listo lo dice el icono; los recortes, junto al rosco de arriba (0, sin enseñarse).
+        QVERIFY(!window->findChild<QObject*>("status")->property("visible").toBool());
+        QVERIFY(window->findChild<QObject*>("engineIcon"));
+        QCOMPARE(textOf(window, "compactions"), QStringLiteral("0"));
+
+        QObject* input = window->findChild<QObject*>("input");
+        QObject* sendButton = window->findChild<QObject*>("send");
+        QObject* list = window->findChild<QObject*>("messages");
+        QVERIFY(input && sendButton && list);
+        // Sin texto no se puede enviar.
+        QVERIFY(!sendButton->property("enabled").toBool());
+        input->setProperty("text", QStringLiteral("¿qué tal?"));
+        QVERIFY(sendButton->property("enabled").toBool());
+        QVERIFY(QMetaObject::invokeMethod(sendButton, "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(list->property("count").toInt(), 2);
+        QCOMPARE(input->property("text").toString(), QString());
+        QCOMPARE(chat.messages()->data(chat.messages()->index(1), hexcore::MessageModel::TextRole).toString(),
+                 QStringLiteral("eco: ¿qué tal?"));
+
+        // La lista crea sus elementos al pintar, no en el momento de añadir la fila.
+        // Lo de la persona va en su burbuja; lo del modelo, suelto.
+        QTRY_VERIFY_WITH_TIMEOUT(painted(window->contentItem(), QStringLiteral("userBubble")), 5000);
+        QVERIFY(paints(window->contentItem(), QStringLiteral("¿qué tal?")));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("eco:")));
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_" + language + ".png")));
+        }
+
+        // La barra lateral se pliega y se despliega con su botón.
+        QQuickItem* sidebar = painted(window->contentItem(), QStringLiteral("sidebar"));
+        QObject* reopen = window->findChild<QObject*>("openSidebar");
+        QVERIFY(sidebar && reopen && sidebar->isVisible() && !reopen->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("closeSidebar"), "clicked"));
+        QVERIFY(!sidebar->isVisible() && reopen->property("visible").toBool());
+        // Los ajustes la necesitan: es su menú.
+        window->setProperty("showSettings", true);
+        QVERIFY(sidebar->isVisible() && !reopen->property("visible").toBool());
+        window->setProperty("showSettings", false);
+        if (!folder.isEmpty()) {
+            QTest::qWait(200);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_plegada.png")));
+        }
+        // Plegada, conversación nueva sigue a mano, solo con su icono.
+        QVERIFY(window->findChild<QQuickItem*>("newConversationFolded")->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(reopen, "clicked"));
+        QVERIFY(sidebar->isVisible());
+        QVERIFY(!window->findChild<QQuickItem*>("newConversationFolded")->isVisible());
+
+        // «Conversación nueva» vacía la lista.
+        QObject* fresh = window->findChild<QObject*>("newConversation");
+        QVERIFY(fresh && QMetaObject::invokeMethod(fresh, "clicked"));
+        QCOMPARE(list->property("count").toInt(), 0);
+    }
+
+private slots:
+    void init() { resetSettings(); }
+
+    void enIngles() { converse("en", "Ready", "Send"); }
+
+    void enEspanol() { converse("es", "Listo", "Enviar"); }
+
+    // La misma ventana contra el motor y un modelo de verdad. Necesita GPU.
+    void conElMotorReal() {
+        const QString runtime = qEnvironmentVariable("HEXCORE_RUNTIME");
+        const QString model = qEnvironmentVariable("HEXCORE_MODEL");
+        if (runtime.isEmpty() || model.isEmpty())
+            QSKIP("HEXCORE_RUNTIME y HEXCORE_MODEL sin definir");
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        chat.start(runtime, model);
+        QCOMPARE(textOf(window, "status"), QStringLiteral("Cargando el modelo…"));
+        QTRY_COMPARE_WITH_TIMEOUT(textOf(window, "status"), QStringLiteral("Listo"), 300000);
+
+        window->findChild<QObject*>("input")->setProperty(
+            "text", QStringLiteral("¿Cuál es la capital de Francia? Responde en una frase corta."));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QCOMPARE(textOf(window, "status"), QStringLiteral("Respondiendo…"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
+        const QString answer =
+            chat.messages()->data(chat.messages()->index(1), hexcore::MessageModel::TextRole).toString();
+        qInfo() << "respuesta" << answer << "contexto" << chat.contextUsed() << "tok/s" << chat.tokensPerSecond();
+        QVERIFY(answer.contains(QStringLiteral("Par")));
+        QVERIFY(chat.contextUsed() > 0);
+        // La respuesta está pintada (como Markdown: su texto ya no es el literal).
+        QTRY_VERIFY_WITH_TIMEOUT(
+            paintsIn(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("Par")), 5000);
+
+        // Segundo turno: solo se entiende con el primero delante, y el motor no
+        // debe volver a procesar lo que ya tiene.
+        qInfo() << "plantilla del modelo:" << chat.usesModelTemplate() << chat.templateNote();
+        window->findChild<QObject*>("input")->setProperty(
+            "text", QStringLiteral("¿Y la de Italia? Ahora en una lista con dos datos más, con negritas."));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
+        const QString second =
+            chat.messages()->data(chat.messages()->index(3), hexcore::MessageModel::TextRole).toString();
+        qInfo() << "segunda" << second << "reutilizados" << chat.lastPrefillReused()
+                << "contexto" << chat.contextUsed();
+        QVERIFY(second.contains(QStringLiteral("Roma")));
+        if (chat.usesModelTemplate())
+            QVERIFY(chat.lastPrefillReused() > 0);
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_real.png")));
+        }
+    }
+
+    // Guardar, reabrir y borrar desde la ventana, con un almacén en memoria.
+    void conversacionesGuardadas() {
+        hexui::installTranslation(QLocale("es"));
+        hexcore::ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+
+        QObject* input = window->findChild<QObject*>("input");
+        QObject* sendButton = window->findChild<QObject*>("send");
+        QObject* messages = window->findChild<QObject*>("messages");
+        QObject* saved = window->findChild<QObject*>("conversations");
+        QVERIFY(input && sendButton && messages && saved);
+        QVERIFY(paints(window->contentItem(), QStringLiteral("Conversaciones")));
+        QVERIFY(paints(window->contentItem(), QStringLiteral("Todavía no hay conversaciones guardadas.")));
+
+        const auto say = [&](const QString& text) {
+            input->setProperty("text", text);
+            QMetaObject::invokeMethod(sendButton, "clicked");
+            return QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 5000);
+        };
+        QVERIFY(say(QStringLiteral("la primera")));
+        QCOMPARE(saved->property("count").toInt(), 1);
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("newConversation"), "clicked"));
+        QVERIFY(say(QStringLiteral("la segunda")));
+        QCOMPARE(saved->property("count").toInt(), 2);
+
+        // Pulsar una conversación de la lista la pone en pantalla.
+        QQuickItem* row = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT(row = painted(window->contentItem(), "conversationRow", QStringLiteral("la primera")), 5000);
+        QVERIFY(!row->property("highlighted").toBool());
+        QVERIFY(QMetaObject::invokeMethod(row, "clicked"));
+        QCOMPARE(messages->property("count").toInt(), 2);
+        QCOMPARE(chat.messages()->data(chat.messages()->index(1), hexcore::MessageModel::TextRole).toString(),
+                 QStringLiteral("eco: la primera"));
+        QTRY_VERIFY_WITH_TIMEOUT(row = painted(window->contentItem(), "conversationRow", QStringLiteral("la primera")), 5000);
+        QVERIFY(row->property("highlighted").toBool());
+
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_conversaciones.png")));
+        }
+
+        // Borrar pide confirmación; hasta confirmarla no se borra nada.
+        QQuickItem* erase = painted(row, "deleteConversation");
+        QVERIFY(erase);
+        QObject* confirm = window->findChild<QObject*>("confirmDelete");
+        QVERIFY(confirm);
+        QVERIFY(QMetaObject::invokeMethod(erase, "clicked"));
+        QTRY_VERIFY_WITH_TIMEOUT(confirm->property("opened").toBool(), 5000);
+        QCOMPARE(store.conversations().size(), 2);
+        QObject* yes = window->findChild<QObject*>("confirmDeleteButton");
+        QVERIFY(yes);
+        QCOMPARE(yes->property("text").toString(), QStringLiteral("Borrar"));
+        QVERIFY(QMetaObject::invokeMethod(yes, "clicked"));
+        QCOMPARE(store.conversations().size(), 1);
+        QCOMPARE(store.conversations().first().title, QStringLiteral("la segunda"));
+        QCOMPARE(saved->property("count").toInt(), 1);
+        // Era la que estaba en pantalla: la ventana queda vacía.
+        QCOMPARE(messages->property("count").toInt(), 0);
+    }
+
+    // Buscar en la lista y renombrar una conversación desde la barra lateral.
+    void buscarYRenombrarEnLaLista() {
+        hexui::installTranslation(QLocale("es"));
+        hexcore::ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QObject* saved = window->findChild<QObject*>("conversations");
+        QObject* search = window->findChild<QObject*>("conversationSearch");
+        QVERIFY(saved && search);
+        // Sin conversaciones no hay nada que buscar.
+        QVERIFY(!search->property("visible").toBool());
+        for (const char* text : {"una receta de pan", "el horario del tren a Lisboa", "dudas de cálculo"}) {
+            chat.send(QString::fromUtf8(text));
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+            chat.newConversation();
+        }
+        QCOMPARE(saved->property("count").toInt(), 3);
+        QVERIFY(search->property("visible").toBool());
+        QCOMPARE(search->property("placeholderText").toString(), QStringLiteral("Buscar conversaciones"));
+
+        search->setProperty("text", QStringLiteral("CALCULO"));
+        QCOMPARE(saved->property("count").toInt(), 1);
+        search->setProperty("text", QStringLiteral("eco: el horario"));
+        QCOMPARE(saved->property("count").toInt(), 1);
+        QQuickItem* snippet = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT(
+            snippet = paintedWith(window->contentItem(), QStringLiteral("conversationSnippet"),
+                                  QStringLiteral("eco: el horario del tren a Lisboa")),
+            5000);
+        QVERIFY(snippet->isVisible());
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_buscar.png")));
+        }
+        search->setProperty("text", QStringLiteral("nada de esto"));
+        QCOMPARE(saved->property("count").toInt(), 0);
+        QVERIFY(search->property("visible").toBool());
+        QVERIFY(paints(window->contentItem(), QStringLiteral("No se encontró nada.")));
+        search->setProperty("text", QString());
+        QCOMPARE(saved->property("count").toInt(), 3);
+
+        // Renombrar: el lápiz abre el campo con el título; Intro lo guarda.
+        QQuickItem* row = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT(row = painted(window->contentItem(), "conversationRow", QStringLiteral("una receta de pan")), 5000);
+        QQuickItem* pencil = painted(row, "renameConversation");
+        QQuickItem* field = painted(row, "renameField");
+        QVERIFY(pencil && field);
+        QVERIFY(!field->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(pencil, "clicked"));
+        QTRY_VERIFY_WITH_TIMEOUT(field->isVisible(), 5000);
+        QCOMPARE(field->property("text").toString(), QStringLiteral("una receta de pan"));
+        if (!folder.isEmpty()) {
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_renombrar.png")));
+        }
+        field->setProperty("text", QStringLiteral("Pan de masa madre"));
+        QVERIFY(QMetaObject::invokeMethod(field, "editingFinished"));
+        QTRY_VERIFY_WITH_TIMEOUT(painted(window->contentItem(), "conversationRow", QStringLiteral("Pan de masa madre")), 5000);
+        QCOMPARE(saved->property("count").toInt(), 3);
+        bool renamed = false;
+        for (const auto& c : store.conversations())
+            renamed = renamed || c.title == QStringLiteral("Pan de masa madre");
+        QVERIFY(renamed);
+
+        // Esc deja el título como estaba: cierra el campo sin guardar, y lo que
+        // luego dé el campo al perder el foco ya no cuenta.
+        QTRY_VERIFY_WITH_TIMEOUT(row = painted(window->contentItem(), "conversationRow", QStringLiteral("dudas de cálculo")), 5000);
+        field = painted(row, "renameField");
+        QVERIFY(QMetaObject::invokeMethod(painted(row, "renameConversation"), "clicked"));
+        QTRY_VERIFY_WITH_TIMEOUT(field->isVisible(), 5000);
+        field->setProperty("text", QStringLiteral("otro título"));
+        row->setProperty("editing", false);
+        QTRY_VERIFY_WITH_TIMEOUT(!field->isVisible(), 5000);
+        QVERIFY(QMetaObject::invokeMethod(field, "editingFinished"));
+        QVERIFY(painted(window->contentItem(), "conversationRow", QStringLiteral("dudas de cálculo")));
+    }
+
+    void siNoSePuedeGuardarLoDice() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings, QStringLiteral("disco lleno"));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        QCOMPARE(textOf(engine.rootObjects().first(), "storageError"),
+                 QStringLiteral("Las conversaciones no se están guardando: disco lleno"));
+    }
+
+    void siElMotorFallaSeVeElMotivo() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        chat.start(QStringLiteral("no-existe-este-runtime"), QStringLiteral("modelo.hnf"));
+        QTRY_VERIFY_WITH_TIMEOUT(textOf(engine.rootObjects().first(), "status").startsWith("Error: No se pudo lanzar"), 5000);
+    }
+};
+
+QTEST_MAIN(MainWindowChatTest)
+#include "test_main_window_chat.moc"
