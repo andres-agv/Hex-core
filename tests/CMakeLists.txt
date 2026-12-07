@@ -52,11 +52,17 @@ qt_add_executable(test_settings test_settings.cpp)
 target_link_libraries(test_settings PRIVATE Qt6::Test hexcore)
 add_test(NAME SettingsTest COMMAND test_settings)
 
-qt_add_executable(test_chat_session test_chat_session.cpp)
-target_link_libraries(test_chat_session PRIVATE Qt6::Test Qt6::Gui hexcore)
-target_compile_definitions(test_chat_session PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
-add_dependencies(test_chat_session fake_runtime)
-add_test(NAME ChatSessionTest COMMAND test_chat_session)
+# ChatSession sobre el runtime de mentira, un ejecutable por tema; lo común,
+# en chat_session_fixture.hpp.
+foreach(topic Turn Conversations Engine Images Documents Web Memory)
+    string(TOLOWER ${topic} name)
+    qt_add_executable(test_chat_session_${name} test_chat_session_${name}.cpp chat_session_fixture.hpp)
+    target_link_libraries(test_chat_session_${name} PRIVATE Qt6::Test Qt6::Gui hexcore)
+    target_compile_definitions(test_chat_session_${name} PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
+    add_dependencies(test_chat_session_${name} fake_runtime)
+    add_test(NAME ChatSession${topic}Test COMMAND test_chat_session_${name})
+    list(APPEND _chat_session_tests ChatSession${topic}Test)
+endforeach()
 
 qt_add_executable(test_memory_service test_memory_service.cpp)
 target_link_libraries(test_memory_service PRIVATE Qt6::Test Qt6::Gui hexcore)
@@ -85,7 +91,7 @@ set_tests_properties(RuntimeRealTest MainWindowTest PROPERTIES TIMEOUT 900)
 # Las pruebas necesitan las DLL de Qt a mano.
 get_target_property(_qt_core_location Qt6::Core LOCATION)
 get_filename_component(_qt_bin "${_qt_core_location}" DIRECTORY)
-set_tests_properties(VersionTest MemoryRulesTest MemoryStoreTest RuntimeClientTest ChatTemplateTest ThinkingTest DocumentTest WebTest SettingsTest ConversationStoreTest ChatSessionTest MemoryServiceTest MainWindowTest RuntimeRealTest PROPERTIES
+set_tests_properties(VersionTest MemoryRulesTest MemoryStoreTest RuntimeClientTest ChatTemplateTest ThinkingTest DocumentTest WebTest SettingsTest ConversationStoreTest ${_chat_session_tests} MemoryServiceTest MainWindowTest RuntimeRealTest PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_qt_bin}")
 
 qt_add_executable(test_model_library test_model_library.cpp)
