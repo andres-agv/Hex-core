@@ -60,9 +60,14 @@ que portar.
   sitio para otra sesión la memoria se queda sin correr y el chat sigue igual.
   Lo que contesta el extractor (`extraction`) se juzga con las reglas antes de
   guardar. Multilingüe sin depender de que el modelo acierte el idioma: el
-  sujeto, el valor y la cita se copian del mensaje (es lo que se valida), y el
-  atributo y la frase van siempre en inglés, como el resto de instrucciones;
-  Configuración enseña la cita, que son las palabras de la persona. Con la
+  extractor solo escribe sujeto, valor y cita, copiados del mensaje (es lo que
+  se valida), y el atributo en inglés; la frase guardada es literal
+  (`literalSentence`: la cita, o la frase entera del mensaje si la cita no
+  nombra al sujeto) y va al bloque como `They said: "…"`. Si pidió recordarlo
+  lo decide `asksToRemember`, no el modelo. JSON corto (unos 25 tokens por
+  hecho) porque con el 26B cada token es ~0,1 s. La sesión «aux» no se
+  resetea: con `reuse_prefix` el E4B reaprovecha las instrucciones (~330
+  tokens); el 9B y el 26B no (0), habría que mirarlo en el motor. Con la
   memoria encendida, `MemoryHooks::closingNote` pone al final del sistema
   (detrás de las herramientas) que «recuerda que…» no es pedir un documento:
   sin eso el Qwen 3.5 9B creaba uno. Probado con el 9B y el E4B en español e

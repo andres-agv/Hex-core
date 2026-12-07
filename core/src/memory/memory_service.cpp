@@ -156,10 +156,14 @@ void MemoryService::backgroundFinished(const QString& id, const QString& answer)
         m_store->failJob(job, extraction.error);
     } else {
         QStringList saved;
-        for (const Proposal& proposal : extraction.proposals) {
+        // Si pidió recordarlo lo dice el mensaje, no el modelo.
+        const bool asked = asksToRemember(message);
+        for (Proposal proposal : extraction.proposals) {
             // Fase 1: lo deducido sin que lo pidiera no se guarda (sería un candidato).
-            if (!proposal.explicitRequest)
+            if (!asked)
                 continue;
+            proposal.explicitRequest = true;
+            proposal.sentence = literalSentence(proposal, message);
             if (m_store->propose(proposal, message, info.conversationId, info.messageId) != 0)
                 saved.append(proposal.sentence.trimmed());
         }

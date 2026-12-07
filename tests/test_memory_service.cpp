@@ -23,8 +23,8 @@ namespace {
 
 // Lo que contestaría el modelo a «recuerda que mi hermana se llama Lucía».
 const char* kLucia =
-    "{\"facts\":[{\"op\":\"add\",\"subject\":\"hermana\",\"attribute\":\"nombre\",\"value\":\"Lucía\","
-    "\"sentence\":\"Su hermana se llama Lucía.\",\"quote\":\"mi hermana se llama Lucía\",\"explicit\":true}]}";
+    "{\"facts\":[{\"subject\":\"hermana\",\"attribute\":\"name\",\"value\":\"Lucía\","
+    "\"quote\":\"mi hermana se llama Lucía\"}]}";
 
 struct Rig {
     ConversationStore conversations;
@@ -62,7 +62,8 @@ private slots:
         const QList<Fact> facts = rig.memory.facts(FactState::Confirmed);
         QCOMPARE(facts.size(), 1);
         QCOMPARE(facts.first().value, QStringLiteral("Lucía"));
-        QCOMPARE(facts.first().sentence, QStringLiteral("Su hermana se llama Lucía."));
+        QCOMPARE(facts.first().sentence, QStringLiteral("mi hermana se llama Lucía"));  // sus palabras
+        QCOMPARE(facts.first().origin, hexcore::memory::FactOrigin::Explicit);
         QVERIFY(facts.first().conversationId > 0);
         QCOMPARE(rig.service.factsForView().size(), 1);
     }
@@ -78,7 +79,7 @@ private slots:
         rig.chat.send(QStringLiteral("hola"));
         QVERIFY(rig.idle());
         const QString answer = rig.chat.messages()->data(rig.chat.messages()->index(1), hexcore::MessageModel::TextRole).toString();
-        QVERIFY2(answer.contains(QStringLiteral("Su hermana se llama Lucía.")), qPrintable(answer));
+        QVERIFY2(answer.contains(QStringLiteral("- They said: \"mi hermana se llama Lucía\"")), qPrintable(answer));
     }
 
     // Lo que no pide recordar no gasta ni un turno de fondo.

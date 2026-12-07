@@ -11,8 +11,8 @@ namespace {
 const char* kHeader =
     "What you know about the person from earlier conversations. They told you this themselves. Use it only "
     "when it is relevant to what they ask; do not list it or recite it, and do not mention that you have a "
-    "memory unless they ask. It is written about them; when you use it, talk to them (\"your sister\", not "
-    "\"their sister\").";
+    "memory unless they ask. These are their own words, maybe in another language: when you use them, talk to "
+    "them (\"your sister\") in the language of this conversation.";
 const char* kFooter = "If something here seems out of date, ask; do not assume.";
 // Va siempre que la memoria está encendida, haya recuerdos o no, y al final
 // (detrás de las herramientas): si no, un modelo con herramientas «recuerda»
@@ -43,16 +43,15 @@ MemoryBlock memoryBlock(const QList<Fact>& facts, int maxChars) {
     qsizetype size = 0;
     QStringList lines;
     for (const Fact& fact : std::as_const(confirmed)) {
-        // Lo que escribió ella en Configuración va entrecomillado y atribuido:
-        // suele estar en primera persona («mi perro…»), y suelto el modelo se
-        // lo tomaría como dicho de sí mismo.
-        QString line;
-        if (fact.origin == FactOrigin::Manual) {
-            line = QStringLiteral("- They wrote: \"") + fact.sentence.trimmed().simplified() + QLatin1Char('"');
-        } else {
-            line = QStringLiteral("- ") + fact.sentence.trimmed().simplified();
-            if (!line.endsWith(QLatin1Char('.')) && !line.endsWith(QLatin1Char('!')) && !line.endsWith(QLatin1Char('?')))
-                line += QLatin1Char('.');
+        // Son palabras de la persona (en primera persona, «mi perro…»): van
+        // entrecomilladas y atribuidas, que sueltas el modelo se las tomaría
+        // como dichas de sí mismo. Dos hechos de la misma frase, una línea.
+        const QString line = (fact.origin == FactOrigin::Manual ? QStringLiteral("- They wrote: \"")
+                                                               : QStringLiteral("- They said: \"")) +
+                             fact.sentence.trimmed().simplified() + QLatin1Char('"');
+        if (lines.contains(line)) {
+            block.used.append(fact.id);
+            continue;
         }
         if (size + line.size() + 1 > maxChars)
             continue;  // no cabe entero: fuera, y se prueba con el siguiente

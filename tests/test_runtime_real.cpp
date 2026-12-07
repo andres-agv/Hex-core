@@ -77,8 +77,22 @@ private slots:
         hexcore::memory::MemoryService service(&memory);
         hexcore::attachMemory(chat, service, &conversations);
         QElapsedTimer bgClock;
-        connect(&chat, &hexcore::ChatSession::backgroundFinished, this, [&](const QString&, const QString& answer) {
-            qInfo().noquote() << "extractor (" << bgClock.elapsed() << "ms):" << answer;
+        // Lo que dice el motor de cada turno (para el del extractor: prefijo
+        // reaprovechado, tokens escritos y velocidad).
+        QHash<QString, QJsonObject> turns;
+        connect(&chat.runtime(), &RuntimeClient::turnCompleted, this,
+                [&](const QString& id, const QJsonObject& event) { turns.insert(id, event); });
+        connect(&chat, &hexcore::ChatSession::backgroundFinished, this, [&](const QString& id, const QString& answer) {
+            const qint64 ms = bgClock.elapsed();
+            QMetaObject::invokeMethod(this, [&turns, id, answer, ms] {
+                const QJsonObject e = turns.value(id);
+                const QJsonObject usage = e.value("usage").toObject();
+                qInfo().noquote() << "extractor (" << ms << "ms desde el envío): prefill" << usage.value("prefill_tokens").toInt()
+                                  << "reaprovechado" << usage.value("prefill_reused").toInt()
+                                  << "escritos" << usage.value("generated_tokens").toInt()
+                                  << "tok/s" << e.value("timings").toObject().value("tokens_per_second").toDouble()
+                                  << "\n " << answer;
+            }, Qt::QueuedConnection);
         });
         connect(&chat, &hexcore::ChatSession::backgroundFailed, this,
                 [](const QString&, const QString& why, bool yielded) { qInfo() << "fondo falló" << why << yielded; });
@@ -92,7 +106,7 @@ private slots:
             const int last = chat.messages()->rowCount() - 1;
             qInfo().noquote() << ">" << text << "\n<"
                               << chat.messages()->data(chat.messages()->index(last), hexcore::MessageModel::TextRole).toString()
-                              << "\n  reaprovechado" << chat.lastPrefillReused();
+                              << "\n  reaprovechado" << chat.lastPrefillReused() << "tok/s" << chat.tokensPerSecond();
         };
         // HEXCORE_MEMORY_LANG=en: lo mismo en inglés (las instrucciones no fijan idioma).
         const bool en = qEnvironmentVariable("HEXCORE_MEMORY_LANG") == QLatin1String("en");
@@ -119,6 +133,18 @@ private slots:
         const int last = chat.messages()->rowCount() - 1;
         QVERIFY(chat.messages()->data(chat.messages()->index(last), hexcore::MessageModel::TextRole)
                     .toString().contains(QStringLiteral("Lucía")));
+        // Una segunda extracción en la misma sesión de fondo: reaprovecha las instrucciones.
+        bgClock.restart();
+        say(en ? QStringLiteral("Also remember that my dog is called Byte.")
+               : QStringLiteral("Recuerda también que mi perro se llama Byte."));
+        QVERIFY2(QTest::qWaitFor([&] { return !service.working(); }, 180000), "el segundo trabajo no terminó");
+        QTest::qWait(50);
+        bool dog = false;
+        for (const auto& f : memory.facts(hexcore::memory::FactState::Confirmed)) {
+            qInfo().noquote() << "hecho:" << f.subject << f.attribute << f.value << "|" << f.sentence;
+            dog = dog || f.value == QLatin1String("Byte");
+        }
+        QVERIFY(dog);
         if (qEnvironmentVariable("HEXCORE_MEMORY_ONLY") == QLatin1String("1"))
             qInfo() << "solo memoria: el resto se salta";
     }

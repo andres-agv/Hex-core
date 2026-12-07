@@ -1918,7 +1918,8 @@ QString ChatSession::runBackground(const QJsonArray& messages, int maxTokens, in
                                      {QStringLiteral("session"), QStringLiteral("aux")},
                                      {QStringLiteral("max_seq_len"), qMin(4096, contextLength())}});
     }
-    m_runtime.send({{QStringLiteral("type"), QStringLiteral("reset")}, {QStringLiteral("session"), QStringLiteral("aux")}});
+    // Sin reset: con reuse_prefix el motor se queda con lo común (las
+    // instrucciones del extractor, iguales cada vez) y solo procesa lo nuevo.
     const qsizetype openAt = model.thinkOpen.isEmpty() ? -1 : prompt.lastIndexOf(model.thinkOpen);
     m_bgStartsOpen = think && openAt >= 0 && prompt.size() - openAt - model.thinkOpen.size() <= 16 &&
                      prompt.indexOf(model.thinkClose, openAt) < 0;

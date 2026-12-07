@@ -39,7 +39,7 @@ struct Proposal {
     QString subject;
     QString attribute;
     QString value;
-    QString sentence;  // tercera persona
+    QString sentence;  // la que se guarda: literal, de la persona (`literalSentence`)
     QString quote;     // copiada del mensaje de la persona
     bool explicitRequest = false;  // la persona pidió recordarlo
     bool correction = false;       // dice que algo cambió

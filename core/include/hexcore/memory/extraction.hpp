@@ -28,9 +28,15 @@ struct Extraction {
     int skipped = 0;         // entradas con forma mala que se ignoraron
 };
 
-// Lee la respuesta del modelo: `{"facts":[{op, subject, attribute, value,
-// sentence, quote, explicit}]}`. Tolera texto o ``` alrededor del JSON.
+// Lee la respuesta del modelo: `{"facts":[{subject, attribute, value, quote,
+// correct?}]}`. Tolera texto o ``` alrededor del JSON. La frase y si se pidió
+// recordar no vienen del modelo: los pone quien llama.
 Extraction parseExtraction(const QString& answer);
+
+// La frase que se guarda, siempre literal (palabras de la persona, en su
+// idioma): la cita si nombra al sujeto; si no («vive en Gijón»), la frase
+// entera del mensaje donde está, que sí lo nombra (las reglas lo exigen).
+QString literalSentence(const Proposal& proposal, const QString& message);
 
 // Si el mensaje parece pedir que se recuerde algo («recuerda que…», «apunta
 // que…», «no olvides…», «remember that…»). En la fase 1 solo se extrae de

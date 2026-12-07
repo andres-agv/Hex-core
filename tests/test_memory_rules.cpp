@@ -213,7 +213,7 @@ private slots:
             {fact(1, "Su perro se llama Byte"), fact(2, "Vive en Bilbao", FactState::Candidate),
              fact(3, "Era fontanero", FactState::Superseded)},
             2000);
-        QVERIFY(block.text.contains(QStringLiteral("- Su perro se llama Byte.")));
+        QVERIFY(block.text.contains(QStringLiteral("- They said: \"Su perro se llama Byte\"")));
         QVERIFY(!block.text.contains(QStringLiteral("Bilbao")));
         QVERIFY(!block.text.contains(QStringLiteral("fontanero")));
         QCOMPARE(block.used, QList<qint64>{1});
@@ -242,7 +242,7 @@ private slots:
         QVERIFY(!block.used.isEmpty());
         QVERIFY(block.used.size() < 50);
         for (qint64 id : block.used)
-            QVERIFY(block.text.contains(QStringLiteral("Hecho número %1 con algo de texto para ocupar sitio.").arg(id)));
+            QVERIFY(block.text.contains(QStringLiteral("\"Hecho número %1 con algo de texto para ocupar sitio\"").arg(id)));
     }
 
     void bloqueOrdenaPorUsoYRecencia() {
@@ -278,21 +278,53 @@ private slots:
         QVERIFY(rememberNote().contains(QStringLiteral("do not call create_document or any other tool")));
     }
 
+    // Dos hechos de la misma frase, una sola línea en el bloque.
+    void dosHechosDeUnaFraseVanEnUnaLinea() {
+        const MemoryBlock block = memoryBlock({fact(1, "mi hermana Lucía vive en Gijón"),
+                                               fact(2, "mi hermana Lucía vive en Gijón")}, 2000);
+        QCOMPARE(block.text.count(QStringLiteral("mi hermana Lucía vive en Gijón")), 1);
+        QCOMPARE(block.used.size(), 2);
+    }
+
     // ---- Extractor ----
 
     void leeElJsonDelExtractor() {
+        // El formato corto: sin frase ni «explicit» (los pone quien llama).
         const Extraction e = parseExtraction(QStringLiteral(
-            "```json\n{\"facts\":[{\"op\":\"add\",\"subject\":\"hermana\",\"attribute\":\"nombre\","
-            "\"value\":\"Lucía\",\"sentence\":\"Su hermana se llama Lucía.\",\"quote\":\"mi hermana se llama Lucía\","
-            "\"explicit\":true},{\"op\":\"correct\",\"subject\":\"yo\",\"attribute\":\"ciudad\",\"value\":\"Oviedo\","
-            "\"sentence\":\"Vive en Oviedo.\",\"quote\":\"ya no vivo en Gijón, vivo en Oviedo\"}]}\n```"));
+            "```json\n{\"facts\":[{\"subject\":\"hermana\",\"attribute\":\"name\","
+            "\"value\":\"Lucía\",\"quote\":\"mi hermana se llama Lucía\"},"
+            "{\"subject\":\"me\",\"attribute\":\"city\",\"value\":\"Oviedo\","
+            "\"quote\":\"ya no vivo en Gijón, vivo en Oviedo\",\"correct\":true}]}\n```"));
         QVERIFY2(e.ok, qPrintable(e.error));
         QCOMPARE(e.proposals.size(), 2);
         QCOMPARE(e.proposals[0].value, QStringLiteral("Lucía"));
-        QVERIFY(e.proposals[0].explicitRequest);
         QVERIFY(!e.proposals[0].correction);
+        QVERIFY(e.proposals[0].sentence.isEmpty());
+        QVERIFY(!e.proposals[0].explicitRequest);
         QVERIFY(e.proposals[1].correction);
-        QVERIFY(!e.proposals[1].explicitRequest);
+        // El formato anterior, con «op», se sigue entendiendo.
+        const Extraction old = parseExtraction(QStringLiteral(
+            "{\"facts\":[{\"op\":\"correct\",\"subject\":\"me\",\"attribute\":\"job\",\"value\":\"x\","
+            "\"quote\":\"x\"}]}"));
+        QCOMPARE(old.proposals.size(), 1);
+        QVERIFY(old.proposals[0].correction);
+    }
+
+    // La frase que se guarda es siempre literal: la cita si nombra al sujeto, y
+    // si no, la frase entera del mensaje.
+    void laFraseGuardadaEsLiteral() {
+        const QString message = QStringLiteral("Hola. Recuerda que mi hermana se llama Lucía y que vive en Gijón. Adiós");
+        Proposal name{QStringLiteral("hermana"), QStringLiteral("name"), QStringLiteral("Lucía"), {},
+                      QStringLiteral("mi hermana se llama Lucía")};
+        QCOMPARE(literalSentence(name, message), QStringLiteral("mi hermana se llama Lucía"));
+        Proposal city{QStringLiteral("hermana"), QStringLiteral("city"), QStringLiteral("Gijón"), {},
+                      QStringLiteral("vive en Gijón")};
+        QCOMPARE(literalSentence(city, message),
+                 QStringLiteral("Recuerda que mi hermana se llama Lucía y que vive en Gijón"));
+        Proposal self{QStringLiteral("me"), QStringLiteral("job"), QStringLiteral("electrician"), {},
+                      QStringLiteral("now I'm an electrician")};
+        QCOMPARE(literalSentence(self, QStringLiteral("I quit. Remember that now I'm an electrician.")),
+                 QStringLiteral("now I'm an electrician"));
     }
 
     void unaListaVaciaEsValida() {
