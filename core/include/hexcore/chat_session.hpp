@@ -262,6 +262,8 @@ private:
     int headroom() const;
     // chat_session_tools.cpp: las herramientas del turno.
     bool takeToolCalls(const QString& reason, const QString& visible);
+    // La respuesta precedida de lo que el modelo dijo antes de sus llamadas en este turno.
+    QString withSaid(const QString& answer) const;
     void runNextTool();
     void toolFinished(const ToolResult& result);
     QJsonArray closeRound();
@@ -366,6 +368,7 @@ private:
     bool m_runningTools = false;
     int m_toolCallsMade = 0;
     QString m_turnThinking;
+    QString m_turnSaid;  // lo que dijo a la persona antes de llamar a herramientas
     QVariantList m_turnSources;
     QVariantList m_turnFiles;
     // Imágenes. Por dónde va la que se está creando: cerrando el motor de texto,

@@ -190,7 +190,8 @@ void ChatSession::showAnswer(const QString& raw, bool final) {
         m_messages.setActivity(m_answerRow, {});
     }
     m_messages.setThinking(m_answerRow, thinking);
-    m_messages.setText(m_answerRow, answer);
+    // Detrás de lo que dijo antes de llamar a herramientas, si dijo algo.
+    m_messages.setText(m_answerRow, withSaid(answer));
 }
 
 void ChatSession::dispatchTurn() {
@@ -448,6 +449,8 @@ void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool
         // qué no hay respuesta.
         if (answer.isEmpty() && scan.unreadable > 0 && why.isEmpty())
             why = tr("The model tried to use a tool but wrote the call wrong.");
+        // Lo que dijo antes de sus llamadas forma parte de la respuesta.
+        answer = withSaid(answer);
     }
     if (!raw.isEmpty())
         showAnswer(raw, true);

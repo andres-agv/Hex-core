@@ -85,6 +85,7 @@ void ChatSession::resetTools() {
     m_runningTools = false;
     m_toolCallsMade = 0;
     m_turnThinking.clear();
+    m_turnSaid.clear();
     m_turnSources.clear();
     m_turnFiles.clear();
     m_turnImages = false;
@@ -106,12 +107,14 @@ bool ChatSession::takeToolCalls(const QString& reason, const QString& visible) {
     const ToolCallScan scan = scanToolCalls(parts.answer, model.tools, true);
     if (scan.calls.isEmpty())
         return false;
-    // Lo que razonó antes de llamar se sigue viendo; lo que dijo fuera de las
-    // llamadas, no: la respuesta es lo que diga al final.
+    // Lo que razonó antes de llamar se sigue viendo, y lo que le dijo a la persona
+    // también: se queda mientras trabajan las herramientas (una imagen tarda) y
+    // la respuesta final va detrás.
     if (!parts.thinking.isEmpty())
         m_turnThinking += (m_turnThinking.isEmpty() ? QString() : QStringLiteral("\n\n")) + parts.thinking;
     m_messages.setThinking(m_answerRow, m_turnThinking);
-    m_messages.setText(m_answerRow, {});
+    m_turnSaid = withSaid(scan.text.trimmed());
+    m_messages.setText(m_answerRow, m_turnSaid);
     m_answerPrefix.clear();
     m_rawBlock.clear();
     m_blocks = 1;
@@ -126,6 +129,12 @@ bool ChatSession::takeToolCalls(const QString& reason, const QString& visible) {
     m_toolClock.start();
     runNextTool();
     return true;
+}
+
+QString ChatSession::withSaid(const QString& answer) const {
+    if (m_turnSaid.isEmpty() || answer.trimmed().isEmpty())
+        return m_turnSaid.isEmpty() ? answer : m_turnSaid;
+    return m_turnSaid + QStringLiteral("\n\n") + answer;
 }
 
 // Ejecuta la siguiente llamada de la vuelta en curso o, si ya están todas, pone

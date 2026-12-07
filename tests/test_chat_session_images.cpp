@@ -320,6 +320,42 @@ private slots:
         QVERIFY(!QFile::exists(path));
     }
 
+    // Lo que el modelo le dice a la persona antes de llamar se queda a la vista
+    // mientras se crea la imagen, y la respuesta final va detrás; así se guarda.
+    void loDichoAntesDeLaLlamadaSeQueda() {
+        QTemporaryDir dir;
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        chat.setImageModel(imageModel(dir));
+        chat.setVramGb(100);
+        QVERIFY(startReady(chat, withTools(
+            "[[\"Voy a dibujar un zorro.\",{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a red fox\"}}]]")));
+        chat.send(QStringLiteral("dibuja un zorro"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        const QString answer = textAt(chat, 1);
+        QVERIFY2(answer.startsWith(QStringLiteral("Voy a dibujar un zorro.\n\npre: ")), qPrintable(answer.left(120)));
+        QCOMPARE(generatedAt(chat, 1).size(), 1);
+        QCOMPARE(store.messages(chat.currentConversation())[1].text, answer);
+    }
+
+    // Y mientras se crea se ve; si la persona para, es lo que queda.
+    void loDichoAntesSeVeMientrasSeCrea() {
+        QTemporaryDir dir;
+        ChatSession chat;
+        chat.setImageModel(imageModel(dir));
+        chat.setVramGb(100);
+        QVERIFY(startReady(chat, withTools(
+            "[[\"Voy a dibujar un zorro.\",{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a lento fox\"}}]]")));
+        chat.send(QStringLiteral("dibuja un zorro"));
+        QTRY_VERIFY_WITH_TIMEOUT(textAt(chat, 1, MessageModel::ActivityRole) == QStringLiteral("Creating the image…"), 10000);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("Voy a dibujar un zorro."));
+        chat.stop();
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("Voy a dibujar un zorro."));
+    }
+
     // Con más resolución, la misma forma con más píxeles, hasta lo que admite el
     // modelo (4 MP en el de pruebas); y el modelo sabe que puede pedirla.
     void masResolucion_data() {
