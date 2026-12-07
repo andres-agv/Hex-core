@@ -218,7 +218,16 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
 - Solo está comprobado con Gemma 4. Un Qwen con plantilla usaría ya este camino,
   sin haberse probado nunca: verificarlo con `RuntimeRealTest` antes de fiarse.
 - `app/`: la biblioteca `hexui` (pantallas en QML, traducción) y el ejecutable.
-  La ventana (`Main.qml`) es una barra lateral y, a su derecha, la
+  Cada parte de la pantalla va en su fichero QML, con una sola tarea: la
+  ventana (`Main.qml`) guarda su estado (qué se enseña, los adjuntos) y une
+  `Sidebar`, `ConversationView` (`ConversationHeader`, los mensajes en
+  `MessageItem` y sus piezas, `Composer`, `ImageViewer`) y `SettingsView`. Las
+  partes reciben lo que usan como propiedades y piden los cambios con señales;
+  ninguna toca ids de otro fichero. Guardar y abrir los archivos de los
+  mensajes es de `FileActions` (una para toda la ventana), y las cuentas
+  pequeñas que usan varias pantallas (tamaños, rutas, el idioma) van en el
+  singleton `Helpers.qml`, como funciones puras.
+  La ventana es una barra lateral y, a su derecha, la
   conversación en una columna de lectura centrada (lo de la persona a la
   derecha en una burbuja, como texto llano; lo del modelo suelto y pintado como
   Markdown, que `hexui::Markdown` pasa a texto con formato fijando la
@@ -285,10 +294,13 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   letra es fija; la columna se ensancha con la ventana hasta 960 px. Estas
   piezas son ficheros propios (`SettingsPage`, `SettingsGroup`, `SettingRow`,
   `SegmentBar`, `Segment`, `SettingsButton`, `SettingsField`, `SettingsNote`)
-  y no dependen de `SettingsView`, así que una página puede ir en su fichero:
-  Personalidad (`PersonalityPage.qml`) y Memoria (`MemoryPage.qml`) ya van
-  así. Las demás siguen dentro de `SettingsView.qml`; una página nueva, en
-  su fichero.
+  y no dependen de `SettingsView`. Cada página va en su fichero, con sus
+  diálogos y su borrador (`EnginePage`, `ModelsPage`,
+  `ConversationSettingsPage`, `WebPage`, `InterfacePage`, `DataPage`,
+  `UpdatesPage`, `PersonalityPage`, `MemoryPage`); `SettingsView.qml` es la
+  cabecera y la pila de páginas, en el orden de `page`, y une lo que pasa
+  entre dos (abrir el catálogo en una pestaña). Una página nueva, en su
+  fichero.
 - **Modelos: catálogo y descargas** (`hexcore/model_library.hpp`, Ajustes ›
   Modelos). `ModelLibrary` lee el catálogo de `Settings::catalogUrl` (de
   entrada `Settings::kDefaultCatalog`, el `catalog.json` público de
@@ -734,7 +746,7 @@ de verdad no pasa.
 ser relativa al manifiesto, pero en GitHub va absoluta (`releases/download/v<versión>/`):
 el manifiesto llega tras una redirección a otro servidor y una relativa se resolvería contra ese. Se mira una vez a los 4 s de abrir; si hay
 una versión más nueva (`newerVersion`, por números), un cartel arriba del todo
-(`UpdateBanner` en Main.qml, en el chat y en Ajustes) dice «Nueva versión de
+(`UpdateBanner.qml`, en el chat y en Ajustes) dice «Nueva versión de
 Hex: X» con «Ver la actualización», y la barra lateral dice «Hex X disponible»;
 los dos llevan a Ajustes › Actualizaciones. El cartel se cierra con ✕ hasta el
 próximo arranque (`updateBannerClosed`, no se guarda). Ahí se baja el
