@@ -21,6 +21,10 @@ qt_add_library(hexcore STATIC
     src/document.cpp
     include/hexcore/document_writer.hpp
     src/document_writer.cpp
+    src/document_content.hpp
+    src/document_content.cpp
+    src/document_docx.cpp
+    src/document_pdf.cpp
     include/hexcore/web_text.hpp
     src/web_text.cpp
     include/hexcore/web_client.hpp

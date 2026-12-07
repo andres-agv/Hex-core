@@ -610,7 +610,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   mensaje y se le dice que pare y lo cuente (`kMaxDocumentFailures`), y el
   resultado le dice lo que hay de verdad. Lo que allí faltó aquí también
   falta: si el modelo pega el documento en el chat en vez de crearlo, no se
-  rescata. El fichero lo escribe `hexcore/document_writer.hpp`, sin nada
+  rescata. El fichero lo escribe `hexcore/document_writer.hpp` (por dentro: lectura del Markdown y texto en `document_content`, Word en `document_docx.cpp`, PDF en `document_pdf.cpp`), sin nada
   instalado aparte: el PDF con `QTextDocument::setMarkdown` (sin HTML) y
   `QPdfWriter`, en A4, con letra de documento, código en monoespaciada con
   fondo, tablas con rayas y cabecera, y números de página; el Word, a mano
