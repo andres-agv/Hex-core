@@ -5,8 +5,9 @@
 #include <QList>
 #include <QString>
 
-// Lo que se le dice al modelo al empezar una conversación: el bloque de
-// memoria y el mensaje de sistema entero. Funciones puras.
+// Lo que la memoria le dice al modelo: el bloque de hechos y la nota de
+// cierre. Funciones puras. Cómo se juntan con lo demás del mensaje de sistema
+// lo decide `hexcore::systemPreamble` (system_prompt.hpp).
 namespace hexcore::memory {
 
 struct MemoryBlock {
@@ -32,11 +33,5 @@ QString rememberNote();
 // El tope para los hechos del bloque, en caracteres, para un contexto de `contextTokens`:
 // el menor entre 600 tokens y el 3 % del contexto, a 3 caracteres por token.
 int memoryBudgetChars(int contextTokens);
-
-// El mensaje de sistema: personalidad, memoria y herramientas, en ese orden y
-// separadas por una línea en blanco; las partes vacías no cuentan. Con las dos
-// primeras vacías, devuelve `tools` tal cual (el mismo prompt que sin memoria).
-QString systemPreamble(const QString& personality, const QString& memory, const QString& tools,
-                       const QString& closing = {});
 
 }

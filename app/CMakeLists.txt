@@ -7,6 +7,9 @@ qt_add_qml_module(hexui
     URI HexCore
     VERSION 1.0
     QML_FILES Main.qml SettingsView.qml HxButton.qml HxField.qml HxIcon.qml Theme.qml
+              SettingsPage.qml SettingsGroup.qml SettingRow.qml SegmentBar.qml Segment.qml
+              SettingsButton.qml SettingsField.qml SettingsNote.qml
+              PersonalityPage.qml MemoryPage.qml
     RESOURCES assets/hector.png assets/hex.png assets/hex-logo.png
 )
 target_include_directories(hexui PUBLIC .)

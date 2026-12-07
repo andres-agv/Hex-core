@@ -26,6 +26,8 @@
 #include "desktop_entry.hpp"
 #include "hexcore/chat_session.hpp"
 #include "hexcore/conversation_store.hpp"
+#include "hexcore/memory/memory_service.hpp"
+#include "hexcore/memory/memory_store.hpp"
 
 using hexcore::ChatSession;
 
@@ -1336,6 +1338,53 @@ private slots:
         QVERIFY(column->width() > small);
         QCOMPARE(view->property("fontSize").toInt(), font);
         shot(QStringLiteral("hex-core_ajustes_1700.png"));
+    }
+
+    // Ajustes › Personalidad y › Memoria (cada una en su fichero): el tono se
+    // elige con su píldora; un recuerdo se añade a mano, sale en la lista y
+    // «Olvidarlo todo» lo borra tras confirmarlo.
+    void personalidadYMemoriaEnAjustes() {
+        hexui::installTranslation(QLocale("es"));
+        hexcore::memory::MemoryStore store;
+        QVERIFY(store.open(QStringLiteral(":memory:")));
+        hexcore::memory::MemoryService memory(&store);
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings, {}, &memory);
+        QObject* root = engine.rootObjects().first();
+        auto* window = qobject_cast<QQuickWindow*>(root);
+        QVERIFY(window);
+        const QString tone = m_settings.assistantTone();
+        window->setProperty("showSettings", true);
+        window->setProperty("settingsSection", 9);
+        QQuickItem* warm = nullptr;
+        QTRY_VERIFY((warm = shown(window->contentItem(), QStringLiteral("settingsTone_warm"))));
+        QVERIFY(QMetaObject::invokeMethod(warm, "clicked"));
+        QCOMPARE(m_settings.assistantTone(), QStringLiteral("warm"));
+        m_settings.setAssistantTone(tone);
+
+        window->setProperty("settingsSection", 10);
+        QQuickItem* field = nullptr;
+        QTRY_VERIFY((field = shown(window->contentItem(), QStringLiteral("settingsMemoryNew"))));
+        QVERIFY(shown(window->contentItem(), QStringLiteral("settingsMemoryEmpty")));
+        field->setProperty("text", QStringLiteral("Soy vegetariano"));
+        QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("settingsMemoryAdd")), "clicked"));
+        QCOMPARE(store.facts(hexcore::memory::FactState::Confirmed).size(), 1);
+        const qint64 id = store.facts(hexcore::memory::FactState::Confirmed).first().id;
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("settingsFact_%1").arg(id)));
+        QVERIFY(field->property("text").toString().isEmpty());
+
+        QQuickItem* forgetAll = nullptr;
+        QTRY_VERIFY((forgetAll = shown(window->contentItem(), QStringLiteral("settingsMemoryForgetAll"))));
+        QVERIFY(QMetaObject::invokeMethod(forgetAll, "clicked"));
+        QObject* dialog = root->findChild<QObject*>(QStringLiteral("confirmForgetAll"));
+        QVERIFY(dialog);
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QObject* confirm = root->findChild<QObject*>(QStringLiteral("confirmForgetAllButton"));
+        QVERIFY(confirm);
+        QVERIFY(QMetaObject::invokeMethod(confirm, "clicked"));
+        QVERIFY(store.facts(hexcore::memory::FactState::Confirmed).isEmpty());
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("settingsMemoryEmpty")));
     }
 
     // En Ajustes › Modelos se ve el catálogo, se baja un modelo y se usa.

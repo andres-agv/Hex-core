@@ -1,5 +1,5 @@
 #include "hexcore/chat_session.hpp"
-#include "hexcore/memory/memory_context.hpp"
+#include "hexcore/system_prompt.hpp"
 
 #include <cmath>
 #include <limits>
@@ -865,12 +865,16 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
         }
         imageFailed(message.isEmpty() ? code : message);
     });
+    connect(&m_background, &BackgroundTurns::finished, this, [this](const QString& id, const QString& answer) {
+        emit backgroundFinished(id, answer);
+        if (backgroundReady())
+            emit backgroundAvailable();
+    });
+    connect(&m_background, &BackgroundTurns::failed, this, &ChatSession::backgroundFailed);
     connect(&m_runtime, &RuntimeClient::turnStarted, this, [this](const QString& id) {
         // La cancelación solo vale sobre el turno activo: si se pidió antes de
         // que el motor lo activara, se envía ahora.
         if (id == m_turnId && m_stopRequested)
-            m_runtime.cancel(id);
-        if (m_bgCancelled.removeOne(id))
             m_runtime.cancel(id);
     });
     connect(&m_runtime, &RuntimeClient::textDelta, this, [this](const QString& id, const QString& text) {
@@ -881,21 +885,6 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     });
     connect(&m_runtime, &RuntimeClient::turnCompleted, this,
             [this](const QString& id, const QJsonObject& event) {
-        m_bgCancelled.removeOne(id);
-        if (!m_bgId.isEmpty() && id == m_bgId) {
-            m_bgId.clear();
-            const ModelInfo& model = m_runtime.model();
-            const QString visible = event.value(QStringLiteral("visible_text")).toString();
-            if (event.value(QStringLiteral("finish_reason")).toString() == QLatin1String("cancelled")) {
-                emit backgroundFailed(id, QStringLiteral("cancelled"), true);
-                return;
-            }
-            emit backgroundFinished(
-                id, splitThinking(visible, model.thinkOpen, model.thinkClose, m_bgStartsOpen, true).answer.trimmed());
-            if (backgroundReady())
-                emit backgroundAvailable();
-            return;
-        }
         if (id != m_turnId)
             return;
         dropAttachments();
@@ -917,17 +906,7 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     });
     connect(&m_runtime, &RuntimeClient::requestFailed, this,
             [this](const QString& id, const QString& code, const QString& message, const QJsonObject& event) {
-        m_bgCancelled.removeOne(id);
-        if (id == m_bgOpenId) {
-            // Sin sitio para la sesión auxiliar en este motor: nada de fondo
-            // hasta que se cargue otro. Si ya existía, vale.
-            m_bgOpenId.clear();
-            if (code != QLatin1String("session_exists"))
-                m_bgUnavailable = true;
-        } else if (!m_bgId.isEmpty() && id == m_bgId) {
-            m_bgId.clear();
-            emit backgroundFailed(id, message.isEmpty() ? code : message, code == QLatin1String("cancelled"));
-        } else if (id == m_templateRequest) {
+        if (id == m_templateRequest) {
             m_templateRequest.clear();
             becomeReady(false, message.isEmpty() ? code : message);
         } else if (id == m_turnId) {
@@ -965,10 +944,7 @@ void ChatSession::launch(const QString& runtimePath, const QString& modelPath,
     m_runtimePath = runtimePath;
     m_modelPath = modelPath;
     m_arguments = extraArguments;
-    dropBackground(false);
-    m_bgSession = false;
-    m_bgUnavailable = false;
-    m_bgOpenId.clear();
+    m_background.engineStarted();
     setAsleep(false);
     m_useTemplate = false;
     m_templateNote.clear();
@@ -985,7 +961,7 @@ void ChatSession::restart(const QString& runtimePath, const QString& modelPath,
                           const QStringList& extraArguments) {
     if (m_state == State::Generating || m_imagePhase != ImagePhase::None)
         return;
-    dropBackground(true);
+    m_background.drop(true);
     m_wakeTurn = false;
     stopImageRuntime();
     if (!m_runtime.running()) {
@@ -1007,7 +983,7 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
     const QString trimmed = text.trimmed();
     if (m_state != State::Ready || (trimmed.isEmpty() && images.isEmpty() && documents.isEmpty()))
         return;
-    dropBackground(true);
+    m_background.drop(true);
     if (!images.isEmpty() && !vision())
         return;
     // Con almacén cada imagen se copia a él: el mensaje no depende de que el
@@ -1546,7 +1522,7 @@ void ChatSession::dispatchTurn() {
     // Las instrucciones de las herramientas y la memoria van al principio del
     // prompt: si cambian (se pone o se quita la web, se reabre la conversación
     // con otra memoria), el motor reprocesa todo, imágenes incluidas.
-    const QString system = memory::systemPreamble(
+    const QString system = systemPreamble(
         m_personalityBlock, m_memoryBlock, m_turnTools ? toolInstructions(m_turnWeb, m_turnImages) : QString(),
         m_memoryNote);
     if (m_useTemplate && system != m_lastSystem) {
@@ -1627,10 +1603,7 @@ void ChatSession::dispatchTurn() {
         // salvo que al seguir una respuesta cortada ya lo hubiera cerrado.
         // Puede acabar con la marca y una etiqueta («<|channel>thought»).
         const ModelInfo& model = m_runtime.model();
-        const qsizetype openAt = model.thinkOpen.isEmpty() ? -1 : prompt.lastIndexOf(model.thinkOpen);
-        m_startsOpen = think && openAt >= 0 &&
-                       prompt.size() - openAt - model.thinkOpen.size() <= 16 &&
-                       prompt.indexOf(model.thinkClose, openAt) < 0;
+        m_startsOpen = think && promptOpensThinking(prompt, model.thinkOpen, model.thinkClose);
         if (splitThinking(m_answerPrefix, model.thinkOpen, model.thinkClose, m_startsOpen, true).open)
             generation.insert(QStringLiteral("thinking_open"), true);
         // Lo que el modelo llevaba dicho de esta respuesta, si se está siguiendo.
@@ -1920,14 +1893,14 @@ void ChatSession::unload() {
         stopImageRuntime();
     if (m_state != State::Ready || m_asleep || m_unloading || !m_runtime.running())
         return;
-    dropBackground(true);
+    m_background.drop(true);
     m_unloading = true;
     m_runtime.shutdown();
 }
 
 bool ChatSession::backgroundReady() const {
-    return m_state == State::Ready && !m_asleep && !m_unloading && m_useTemplate && m_bgId.isEmpty() &&
-           !m_bgUnavailable && m_imagePhase == ImagePhase::None && m_runtime.state() == RuntimeClient::State::Ready &&
+    return m_state == State::Ready && !m_asleep && !m_unloading && m_useTemplate && m_background.idle() &&
+           m_imagePhase == ImagePhase::None && m_runtime.state() == RuntimeClient::State::Ready &&
            contextLength() > 0;
 }
 
@@ -1947,43 +1920,8 @@ QString ChatSession::runBackground(const QJsonArray& messages, int maxTokens, in
     QString prompt, renderError;
     if (!m_template.render(inputs, &prompt, &renderError))
         return {};
-    // Una sesión aparte, corta: lo de fondo no necesita la ventana entera y su KV cuesta VRAM.
-    if (!m_bgSession) {
-        m_bgSession = true;
-        m_bgOpenId = m_runtime.send({{QStringLiteral("type"), QStringLiteral("session_open")},
-                                     {QStringLiteral("session"), QStringLiteral("aux")},
-                                     {QStringLiteral("max_seq_len"), qMin(4096, contextLength())}});
-    }
-    // Sin reset: con reuse_prefix el motor se queda con lo común (las
-    // instrucciones del extractor, iguales cada vez) y solo procesa lo nuevo.
-    const qsizetype openAt = model.thinkOpen.isEmpty() ? -1 : prompt.lastIndexOf(model.thinkOpen);
-    m_bgStartsOpen = think && openAt >= 0 && prompt.size() - openAt - model.thinkOpen.size() <= 16 &&
-                     prompt.indexOf(model.thinkClose, openAt) < 0;
-    QJsonObject generation{{QStringLiteral("max_visible_tokens"), qMax(1, maxTokens)},
-                           {QStringLiteral("max_thinking_tokens"), think ? thinkingTokens : 0},
-                           {QStringLiteral("temperature"), 0},
-                           {QStringLiteral("preformatted"), true},
-                           {QStringLiteral("reuse_prefix"), true},
-                           {QStringLiteral("close_turn"), false},
-                           {QStringLiteral("prefill_progress"), true}};
-    if (m_bgStartsOpen)
-        generation.insert(QStringLiteral("thinking_open"), true);
-    m_bgId = m_runtime.sendTurn({chatMessage(QStringLiteral("user"), prompt)}, generation, QStringLiteral("aux"));
-    return m_bgId;
-}
-
-// Aparta el turno de fondo, si lo hay: se cancela en el motor (si sigue vivo)
-// y quien lo pidió se entera de que puede repetirlo.
-void ChatSession::dropBackground(bool cancelInEngine) {
-    if (m_bgId.isEmpty())
-        return;
-    const QString id = std::exchange(m_bgId, {});
-    if (cancelInEngine && m_runtime.state() == RuntimeClient::State::Ready) {
-        // Si aún no estaba activo, el motor lo rechaza: se repite al activarse.
-        m_runtime.cancel(id);
-        m_bgCancelled.append(id);
-    }
-    emit backgroundFailed(id, QStringLiteral("yielded"), true);
+    const bool startsOpen = think && promptOpensThinking(prompt, model.thinkOpen, model.thinkClose);
+    return m_background.run(prompt, maxTokens, think ? thinkingTokens : 0, startsOpen, qMin(4096, contextLength()));
 }
 
 void ChatSession::becomeReady(bool useTemplate, const QString& note) {

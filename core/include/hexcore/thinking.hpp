@@ -21,4 +21,9 @@ struct ThinkingSplit {
 ThinkingSplit splitThinking(const QString& raw, const QString& openMark, const QString& closeMark,
                             bool startsOpen, bool final);
 
+// Si el prompt acaba abriendo el razonamiento: la marca de apertura cerca del
+// final (puede llevar una etiqueta detrás, «<|channel>thought») y sin cierre.
+// Entonces lo que se genere empieza dentro de él.
+bool promptOpensThinking(const QString& prompt, const QString& openMark, const QString& closeMark);
+
 }

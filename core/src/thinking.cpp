@@ -60,4 +60,10 @@ ThinkingSplit splitThinking(const QString& raw, const QString& openMark, const Q
     return out;
 }
 
+bool promptOpensThinking(const QString& prompt, const QString& openMark, const QString& closeMark) {
+    const qsizetype openAt = openMark.isEmpty() ? -1 : prompt.lastIndexOf(openMark);
+    return openAt >= 0 && prompt.size() - openAt - openMark.size() <= 16 &&
+           prompt.indexOf(closeMark, openAt) < 0;
+}
+
 }

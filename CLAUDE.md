@@ -37,12 +37,14 @@ que portar.
   2026-12-07). Módulo aparte en
   `core/memory/` y fichero propio, `memory.db`, junto a `conversations.db`:
   la memoria nunca escribe en las conversaciones ni cambia su esquema.
-  `ChatSession` solo ve `memory::MemoryHooks` (dos funciones: el bloque para
-  el sistema y «se guardó un turno»); con `setMemoryHooks(nullptr)`, lo de
+  `ChatSession` solo ve `memory::MemoryHooks` (el bloque para el sistema, «se
+  guardó un turno», la nota de cierre y `keepsMessage`) y no incluye nada más
+  de `core/memory/`; con `setMemoryHooks(nullptr)`, lo de
   entrada, el prompt es el de siempre. El bloque se pide una vez por
   conversación y se congela, para no mover el prefijo del KV; va en el mismo
   mensaje de sistema, delante de las instrucciones de las herramientas
-  (`memory::systemPreamble`: personalidad, memoria, herramientas), y solo
+  (`systemPreamble`, en `system_prompt.hpp` y no en la memoria: personalidad,
+  memoria, herramientas, nota de cierre), y solo
   cuando formatea el cliente. Reglas (`fact_rules`): un hecho solo vale si su
   cita está tal cual en el mensaje de la persona y, en esa misma frase, el
   sujeto, cada palabra del valor y la misma polaridad (mirando el trozo de la
@@ -54,7 +56,9 @@ que portar.
   intento. Fase 1: `MemoryService` (los `MemoryHooks` de verdad) solo
   extrae de los mensajes que piden recordar (`asksToRemember`: «recuerda
   que…», «apunta…», «remember that…»), con un turno de fondo
-  (`ChatSession::runBackground`) en la sesión «aux» del motor: no toca el KV
+  (`ChatSession::runBackground`, que formatea con la plantilla y lo pasa a
+  `BackgroundTurns`: la sesión auxiliar y sus turnos, en su propia clase, que
+  escucha al motor y solo atiende a sus ids) en la sesión «aux» del motor: no toca el KV
   de la conversación, se cancela y vuelve a la cola sin gastar intento si la
   persona escribe, reinicia o se suelta el modelo, y si el motor no tiene
   sitio para otra sesión la memoria se queda sin correr y el chat sigue igual.
@@ -273,7 +277,13 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   lo que no cabe al lado). Las opciones de una sola elección son
   `SegmentBar`/`Segment`. Dentro de las tarjetas, `SettingsButton` y
   `SettingsField` usan `Theme.control`/`controlHover` y `Theme.window`. La
-  letra es fija; la columna se ensancha con la ventana hasta 960 px.
+  letra es fija; la columna se ensancha con la ventana hasta 960 px. Estas
+  piezas son ficheros propios (`SettingsPage`, `SettingsGroup`, `SettingRow`,
+  `SegmentBar`, `Segment`, `SettingsButton`, `SettingsField`, `SettingsNote`)
+  y no dependen de `SettingsView`, así que una página puede ir en su fichero:
+  Personalidad (`PersonalityPage.qml`) y Memoria (`MemoryPage.qml`) ya van
+  así. Las demás siguen dentro de `SettingsView.qml`; una página nueva, en
+  su fichero.
 - **Modelos: catálogo y descargas** (`hexcore/model_library.hpp`, Ajustes ›
   Modelos). `ModelLibrary` lee el catálogo de `Settings::catalogUrl` (de
   entrada `Settings::kDefaultCatalog`, el `catalog.json` público de

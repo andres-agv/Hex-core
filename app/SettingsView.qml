@@ -7,9 +7,10 @@ import HexCore.Backend
 // Los ajustes, a ventana completa: el menú de secciones va en la barra lateral
 // (Main.qml) y aquí se enseña la sección elegida, con su nombre arriba.
 //
-// Cada sección son grupos: un título y una tarjeta con filas, cada fila con su
-// nombre y lo que hace a la izquierda y el control a la derecha (`Group` y
-// `SettingRow`). Lo que no cabe al lado (miniaturas, progreso, avisos) va
+// Cada sección es una `SettingsPage` con grupos: un título y una tarjeta con
+// filas, cada fila con su nombre y lo que hace a la izquierda y el control a la
+// derecha (`SettingsGroup` y `SettingRow`, en sus ficheros). Personalidad y
+// Memoria van en sus ficheros (`PersonalityPage`, `MemoryPage`). Lo que no cabe al lado (miniaturas, progreso, avisos) va
 // debajo de la fila (`below`).
 //
 // Motor, modelo y contexto se editan en borrador y se aplican juntos con su
@@ -33,7 +34,7 @@ Item {
     // Su nombre, para la cabecera.
     property string title: ""
     readonly property int fontSize: Theme.fontSize
-    readonly property int fontSmall: Theme.fontSmall + 1
+    readonly property int fontSmall: Theme.fontSettings
     // La columna de las tarjetas: todo el ancho que haya, hasta 960.
     readonly property int columnWidth: Math.min(width - 64, 960)
 
@@ -290,35 +291,6 @@ Item {
         }
     }
 
-    Dialog {
-        id: confirmForgetAll
-        objectName: "confirmForgetAll"
-        title: qsTr("Forget everything")
-        modal: true
-        anchors.centerIn: parent
-        width: Math.max(280, Math.min(440, view.width - 48))
-        contentItem: Label {
-            text: qsTr("Forget everything Hex remembers about you? This cannot be undone. Your conversations are not touched.")
-            wrapMode: Text.Wrap
-        }
-        footer: DialogButtonBox {
-            HxButton {
-                objectName: "confirmForgetAllButton"
-                text: qsTr("Forget everything")
-                DialogButtonBox.buttonRole: DialogButtonBox.DestructiveRole
-                onClicked: {
-                    if (view.memory) view.memory.forgetAll()
-                    confirmForgetAll.close()
-                }
-            }
-            HxButton {
-                text: qsTr("Cancel")
-                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-                onClicked: confirmForgetAll.close()
-            }
-        }
-    }
-
     FileDialog {
         id: runtimeDialog
         title: qsTr("Choose the engine")
@@ -332,140 +304,6 @@ Item {
     }
 
     // ---- Piezas ----
-
-    // Una página: se desplaza si no cabe y centra su columna.
-    component Page: ScrollView {
-        id: page
-        default property alias content: pageColumn.data
-        contentWidth: availableWidth
-        contentHeight: pageColumn.implicitHeight + 64
-        clip: true
-        ColumnLayout {
-            id: pageColumn
-            objectName: "settingsColumn"
-            y: 24
-            width: Math.min(view.columnWidth, page.availableWidth - 48)
-            x: Math.round((page.availableWidth - width) / 2)
-            spacing: 12
-        }
-    }
-
-    // Un grupo: su título (con sitio a la derecha para un botón) y una tarjeta
-    // con sus filas.
-    component Group: ColumnLayout {
-        id: group
-        property string title: ""
-        default property alias rows: groupRows.data
-        property alias actions: groupActions.data
-        Layout.fillWidth: true
-        Layout.topMargin: 10
-        spacing: 10
-        RowLayout {
-            visible: group.title !== ""
-            Layout.fillWidth: true
-            spacing: 8
-            Label {
-                text: group.title
-                Layout.fillWidth: true
-                leftPadding: 2
-                font.pixelSize: view.fontSize + 2
-                font.weight: Font.Medium
-                color: Theme.text
-            }
-            RowLayout {
-                id: groupActions
-                spacing: 8
-            }
-        }
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: groupRows.implicitHeight
-            radius: 10
-            color: Theme.card
-            border.width: Theme.light ? 1 : 0
-            border.color: Theme.hairline
-            Column {
-                id: groupRows
-                width: parent.width
-            }
-        }
-    }
-
-    // Una fila de una tarjeta: nombre y explicación a la izquierda, los
-    // controles a la derecha, y debajo lo que no cabe al lado. Entre filas,
-    // una raya.
-    component SettingRow: Item {
-        id: row
-        property string title: ""
-        property string description: ""
-        // Para las pruebas: el nombre de la línea de la explicación.
-        property string descriptionName: ""
-        property color descriptionColor: Theme.textMuted
-        default property alias controls: rowControls.data
-        // Lo que va pegado al título, a su derecha (los iconos de un modelo).
-        property alias titleExtras: rowTitleExtras.data
-        property alias below: rowBelow.data
-        width: parent ? parent.width : 0
-        implicitHeight: rowColumn.implicitHeight + 28
-        Rectangle {
-            visible: !row.Positioner.isFirstItem
-            x: 16
-            width: parent.width - 32
-            height: 1
-            color: Theme.hairline
-        }
-        ColumnLayout {
-            id: rowColumn
-            x: 16
-            y: 14
-            width: parent.width - 32
-            spacing: 0
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 16
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 4
-                    RowLayout {
-                        visible: row.title !== ""
-                        Layout.fillWidth: true
-                        spacing: 8
-                        Label {
-                            Layout.maximumWidth: parent.width - rowTitleExtras.width - 8
-                            text: row.title
-                            wrapMode: Text.Wrap
-                            font.pixelSize: view.fontSize + 1
-                            color: Theme.text
-                        }
-                        Row {
-                            id: rowTitleExtras
-                            spacing: 6
-                        }
-                        Item { Layout.fillWidth: true }
-                    }
-                    Label {
-                        objectName: row.descriptionName
-                        visible: row.description !== ""
-                        Layout.fillWidth: true
-                        text: row.description
-                        wrapMode: Text.Wrap
-                        font.pixelSize: view.fontSmall
-                        color: row.descriptionColor
-                    }
-                }
-                RowLayout {
-                    id: rowControls
-                    spacing: 8
-                }
-            }
-            ColumnLayout {
-                id: rowBelow
-                Layout.fillWidth: true
-                Layout.topMargin: implicitHeight > 0 ? 10 : 0
-                spacing: 6
-            }
-        }
-    }
 
     // Un icono de lo que sabe hacer un modelo, con su nombre al pasar por encima.
     component Ability: Rectangle {
@@ -513,46 +351,8 @@ Item {
         }
     }
 
-    // Unas opciones de las que se elige una, juntas en una píldora.
-    component SegmentBar: Rectangle {
-        default property alias segments: segmentRow.data
-        implicitWidth: segmentRow.implicitWidth + 6
-        implicitHeight: segmentRow.implicitHeight + 6
-        radius: Theme.radius
-        color: Theme.control
-        Row {
-            id: segmentRow
-            anchors.centerIn: parent
-            spacing: 2
-        }
-    }
-    // `checked` dice si es la elegida; no se marca sola al pulsarla.
-    component Segment: AbstractButton {
-        id: segment
-        property string hint: ""
-        implicitWidth: segmentLabel.implicitWidth + 26
-        implicitHeight: 30
-        Accessible.name: text
-        ToolTip.text: hint
-        ToolTip.visible: hint !== "" && hovered
-        ToolTip.delay: 600
-        background: Rectangle {
-            radius: Theme.radius - 2
-            color: segment.checked ? (Theme.light ? Theme.card : Theme.controlHover) : "transparent"
-        }
-        contentItem: Label {
-            id: segmentLabel
-            text: segment.text
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            font.pixelSize: view.fontSmall
-            font.weight: segment.checked ? Font.Medium : Font.Normal
-            color: segment.checked ? Theme.accent : segment.hovered ? Theme.text : Theme.textMuted
-        }
-    }
-
     // El motor Héctor: la versión instalada, la publicada y su botón.
-    component EngineGroup: Group {
+    component EngineGroup: SettingsGroup {
         title: qsTr("Héctor engine")
         SettingRow {
             id: engineCard
@@ -598,7 +398,7 @@ Item {
             }
 
             below: [
-                Note {
+                SettingsNote {
                     objectName: "engineAvailable"
                     Layout.fillWidth: true
                     visible: text !== ""
@@ -617,7 +417,7 @@ Item {
                     visible: view.engineBusy || view.engineManager.state === "paused"
                     fraction: view.engineManager.received / Math.max(1, view.engineManager.total)
                 },
-                Note {
+                SettingsNote {
                     objectName: "engineProgress"
                     Layout.fillWidth: true
                     visible: text !== ""
@@ -635,27 +435,6 @@ Item {
         }
     }
 
-    component SettingsButton: HxButton {
-        font.pixelSize: view.fontSmall
-        padding: 6
-        leftPadding: 14
-        rightPadding: 14
-        fill: Theme.control
-        fillHover: Theme.controlHover
-    }
-    component SettingsField: HxField {
-        font.pixelSize: view.fontSmall
-        padding: 6
-        leftPadding: 10
-        rightPadding: 10
-        fill: Theme.window
-        edge: Theme.hairline
-    }
-    component Note: Label {
-        font.pixelSize: view.fontSmall
-        color: Theme.textDim
-        wrapMode: Text.Wrap
-    }
     // Una ruta que se puede seleccionar y copiar.
     component PathText: TextEdit {
         readOnly: true
@@ -714,7 +493,7 @@ Item {
         currentIndex: view.section
 
         // ---- Motor y modelo ----
-        Page {
+        SettingsPage {
             // Sin motor instalado, aquí se instala; las actualizaciones, en Actualizaciones.
             EngineGroup {
                 objectName: "engineInstall"
@@ -722,7 +501,7 @@ Item {
                          || (view.engineManager.installedRuntime !== "" && !view.samePath(view.engineManager.installedRuntime, view.settings.runtimePath))
             }
 
-            Group {
+            SettingsGroup {
                 title: qsTr("What is loaded")
                 SettingRow {
                     title: qsTr("Engine")
@@ -878,7 +657,7 @@ Item {
             }
             // Los modelos bajados: aquí se elige cuál se usa para texto y cuál
             // para imagen. Bajarlos es cosa de Modelos (el catálogo).
-            Group {
+            SettingsGroup {
                 title: qsTr("Models on this computer")
                 actions: SegmentBar {
                     Segment {
@@ -1015,7 +794,7 @@ Item {
                     }
                 }
             }
-            Note {
+            SettingsNote {
                 visible: view.modelsNote !== ""
                 Layout.fillWidth: true
                 color: Theme.danger
@@ -1023,7 +802,7 @@ Item {
             }
 
             // Soltar el modelo sin uso: se aplica al momento, sin recargar.
-            Group {
+            SettingsGroup {
                 title: qsTr("Memory")
                 SettingRow {
                     title: qsTr("Release the model when unused")
@@ -1049,11 +828,11 @@ Item {
         }
 
         // ---- Modelos ----
-        Page {
+        SettingsPage {
             id: modelsPage
             objectName: "modelsPage"
 
-            Note {
+            SettingsNote {
                 Layout.fillWidth: true
                 leftPadding: 2
                 text: qsTr("The catalog: models are downloaded only when you ask, and kept in the models folder. Once downloaded, choose which one is used for text and which for images in Engine and model. Without Internet, the ones already downloaded keep working.")
@@ -1077,7 +856,7 @@ Item {
             }
 
             // El catálogo.
-            Group {
+            SettingsGroup {
                 title: qsTr("Catalog")
                 actions: SettingsButton {
                     objectName: "refreshCatalog"
@@ -1226,7 +1005,7 @@ Item {
                                 Layout.leftMargin: 54
                                 Layout.bottomMargin: 14
                                 spacing: 8
-                                Note {
+                                SettingsNote {
                                     Layout.fillWidth: true
                                     visible: card.about !== ""
                                     color: Theme.textSoft
@@ -1254,14 +1033,14 @@ Item {
                                         }
                                     }
                                 }
-                                Note {
+                                SettingsNote {
                                     objectName: "catalogFit"
                                     Layout.fillWidth: true
                                     visible: text !== ""
                                     color: card.m.fits ? Theme.textDim : Theme.danger
                                     text: view.fitNote(card.m)
                                 }
-                                Note {
+                                SettingsNote {
                                     Layout.fillWidth: true
                                     visible: card.v.recipe !== ""
                                     text: qsTr("Converted with: %1").arg(card.v.recipe)
@@ -1271,7 +1050,7 @@ Item {
                                     visible: card.busy || card.v.state === "paused"
                                     fraction: card.v.received / Math.max(1, card.v.size)
                                 }
-                                Note {
+                                SettingsNote {
                                     objectName: "catalogProgress"
                                     Layout.fillWidth: true
                                     visible: text !== ""
@@ -1322,7 +1101,7 @@ Item {
             }
 
             // De dónde sale el catálogo.
-            Group {
+            SettingsGroup {
                 SettingRow {
                     title: qsTr("Catalog address")
                     description: qsTr("A catalog.json with the models that can be downloaded.")
@@ -1347,8 +1126,8 @@ Item {
         }
 
         // ---- Conversación ----
-        Page {
-            Group {
+        SettingsPage {
+            SettingsGroup {
                 title: qsTr("Answers")
                 SettingRow {
                     title: qsTr("Temperature")
@@ -1384,13 +1163,13 @@ Item {
         }
 
         // ---- Web ----
-        Page {
-            Note {
+        SettingsPage {
+            SettingsNote {
                 Layout.fillWidth: true
                 leftPadding: 2
                 text: qsTr("The model decides in each message whether it needs to search or read a page; what it searches goes to the search engine chosen here. DuckDuckGo needs nothing, the others need your key or your own server. Keys are kept in a separate file on this computer and are not shown again.")
             }
-            Group {
+            SettingsGroup {
                 title: qsTr("Web search")
                 SettingRow {
                     title: qsTr("Use the web")
@@ -1505,7 +1284,7 @@ Item {
                             view.settings.setSearchCredential(view.settings.searchEngine, "")
                         }
                     }
-                    below: Note {
+                    below: SettingsNote {
                         objectName: "settingsSearchNote"
                         visible: view.searchNote !== ""
                         Layout.fillWidth: true
@@ -1517,8 +1296,8 @@ Item {
         }
 
         // ---- Interfaz ----
-        Page {
-            Group {
+        SettingsPage {
+            SettingsGroup {
                 title: qsTr("Appearance")
                 SettingRow {
                     title: qsTr("Theme")
@@ -1707,8 +1486,8 @@ Item {
         }
 
         // ---- Datos ----
-        Page {
-            Group {
+        SettingsPage {
+            SettingsGroup {
                 title: qsTr("Storage")
                 SettingRow {
                     title: qsTr("Data folder")
@@ -1727,8 +1506,8 @@ Item {
         }
 
         // ---- Actualizaciones ----
-        Page {
-            Group {
+        SettingsPage {
+            SettingsGroup {
                 title: "Hex"
                 SettingRow {
                     id: appCard
@@ -1768,7 +1547,7 @@ Item {
                     }
 
                     below: [
-                        Note {
+                        SettingsNote {
                             objectName: "appAvailable"
                             Layout.fillWidth: true
                             visible: text !== ""
@@ -1786,7 +1565,7 @@ Item {
                             visible: appCard.busy || view.updater.state === "paused"
                             fraction: view.updater.received / Math.max(1, view.updater.total)
                         },
-                        Note {
+                        SettingsNote {
                             objectName: "appProgress"
                             Layout.fillWidth: true
                             visible: text !== ""
@@ -1813,248 +1592,13 @@ Item {
         Item {}
         Item {}
 
-        // ---- Personalidad ----
-        Page {
-            objectName: "personalityPage"
-            Note {
-                Layout.fillWidth: true
-                leftPadding: 2
-                text: qsTr("How you want the assistant to be. It goes at the start of every conversation; changes apply from the next new conversation.")
-            }
-            Group {
-                title: qsTr("The assistant")
-                SettingRow {
-                    title: qsTr("Its name")
-                    description: qsTr("Empty: it has no name of its own.")
-                    SettingsField {
-                        objectName: "settingsAssistantName"
-                        Layout.preferredWidth: Math.min(260, view.columnWidth * 0.4)
-                        maximumLength: 40
-                        placeholderText: qsTr("For example, Hex")
-                        text: view.settings.assistantName
-                        onEditingFinished: view.settings.assistantName = text.trim()
-                    }
-                }
-                SettingRow {
-                    title: qsTr("What to call you")
-                    description: qsTr("Empty: it does not use a name for you.")
-                    SettingsField {
-                        objectName: "settingsUserName"
-                        Layout.preferredWidth: Math.min(260, view.columnWidth * 0.4)
-                        maximumLength: 40
-                        placeholderText: qsTr("Your name")
-                        text: view.settings.userName
-                        onEditingFinished: view.settings.userName = text.trim()
-                    }
-                }
-                SettingRow {
-                    title: qsTr("Tone")
-                    description: view.settings.assistantTone === "warm" ? qsTr("Friendly and close, without overdoing it.")
-                               : view.settings.assistantTone === "formal" ? qsTr("Polite and careful.")
-                               : view.settings.assistantTone === "direct" ? qsTr("Brief and to the point.")
-                               : qsTr("The model's own way of speaking.")
-                    SegmentBar {
-                        objectName: "settingsTonePill"
-                        Repeater {
-                            model: [
-                                { id: "neutral", name: qsTr("Neutral") },
-                                { id: "warm", name: qsTr("Warm") },
-                                { id: "formal", name: qsTr("Formal") },
-                                { id: "direct", name: qsTr("Direct") }
-                            ]
-                            Segment {
-                                required property var modelData
-                                objectName: "settingsTone_" + modelData.id
-                                text: modelData.name
-                                checked: view.settings.assistantTone === modelData.id
-                                onClicked: view.settings.assistantTone = modelData.id
-                            }
-                        }
-                    }
-                }
-            }
-            Group {
-                title: qsTr("Your instructions")
-                SettingRow {
-                    description: qsTr("Anything else you want it to keep in mind, in your own words: how long the answers should be, what to avoid, what you work on.")
-                    below: [
-                        Rectangle {
-                            Layout.fillWidth: true
-                            implicitHeight: Math.max(110, instructionsArea.implicitHeight + 4)
-                            radius: Theme.radius
-                            color: Theme.window
-                            border.width: 1
-                            border.color: instructionsArea.activeFocus ? Theme.accent : Theme.hairline
-                            TextArea {
-                                id: instructionsArea
-                                objectName: "settingsInstructions"
-                                anchors.fill: parent
-                                wrapMode: TextEdit.Wrap
-                                font.pixelSize: view.fontSmall
-                                color: Theme.text
-                                placeholderText: qsTr("For example: answer briefly unless I ask for detail.")
-                                placeholderTextColor: Theme.textDim
-                                selectionColor: Theme.accent
-                                selectedTextColor: Theme.accentText
-                                background: null
-                                text: view.settings.assistantInstructions
-                                onTextChanged: if (length > 1500) remove(1500, length)
-                            }
-                        },
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Note {
-                                objectName: "settingsInstructionsCount"
-                                Layout.fillWidth: true
-                                text: qsTr("%1 of %2 characters").arg(instructionsArea.length).arg(1500)
-                                    + (instructionsArea.text !== view.settings.assistantInstructions ? " · " + qsTr("not saved") : "")
-                            }
-                            SettingsButton {
-                                objectName: "settingsInstructionsSave"
-                                text: qsTr("Save")
-                                kind: "accent"
-                                enabled: instructionsArea.text !== view.settings.assistantInstructions
-                                onClicked: view.settings.assistantInstructions = instructionsArea.text.trim()
-                            }
-                        }
-                    ]
-                }
-            }
+        // ---- Personalidad y Memoria ----
+        PersonalityPage {
+            settings: view.settings
         }
-
-        // ---- Memoria ----
-        Page {
-            objectName: "memoryPage"
-            Note {
-                Layout.fillWidth: true
-                leftPadding: 2
-                text: qsTr("What Hex remembers about you between conversations. It saves something when you ask it to (“remember that…”) or when you write it here. It is kept only on this computer.")
-            }
-            Group {
-                title: qsTr("Memory")
-                SettingRow {
-                    title: qsTr("Remember between conversations")
-                    descriptionName: "settingsMemoryState"
-                    description: !view.memory ? qsTr("The memory could not be opened on this computer.")
-                               : view.settings.memoryEnabled ? qsTr("New conversations start with what it remembers.")
-                               : qsTr("It does not use or save anything. What it already remembers is kept.")
-                    descriptionColor: !view.memory ? Theme.danger : Theme.textMuted
-                    SegmentBar {
-                        objectName: "settingsMemoryPill"
-                        enabled: view.memory !== null
-                        Segment {
-                            objectName: "settingsMemoryOn"
-                            text: qsTr("On")
-                            checked: view.settings.memoryEnabled
-                            onClicked: view.settings.memoryEnabled = true
-                        }
-                        Segment {
-                            objectName: "settingsMemoryOff"
-                            text: qsTr("Turned off")
-                            checked: !view.settings.memoryEnabled
-                            onClicked: view.settings.memoryEnabled = false
-                        }
-                    }
-                }
-                SettingRow {
-                    title: qsTr("Add something")
-                    description: qsTr("One sentence about you, as you would say it.")
-                    below: RowLayout {
-                        Layout.fillWidth: true
-                        SettingsField {
-                            id: memoryNew
-                            objectName: "settingsMemoryNew"
-                            Layout.fillWidth: true
-                            maximumLength: 200
-                            enabled: view.memory !== null
-                            placeholderText: qsTr("For example: I am vegetarian")
-                            onAccepted: memoryAdd.clicked()
-                        }
-                        SettingsButton {
-                            id: memoryAdd
-                            objectName: "settingsMemoryAdd"
-                            text: qsTr("Add")
-                            enabled: view.memory !== null && memoryNew.text.trim() !== ""
-                            onClicked: {
-                                if (view.memory.add(memoryNew.text.trim()))
-                                    memoryNew.text = ""
-                            }
-                        }
-                    }
-                }
-            }
-            Group {
-                title: qsTr("What it remembers")
-                actions: SettingsButton {
-                    objectName: "settingsMemoryForgetAll"
-                    visible: view.memory !== null && view.memory.facts.length > 0
-                    text: qsTr("Forget everything")
-                    onClicked: confirmForgetAll.open()
-                }
-                SettingRow {
-                    visible: !view.memory || view.memory.facts.length === 0
-                    descriptionName: "settingsMemoryEmpty"
-                    description: qsTr("Nothing yet.")
-                }
-                Repeater {
-                    objectName: "settingsMemoryList"
-                    model: view.memory ? view.memory.facts : []
-                    SettingRow {
-                        id: factRow
-                        required property var modelData
-                        property bool editing: false
-                        objectName: "settingsFact_" + modelData.id
-                        // Sus palabras: lo que escribió aquí o lo que dijo al pedirlo (la
-                        // frase guardada va en inglés, para el modelo).
-                        readonly property string words: modelData.origin === "manual" ? modelData.sentence : modelData.quote
-                        title: editing ? "" : words.charAt(0).toUpperCase() + words.slice(1)
-                        description: editing ? ""
-                            : (modelData.origin === "manual" ? qsTr("Added by you") : qsTr("You asked to remember it"))
-                              + " · " + new Date(modelData.confirmedAt).toLocaleDateString(Qt.locale(), Locale.ShortFormat)
-                        SettingsButton {
-                            visible: !factRow.editing
-                            kind: "quiet"
-                            text: qsTr("Edit")
-                            onClicked: {
-                                factEdit.text = factRow.words
-                                factRow.editing = true
-                                factEdit.forceActiveFocus()
-                            }
-                        }
-                        SettingsButton {
-                            visible: !factRow.editing
-                            objectName: "settingsFactForget"
-                            kind: "quiet"
-                            text: qsTr("Forget")
-                            onClicked: view.memory.forget(factRow.modelData.id)
-                        }
-                        below: RowLayout {
-                            visible: factRow.editing
-                            Layout.fillWidth: true
-                            SettingsField {
-                                id: factEdit
-                                Layout.fillWidth: true
-                                maximumLength: 200
-                                onAccepted: factSave.clicked()
-                            }
-                            SettingsButton {
-                                id: factSave
-                                text: qsTr("Save")
-                                kind: "accent"
-                                enabled: factEdit.text.trim() !== ""
-                                onClicked: {
-                                    if (view.memory.edit(factRow.modelData.id, factEdit.text.trim()))
-                                        factRow.editing = false
-                                }
-                            }
-                            SettingsButton {
-                                text: qsTr("Cancel")
-                                onClicked: factRow.editing = false
-                            }
-                        }
-                    }
-                }
-            }
+        MemoryPage {
+            settings: view.settings
+            memory: view.memory
         }
     }
 }

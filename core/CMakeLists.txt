@@ -39,6 +39,10 @@ qt_add_library(hexcore STATIC
     src/gpu_info.cpp
     include/hexcore/settings.hpp
     src/settings.cpp
+    include/hexcore/background_turns.hpp
+    src/background_turns.cpp
+    include/hexcore/system_prompt.hpp
+    src/system_prompt.cpp
     include/hexcore/chat_session.hpp
     src/chat_session.cpp
     # La memoria entre conversaciones: módulo aparte; ChatSession solo ve MemoryHooks.

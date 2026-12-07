@@ -4,7 +4,7 @@
 
 // Configuración › Personalidad: lo que la persona escribe para el asistente.
 // No es memoria (no se deduce de nada) pero va al mismo sitio del prompt, el
-// primero del mensaje de sistema (ver `memory::systemPreamble`).
+// primero del mensaje de sistema (ver `systemPreamble`, system_prompt.hpp).
 //
 // Sin ejemplos de voz ni identidad larga: en el experimento de memoria dentro
 // del motor se repetían como eco. Solo lo que ella escribe, dicho como

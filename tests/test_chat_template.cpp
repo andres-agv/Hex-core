@@ -3,6 +3,7 @@
 #include <QTest>
 
 #include "hexcore/chat_template.hpp"
+#include "hexcore/system_prompt.hpp"
 
 using hexcore::ChatTemplate;
 
@@ -34,6 +35,21 @@ const char* kChatML =
 class ChatTemplateTest : public QObject {
     Q_OBJECT
 private slots:
+    // El mensaje de sistema: sin personalidad ni memoria es el de siempre.
+    void preambuloSinMemoriaEsElDeSiempre() {
+        using hexcore::systemPreamble;
+        const QString tools = QStringLiteral("You are an assistant…");
+        QCOMPARE(systemPreamble({}, {}, tools), tools);
+        QCOMPARE(systemPreamble({}, {}, {}), QString());
+        QCOMPARE(systemPreamble({}, QStringLiteral("M"), tools), QStringLiteral("M\n\n") + tools);
+        QCOMPARE(systemPreamble(QStringLiteral("P"), QStringLiteral("M"), {}), QStringLiteral("P\n\nM"));
+        QCOMPARE(systemPreamble(QStringLiteral("P"), {}, tools), QStringLiteral("P\n\n") + tools);
+        // La nota de cierre, detrás de todo, aunque no haya nada más.
+        QCOMPARE(systemPreamble({}, QStringLiteral("M"), tools, QStringLiteral("N")),
+                 QStringLiteral("M\n\n") + tools + QStringLiteral("\n\nN"));
+        QCOMPARE(systemPreamble({}, {}, {}, QStringLiteral("N")), QStringLiteral("N"));
+    }
+
     void vaciaNoEsValida() {
         ChatTemplate t;
         QVERIFY(!t.isValid());

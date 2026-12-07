@@ -13,6 +13,7 @@
 #include <QUrl>
 #include <QVariantList>
 
+#include "hexcore/background_turns.hpp"
 #include "hexcore/chat_template.hpp"
 #include "hexcore/conversation_store.hpp"
 #include "hexcore/memory/memory_hooks.hpp"
@@ -364,6 +365,7 @@ private:
     QVariantList roundImages(const QJsonArray& rounds) const;
 
     RuntimeClient m_runtime;
+    BackgroundTurns m_background{m_runtime};
     MessageModel m_messages;
     State m_state = State::Idle;
     QString m_error;
@@ -477,14 +479,6 @@ private:
     bool m_memoryFrozen = false;
     QString m_personality;
     QString m_personalityBlock;    // la que vale en esta conversación
-    // El turno de fondo en curso y la sesión auxiliar.
-    QString m_bgId;
-    QString m_bgOpenId;
-    bool m_bgSession = false;      // ya se pidió abrirla a este motor
-    bool m_bgUnavailable = false;  // este motor no puede abrirla (sin VRAM)
-    bool m_bgStartsOpen = false;
-    QStringList m_bgCancelled;     // cancelados antes de que el motor los activara
-    void dropBackground(bool cancelInEngine);
 
     ConversationStore* m_store = nullptr;
     ConversationListModel m_conversations;

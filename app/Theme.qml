@@ -107,6 +107,8 @@ QtObject {
 
     readonly property int fontSize: 14
     readonly property int fontSmall: 12
+    // Las explicaciones, botones y campos de los ajustes.
+    readonly property int fontSettings: fontSmall + 1
     readonly property int radius: 8
     readonly property int sidebarWidth: 302
     // La conversación se lee en una columna, no a todo el ancho.
