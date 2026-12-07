@@ -267,6 +267,15 @@ private slots:
         QCOMPARE(systemPreamble({}, QStringLiteral("M"), tools), QStringLiteral("M\n\n") + tools);
         QCOMPARE(systemPreamble(QStringLiteral("P"), QStringLiteral("M"), {}), QStringLiteral("P\n\nM"));
         QCOMPARE(systemPreamble(QStringLiteral("P"), {}, tools), QStringLiteral("P\n\n") + tools);
+        // La nota de cierre, detrás de todo, aunque no haya nada más.
+        QCOMPARE(systemPreamble({}, QStringLiteral("M"), tools, QStringLiteral("N")),
+                 QStringLiteral("M\n\n") + tools + QStringLiteral("\n\nN"));
+        QCOMPARE(systemPreamble({}, {}, {}, QStringLiteral("N")), QStringLiteral("N"));
+    }
+
+    void laLineaFijaVaSiempreYSinIdiomaFijo() {
+        QVERIFY(rememberNote().contains(QStringLiteral("in the language they are using")));
+        QVERIFY(rememberNote().contains(QStringLiteral("do not call create_document or any other tool")));
     }
 
     // ---- Extractor ----

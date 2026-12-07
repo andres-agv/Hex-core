@@ -78,6 +78,8 @@ public:
         return block;
     }
     void turnSaved(qint64 conversation, qint64 userMessage) override { saved.append({conversation, userMessage}); }
+    QString note;
+    QString closingNote() override { return note; }
 };
 
 bool startReady(ChatSession& chat, const QStringList& extra = {}) {
@@ -2169,6 +2171,21 @@ private slots:
         QVERIFY2(textAt(chat, 1).startsWith(QStringLiteral(
                      "pre: <bos>(tools)create_document;</tools><system>MEM-1\n\nYou are an assistant")),
                  qPrintable(textAt(chat, 1)));
+    }
+
+    // La nota de la memoria va al final, detrás de las instrucciones de las herramientas.
+    void laNotaDeLaMemoriaVaDetrasDeLasHerramientas() {
+        FakeMemory memory;
+        memory.block = QStringLiteral("MEM-1");
+        memory.note = QStringLiteral("NOTA-FIN");
+        ChatSession chat;
+        chat.setMemoryHooks(&memory);
+        QVERIFY(startReady(chat, withTools(QStringLiteral("[]"))));
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        const QString prompt = textAt(chat, 1);
+        QVERIFY2(prompt.contains(QStringLiteral("\n\nNOTA-FIN\n<user>hola")), qPrintable(prompt));
+        QVERIFY(prompt.indexOf(QStringLiteral("You are an assistant")) < prompt.indexOf(QStringLiteral("NOTA-FIN")));
     }
 
     // Cuando formatea el motor no hay mensaje de sistema que poner: ni se pide.

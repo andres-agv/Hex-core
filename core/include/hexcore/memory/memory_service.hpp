@@ -62,6 +62,7 @@ public:
     // MemoryHooks
     QString contextFor(qint64 conversation, int contextTokens) override;
     void turnSaved(qint64 conversation, qint64 userMessage) override;
+    QString closingNote() override;
 
     // Del turno de fondo y de las conversaciones (los conecta `attachMemory`).
     void backgroundFinished(const QString& id, const QString& answer);

@@ -3,6 +3,7 @@
 
 #include "hexcore/chat_session.hpp"
 #include "hexcore/conversation_store.hpp"
+#include "hexcore/memory/memory_context.hpp"
 #include "hexcore/memory/memory_service.hpp"
 #include "hexcore/memory/memory_store.hpp"
 #include "hexcore/memory_wiring.hpp"
@@ -148,6 +149,8 @@ private slots:
         QCOMPARE(rig.memory.facts().size(), 1);
         const QString answer = rig.chat.messages()->data(rig.chat.messages()->index(1), hexcore::MessageModel::TextRole).toString();
         QVERIFY2(!answer.contains(QStringLiteral("vegetariano")), qPrintable(answer));
+        QVERIFY2(!answer.contains(hexcore::memory::rememberNote()), qPrintable(answer));
+        QVERIFY(rig.service.closingNote().isEmpty());
     }
 
     // Lo que se escribe en Configuración: añadir, editar, olvidar.
@@ -175,6 +178,8 @@ private slots:
         QVERIFY(service.forgetAll());
         QVERIFY(service.factsForView().isEmpty());
         QVERIFY(service.contextFor(1, 8192).isEmpty());
+        // Sin recuerdos queda la nota del final, para que «recuerda…» no acabe en un documento.
+        QCOMPARE(service.closingNote(), hexcore::memory::rememberNote());
     }
 
     // Borrar una conversación no borra lo que se recordó en ella.

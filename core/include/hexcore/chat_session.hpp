@@ -466,6 +466,7 @@ private:
     // La memoria y su bloque, congelado al empezar la conversación (ver MemoryHooks).
     memory::MemoryHooks* m_memory = nullptr;
     QString m_memoryBlock;
+    QString m_memoryNote;  // `MemoryHooks::closingNote`, congelada con el bloque
     bool m_memoryFrozen = false;
     QString m_personality;
     QString m_personalityBlock;    // la que vale en esta conversación

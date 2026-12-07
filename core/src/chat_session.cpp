@@ -412,7 +412,7 @@ QString toolInstructions(bool web, bool images) {
         QLocale(QLocale::English).toString(QDate::currentDate(), QStringLiteral("dddd, d MMMM yyyy"));
     const QString documents = QStringLiteral(
         "When the user asks for a document or a file that you write (a PDF, a Word document, a text file, a "
-        "report, a letter, a CV, notes to keep), create it with create_document: put the whole document in its "
+        "report, a letter, a CV, a summary or notes on a topic), create it with create_document: put the whole document in its "
         "content as Markdown, with headings, lists and tables where they help. Do not paste the document in your "
         "answer as well: after creating it, say in one or two sentences what it contains. For normal answers, "
         "code and explanations, write in the chat without tools. Spreadsheets (Excel) cannot be created yet.\n") +
@@ -1504,6 +1504,7 @@ void ChatSession::dispatchTurn() {
     // La memoria se pide una vez por conversación y se congela (ver MemoryHooks).
     if (!m_memoryFrozen) {
         m_memoryBlock = m_memory && m_useTemplate ? m_memory->contextFor(m_conversation, contextLength()) : QString();
+        m_memoryNote = m_memory && m_useTemplate ? m_memory->closingNote() : QString();
         m_personalityBlock = m_useTemplate ? m_personality : QString();
         m_memoryFrozen = true;
     }
@@ -1511,7 +1512,8 @@ void ChatSession::dispatchTurn() {
     // prompt: si cambian (se pone o se quita la web, se reabre la conversación
     // con otra memoria), el motor reprocesa todo, imágenes incluidas.
     const QString system = memory::systemPreamble(
-        m_personalityBlock, m_memoryBlock, m_turnTools ? toolInstructions(m_turnWeb, m_turnImages) : QString());
+        m_personalityBlock, m_memoryBlock, m_turnTools ? toolInstructions(m_turnWeb, m_turnImages) : QString(),
+        m_memoryNote);
     if (m_useTemplate && system != m_lastSystem) {
         m_engineImages = 0;
         m_lastSystem = system;
@@ -1819,6 +1821,7 @@ void ChatSession::clearConversation() {
     m_lastPrefillReused = 0;
     m_tokensPerSecond = 0;
     m_memoryBlock.clear();
+    m_memoryNote.clear();
     m_personalityBlock.clear();
     m_memoryFrozen = false;
     emit statsChanged();

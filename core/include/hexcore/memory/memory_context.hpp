@@ -24,6 +24,11 @@ struct MemoryBlock {
 // Solo cuenta lo que llega en estado `Confirmed`.
 MemoryBlock memoryBlock(const QList<Fact>& facts, int maxChars);
 
+// La línea fija de cuando la memoria está encendida, al final del sistema:
+// que pedir «recuerda…» solo se conteste (en el idioma de la persona) y no
+// acabe en un documento. Sin palabras fijas de ningún idioma.
+QString rememberNote();
+
 // El tope para los hechos del bloque, en caracteres, para un contexto de `contextTokens`:
 // el menor entre 600 tokens y el 3 % del contexto, a 3 caracteres por token.
 int memoryBudgetChars(int contextTokens);
@@ -31,6 +36,7 @@ int memoryBudgetChars(int contextTokens);
 // El mensaje de sistema: personalidad, memoria y herramientas, en ese orden y
 // separadas por una línea en blanco; las partes vacías no cuentan. Con las dos
 // primeras vacías, devuelve `tools` tal cual (el mismo prompt que sin memoria).
-QString systemPreamble(const QString& personality, const QString& memory, const QString& tools);
+QString systemPreamble(const QString& personality, const QString& memory, const QString& tools,
+                       const QString& closing = {});
 
 }

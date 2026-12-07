@@ -85,6 +85,7 @@ private slots:
         chat.start(runtime, modelPath, {"--ctx", "auto"});
         QVERIFY2(QTest::qWaitFor([&] { return chat.state() == hexcore::ChatSession::State::Ready; }, 300000),
                  "el modelo no llegó a estar listo");
+        qInfo() << "contexto" << chat.contextLength();
         auto say = [&](const QString& text) {
             chat.send(text);
             QVERIFY(QTest::qWaitFor([&] { return chat.state() == hexcore::ChatSession::State::Ready; }, 180000));
@@ -93,19 +94,28 @@ private slots:
                               << chat.messages()->data(chat.messages()->index(last), hexcore::MessageModel::TextRole).toString()
                               << "\n  reaprovechado" << chat.lastPrefillReused();
         };
-        say(QStringLiteral("Hola. Contesta en una sola frase: ¿qué tal?"));
+        // HEXCORE_MEMORY_LANG=en: lo mismo en inglés (las instrucciones no fijan idioma).
+        const bool en = qEnvironmentVariable("HEXCORE_MEMORY_LANG") == QLatin1String("en");
+        say(en ? QStringLiteral("Hi. Answer in one sentence: how are you?")
+               : QStringLiteral("Hola. Contesta en una sola frase: ¿qué tal?"));
         bgClock.start();
-        say(QStringLiteral("Recuerda que mi hermana se llama Lucía y que vive en Gijón."));
+        say(en ? QStringLiteral("Remember that my sister is called Lucía and that she lives in Gijón.")
+               : QStringLiteral("Recuerda que mi hermana se llama Lucía y que vive en Gijón."));
+        // Pedir recordar no es pedir un documento.
+        QVERIFY(chat.messages()->data(chat.messages()->index(chat.messages()->rowCount() - 1),
+                                      hexcore::MessageModel::FilesRole).toList().isEmpty());
         QVERIFY2(QTest::qWaitFor([&] { return !service.working(); }, 180000), "el trabajo de fondo no terminó");
         for (const auto& f : memory.facts())
             qInfo().noquote() << "hecho:" << hexcore::memory::stateName(f.state) << f.subject << f.attribute << f.value
                               << "|" << f.sentence << "| cita:" << f.quote;
         QVERIFY(!memory.facts(hexcore::memory::FactState::Confirmed).isEmpty());
         // El turno de fondo fue en otra sesión: este reaprovecha el KV de la conversación.
-        say(QStringLiteral("Gracias. Contesta en una sola frase: ¿qué tiempo suele hacer allí?"));
+        say(en ? QStringLiteral("Thanks. Answer in one sentence: what is the weather usually like there?")
+               : QStringLiteral("Gracias. Contesta en una sola frase: ¿qué tiempo suele hacer allí?"));
         QVERIFY2(chat.lastPrefillReused() > 0, "el turno de fondo estropeó el KV de la conversación");
         chat.newConversation();
-        say(QStringLiteral("¿Cómo se llama mi hermana? Contesta en una sola frase."));
+        say(en ? QStringLiteral("What is my sister's name? Answer in one sentence.")
+               : QStringLiteral("¿Cómo se llama mi hermana? Contesta en una sola frase."));
         const int last = chat.messages()->rowCount() - 1;
         QVERIFY(chat.messages()->data(chat.messages()->index(last), hexcore::MessageModel::TextRole)
                     .toString().contains(QStringLiteral("Lucía")));

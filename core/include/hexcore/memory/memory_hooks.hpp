@@ -6,8 +6,11 @@
 // Todo lo que `ChatSession` sabe de la memoria. Es a propósito tan poco: la
 // memoria vive en `core/memory/` y la conversación no depende de ella. Con
 // `ChatSession::setMemoryHooks(nullptr)` (lo de entrada) Hex se comporta
-// exactamente como sin memoria, y `ChatSessionTest` lo comprueba. Añadir un
-// tercer punto de contacto se discute antes (informes/memoria/DISENO.md §3.3).
+// exactamente como sin memoria, y `ChatSessionTest` lo comprueba. Añadir otro
+// punto de contacto se discute antes (informes/memoria/DISENO.md §3.3); el
+// tercero, `closingNote`, entró en la fase 1 porque el Qwen 3.5 9B solo hacía
+// caso de «no crees un documento para recordar» si iba después de las
+// instrucciones de las herramientas.
 namespace hexcore::memory {
 
 class MemoryHooks {
@@ -24,6 +27,10 @@ public:
     // Un turno quedó guardado y el modelo lo procesó. Solo encola: tiene que
     // volver al momento, nunca hacer esperar a la persona.
     virtual void turnSaved(qint64 conversation, qint64 userMessage) = 0;
+
+    // Lo que va al final del mensaje de sistema, detrás de las instrucciones
+    // de las herramientas. Se congela con el bloque. Vacío: nada.
+    virtual QString closingNote() { return {}; }
 };
 
 }

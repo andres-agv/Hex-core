@@ -7,9 +7,14 @@ namespace hexcore::memory {
 
 namespace {
 
-// En inglés, que es como mejor lo siguen los modelos. El ejemplo es de otra
-// persona y trabajado entero: en Hexos, un ejemplo con «<marcadores>» se
-// copiaba tal cual.
+// En inglés, que es como mejor lo siguen los modelos. Los ejemplos son de otra
+// persona y trabajados enteros (en Hexos, un ejemplo con «<marcadores>» se
+// copiaba tal cual), en dos idiomas. Pedir «en el idioma de la persona» no
+// funcionó: el Qwen 3.5 9B contestaba siempre en español y el E4B mezclaba.
+// Así que lo que se valida contra el mensaje (sujeto, valor, cita) se copia
+// de él, y lo demás (atributo y frase) va siempre en inglés, como el resto de
+// instrucciones; el modelo contesta en el idioma de la persona, y
+// Configuración enseña la cita, que son sus palabras.
 const char* kInstructions =
     "You extract durable personal facts that the PERSON states about themselves or about the people, pets, "
     "places and projects in their life. Reply with JSON only, no other text:\n"
@@ -19,11 +24,11 @@ const char* kInstructions =
     "Rules:\n"
     "- \"quote\" is copied exactly from the person's message: one sentence or part of one.\n"
     "- \"value\" is the fact itself (a name, a place, a job...) and its words must appear in the quote.\n"
-    "- \"subject\" is who or what the fact is about, in one or two words of the person's language: \"yo\" or "
-    "\"me\" for the person, otherwise the word they used (\"perro\", \"hermana\", \"dog\", \"sister\").\n"
-    "- \"attribute\" is what kind of fact it is, in one or two words (\"nombre\", \"ciudad\", \"trabajo\", "
-    "\"name\", \"city\", \"job\").\n"
-    "- \"sentence\" states the fact in the third person, in the person's language, keeping any negation.\n"
+    "- \"subject\" is who or what the fact is about: \"me\" for the person; otherwise copy the word exactly as "
+    "it is written in the quote, without translating it.\n"
+    "- \"attribute\" is what kind of fact it is, in one or two English words (\"name\", \"city\", \"job\").\n"
+    "- \"sentence\" states the fact in English, in the third person (\"Their...\", \"They...\"), keeping any "
+    "negation.\n"
     "- \"explicit\" is true only if the person asks to remember it (\"remember that\", \"recuerda que\", "
     "\"apunta que\", \"don't forget\").\n"
     "- \"op\" is \"correct\" when the person says something changed or was wrong (\"now I...\", \"no longer\", "
@@ -32,9 +37,13 @@ const char* kInstructions =
     "- At most 3 facts. Most messages contain none: then reply {\"facts\":[]}.\n"
     "\n"
     "Example. Message: \"Mañana tengo examen. Recuerda que mi hermana Lucía vive en Oviedo.\"\n"
-    "Reply: {\"facts\":[{\"op\":\"add\",\"subject\":\"hermana\",\"attribute\":\"ciudad\",\"value\":\"Oviedo\","
-    "\"sentence\":\"Su hermana Lucía vive en Oviedo\",\"quote\":\"mi hermana Lucía vive en Oviedo\","
-    "\"explicit\":true}]}";
+    "Reply: {\"facts\":[{\"op\":\"add\",\"subject\":\"hermana\",\"attribute\":\"city\",\"value\":\"Oviedo\","
+    "\"sentence\":\"Their sister Lucía lives in Oviedo\",\"quote\":\"mi hermana Lucía vive en Oviedo\","
+    "\"explicit\":true}]}\n"
+    "\n"
+    "Example. Message: \"Remember that my dog is called Max. What should I cook tonight?\"\n"
+    "Reply: {\"facts\":[{\"op\":\"add\",\"subject\":\"dog\",\"attribute\":\"name\",\"value\":\"Max\","
+    "\"sentence\":\"Their dog is called Max\",\"quote\":\"my dog is called Max\",\"explicit\":true}]}";
 
 // El JSON de dentro de la respuesta: desde la primera llave hasta la última.
 QString jsonPart(const QString& answer) {

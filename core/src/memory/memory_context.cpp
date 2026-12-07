@@ -13,9 +13,15 @@ const char* kHeader =
     "when it is relevant to what they ask; do not list it or recite it, and do not mention that you have a "
     "memory unless they ask. It is written about them; when you use it, talk to them (\"your sister\", not "
     "\"their sister\").";
-const char* kFooter =
-    "If something here seems out of date, ask; do not assume. Never say that you have saved, remembered or "
-    "updated something: the person manages this in Settings.";
+const char* kFooter = "If something here seems out of date, ask; do not assume.";
+// Va siempre que la memoria está encendida, haya recuerdos o no, y al final
+// (detrás de las herramientas): si no, un modelo con herramientas «recuerda»
+// creando un documento. Sin palabras fijas en ningún idioma.
+const char* kRememberNote =
+    "Memory: this app remembers what the person asks you to remember, by itself. When they say \"remember "
+    "that...\" or \"note that...\" about their life, that is not a request for a document: do not call "
+    "create_document or any other tool. Just acknowledge it in one short sentence, in the language they are "
+    "using, without promising that it is stored. They can see and edit what is kept in Settings.";
 
 }
 
@@ -60,16 +66,21 @@ MemoryBlock memoryBlock(const QList<Fact>& facts, int maxChars) {
     return block;
 }
 
+QString rememberNote() {
+    return QString::fromLatin1(kRememberNote);
+}
+
 int memoryBudgetChars(int contextTokens) {
     const int tokens = std::min(600, std::max(0, contextTokens) * 3 / 100);
     return tokens * 3;
 }
 
-QString systemPreamble(const QString& personality, const QString& memory, const QString& tools) {
-    if (personality.isEmpty() && memory.isEmpty())
+QString systemPreamble(const QString& personality, const QString& memory, const QString& tools,
+                       const QString& closing) {
+    if (personality.isEmpty() && memory.isEmpty() && closing.isEmpty())
         return tools;
     QStringList parts;
-    for (const QString& part : {personality, memory, tools})
+    for (const QString& part : {personality, memory, tools, closing})
         if (!part.isEmpty())
             parts.append(part);
     return parts.join(QStringLiteral("\n\n"));

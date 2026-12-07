@@ -2004,17 +2004,19 @@ Item {
                         required property var modelData
                         property bool editing: false
                         objectName: "settingsFact_" + modelData.id
-                        title: editing ? "" : modelData.sentence
+                        // Sus palabras: lo que escribió aquí o lo que dijo al pedirlo (la
+                        // frase guardada va en inglés, para el modelo).
+                        readonly property string words: modelData.origin === "manual" ? modelData.sentence : modelData.quote
+                        title: editing ? "" : words.charAt(0).toUpperCase() + words.slice(1)
                         description: editing ? ""
-                            : (modelData.origin === "manual" ? qsTr("Added by you")
-                               : qsTr("You said: “%1”").arg(modelData.quote))
+                            : (modelData.origin === "manual" ? qsTr("Added by you") : qsTr("You asked to remember it"))
                               + " · " + new Date(modelData.confirmedAt).toLocaleDateString(Qt.locale(), Locale.ShortFormat)
                         SettingsButton {
                             visible: !factRow.editing
                             kind: "quiet"
                             text: qsTr("Edit")
                             onClicked: {
-                                factEdit.text = factRow.modelData.sentence
+                                factEdit.text = factRow.words
                                 factRow.editing = true
                                 factEdit.forceActiveFocus()
                             }

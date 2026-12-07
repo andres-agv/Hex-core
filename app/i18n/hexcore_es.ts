@@ -899,7 +899,7 @@
     <message>
         <location filename="../SettingsView.qml" line="286"/>
         <location filename="../SettingsView.qml" line="315"/>
-        <location filename="../SettingsView.qml" line="2049"/>
+        <location filename="../SettingsView.qml" line="2051"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
@@ -1364,22 +1364,26 @@
         <translation>Nada todavía.</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="2009"/>
+        <location filename="../SettingsView.qml" line="2012"/>
         <source>Added by you</source>
         <translation>Añadido por ti</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="2010"/>
-        <source>You said: “%1”</source>
-        <translation>Dijiste: «%1»</translation>
+        <location filename="../SettingsView.qml" line="2012"/>
+        <source>You asked to remember it</source>
+        <translation>Pediste que lo recordara</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="2015"/>
+        <source>You said: “%1”</source>
+        <translation type="vanished">Dijiste: «%1»</translation>
+    </message>
+    <message>
+        <location filename="../SettingsView.qml" line="2017"/>
         <source>Edit</source>
         <translation>Editar</translation>
     </message>
     <message>
-        <location filename="../SettingsView.qml" line="2026"/>
+        <location filename="../SettingsView.qml" line="2028"/>
         <source>Forget</source>
         <translation>Olvidar</translation>
     </message>
@@ -1854,7 +1858,7 @@
         <location filename="../SettingsView.qml" line="1330"/>
         <location filename="../SettingsView.qml" line="1483"/>
         <location filename="../SettingsView.qml" line="1914"/>
-        <location filename="../SettingsView.qml" line="2040"/>
+        <location filename="../SettingsView.qml" line="2042"/>
         <source>Save</source>
         <translation>Guardar</translation>
     </message>
@@ -2119,7 +2123,7 @@
     </message>
     <message>
         <location filename="../../core/src/chat_session.cpp" line="831"/>
-        <location filename="../../core/src/chat_session.cpp" line="1999"/>
+        <location filename="../../core/src/chat_session.cpp" line="2002"/>
         <source>Making room for the image model…</source>
         <translation>Haciendo sitio al modelo de imagen…</translation>
     </message>
@@ -2130,7 +2134,7 @@
     </message>
     <message>
         <location filename="../../core/src/chat_session.cpp" line="1095"/>
-        <location filename="../../core/src/chat_session.cpp" line="2270"/>
+        <location filename="../../core/src/chat_session.cpp" line="2273"/>
         <source>that is not a folder on this computer</source>
         <translation>eso no es una carpeta de este equipo</translation>
     </message>
@@ -2162,38 +2166,38 @@
         <translation>Escribiendo el documento…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2008"/>
+        <location filename="../../core/src/chat_session.cpp" line="2011"/>
         <source>Loading the image model…</source>
         <translation>Cargando el modelo de imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2061"/>
+        <location filename="../../core/src/chat_session.cpp" line="2064"/>
         <source>Creating the image…</source>
         <translation>Creando la imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2076"/>
+        <location filename="../../core/src/chat_session.cpp" line="2079"/>
         <source>the image engine sent an incomplete image</source>
         <translation>el motor de imagen mandó una imagen incompleta</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2087"/>
+        <location filename="../../core/src/chat_session.cpp" line="2090"/>
         <source>the image could not be saved</source>
         <translation>no se pudo guardar la imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2198"/>
-        <location filename="../../core/src/chat_session.cpp" line="2212"/>
+        <location filename="../../core/src/chat_session.cpp" line="2201"/>
+        <location filename="../../core/src/chat_session.cpp" line="2215"/>
         <source>Loading the chat model again…</source>
         <translation>Volviendo a cargar el modelo de chat…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2280"/>
+        <location filename="../../core/src/chat_session.cpp" line="2283"/>
         <source>the image could not be copied</source>
         <translation>no se pudo copiar la imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2300"/>
+        <location filename="../../core/src/chat_session.cpp" line="2303"/>
         <source>The model tried to use a tool but wrote the call wrong.</source>
         <translation>El modelo intentó usar una herramienta pero escribió mal la llamada.</translation>
     </message>

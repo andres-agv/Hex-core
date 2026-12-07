@@ -92,6 +92,10 @@ QString MemoryService::contextFor(qint64, int contextTokens) {
     return block.text;
 }
 
+QString MemoryService::closingNote() {
+    return m_enabled && available() ? rememberNote() : QString();
+}
+
 void MemoryService::turnSaved(qint64 conversation, qint64 userMessage) {
     if (!m_enabled || !available() || !m_read)
         return;

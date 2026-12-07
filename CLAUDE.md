@@ -59,7 +59,15 @@ que portar.
   persona escribe, reinicia o se suelta el modelo, y si el motor no tiene
   sitio para otra sesión la memoria se queda sin correr y el chat sigue igual.
   Lo que contesta el extractor (`extraction`) se juzga con las reglas antes de
-  guardar. `attachMemory` (memory_wiring.hpp) lo monta; `main.cpp` abre
+  guardar. Multilingüe sin depender de que el modelo acierte el idioma: el
+  sujeto, el valor y la cita se copian del mensaje (es lo que se valida), y el
+  atributo y la frase van siempre en inglés, como el resto de instrucciones;
+  Configuración enseña la cita, que son las palabras de la persona. Con la
+  memoria encendida, `MemoryHooks::closingNote` pone al final del sistema
+  (detrás de las herramientas) que «recuerda que…» no es pedir un documento:
+  sin eso el Qwen 3.5 9B creaba uno. Probado con el 9B y el E4B en español e
+  inglés (`RuntimeRealTest::memoriaConElModeloDeVerdad`, con
+  `HEXCORE_MEMORY_ONLY=1` y `HEXCORE_MEMORY_LANG=en|es`). `attachMemory` (memory_wiring.hpp) lo monta; `main.cpp` abre
   `memory.db` y, si no puede, sigue sin memoria. Configuración › Memoria
   (encender/apagar, añadir, editar, olvidar, olvidarlo todo) y › Personalidad
   (nombre, cómo llamar a la persona, tono, instrucciones; `personality.hpp`,
