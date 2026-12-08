@@ -25,6 +25,7 @@ void ChatSession::connectImages() {
     connect(&m_images, &ImageMaker::activity, this, [this](const QString& text) {
         m_messages.setActivity(m_answerRow, text, QStringLiteral("image"));
     });
+    connect(&m_images, &ImageMaker::busyChanged, this, &ChatSession::imageWorkingChanged);
     connect(&m_images, &ImageMaker::pendingChanged, this, &ChatSession::showGenerated);
     connect(&m_images, &ImageMaker::created, this, [this](const QVariantMap& label) {
         m_turnGenerated.append(label);

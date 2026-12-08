@@ -37,6 +37,8 @@ ApplicationWindow {
     // modelo desde la píldora de la cabecera.
     readonly property var textModelChoices: models.installed.filter(m => m.kind !== "image")
         .map(m => ({ path: m.path, label: modelName(m.path) }))
+    readonly property var imageModelChoices: models.installed.filter(m => m.kind === "image")
+        .map(m => ({ path: m.path, label: modelName(m.path) }))
     required property EngineManager engines
     required property AppUpdater updater
     // La memoria entre conversaciones; null si no se pudo abrir memory.db.
@@ -293,6 +295,7 @@ ApplicationWindow {
                             loadedModelName: window.loadedModelName
                             imageModelName: window.modelName(window.settings.imageModelPath)
                             textModels: window.textModelChoices
+                            imageModels: window.imageModelChoices
                             onEngineSettingsRequested: {
                                 window.settingsSection = 0
                                 window.showSettings = true

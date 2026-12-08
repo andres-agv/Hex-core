@@ -70,7 +70,7 @@ ImageMaker::ImageMaker(QObject* parent) : QObject(parent) {
             m_request.textRunning) {
             m_retried = true;
             m_swap = true;
-            m_phase = Phase::Parking;
+            setPhase(Phase::Parking);
             emit activity(tr("Making room for the image model…"));
             emit roomNeeded();
             return;
@@ -99,10 +99,18 @@ void ImageMaker::engineLost(const QString& why) {
         m_requestId.clear();
         fail(why);
     } else if (m_phase == Phase::Closing) {
-        m_phase = Phase::None;
+        setPhase(Phase::None);
         m_swap = false;
         emit finished(std::exchange(m_result, {}), true);
     }
+}
+
+// Por dónde va; al empezar y al acabar de trabajar se avisa (`busyChanged`).
+void ImageMaker::setPhase(Phase phase) {
+    const bool was = busy();
+    m_phase = phase;
+    if (busy() != was)
+        emit busyChanged();
 }
 
 void ImageMaker::setModel(const QString& path) {
@@ -176,7 +184,7 @@ void ImageMaker::start() {
     }
     if (m_request.textRunning && needsSwap(m_request.textModelPath, m_request.vramGb)) {
         m_swap = true;
-        m_phase = Phase::Parking;
+        setPhase(Phase::Parking);
         emit activity(tr("Making room for the image model…"));
         emit roomNeeded();
         return;
@@ -202,7 +210,7 @@ void ImageMaker::cancel() {
 }
 
 void ImageMaker::launch() {
-    m_phase = Phase::Loading;
+    setPhase(Phase::Loading);
     emit activity(tr("Loading the image model…"));
     m_runtime.start(m_request.runtimePath, {QStringLiteral("--model"), m_modelPath});
 }
@@ -253,7 +261,7 @@ void ImageMaker::sendRequest() {
                       QJsonArray{m_runtime.sendImage(image.pixels, image.width, image.height, image.stride,
                                                      image.alpha)});
     }
-    m_phase = Phase::Generating;
+    setPhase(Phase::Generating);
     emit activity(tr("Creating the image…"));
     m_requestId = m_runtime.requestImage(params);
 }
@@ -383,12 +391,12 @@ void ImageMaker::finish(const ToolResult& result) {
     m_requestId.clear();
     if (m_swap && m_runtime.running()) {
         m_result = result;
-        m_phase = Phase::Closing;
+        setPhase(Phase::Closing);
         emit activity(tr("Loading the chat model again…"));
         m_runtime.shutdown();
         return;
     }
-    m_phase = Phase::None;
+    setPhase(Phase::None);
     emit finished(result, std::exchange(m_swap, false));
 }
 

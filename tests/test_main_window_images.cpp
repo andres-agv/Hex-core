@@ -183,6 +183,9 @@ private slots:
         QVERIFY(!shown(window->contentItem(), QStringLiteral("sourcesToggle")));
         QQuickItem* box = shown(window->contentItem(), QStringLiteral("imageInProgress"));
         QVERIFY2(box && box->width() > box->height(), qPrintable(QStringLiteral("%1x%2").arg(box ? box->width() : -1).arg(box ? box->height() : -1)));
+        // Mientras pinta, la píldora de la cabecera enseña el modelo de imagen.
+        QVERIFY(chat.imageWorking());
+        QTRY_VERIFY(textOf(window, "modelInfo").contains(QStringLiteral("flux2")));
         // Va por la mitad, para la captura.
         chat.messages()->setActivity(1, QStringLiteral("Creando la imagen… 2 de 4"), QStringLiteral("image"));
         QVariantMap half{{"pending", true}, {"width", 1344}, {"height", 768}, {"step", 2}, {"steps", 4}};
@@ -202,6 +205,9 @@ private slots:
         chat.stop();
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
         QTRY_VERIFY(!shown(window->contentItem(), QStringLiteral("imageInProgress")));
+        // Y al acabar, otra vez el de chat.
+        QTRY_VERIFY(!chat.imageWorking());
+        QTRY_VERIFY(!textOf(window, "modelInfo").contains(QStringLiteral("flux2")));
     }
 };
 

@@ -76,6 +76,8 @@ public:
     void forgetLastImage();
 
 signals:
+    // Empezó o acabó de trabajar (`busy`).
+    void busyChanged();
     void activity(const QString& text);
     void pendingChanged();
     // Una imagen nueva, ya guardada: lo que enseña la vista.
@@ -89,6 +91,7 @@ private:
     // Esperando sitio, cargando el modelo, generando o cerrando el motor.
     enum class Phase { None, Parking, Loading, Generating, Closing };
 
+    void setPhase(Phase phase);
     void start();
     void launch();
     void sendRequest();

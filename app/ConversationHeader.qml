@@ -5,9 +5,10 @@ import QtQuick.Shapes
 import HexCore.Backend
 
 // ---- Motor y modelo ----
-// El modelo de chat en una píldora (para cambiarlo), el de imagen al lado,
-// el estado mientras no está listo y, a la derecha, cuánto contexto se
-// lleva usado. La velocidad y el estado del motor están en la tarjeta del
+// El modelo que trabaja en una píldora: el de chat y, mientras se crea una
+// imagen, el de imagen. Al pulsarla, los dos para cambiarlos. Al lado, el
+// estado mientras no está listo y, a la derecha, cuánto contexto se lleva
+// usado. La velocidad y el estado del motor están en la tarjeta del
 // pie de la barra lateral.
 RowLayout {
     id: header
@@ -16,9 +17,12 @@ RowLayout {
     // Los nombres de los modelos de texto (el cargado) y de imagen (el elegido).
     property string loadedModelName: ""
     property string imageModelName: ""
-    // Los modelos de texto de la carpeta, para cambiar desde la píldora:
-    // `{ path, label }`.
+    // Los modelos de texto y de imagen de la carpeta, para cambiar desde la
+    // píldora: `{ path, label }`.
     property var textModels: []
+    property var imageModels: []
+    // Con el modelo de imagen trabajando, la píldora lo enseña a él.
+    readonly property bool showsImage: chat.imageWorking && imageModelName !== ""
     // Pidieron la configuración del motor (desde la lista de la píldora).
     signal engineSettingsRequested()
 
@@ -44,18 +48,18 @@ RowLayout {
     Layout.rightMargin: 18
     spacing: 10
 
-    // El modelo de chat, en una píldora: pulsarla abre la lista de los
-    // modelos de texto de la carpeta para cambiar a otro (recarga el motor),
-    // y al final, la configuración del motor.
+    // El modelo que trabaja, en una píldora: pulsarla abre los modelos de
+    // texto de la carpeta (cambiar recarga el motor), los de imagen (cambiar
+    // no recarga nada) y, al final, la configuración del motor.
     AbstractButton {
         id: modelPill
         objectName: "modelPill"
-        visible: header.chat.architecture !== "" && header.chat.state !== ChatSession.Loading
+        visible: header.showsImage || (header.chat.architecture !== "" && header.chat.state !== ChatSession.Loading)
         implicitHeight: 32
         implicitWidth: pillRow.implicitWidth + 26
         Accessible.name: modelInfo.text
         ToolTip.visible: hovered && !modelMenu.visible
-        ToolTip.text: qsTr("Chat model")
+        ToolTip.text: header.showsImage ? qsTr("Image model, creating the image") : qsTr("Chat model")
         ToolTip.delay: 600
         onClicked: modelMenu.visible ? modelMenu.close() : modelMenu.open()
         background: Rectangle {
@@ -73,9 +77,9 @@ RowLayout {
                 HxIcon {
                     objectName: "textModelIcon"
                     anchors.verticalCenter: parent.verticalCenter
-                    name: "message-square"
+                    name: header.showsImage ? "image" : "message-square"
                     size: 14
-                    tone: Theme.textSoft
+                    tone: header.showsImage ? Theme.accent : Theme.textSoft
                 }
                 Label {
                     id: modelInfo
@@ -84,7 +88,8 @@ RowLayout {
                     font.pixelSize: Theme.fontSmall + 1
                     color: Theme.text
                     textFormat: Text.PlainText
-                    text: (header.chat.vision ? qsTr("%1 · vision") : qsTr("%1 · text only")).arg(header.loadedModelName)
+                    text: header.showsImage ? header.imageModelName
+                        : (header.chat.vision ? qsTr("%1 · vision") : qsTr("%1 · text only")).arg(header.loadedModelName)
                 }
                 HxIcon {
                     anchors.verticalCenter: parent.verticalCenter
@@ -127,6 +132,46 @@ RowLayout {
                         }
                     }
                 }
+                // Los de imagen, si hay alguno: «Ninguno» los apaga.
+                Rectangle {
+                    visible: imageChoices.visible
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    Layout.topMargin: 4
+                    Layout.bottomMargin: 4
+                    color: Theme.surfaceHover
+                }
+                ColumnLayout {
+                    id: imageChoices
+                    visible: header.imageModels.length > 0 || header.settings.imageModelPath !== ""
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Label {
+                        Layout.leftMargin: 10
+                        Layout.topMargin: 4
+                        Layout.bottomMargin: 2
+                        text: qsTr("Image model")
+                        font.pixelSize: Theme.fontSmall
+                        color: Theme.textDim
+                    }
+                    Repeater {
+                        model: [{ path: "", label: qsTr("None") }].concat(header.imageModels)
+                        ChoiceRow {
+                            required property var modelData
+                            objectName: "imageModelChoice"
+                            Layout.fillWidth: true
+                            text: modelData.label
+                            chosen: modelData.path === "" ? header.settings.imageModelPath === ""
+                                                          : Helpers.samePath(modelData.path, header.settings.imageModelPath)
+                            // Mientras pinta no se cambia.
+                            enabled: !header.chat.imageWorking
+                            onClicked: {
+                                modelMenu.close()
+                                header.settings.imageModelPath = modelData.path
+                            }
+                        }
+                    }
+                }
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
@@ -145,32 +190,6 @@ RowLayout {
                 }
             }
         }
-    }
-    // El modelo de imagen elegido, discreto: otra píldora, sin borde.
-    Row {
-        objectName: "imageModelInfo"
-        visible: header.settings.imageModelPath !== "" && header.chat.imageChat && header.chat.architecture !== ""
-                 && header.chat.state !== ChatSession.Loading
-        spacing: 6
-        leftPadding: 4
-        HxIcon {
-            anchors.verticalCenter: parent.verticalCenter
-            name: "image"
-            size: 14
-            tone: Theme.textDim
-        }
-        Label {
-            objectName: "imageModelName"
-            anchors.verticalCenter: parent.verticalCenter
-            font.pixelSize: Theme.fontSmall + 1
-            color: Theme.textDim
-            textFormat: Text.PlainText
-            text: header.imageModelName
-        }
-        HoverHandler { id: imageModelHover }
-        ToolTip.visible: imageModelHover.hovered
-        ToolTip.text: qsTr("Image model")
-        ToolTip.delay: 400
     }
     Label {
         objectName: "status"

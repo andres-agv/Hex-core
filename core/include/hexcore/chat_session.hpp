@@ -72,6 +72,8 @@ class ChatSession : public QObject {
     // false: el modelo de chat no sirve para pedirle imágenes (el catálogo lo
     // marca) y no se le ofrece crearlas, aunque haya modelo de imagen.
     Q_PROPERTY(bool imageChat READ imageChat NOTIFY imageChatChanged)
+    // El modelo de imagen está trabajando (cargando, creando o cerrándose).
+    Q_PROPERTY(bool imageWorking READ imageWorking NOTIFY imageWorkingChanged)
     Q_PROPERTY(bool usesModelTemplate READ usesModelTemplate NOTIFY modelChanged)
     Q_PROPERTY(bool canThink READ canThink NOTIFY modelChanged)
     Q_PROPERTY(int thinkingLevel READ thinkingLevel WRITE setThinkingLevel NOTIFY thinkingLevelChanged)
@@ -161,6 +163,7 @@ public:
     QString imageModel() const { return m_images.model(); }
     void setImageChat(bool allowed);
     bool imageChat() const { return m_imageChat; }
+    bool imageWorking() const { return m_images.busy(); }
     // La VRAM de la gráfica, en GB, para decidir si caben los dos modelos a la vez.
     // 0: no se sabe, y se cambia de uno a otro.
     void setVramGb(double gb) { m_vramGb = gb; }
@@ -238,6 +241,7 @@ signals:
     void stateChanged();
     void modelChanged();
     void imageChatChanged();
+    void imageWorkingChanged();
     void statsChanged();
     void storeChanged();
     void conversationChanged();

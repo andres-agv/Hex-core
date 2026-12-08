@@ -326,18 +326,24 @@ private slots:
         QTRY_VERIFY(!paintsIn(root, QStringLiteral("chatModelNote"), QStringLiteral("modelo de imagen")));
         capture("hex-core_ajustes_modelos.png");
 
-        // En la cabecera, discreto.
+        // En la lista de la píldora de la cabecera, en su apartado y marcado.
         window->setProperty("showSettings", false);
-        QTRY_VERIFY(painted(root, QStringLiteral("imageModelInfo"))->isVisible());
-        QCOMPARE(textOf(window, "imageModelName"), QStringLiteral("FLUX.2 [klein] 4B"));
+        QObject* modelMenu = window->findChild<QObject*>("modelMenu");
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("modelPill"), "clicked"));
+        QTRY_VERIFY(modelMenu->property("opened").toBool());
+        auto* menuItem = qobject_cast<QQuickItem*>(modelMenu->property("contentItem").value<QObject*>());
+        QQuickItem* fluxChoice = paintedWith(menuItem, QStringLiteral("imageModelChoice"), QStringLiteral("FLUX.2 [klein] 4B"));
+        QVERIFY(fluxChoice);
+        QVERIFY(fluxChoice->property("chosen").toBool());
         capture("hex-core_cabecera_imagen.png");
-        // «Ninguno» lo quita.
-        window->setProperty("showSettings", true);
-        QVERIFY(QMetaObject::invokeMethod(box, "activated", Q_ARG(int, 0)));
+        // «Ninguno», desde la misma lista, lo quita.
+        QQuickItem* none = paintedWith(menuItem, QStringLiteral("imageModelChoice"), QStringLiteral("Ninguno"));
+        QVERIFY(none && !none->property("chosen").toBool());
+        QVERIFY(QMetaObject::invokeMethod(none, "clicked"));
         QTRY_COMPARE(m_settings.imageModelPath(), QString());
-        QCOMPARE(box->property("currentText").toString(), QStringLiteral("Ninguno"));
-        window->setProperty("showSettings", false);
-        QTRY_VERIFY(!painted(root, QStringLiteral("imageModelInfo"))->isVisible());
+        QTRY_VERIFY(!modelMenu->property("visible").toBool());
+        window->setProperty("showSettings", true);
+        QTRY_COMPARE(box->property("currentText").toString(), QStringLiteral("Ninguno"));
 
         // Elegir el de chat en el desplegable y guardar: deja de decir «sin guardar»
         // aunque la carpeta dé la ruta con «\» y Settings la guarde con «/».

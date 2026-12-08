@@ -238,8 +238,10 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   separación de párrafos y listas y sin interpretar HTML incrustado; los bloques de código salen aparte, con `Markdown::pieces`, en un recuadro sin borde algo más oscuro que la ventana, centrado, tan ancho como su línea más larga (mínimo 400 px), coloreado por `Markdown::highlight` y con Copiar y Guardar…), la caja de escritura (una tarjeta: el texto arriba y, debajo, el clip de adjuntar a la izquierda y a la derecha el pensamiento y Enviar, un círculo claro con una flecha, `RoundAction`, que mientras responde es Parar; la web no va ahí, se pone en Configuración; el pensamiento se elige en una tarjeta con lo que supone cada nivel). La conversación y los ajustes van en un panel redondeado (`panel`, `Theme.panelGap`/`panelRadius`) sobre el fondo de la barra lateral. Sin mensajes, la pantalla de inicio (`HomeIntro`): el logo de Hex en un círculo con halo del acento, el saludo según la hora (con `userName` si lo hay) y «¿En qué trabajamos hoy?», con la caja: el bloque va centrado en el hueco bajo la cabecera, algo por encima del centro. Con el primer mensaje la caja baja a su sitio en una animación (`progress` de `ConversationView`, 0 en el inicio y 1 en la conversación) mientras el inicio sube y se desvanece y aparece la lista; la caja se coloca a mano con `y`, no en el `ColumnLayout`. Arriba a la izquierda, el modelo de chat en una píldora (`modelPill`):
   pulsarla abre los modelos de texto de la carpeta para cambiar a otro
   (`Settings::setEngine`, recarga el motor; no a media respuesta) y, al final,
-  la configuración del motor. Al lado, el de imagen, discreto; el texto de
-  estado solo se enseña cuando no está listo. A la derecha, un rosco pequeño
+  la configuración del motor; debajo de los de texto, los de imagen con
+  «Ninguno» (elegir uno no recarga nada). Mientras el de imagen trabaja
+  (`ChatSession::imageWorking`), la píldora lo enseña a él, con el icono de
+  imagen. El texto de estado solo se enseña cuando no está listo. A la derecha, un rosco pequeño
   con el contexto usado, el mismo en números («12,8k / 61,4k», `tokenCount`)
   y los recortes de la conversación (`ChatSession::compactions`, solo si hubo
   alguno). La velocidad está en la tarjeta del motor. El icono de Héctor
@@ -377,8 +379,8 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   «Usar» en uno de texto lo carga y en uno de imagen lo elige como
   `Settings::imageModelPath` (`engine/image_model`, aparte: cambiarlo no emite
   `engineChanged` ni recarga nada). Ahí mismo están «Modelo de
-  chat» y «Modelo de imagen» (un ComboBox con «Ninguno»), y la cabecera del
-  chat enseña el de imagen, discreto, si hay uno. **Un modelo de imagen nunca se
+  chat» y «Modelo de imagen» (un ComboBox con «Ninguno»), y en la píldora del modelo
+  de la cabecera también se elige. **Un modelo de imagen nunca se
   carga como modelo de chat**: «Guardar y recargar» lo rechaza
   (`ModelLibrary::kindOf`, por el nombre del fichero) y `backend.cpp` no arranca
   el motor con él. Generar imágenes: ver «Imágenes: el modelo de texto pide, el
