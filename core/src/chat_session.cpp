@@ -130,6 +130,10 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
         // Si ha escrito llamadas a herramientas, se ejecutan y él sigue después.
         if (m_turnTools && takeToolCalls(reason, visible))
             return;
+        if (m_turnTools && nudgeForImage(reason, visible))
+            return;
+        if (m_turnTools && nudgeForAnswer(reason, visible))
+            return;
         if (!continueAnswer(reason, visible))
             finishTurn(normal ? QString() : reason, visible, false);
     });

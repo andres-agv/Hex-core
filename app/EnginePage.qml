@@ -190,7 +190,7 @@ SettingsPage {
                 visible: false
                 onTextChanged: page.chatModelError = ""
             }
-            ComboBox {
+            SettingsCombo {
                 id: chatModelBox
                 objectName: "settingsChatModel"
                 Layout.preferredWidth: Math.min(380, page.columnWidth * 0.45)
@@ -199,10 +199,10 @@ SettingsPage {
                 textRole: "label"
                 valueRole: "path"
                 displayText: currentIndex < 0 ? qsTr("Choose a model") : currentText
-                currentIndex: chatModelRow.chosenIndex
+                chosenIndex: chatModelRow.chosenIndex
                 onActivated: index => {
                     modelField.text = chatModelRow.choices[index].path
-                    currentIndex = Qt.binding(() => chatModelRow.chosenIndex)
+                    follow()
                 }
             }
             SettingsButton { text: qsTr("Browse…"); onClicked: modelDialog.open() }
@@ -222,12 +222,23 @@ SettingsPage {
             }
             readonly property int chosenIndex: Math.max(0, choices.findIndex(c => c.path === ""
                 ? page.settings.imageModelPath === "" : Helpers.samePath(c.path, page.settings.imageModelPath)))
+            // El modelo de chat elegido (o el guardado), si el catálogo dice
+            // que no conviene para pedirle imágenes.
+            readonly property var weakChat: {
+                if (page.settings.imageModelPath === "")
+                    return null
+                const chat = modelField.text.trim() !== "" ? modelField.text.trim() : page.settings.modelPath
+                return page.textModels.find(m => m.imageChat === false && Helpers.samePath(m.path, chat)) || null
+            }
             title: qsTr("Image model")
             descriptionName: "imageModelNote"
-            description: page.imageModels.length === 0 && page.settings.imageModelPath === ""
+            descriptionColor: weakChat ? Theme.danger : Theme.textMuted
+            description: weakChat
+                ? qsTr("Images are turned off with %1: it gets the image tool wrong too often. Choose a chat model of 9B or more to create images.").arg(page.installedName(weakChat))
+                : page.imageModels.length === 0 && page.settings.imageModelPath === ""
                 ? qsTr("There are no image models in the models folder: download one from Models › Image.")
                 : qsTr("Creates the images you ask for in the chat. It is kept apart: changing it does not reload the chat model.")
-            ComboBox {
+            SettingsCombo {
                 id: imageModelBox
                 objectName: "settingsImageModel"
                 Layout.preferredWidth: Math.min(380, page.columnWidth * 0.45)
@@ -235,12 +246,12 @@ SettingsPage {
                 model: imageModelRow.choices
                 textRole: "label"
                 valueRole: "path"
-                currentIndex: imageModelRow.chosenIndex
+                chosenIndex: imageModelRow.chosenIndex
                 onActivated: index => {
                     page.settings.imageModelPath = imageModelRow.choices[index].path
                     // Al elegir, el ComboBox suelta el enlace: se vuelve a atar
                     // para que siga a lo elegido en Modelos.
-                    currentIndex = Qt.binding(() => imageModelRow.chosenIndex)
+                    follow()
                 }
             }
         }
@@ -250,7 +261,7 @@ SettingsPage {
                 : page.settings.contextTokens === 0 && page.chat.contextLength > 0
                   ? qsTr("%1 tokens with this model").arg(page.chat.contextLength)
                   : qsTr("The engine chooses it from the free memory.")
-            SpinBox {
+            SettingsSpin {
                 id: contextBox
                 objectName: "settingsContext"
                 visible: !page.draftAuto
@@ -258,7 +269,6 @@ SettingsPage {
                 from: 1024
                 to: 1048576
                 stepSize: 1024
-                font.pixelSize: Theme.fontSettings
             }
             SegmentBar {
                 Segment {

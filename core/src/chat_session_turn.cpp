@@ -82,7 +82,7 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
     resetTools();
     m_turnTools = canUseTools();
     m_turnWeb = web && webAvailable();
-    m_turnImages = m_turnTools && !m_imageModelPath.isEmpty() && QFileInfo::exists(m_imageModelPath);
+    m_turnImages = m_turnTools && m_imageChat && !m_imageModelPath.isEmpty() && QFileInfo::exists(m_imageModelPath);
     if (persistent()) {
         // La conversación se crea en disco con su primer mensaje, no antes.
         if (m_conversation == 0) {
@@ -302,7 +302,13 @@ void ChatSession::dispatchTurn() {
         }
         for (const QJsonValue& message : forTemplate(m_history))
             inputs.messages.append(message);
-        inputs.messages.append(forTemplate({m_pendingUser}).first());
+        QJsonObject user = forTemplate({m_pendingUser}).first().toObject();
+        // Las notas de la app (dijo que había hecho la imagen sin pedirla, o acabó
+        // sin contestar) van aquí; no quedan en la conversación.
+        if (!m_appNote.isEmpty())
+            user.insert(QStringLiteral("content"),
+                        user.value(QStringLiteral("content")).toString() + QStringLiteral("\n\n") + m_appNote);
+        inputs.messages.append(user);
         // Las vueltas de herramientas de este mensaje que ya terminaron.
         for (const QJsonValue& message : forTemplate(m_toolMessages))
             inputs.messages.append(message);

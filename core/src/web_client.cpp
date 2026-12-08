@@ -24,6 +24,9 @@ const int kTimeoutMs = 12000;
 const int kMaxRedirects = 6;
 // De una página no se baja más que esto; lo que pase se recorta.
 const qint64 kMaxPage = 8 * 1024 * 1024;
+// Un PDF se lee hasta aquí: un manual con fotos pasa a menudo de los 8 MB, y
+// de él solo se queda el texto.
+const qint64 kMaxPdf = 64 * 1024 * 1024;
 const qint64 kMaxDownload = 200 * 1024 * 1024;
 
 QNetworkRequest request(const QUrl& url) {
@@ -234,14 +237,21 @@ QString WebClient::decode(const Fetched& fetched) {
 }
 
 void WebClient::read(const QString& address, int maxChars) {
-    fetch(QUrl(address.trimmed()), 0, kMaxPage, [this, address, maxChars](const Fetched& got) {
+    fetch(QUrl(address.trimmed()), 0, kMaxPdf, [this, address, maxChars](const Fetched& fetched) {
+        // Lo que no es un PDF, como de una página: hasta kMaxPage.
+        Fetched got = fetched;
+        const bool pdf = got.contentType == QLatin1String("application/pdf") || got.body.startsWith("%PDF-");
+        if (!pdf && got.body.size() > kMaxPage) {
+            got.body.truncate(kMaxPage);
+            got.cut = true;
+        }
         WebPage page;
         page.url = got.url.toString();
         QString error = got.error;
         const QString& type = got.contentType;
         if (!error.isEmpty()) {
             // nada que leer
-        } else if (type == QLatin1String("application/pdf") || got.body.startsWith("%PDF-")) {
+        } else if (pdf) {
             Document document;
             page.pdf = true;
             page.title = QFileInfo(got.url.path()).fileName();

@@ -195,22 +195,22 @@
         <translation>Modelo de texto</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="123"/>
+        <location filename="../ConversationHeader.qml" line="124"/>
         <source>Image model</source>
         <translation>Modelo de imagen</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="151"/>
+        <location filename="../ConversationHeader.qml" line="152"/>
         <source>context %1 / %2</source>
         <translation>contexto %1 / %2</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="152"/>
+        <location filename="../ConversationHeader.qml" line="153"/>
         <source>Times trimmed to fit: %1</source>
         <translation>Veces que se ha recortado para caber: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="206"/>
+        <location filename="../ConversationHeader.qml" line="207"/>
         <source>%1 tok/s</source>
         <translation>%1 tok/s</translation>
     </message>
@@ -518,198 +518,203 @@
         <translation>Ninguno</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="225"/>
+        <location filename="../EnginePage.qml" line="233"/>
         <source>Image model</source>
         <translation>Modelo de imagen</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="228"/>
+        <location filename="../EnginePage.qml" line="237"/>
+        <source>Images are turned off with %1: it gets the image tool wrong too often. Choose a chat model of 9B or more to create images.</source>
+        <translation>Las imágenes están desactivadas con %1: se equivoca demasiado con la herramienta de imagen. Elige un modelo de chat de 9B o más para crear imágenes.</translation>
+    </message>
+    <message>
+        <location filename="../EnginePage.qml" line="239"/>
         <source>There are no image models in the models folder: download one from Models › Image.</source>
         <translation>No hay modelos de imagen en la carpeta de modelos: descarga uno en Modelos › Imagen.</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="229"/>
+        <location filename="../EnginePage.qml" line="240"/>
         <source>Creates the images you ask for in the chat. It is kept apart: changing it does not reload the chat model.</source>
         <translation>Crea las imágenes que pidas en el chat. Va aparte: cambiarlo no recarga el modelo de chat.</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="248"/>
+        <location filename="../EnginePage.qml" line="259"/>
         <source>Context</source>
         <translation>Contexto</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="249"/>
+        <location filename="../EnginePage.qml" line="260"/>
         <source>How many tokens of conversation the model keeps in mind.</source>
         <translation>Cuántos tokens de la conversación tiene presentes el modelo.</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="251"/>
+        <location filename="../EnginePage.qml" line="262"/>
         <source>%1 tokens with this model</source>
         <translation>%1 tokens con este modelo</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="252"/>
+        <location filename="../EnginePage.qml" line="263"/>
         <source>The engine chooses it from the free memory.</source>
         <translation>Lo elige el motor según la memoria libre.</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="266"/>
+        <location filename="../EnginePage.qml" line="276"/>
         <source>Automatic</source>
         <translation>Automático</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="272"/>
+        <location filename="../EnginePage.qml" line="282"/>
         <source>Fixed</source>
         <translation>Fijo</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="279"/>
+        <location filename="../EnginePage.qml" line="289"/>
         <source>Nothing loaded.</source>
         <translation>No hay nada cargado.</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="280"/>
+        <location filename="../EnginePage.qml" line="290"/>
         <source>Loaded now: %1</source>
         <translation>Cargado ahora: %1</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="281"/>
+        <location filename="../EnginePage.qml" line="291"/>
         <source>vision</source>
         <translation>visión</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="281"/>
+        <location filename="../EnginePage.qml" line="291"/>
         <source>text only</source>
         <translation>solo texto</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="285"/>
+        <location filename="../EnginePage.qml" line="295"/>
         <source>Not saved yet: press Save and reload to apply these changes. If you leave, they are lost.</source>
         <translation>Aún sin guardar: pulsa «Guardar y recargar» para aplicar estos cambios. Si sales, se pierden.</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="286"/>
+        <location filename="../EnginePage.qml" line="296"/>
         <source>Engine, model and context change together, reloading the model. The conversation on screen is kept.</source>
         <translation>Motor, modelo y contexto cambian juntos y recargan el modelo. La conversación en pantalla se conserva.</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="290"/>
+        <location filename="../EnginePage.qml" line="300"/>
         <source>Save and reload</source>
         <translation>Guardar y recargar</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="296"/>
+        <location filename="../EnginePage.qml" line="306"/>
         <source>That is an image model: it cannot be loaded to chat. Choose it as the image model.</source>
         <translation>Ese es un modelo de imagen: no se puede cargar para conversar. Elígelo como modelo de imagen.</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="308"/>
+        <location filename="../EnginePage.qml" line="318"/>
         <source>Models on this computer</source>
         <translation>Modelos en este equipo</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="312"/>
+        <location filename="../EnginePage.qml" line="322"/>
         <source>Text</source>
         <translation>Texto</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="313"/>
+        <location filename="../EnginePage.qml" line="323"/>
         <source>Models to chat with</source>
         <translation>Modelos para conversar</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="319"/>
+        <location filename="../EnginePage.qml" line="329"/>
         <source>Image</source>
         <translation>Imagen</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="320"/>
+        <location filename="../EnginePage.qml" line="330"/>
         <source>Models that create images</source>
         <translation>Modelos que crean imágenes</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="326"/>
+        <location filename="../EnginePage.qml" line="336"/>
         <source>Folder</source>
         <translation>Carpeta</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="328"/>
+        <location filename="../EnginePage.qml" line="338"/>
         <source>Change…</source>
         <translation>Cambiar…</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="334"/>
+        <location filename="../EnginePage.qml" line="344"/>
         <source>None: nothing is being saved to disk.</source>
         <translation>Ninguna: no se guarda nada en disco.</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="341"/>
+        <location filename="../EnginePage.qml" line="351"/>
         <source>There are no image models in this folder yet. Download one in Models › Image.</source>
         <translation>Aún no hay modelos de imagen en esta carpeta. Descarga uno en Modelos › Imagen.</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="342"/>
+        <location filename="../EnginePage.qml" line="352"/>
         <source>There are no models in this folder yet. Download one in Models.</source>
         <translation>Aún no hay modelos en esta carpeta. Descarga uno en Modelos.</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="345"/>
+        <location filename="../EnginePage.qml" line="355"/>
         <source>Open the catalog</source>
         <translation>Abrir el catálogo</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="363"/>
+        <location filename="../EnginePage.qml" line="373"/>
         <source>in use</source>
         <translation>en uso</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="417"/>
-        <location filename="../EnginePage.qml" line="425"/>
+        <location filename="../EnginePage.qml" line="427"/>
+        <location filename="../EnginePage.qml" line="435"/>
         <source>In use</source>
         <translation>En uso</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="425"/>
+        <location filename="../EnginePage.qml" line="435"/>
         <source>Use</source>
         <translation>Usar</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="432"/>
+        <location filename="../EnginePage.qml" line="442"/>
         <source>Delete…</source>
         <translation>Borrar…</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="452"/>
+        <location filename="../EnginePage.qml" line="462"/>
         <source>Memory</source>
         <translation>Memoria</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="454"/>
+        <location filename="../EnginePage.qml" line="464"/>
         <source>Release the model when unused</source>
         <translation>Soltar el modelo sin uso</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="456"/>
+        <location filename="../EnginePage.qml" line="466"/>
         <source>The model stays loaded while Hex-core is open.</source>
         <translation>El modelo se queda cargado mientras Hex-core está abierto.</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="457"/>
+        <location filename="../EnginePage.qml" line="467"/>
         <source>After this long without use the engine closes and frees the VRAM and RAM. Your next message loads it again; the conversation is kept.</source>
         <translation>Pasado este tiempo sin uso, el motor se cierra y libera la VRAM y la RAM. Tu próximo mensaje lo vuelve a cargar; la conversación se conserva.</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="464"/>
+        <location filename="../EnginePage.qml" line="474"/>
         <source>Never</source>
         <translation>Nunca</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="465"/>
+        <location filename="../EnginePage.qml" line="475"/>
         <source>1 h</source>
         <translation>1 h</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="466"/>
+        <location filename="../EnginePage.qml" line="476"/>
         <source>%1 min</source>
         <translation>%1 min</translation>
     </message>
@@ -996,7 +1001,7 @@
         <translation>Cambia al momento, sin recargar nada.</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="179"/>
+        <location filename="../InterfacePage.qml" line="182"/>
         <source>System</source>
         <translation>El del sistema</translation>
     </message>
@@ -2318,108 +2323,109 @@
 <context>
     <name>hexcore::ChatSession</name>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="768"/>
-        <location filename="../../core/src/chat_session.cpp" line="790"/>
+        <location filename="../../core/src/chat_session.cpp" line="69"/>
+        <location filename="../../core/src/chat_session.cpp" line="91"/>
         <source>The engine stopped.</source>
         <translation>El motor se ha detenido.</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="800"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="36"/>
         <source>the model chosen for images is not an image model</source>
         <translation>el modelo elegido para imágenes no es un modelo de imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="817"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="53"/>
         <source>the image engine stopped</source>
         <translation>el motor de imagen se paró</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="828"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="64"/>
         <source>Creating the image… %1 of %2</source>
         <translation>Creando la imagen… %1 de %2</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="831"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="67"/>
         <source>Finishing the image…</source>
         <translation>Terminando la imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="849"/>
-        <location filename="../../core/src/chat_session.cpp" line="1977"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="85"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="188"/>
         <source>Making room for the image model…</source>
         <translation>Haciendo sitio al modelo de imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="1046"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="92"/>
         <source>Image</source>
         <translation>Imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="1090"/>
-        <location filename="../../core/src/chat_session.cpp" line="2248"/>
+        <location filename="../../core/src/chat_session_tools.cpp" line="53"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="519"/>
         <source>that is not a folder on this computer</source>
         <translation>eso no es una carpeta de este equipo</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="1207"/>
+        <location filename="../../core/src/chat_session_tools.cpp" line="213"/>
         <source>Creating the document…</source>
         <translation>Creando el documento…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="1246"/>
-        <location filename="../../core/src/chat_session.cpp" line="1462"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="181"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="134"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="480"/>
         <source>Preparing the image…</source>
         <translation>Preparando la imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="1282"/>
-        <location filename="../../core/src/chat_session.cpp" line="1466"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="185"/>
+        <location filename="../../core/src/chat_session_tools.cpp" line="252"/>
         <source>Using the web…</source>
         <translation>Usando la web…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="1284"/>
+        <location filename="../../core/src/chat_session_tools.cpp" line="254"/>
         <source>Writing the answer…</source>
         <translation>Escribiendo la respuesta…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="1464"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="183"/>
         <source>Writing the document…</source>
         <translation>Escribiendo el documento…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="1986"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="197"/>
         <source>Loading the image model…</source>
         <translation>Cargando el modelo de imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2039"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="250"/>
         <source>Creating the image…</source>
         <translation>Creando la imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2054"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="265"/>
         <source>the image engine sent an incomplete image</source>
         <translation>el motor de imagen mandó una imagen incompleta</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2065"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="276"/>
         <source>the image could not be saved</source>
         <translation>no se pudo guardar la imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2176"/>
-        <location filename="../../core/src/chat_session.cpp" line="2190"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="391"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="405"/>
         <source>Loading the chat model again…</source>
         <translation>Volviendo a cargar el modelo de chat…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2258"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="529"/>
         <source>the image could not be copied</source>
         <translation>no se pudo copiar la imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="2278"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="457"/>
         <source>The model tried to use a tool but wrote the call wrong.</source>
         <translation>El modelo intentó usar una herramienta pero escribió mal la llamada.</translation>
     </message>
@@ -2533,97 +2539,97 @@
 <context>
     <name>hexcore::ModelLibrary</name>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="114"/>
+        <location filename="../../core/src/model_catalog.cpp" line="97"/>
         <source>That is not a model catalog.</source>
         <translation>Eso no es un catálogo de modelos.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="119"/>
+        <location filename="../../core/src/model_catalog.cpp" line="102"/>
         <source>The catalog is in a newer format; update Hex-core to read it.</source>
         <translation>El catálogo está en un formato más nuevo; actualiza Hex-core para leerlo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="266"/>
+        <location filename="../../core/src/model_library.cpp" line="87"/>
         <source>There is no catalog address.</source>
         <translation>No hay dirección del catálogo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="290"/>
+        <location filename="../../core/src/model_library.cpp" line="111"/>
         <source>The catalog is too big.</source>
         <translation>El catálogo es demasiado grande.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="291"/>
+        <location filename="../../core/src/model_library.cpp" line="112"/>
         <source>Could not get the catalog: %1</source>
         <translation>No se pudo leer el catálogo: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="455"/>
+        <location filename="../../core/src/model_library.cpp" line="288"/>
         <source>The models folder cannot be used.</source>
         <translation>No se puede usar la carpeta de modelos.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="470"/>
+        <location filename="../../core/src/model_library.cpp" line="303"/>
         <source>There is not enough free space: it needs %1 GB and there are %2 GB free.</source>
         <translation>No hay sitio suficiente: hacen falta %1 GB y hay %2 GB libres.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="477"/>
+        <location filename="../../core/src/model_library.cpp" line="310"/>
         <source>Could not write in the models folder: %1</source>
         <translation>No se pudo escribir en la carpeta de modelos: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="499"/>
+        <location filename="../../core/src/model_library.cpp" line="332"/>
         <source>Could not read what was already downloaded.</source>
         <translation>No se pudo leer lo que ya estaba bajado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="550"/>
+        <location filename="../../core/src/model_library.cpp" line="383"/>
         <source>Could not write the model: %1</source>
         <translation>No se pudo escribir el modelo: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="556"/>
+        <location filename="../../core/src/model_library.cpp" line="389"/>
         <source>The file is bigger than the catalog says; it was thrown away.</source>
         <translation>El archivo es más grande de lo que dice el catálogo; se ha tirado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="574"/>
+        <location filename="../../core/src/model_library.cpp" line="407"/>
         <source>the server answered %1</source>
         <translation>el servidor contestó %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="575"/>
+        <location filename="../../core/src/model_library.cpp" line="408"/>
         <source>The download stopped (%1). What was downloaded is kept; it can go on later.</source>
         <translation>La descarga se cortó (%1). Lo bajado se guarda; se puede seguir luego.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="580"/>
+        <location filename="../../core/src/model_library.cpp" line="413"/>
         <source>The download ended early. What was downloaded is kept; it can go on later.</source>
         <translation>La descarga acabó antes de tiempo. Lo bajado se guarda; se puede seguir luego.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="595"/>
+        <location filename="../../core/src/model_library.cpp" line="428"/>
         <source>The downloaded file does not match the catalog, so it was thrown away. Try again.</source>
         <translation>Lo bajado no coincide con el catálogo, así que se ha tirado. Prueba otra vez.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="601"/>
+        <location filename="../../core/src/model_library.cpp" line="434"/>
         <source>Could not put the model in its place: %1</source>
         <translation>No se pudo dejar el modelo en su sitio: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="656"/>
+        <location filename="../../core/src/model_library.cpp" line="489"/>
         <source>That is not a model of this folder.</source>
         <translation>Eso no es un modelo de esta carpeta.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="659"/>
+        <location filename="../../core/src/model_library.cpp" line="492"/>
         <source>It is not there any more.</source>
         <translation>Ya no está.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="661"/>
+        <location filename="../../core/src/model_library.cpp" line="494"/>
         <source>Could not delete it: %1</source>
         <translation>No se pudo borrar: %1</translation>
     </message>
@@ -2692,127 +2698,127 @@
 <context>
     <name>hexcore::WebClient</name>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="41"/>
+        <location filename="../../core/src/web_client.cpp" line="44"/>
         <source>The site asks to sign in (HTTP 401).</source>
         <translation>El sitio pide identificarse (HTTP 401).</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="42"/>
+        <location filename="../../core/src/web_client.cpp" line="45"/>
         <source>The site refuses automated reading (HTTP 403).</source>
         <translation>El sitio rechaza la lectura automática (HTTP 403).</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="43"/>
+        <location filename="../../core/src/web_client.cpp" line="46"/>
         <source>The site limits automated reading (HTTP 429).</source>
         <translation>El sitio limita las lecturas automáticas (HTTP 429).</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="44"/>
+        <location filename="../../core/src/web_client.cpp" line="47"/>
         <source>The site is not available for legal reasons (HTTP 451).</source>
         <translation>El sitio no está disponible por motivos legales (HTTP 451).</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="46"/>
+        <location filename="../../core/src/web_client.cpp" line="49"/>
         <source>The site answered HTTP %1.</source>
         <translation>El sitio respondió HTTP %1.</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="56"/>
+        <location filename="../../core/src/web_client.cpp" line="59"/>
         <source>Tavily: the plan&apos;s searches are used up, or too many at once.</source>
         <translation>Tavily: se han acabado las búsquedas del plan, o hay demasiadas a la vez.</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="59"/>
+        <location filename="../../core/src/web_client.cpp" line="62"/>
         <source>Brave did not accept the key.</source>
         <translation>Brave no aceptó la clave.</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="61"/>
+        <location filename="../../core/src/web_client.cpp" line="64"/>
         <source>Brave: the plan&apos;s searches are used up, or too many at once.</source>
         <translation>Brave: se han acabado las búsquedas del plan, o hay demasiadas a la vez.</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="64"/>
+        <location filename="../../core/src/web_client.cpp" line="67"/>
         <source>The SearXNG server did not answer at that address.</source>
         <translation>El servidor SearXNG no contestó en esa dirección.</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="66"/>
+        <location filename="../../core/src/web_client.cpp" line="69"/>
         <source>SearXNG refused the search: the JSON format must be enabled on the server (search: formats: json).</source>
         <translation>SearXNG rechazó la búsqueda: hay que activar el formato JSON en el servidor (search: formats: json).</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="69"/>
+        <location filename="../../core/src/web_client.cpp" line="72"/>
         <source>SearXNG limits automated searches.</source>
         <translation>SearXNG limita las búsquedas automáticas.</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="70"/>
+        <location filename="../../core/src/web_client.cpp" line="73"/>
         <source>SearXNG answered HTTP %1.</source>
         <translation>SearXNG contestó HTTP %1.</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="136"/>
+        <location filename="../../core/src/web_client.cpp" line="139"/>
         <source>Too many redirections.</source>
         <translation>Demasiadas redirecciones.</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="153"/>
+        <location filename="../../core/src/web_client.cpp" line="156"/>
         <source>Could not find the site %1.</source>
         <translation>No se encontró el sitio %1.</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="159"/>
+        <location filename="../../core/src/web_client.cpp" line="162"/>
         <source>Addresses on this computer or on the home network are not read.</source>
         <translation>No se leen direcciones de este equipo ni de la red de casa.</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="196"/>
+        <location filename="../../core/src/web_client.cpp" line="199"/>
         <source>The site did not answer: %1</source>
         <translation>El sitio no respondió: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="249"/>
+        <location filename="../../core/src/web_client.cpp" line="259"/>
         <source>The PDF is too large to read here.</source>
         <translation>El PDF es demasiado grande para leerlo aquí.</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="260"/>
+        <location filename="../../core/src/web_client.cpp" line="270"/>
         <source>The site answered with an anti-bot check instead of its content.</source>
         <translation>El sitio respondió con una comprobación antirrobots en vez de su contenido.</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="264"/>
+        <location filename="../../core/src/web_client.cpp" line="274"/>
         <source>This kind of file cannot be read as text (%1).</source>
         <translation>Este tipo de fichero no se puede leer como texto (%1).</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="267"/>
+        <location filename="../../core/src/web_client.cpp" line="277"/>
         <source>The page has no readable text.</source>
         <translation>La página no tiene texto legible.</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="54"/>
+        <location filename="../../core/src/web_client.cpp" line="57"/>
         <source>Tavily did not accept the key.</source>
         <translation>Tavily no aceptó la clave.</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="72"/>
+        <location filename="../../core/src/web_client.cpp" line="75"/>
         <source>The search engine did not answer.</source>
         <translation>El buscador no respondió.</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="323"/>
+        <location filename="../../core/src/web_client.cpp" line="333"/>
         <source>The SearXNG address is not valid.</source>
         <translation>La dirección de SearXNG no es válida.</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="377"/>
+        <location filename="../../core/src/web_client.cpp" line="387"/>
         <source>The search returned no readable results.</source>
         <translation>La búsqueda no devolvió resultados legibles.</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_client.cpp" line="385"/>
+        <location filename="../../core/src/web_client.cpp" line="395"/>
         <source>The file is too large to download.</source>
         <translation>El fichero es demasiado grande para descargarlo.</translation>
     </message>
@@ -2820,22 +2826,22 @@
 <context>
     <name>hexcore::WebTools</name>
     <message>
-        <location filename="../../core/src/web_tools.cpp" line="183"/>
+        <location filename="../../core/src/web_tools.cpp" line="186"/>
         <source>Searching the web: %1</source>
         <translation>Buscando en la web: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_tools.cpp" line="186"/>
+        <location filename="../../core/src/web_tools.cpp" line="189"/>
         <source>Reading %1</source>
         <translation>Leyendo %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_tools.cpp" line="191"/>
+        <location filename="../../core/src/web_tools.cpp" line="194"/>
         <source>Preparing the download: %1</source>
         <translation>Preparando la descarga: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_tools.cpp" line="193"/>
+        <location filename="../../core/src/web_tools.cpp" line="196"/>
         <source>Using %1</source>
         <translation>Usando %1</translation>
     </message>

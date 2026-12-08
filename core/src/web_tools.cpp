@@ -88,6 +88,9 @@ void WebTools::setSource(WebSource* web) {
             result.text = error.isEmpty()
                               ? QStringLiteral("Error: the page has no text that can be read.")
                               : QStringLiteral("Error: the page could not be read (%1).").arg(error);
+            if (page.pdf)
+                result.text += QStringLiteral(" It is still a PDF file: if the person wants it, give it to them "
+                                              "with web_download and this same address.");
         } else {
             result.url = page.url.isEmpty() ? url : page.url;
             result.title = page.title.simplified();

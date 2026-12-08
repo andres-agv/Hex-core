@@ -38,6 +38,7 @@ qt_add_library(hexcore STATIC
     include/hexcore/app_updater.hpp
     src/app_updater.cpp
     include/hexcore/model_library.hpp
+    src/model_catalog.cpp
     src/model_library.cpp
     include/hexcore/gpu_info.hpp
     src/gpu_info.cpp

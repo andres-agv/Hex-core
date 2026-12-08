@@ -3,6 +3,7 @@
 // los dos (ImagePhase), pedir la imagen, guardarla y devolverle el resultado al
 // modelo, que sigue su respuesta.
 #include "hexcore/chat_session.hpp"
+#include "hexcore/thinking.hpp"
 
 #include <cmath>
 
@@ -13,10 +14,12 @@
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QStandardPaths>
 
 #include <utility>
 
+#include "chat_messages.hpp"
 #include "chat_tools.hpp"
 #include "hexcore/image.hpp"
 
@@ -132,6 +135,7 @@ QString ChatSession::beginImage(const ToolCall& call) {
     // El hueco de la imagen, ya con su forma: el tamaño exacto llega con el motor.
     const QSize size = imageSize(m_imageAspect, m_imageResolution, lastImageSize(), ImageInfo{});
     m_pendingImage = {{QStringLiteral("pending"), true},
+                      {QStringLiteral("said"), int(m_turnSaid.size())},
                       {QStringLiteral("width"), size.width()},
                       {QStringLiteral("height"), size.height()},
                       {QStringLiteral("step"), 0},
@@ -147,6 +151,13 @@ void ChatSession::setImageModel(const QString& path) {
     m_imageModelPath = path;
     if (m_imagePhase == ImagePhase::None)
         stopImageRuntime();
+}
+
+void ChatSession::setImageChat(bool allowed) {
+    if (allowed == m_imageChat)
+        return;
+    m_imageChat = allowed;
+    emit imageChatChanged();
 }
 
 bool ChatSession::imageNeedsSwap() const {
@@ -290,7 +301,9 @@ void ChatSession::imageDone(const QString& id, const QJsonObject& event, const Q
         {QStringLiteral("ms"),
          event.value(QStringLiteral("timings")).toObject().value(QStringLiteral("total_ms")).toDouble()},
         {QStringLiteral("edited"), event.value(QStringLiteral("references")).toInt() > 0},
-        {QStringLiteral("request"), m_pendingUser.value(QStringLiteral("content")).toString()}};
+        {QStringLiteral("request"), m_pendingUser.value(QStringLiteral("content")).toString()},
+        // Cuánto texto había dicho antes de pedirla: el chat lo pone encima.
+        {QStringLiteral("said"), int(m_turnSaid.size())}};
     QJsonObject kept = image;
     if (transparent)
         kept.insert(QStringLiteral("transparent"), true);
@@ -309,7 +322,8 @@ void ChatSession::imageDone(const QString& id, const QJsonObject& event, const Q
                                  "another viewpoint, angle or framing, a new image without edit or seed; for more "
                                  "resolution, the same with resolution high or max (max is about 4 megapixels, the "
                                  "most possible). Now tell "
-                                 "them in one short sentence that it is ready; do not repeat the prompt.")
+                                 "them in one short sentence that it is ready; do not repeat the prompt, and do not repeat what you "
+                                 "said before calling: they have already read it.")
                       .arg(width).arg(height).arg(seed).arg(prompt);
     if (transparent)
         result.text += QStringLiteral(" It has a transparent background.");
@@ -414,6 +428,61 @@ void ChatSession::deliverImage() {
     toolFinished(result);
 }
 
+namespace {
+
+// La respuesta dice que hay (o habrá ya) una imagen: una frase de entregar o de
+// ponerse a ello, y que se hable de una imagen, aquí o en lo que pidió la persona.
+bool claimsImage(const QString& answer, const QString& request) {
+    static const QRegularExpression claim(
+        QStringLiteral("aqu[ií] (la )?tienes|aqu[ií] est[aá]|he (editado|creado|hecho|generado|a[nñ]adido|"
+                       "cambiado|modificado|dibujado|retocado)|nueva (versi[oó]n|edici[oó]n|imagen)|"
+                       "voy a (editar|crear|hacer|generar|dibujar|retocar|modificar|cambiar)|"
+                       "here (it )?is|here's|i(['’]ve| have) (edited|created|made|generated|added|changed|drawn)|"
+                       "new version|i(['’]ll| will) (edit|create|make|generate|draw)"),
+        QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
+    static const QRegularExpression picture(
+        QStringLiteral("imagen|foto|dibujo|ilustraci[oó]n|versi[oó]n|edici[oó]n|image|picture|photo|drawing|"
+                       "version|edit"),
+        QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
+    return answer.contains(claim) && (answer.contains(picture) || request.contains(picture));
+}
+
+}  // namespace
+
+// Acabó sin llamar a create_image pero dice que la imagen ya está hecha o que la
+// va a hacer («aquí tienes la nueva versión», «voy a editar la imagen»): no hay
+// imagen. Se borra esa respuesta y se repite el turno una vez, recordándole que
+// tiene que llamar a la herramienta. Es una heurística: pide una frase de ese
+// tipo y que se hable de una imagen.
+bool ChatSession::nudgeForImage(const QString& reason, const QString& visible) {
+    if (!m_turnImages || m_imageNudged || !m_useTemplate || m_stopRequested ||
+        (reason != QLatin1String("eos") && reason != QLatin1String("stop")))
+        return false;
+    // Si en este turno ya creó una, lo que diga de ella es verdad.
+    for (const QJsonValue& round : std::as_const(m_toolRounds))
+        for (const QJsonValue& call : round.toArray())
+            if (call[QLatin1String("name")].toString() == QLatin1String("create_image"))
+                return false;
+    const ModelInfo& model = m_runtime.model();
+    const QString answer = splitThinking(m_answerPrefix + visible, model.thinkOpen, model.thinkClose,
+                                         m_startsOpen, true).answer;
+    if (!claimsImage(answer, m_pendingUser.value(QStringLiteral("content")).toString()))
+        return false;
+    m_imageNudged = true;
+    m_appNote = QStringLiteral(
+        "(Note from the app, not from the person: in your last reply you said the image was made or that you "
+        "were making it, but you did not call create_image, so no image was created. Call create_image now, in "
+        "this answer, with the whole prompt; then say in one short sentence that it is ready.)");
+    m_answerPrefix.clear();
+    m_rawBlock.clear();
+    m_blocks = 1;
+    m_messages.setText(m_answerRow, m_turnSaid);
+    m_messages.setActivity(m_answerRow, tr("Preparing the image…"), QStringLiteral("image"));
+    m_engineImages = imagesIn(m_history) + imagesIn({m_pendingUser});
+    dispatchTurn();
+    return true;
+}
+
 QVariantMap ChatSession::generatedLabel(const QJsonObject& image) const {
     const QString file = image[QLatin1String("file")].toString();
     const QString path = !image[QLatin1String("stored")].toBool() ? file
@@ -430,7 +499,8 @@ QVariantMap ChatSession::generatedLabel(const QJsonObject& image) const {
                        {QStringLiteral("seconds"), image[QLatin1String("ms")].toDouble() / 1000.0},
                        {QStringLiteral("edited"), image[QLatin1String("edited")].toBool()},
                        {QStringLiteral("transparent"), image[QLatin1String("transparent")].toBool()},
-                       {QStringLiteral("request"), image[QLatin1String("request")].toString()}};
+                       {QStringLiteral("request"), image[QLatin1String("request")].toString()},
+                       {QStringLiteral("said"), image[QLatin1String("said")].toInt()}};
 }
 
 QVariantList ChatSession::roundImages(const QJsonArray& rounds) const {

@@ -1,5 +1,6 @@
 // Las imágenes que crea el modelo de imagen, mientras se hacen y ya hechas.
 // La ventana de verdad sobre el runtime de mentira; lo común, en window_test_support.
+#include <functional>
 #include "window_test_support.hpp"
 
 class MainWindowImagesTest : public WindowTestBase {
@@ -29,8 +30,8 @@ private slots:
         chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
                    {"--bos", "<bos>", "--ctx", "30000", "--reply", "Aquí tienes el zorro en la nieve.", "--tools",
                     "--calls",
-                    "[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a red fox in the snow, soft morning "
-                    "light\",\"aspect\":\"landscape\"}}]"});
+                    "[[\"Voy a dibujar un zorro.\",{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a red fox in "
+                    "the snow, soft morning light\",\"aspect\":\"landscape\"}}]]"});
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("dibújame un zorro en la nieve"));
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
@@ -42,6 +43,26 @@ private slots:
         QVERIFY(toggle);
         QQuickItem* picture = shown(window->contentItem(), QStringLiteral("generatedPicture"));
         QVERIFY(picture->isAncestorOf(toggle));
+        // En el orden en que lo dijo: lo de antes de pedirla encima, la imagen, y
+        // lo que escribió después, debajo.
+        std::function<QString(QQuickItem*)> textIn = [&](QQuickItem* item) {
+            QString all = item->property("text").toString();
+            for (QQuickItem* child : item->childItems())
+                all += QLatin1Char(' ') + textIn(child);
+            return all;
+        };
+        QQuickItem* lead = shown(window->contentItem(), QStringLiteral("leadText"));
+        QVERIFY(lead);
+        QVERIFY(textIn(lead).contains(QStringLiteral("Voy a dibujar un zorro.")));
+        QQuickItem* answer = shown(window->contentItem(), QStringLiteral("answerText"));
+        QVERIFY(answer);
+        QVERIFY(textIn(answer).contains(QStringLiteral("Aquí tienes el zorro")));
+        QVERIFY(!textIn(answer).contains(QStringLiteral("Voy a dibujar")));
+        const qreal leadY = lead->mapToScene({0, 0}).y();
+        const qreal pictureY = picture->mapToScene({0, 0}).y();
+        const qreal answerY = answer->mapToScene({0, 0}).y();
+        QVERIFY2(leadY < pictureY && pictureY < answerY,
+                 qPrintable(QStringLiteral("%1 %2 %3").arg(leadY).arg(pictureY).arg(answerY)));
         QVERIFY(picture->isAncestorOf(shown(window->contentItem(), QStringLiteral("saveImage"))));
         QVERIFY(picture->isAncestorOf(shown(window->contentItem(), QStringLiteral("enlargeImage"))));
         QVERIFY(QMetaObject::invokeMethod(toggle, "clicked"));

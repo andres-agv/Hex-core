@@ -91,6 +91,9 @@ void ChatSession::resetTools() {
     m_turnImages = false;
     m_turnGenerated.clear();
     m_pendingImage.clear();
+    m_appNote.clear();
+    m_imageNudged = false;
+    m_answerNudged = false;
 }
 
 // Lo que el modelo acaba de generar, si trae llamadas a herramientas: se toman y
@@ -128,6 +131,37 @@ bool ChatSession::takeToolCalls(const QString& reason, const QString& visible) {
     m_runningTools = true;
     m_toolClock.start();
     runNextTool();
+    return true;
+}
+
+// Tras usar herramientas acabó solo razonando, sin contestar ni llamar a nada
+// (pasa sobre todo cuando una herramienta falla): se le pide una vez que
+// conteste con lo que tiene. Si no, en pantalla se queda lo que dijo antes de
+// las herramientas, a veces una promesa («déjame buscar…»).
+bool ChatSession::nudgeForAnswer(const QString& reason, const QString& visible) {
+    if (m_toolRounds.isEmpty() || m_answerNudged || !m_useTemplate || m_stopRequested ||
+        (reason != QLatin1String("eos") && reason != QLatin1String("stop")))
+        return false;
+    const ModelInfo& model = m_runtime.model();
+    const ThinkingSplit parts = splitThinking(m_answerPrefix + visible, model.thinkOpen, model.thinkClose,
+                                              m_startsOpen, true);
+    if (!parts.answer.trimmed().isEmpty())
+        return false;
+    if (!parts.thinking.isEmpty()) {
+        m_turnThinking += (m_turnThinking.isEmpty() ? QString() : QStringLiteral("\n\n")) + parts.thinking;
+        m_messages.setThinking(m_answerRow, m_turnThinking);
+    }
+    m_answerNudged = true;
+    m_appNote = QStringLiteral(
+        "(Note from the app, not from the person: after using the tools you stopped without answering. Answer "
+        "the person now with what you have. If a tool failed, say so briefly and offer what you can, or try "
+        "another way with the tools.)");
+    m_answerPrefix.clear();
+    m_rawBlock.clear();
+    m_blocks = 1;
+    m_messages.setText(m_answerRow, m_turnSaid);
+    m_engineImages = imagesIn(m_history) + imagesIn({m_pendingUser});
+    dispatchTurn();
     return true;
 }
 

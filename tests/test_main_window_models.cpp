@@ -153,7 +153,7 @@ private slots:
         ModelSite site;
         site.files.insert("/c/catalog.json",
                           "{\"format\": \"hex-catalog\", \"version\": 1, \"models\": [{\"id\": \"mini\", "
-                          "\"name\": \"Mini 1B\", \"parameters\": \"1B\", \"quantization\": \"hq4\", \"vision\": true, "
+                          "\"name\": \"Mini 1B\", \"parameters\": \"1B\", \"quantization\": \"hq4\", \"vision\": true, \"image_chat\": false, "
                           "\"about\": {\"en\": \"A small one to chat.\", \"es\": \"Uno pequeño para conversar.\"}, "
                           "\"file\": \"mini.hnf\", \"size\": " + QByteArray::number(mini.size()) + ", \"sha256\": \""
                           + QCryptographicHash::hash(mini, QCryptographicHash::Sha256).toHex() + "\"}], "
@@ -266,6 +266,40 @@ private slots:
         QTRY_VERIFY(painted(root, QStringLiteral("settingsImageModel")));
         QQuickItem* box = painted(root, QStringLiteral("settingsImageModel"));
         QTRY_COMPARE(box->property("currentText").toString(), QStringLiteral("FLUX.2 [klein] 4B"));
+        // Al volver a mirar la carpeta, el desplegable sigue en el elegido y no
+        // vuelve a «Ninguno» (la cabecera sí lo seguía diciendo).
+        {
+            QObject* page = box;
+            while (page && !page->property("models").isValid())
+                page = page->parent();
+            QVERIFY(page);
+            QObject* library = page->property("models").value<QObject*>();
+            QVERIFY(library);
+            const QString other = dir.filePath(QStringLiteral("modelos/otro.hnf"));
+            {
+                QFile file(other);
+                QVERIFY(file.open(QIODevice::WriteOnly));
+                file.write("otro");
+            }
+            QVERIFY(QMetaObject::invokeMethod(library, "refreshInstalled"));
+            QTest::qWait(100);
+            QCOMPARE(box->property("currentText").toString(), QStringLiteral("FLUX.2 [klein] 4B"));
+            QVERIFY(QFile::remove(other));
+            QVERIFY(QMetaObject::invokeMethod(library, "refreshInstalled"));
+            QTest::qWait(100);
+            QCOMPARE(box->property("currentText").toString(), QStringLiteral("FLUX.2 [klein] 4B"));
+            // Como al arrancar: sin catálogo el modelo sale con el nombre del
+            // fichero, y cuando llega el catálogo pasa a su nombre sin que el
+            // desplegable vuelva a «Ninguno».
+            m_settings.setCatalogUrl(site.url(QStringLiteral("/c/no-esta.json")));
+            QVERIFY(QMetaObject::invokeMethod(library, "refreshCatalog"));
+            QTRY_COMPARE(box->property("currentText").toString(), QStringLiteral("flux2-klein-4b-hq8.hnf"));
+            m_settings.setCatalogUrl(site.url(QStringLiteral("/c/catalog.json")));
+            QVERIFY(QMetaObject::invokeMethod(library, "refreshCatalog"));
+            QTRY_COMPARE(library->property("catalogState").toString(), QStringLiteral("ready"));
+            QTest::qWait(100);
+            QCOMPARE(box->property("currentText").toString(), QStringLiteral("FLUX.2 [klein] 4B"));
+        }
         // El de chat también se elige por su nombre, con el que hay ahora aunque no esté en la carpeta.
         QQuickItem* chatBox = painted(root, QStringLiteral("settingsChatModel"));
         QTRY_COMPARE(chatBox->property("currentText").toString(), QStringLiteral("modelo.hnf"));
@@ -311,6 +345,14 @@ private slots:
         QTRY_VERIFY(m_settings.modelPath().endsWith(QStringLiteral("/mini.hnf")));
         QTRY_VERIFY(!settingsView->property("engineUnsaved").toBool());
         QCOMPARE(chatBox->property("currentText").toString(), QStringLiteral("Mini 1B"));
+
+        // Mini 1B, según el catálogo, no conviene para pedirle imágenes: con un
+        // modelo de imagen elegido, Ajustes lo avisa; sin él, no.
+        QVERIFY(!paintsIn(root, QStringLiteral("imageModelNote"), QStringLiteral("desactivadas con")));
+        m_settings.setImageModelPath(flux);
+        QTRY_VERIFY(paintsIn(root, QStringLiteral("imageModelNote"), QStringLiteral("Las imágenes están desactivadas con Mini 1B")));
+        m_settings.setImageModelPath(QString());
+        QTRY_VERIFY(!paintsIn(root, QStringLiteral("imageModelNote"), QStringLiteral("desactivadas con")));
     }
 };
 

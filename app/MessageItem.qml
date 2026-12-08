@@ -96,7 +96,14 @@ Item {
         spacing: 6
 
         readonly property bool mine: entry.role === "user"
-
+        // Lo que dijo antes de pedir la imagen va encima de ella y la
+        // respuesta final debajo: cada imagen guarda cuánto texto había
+        // ya («said»). Sin imagen, o en las antiguas, todo va debajo.
+        readonly property int lead: {
+            const first = mine ? null : entry.generated[0]
+            const said = first && first.said ? first.said : 0
+            return said > 0 && said <= entry.text.length ? said : 0
+        }
         // Lo de la persona va a la derecha, en una burbuja; lo del
         // modelo, suelto y a todo el ancho de la columna.
         Flow {
@@ -150,25 +157,25 @@ Item {
             text: body.mine ? entry.text : ""
             remembered: entry.remembered
         }
-        // La imagen que se está creando: un recuadro de su mismo tamaño
-        // con el logo de Hex girando, lo que se está haciendo y el tanto
-        // por ciento en una esquina. Va fuera de la lista de imágenes para
-        // que el progreso no lo rehaga (y no se reinicie el giro).
-        ImageInProgress {
-            job: entry.generated.find(g => g.pending === true) || null
-            visible: !body.mine && job !== null
-            activity: entry.activity
-            maxWidth: body.width
-        }
-        // Las imágenes que creó el modelo, encima de su respuesta: cada una
-        // con lo que se usó para hacerla, plegado, y para guardarla. Con
-        // las esquinas redondeadas; pulsarla la abre entera con el visor.
-        Repeater {
-            model: body.mine ? [] : entry.generated.filter(g => g.pending !== true)
-            GeneratedImage {
-                columnWidth: body.width
-                fileActions: entry.fileActions
-                onOpened: picture => entry.imageOpened(picture)
+        // Lo dicho antes de la imagen, con el mismo Markdown que la respuesta.
+        Column {
+            id: leadText
+            objectName: "leadText"
+            readonly property var pieces: body.lead > 0
+                ? Markdown.pieces(entry.text.slice(0, body.lead).trim(), Theme.light, String(Theme.accent)) : []
+            visible: pieces.length > 0
+            width: parent.width
+            spacing: 12
+            Repeater {
+                model: leadText.pieces.length
+                Loader {
+                    required property int index
+                    readonly property var piece: leadText.pieces[index] || ({})
+                    readonly property real maxWidth: leadText.width
+                    width: piece.code ? implicitWidth : leadText.width
+                    x: piece.code ? Math.round((leadText.width - width) / 2) : 0
+                    sourceComponent: piece.code ? codePiece : textPiece
+                }
             }
         }
         // Lo que usó para responder, cuando ya ha terminado: queda con la
@@ -206,12 +213,37 @@ Item {
             sources: entry.sources
             fileActions: entry.fileActions
         }
+        // La imagen que se está creando: un recuadro de su mismo tamaño
+        // con el logo de Hex girando, lo que se está haciendo y el tanto
+        // por ciento en una esquina. Va fuera de la lista de imágenes para
+        // que el progreso no lo rehaga (y no se reinicie el giro).
+        ImageInProgress {
+            job: entry.generated.find(g => g.pending === true) || null
+            visible: !body.mine && job !== null
+            activity: entry.activity
+            maxWidth: body.width
+        }
+        // Las imágenes que creó el modelo, entre lo que dijo antes de pedirlas y lo
+        // que escribió después: cada una
+        // con lo que se usó para hacerla, plegado, y para guardarla. Con
+        // las esquinas redondeadas; pulsarla la abre entera con el visor.
+        Repeater {
+            model: body.mine ? [] : entry.generated.filter(g => g.pending !== true)
+            GeneratedImage {
+                columnWidth: body.width
+                fileActions: entry.fileActions
+                onOpened: picture => entry.imageOpened(picture)
+            }
+        }
         // El modelo escribe en Markdown: negritas, listas, código.
         // Se pinta a trozos: el texto, y cada bloque de código en
         // su recuadro, con sus colores y para copiarlo o guardarlo.
         Column {
             id: answer
-            readonly property var pieces: body.mine ? [] : Markdown.pieces(entry.text, Theme.light, String(Theme.accent))
+            objectName: "answerText"
+            readonly property var pieces: body.mine ? []
+                : Markdown.pieces(body.lead > 0 ? entry.text.slice(body.lead).trim() : entry.text,
+                                  Theme.light, String(Theme.accent))
             visible: !body.mine
             width: parent.width
             spacing: 12

@@ -102,7 +102,8 @@ RowLayout {
     // El modelo de imagen elegido, discreto: un icono y su nombre.
     Row {
         objectName: "imageModelInfo"
-        visible: header.settings.imageModelPath !== "" && header.chat.architecture !== "" && header.chat.state !== ChatSession.Loading
+        visible: header.settings.imageModelPath !== "" && header.chat.imageChat && header.chat.architecture !== ""
+                 && header.chat.state !== ChatSession.Loading
         spacing: 5
         HxIcon {
             anchors.verticalCenter: parent.verticalCenter

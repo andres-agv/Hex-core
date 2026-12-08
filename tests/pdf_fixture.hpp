@@ -5,7 +5,8 @@
 
 // Un PDF mínimo hecho a mano para las pruebas: una página por texto, en
 // Helvetica. Un texto vacío da una página sin texto. Solo ASCII sin paréntesis.
-inline QByteArray pdfWithPages(const QList<QByteArray>& texts) {
+// `padding` bytes de comentario tras la cabecera, para hacerlo tan grande como haga falta.
+inline QByteArray pdfWithPages(const QList<QByteArray>& texts, qsizetype padding = 0) {
     const int pages = int(texts.size());
     QList<QByteArray> objects;
     QByteArray kids;
@@ -23,6 +24,8 @@ inline QByteArray pdfWithPages(const QList<QByteArray>& texts) {
                 << "<< /Length " + QByteArray::number(stream.size()) + " >>\nstream\n" + stream + "\nendstream";
     }
     QByteArray pdf = "%PDF-1.4\n";
+    if (padding > 0)
+        pdf += "%" + QByteArray(padding, 'x') + "\n";
     QList<qsizetype> offsets;
     for (int i = 0; i < objects.size(); ++i) {
         offsets << pdf.size();

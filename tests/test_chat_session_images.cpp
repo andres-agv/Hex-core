@@ -342,7 +342,54 @@ private slots:
         const QString answer = textAt(chat, 1);
         QVERIFY2(answer.startsWith(QStringLiteral("Voy a dibujar un zorro.\n\npre: ")), qPrintable(answer.left(120)));
         QCOMPARE(generatedAt(chat, 1).size(), 1);
+        // La imagen sabe cuánto se dijo antes: el chat lo pone encima de ella
+        // y lo de después, debajo.
+        const int said = QStringLiteral("Voy a dibujar un zorro.").size();
+        QCOMPARE(generatedAt(chat, 1).first().toMap().value(QStringLiteral("said")).toInt(), said);
         QCOMPARE(store.messages(chat.currentConversation())[1].text, answer);
+        // Y lo sigue sabiendo al reabrir la conversación.
+        ChatSession reopened;
+        reopened.setStore(&store);
+        reopened.openConversation(chat.currentConversation());
+        QCOMPARE(generatedAt(reopened, 1).size(), 1);
+        QCOMPARE(generatedAt(reopened, 1).first().toMap().value(QStringLiteral("said")).toInt(), said);
+    }
+
+    // Dice que la imagen está hecha sin haber llamado a create_image: Hex borra
+    // esa respuesta y se lo recuerda una vez; entonces la crea de verdad.
+    void siDiceQueLaHizoSinPedirlaSeLeRecuerda() {
+        QTemporaryDir dir;
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        chat.setImageModel(imageModel(dir));
+        chat.setVramGb(100);
+        QStringList args = withTools("[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a red fox\"}}]");
+        args << "--lie" << "Aquí tienes la nueva versión de la imagen.";
+        QVERIFY(startReady(chat, args));
+        chat.send(QStringLiteral("ponle árboles"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QCOMPARE(generatedAt(chat, 1).size(), 1);
+        QVERIFY2(!textAt(chat, 1).contains(QStringLiteral("nueva versión")), qPrintable(textAt(chat, 1)));
+        QVERIFY(!store.messages(chat.currentConversation())[1].text.contains(QStringLiteral("nueva versión")));
+        // El recordatorio no queda en lo que dijo la persona.
+        QCOMPARE(store.messages(chat.currentConversation())[0].text, QStringLiteral("ponle árboles"));
+    }
+
+    // Una respuesta que no habla de ninguna imagen se queda tal cual.
+    void sinImagenNoSeLeInsiste() {
+        QTemporaryDir dir;
+        ChatSession chat;
+        chat.setImageModel(imageModel(dir));
+        chat.setVramGb(100);
+        QStringList args = withTools("[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a red fox\"}}]");
+        args << "--lie" << "Aquí tienes: la capital de Francia es París.";
+        QVERIFY(startReady(chat, args));
+        chat.send(QStringLiteral("¿cuál es la capital de Francia?"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QCOMPARE(generatedAt(chat, 1).size(), 0);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("Aquí tienes: la capital de Francia es París."));
     }
 
     // Y mientras se crea se ve; si la persona para, es lo que queda.
@@ -356,6 +403,8 @@ private slots:
         chat.send(QStringLiteral("dibuja un zorro"));
         QTRY_VERIFY_WITH_TIMEOUT(textAt(chat, 1, MessageModel::ActivityRole) == QStringLiteral("Creating the image…"), 10000);
         QCOMPARE(textAt(chat, 1), QStringLiteral("Voy a dibujar un zorro."));
+        QCOMPARE(generatedAt(chat, 1).first().toMap().value(QStringLiteral("said")).toInt(),
+                 QStringLiteral("Voy a dibujar un zorro.").size());
         chat.stop();
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
         QCOMPARE(textAt(chat, 1), QStringLiteral("Voy a dibujar un zorro."));
@@ -604,6 +653,21 @@ private slots:
         QVERIFY(!textAt(chat, 1).contains(QStringLiteral("create_image.")));
         QVERIFY(generatedAt(chat, 1).isEmpty());
         QVERIFY(!chat.imageRuntime().running());
+    }
+
+    // Con un modelo de chat que el catálogo marca como flojo para imágenes,
+    // tampoco se le ofrece aunque haya modelo de imagen.
+    void conModeloFlojoNoSeOfreceLaImagen() {
+        QTemporaryDir dir;
+        ChatSession chat;
+        chat.setImageModel(imageModel(dir));
+        chat.setVramGb(100);
+        chat.setImageChat(false);
+        QVERIFY(startReady(chat, withTools(kDrawFox)));
+        chat.send(QStringLiteral("dibuja un zorro"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QVERIFY(!textAt(chat, 1).contains(QStringLiteral("create_image.")));
+        QVERIFY(generatedAt(chat, 1).isEmpty());
     }
 };
 

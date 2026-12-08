@@ -173,24 +173,18 @@ SettingsPage {
         SettingRow {
             title: qsTr("Language")
             description: qsTr("It changes at once, without reloading anything.")
-            SegmentBar {
-                Segment {
-                    objectName: "settingsLanguageSystem"
-                    text: qsTr("System")
-                    checked: page.settings.language === ""
-                    onClicked: page.settings.language = ""
-                }
-                Segment {
-                    objectName: "settingsLanguageEn"
-                    text: "English"
-                    checked: page.settings.language === "en"
-                    onClicked: page.settings.language = "en"
-                }
-                Segment {
-                    objectName: "settingsLanguageEs"
-                    text: "Español"
-                    checked: page.settings.language === "es"
-                    onClicked: page.settings.language = "es"
+            SettingsCombo {
+                id: languageBox
+                objectName: "settingsLanguage"
+                // Los nombres de los idiomas van en su idioma, sin traducir.
+                readonly property var codes: ["", "en", "es"]
+                Layout.preferredWidth: 200
+                model: [qsTr("System"), "English", "Español"]
+                chosenIndex: Math.max(0, codes.indexOf(page.settings.language))
+                onActivated: index => {
+                    page.settings.language = codes[index]
+                    // Al elegir, el ComboBox suelta el enlace: se vuelve a atar.
+                    follow()
                 }
             }
         }

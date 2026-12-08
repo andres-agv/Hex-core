@@ -125,7 +125,8 @@ QString toolInstructions(bool web, bool images) {
         "last image bigger, call create_image with edit set to true, the same prompt and seed, and resolution max. "
         "For a logo, icon or sticker with no background, set transparent to true and write \"isolated on a "
         "transparent background\" in the prompt. "
-        "After creating it, say in one short sentence that it is ready; do not repeat the prompt.\n"));
+        "After creating it, say in one short sentence that it is ready; do not repeat the prompt or what you "
+        "said before the call.\n"));
     if (!web)
         return QStringLiteral("You are an assistant that runs on the user's computer. Today is %1.\n")
                    .arg(today) +

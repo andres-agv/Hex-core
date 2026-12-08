@@ -50,6 +50,9 @@ struct CatalogModel {
     bool vision = false;
     bool tools = false;
     bool thinking = false;
+    // `image_chat: false`: no conviene para pedirle imágenes (se lía con la
+    // herramienta). Si el catálogo no lo dice, vale.
+    bool imageChat = true;
     QList<CatalogVariant> variants;
 };
 
@@ -149,6 +152,9 @@ public:
     // Qué es el modelo de esa ruta según el catálogo, por el nombre del fichero:
     // «text», «image» o vacío si el catálogo no lo tiene.
     Q_INVOKABLE QString kindOf(const QString& path) const;
+    // Si el modelo de chat de esa ruta sirve para pedirle imágenes: false solo si
+    // el catálogo lo marca con `image_chat: false`.
+    Q_INVOKABLE bool imageChatOf(const QString& path) const;
 
     // Solo para las pruebas: cada cuánto, como poco, se avisa del progreso.
     void setProgressInterval(int ms) { m_progressMs = ms; }
@@ -175,6 +181,8 @@ private:
     };
 
     const CatalogVariant* find(const QString& key) const;
+    // El modelo del catálogo que trae el fichero de esa ruta, o nulo.
+    const CatalogModel* modelOf(const QString& path) const;
     QString partPath(const CatalogVariant& variant) const;
     void start(Job& job, const CatalogVariant& variant);
     void hashExisting(const QString& key, qint64 offset);

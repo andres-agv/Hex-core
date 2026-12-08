@@ -369,7 +369,7 @@ private slots:
             "                  {\"id\": \"8gb\", \"name\": {\"en\": \"For 8 GB\", \"es\": \"Para 8 GB\"}, \"vram_gb\": 8, " + fileFields("flux-8.hnf", 10, a) + "}]},\n"
             "    {\"id\": \"mini\", \"name\": \"Repite id de texto\", " + fileFields("otra.hnf", 10, a) + "},\n"
             "    {\"id\": \"dup\", \"name\": \"Repite fichero de texto\", " + fileFields("mini.hnf", 10, a) + "}],\n"
-            "  \"models\": [{\"id\": \"mini\", \"name\": \"Mini\", \"vision\": true, " + fileFields("mini.hnf", 10, a) + "}]}";
+            "  \"models\": [{\"id\": \"mini\", \"name\": \"Mini\", \"vision\": true, \"image_chat\": false, " + fileFields("mini.hnf", 10, a) + "}]}";
         QString error;
         int skipped = -1;
         const QList<CatalogModel> models =
@@ -380,6 +380,9 @@ private slots:
         QCOMPARE(models[0].id, QStringLiteral("mini"));
         QCOMPARE(models[0].kind, QStringLiteral("text"));
         QVERIFY(models[0].vision);
+        // Este no conviene para pedirle imágenes; si el catálogo no dice nada, sí.
+        QVERIFY(!models[0].imageChat);
+        QVERIFY(models[1].imageChat);
         const CatalogModel& flux = models[1];
         QCOMPARE(flux.kind, QStringLiteral("image"));
         QCOMPARE(flux.name, QStringLiteral("FLUX.2 [klein] 4B"));

@@ -413,6 +413,17 @@ private slots:
         QCOMPARE(got.page.text, QStringLiteral("Ventas: 42"));
     }
 
+    // Un manual con fotos pasa de los 8 MB de una página: se lee igual.
+    void leeUnPdfGrande() {
+        Site site;
+        site.pages["/manual.pdf"] = {200, "application/pdf", pdfWithPages({"Ventas: 42"}, 10 * 1024 * 1024), {}};
+        WebClient web;
+        trustLocal(web);
+        const Read got = read(web, site.url("/manual.pdf"));
+        QVERIFY2(got.error.isEmpty(), qPrintable(got.error));
+        QCOMPARE(got.page.text, QStringLiteral("Ventas: 42"));
+    }
+
     void buscaEnDuckDuckGo() {
         Site site;
         site.pages["/html/"] = {200, "text/html",

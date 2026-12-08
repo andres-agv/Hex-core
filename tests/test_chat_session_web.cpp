@@ -151,6 +151,29 @@ private slots:
         QCOMPARE(prompt.count(QStringLiteral("<tool>(tool_response)")), 2);
     }
 
+    // Si tras las herramientas acaba sin decir nada (pasa cuando una falla), se le
+    // pide una vez que conteste; si no, se quedaría la promesa de antes de buscar.
+    void siTrasLasHerramientasNoContestaSeLePide() {
+        CannedWeb web;
+        web.results = {{"Manual", "https://example.org/manual.pdf", "el manual"}};
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        chat.setWeb(&web);
+        QStringList args = withTools(
+            "[[\"Dejame buscar el manual.\",{\"name\":\"web_search\",\"arguments\":{\"query\":\"manual\"}}]]");
+        args << "--mute";
+        QVERIFY(startReady(chat, args));
+        chat.send(QStringLiteral("busca el manual"), {}, {}, true);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        const QString answer = textAt(chat, 1);
+        QVERIFY2(answer.startsWith(QStringLiteral("Dejame buscar el manual.\n\npre: ")), qPrintable(answer.left(200)));
+        QCOMPARE(answer.count(QStringLiteral("stopped without answering")), 1);
+        // La nota no queda en la conversación.
+        QCOMPARE(store.messages(chat.currentConversation()).first().text, QStringLiteral("busca el manual"));
+    }
+
     // Lo que no se puede hacer se le explica al modelo, que puede corregirse.
     void unaLlamadaQueNoSePuedeHacerSeLeExplica() {
         CannedWeb web;

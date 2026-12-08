@@ -1,6 +1,8 @@
 // Runtime de mentira para las pruebas: habla el mismo NDJSON que helios_runtime
 // sin modelo ni GPU. Opciones: --protocol N, --bos TOKEN (o `null`), --ctx N, --reply TEXTO,
-// --block N, --die, --no-fit, --no-template, --no-vision, --noise, --think, --think-inline, --tools, --tools-null, --calls JSON. Cada carácter cuenta como un token, y
+// --block N, --die, --no-fit, --no-template, --no-vision, --noise, --think, --think-inline, --tools, --tools-null, --calls JSON,
+// --lie TEXTO (contesta eso sin llamar hasta que el prompt diga que no llamó a create_image), --mute (acabado el
+// guion de --calls, no dice nada hasta que el prompt diga que acabó sin contestar). Cada carácter cuenta como un token, y
 // lo que no cabe en el contexto se rechaza con `context_full`. Con --block la respuesta de
 // --reply sale en tramos de N caracteres que acaban en `max_tokens`, y un prompt que termina
 // con el principio de esa respuesta la continúa.
@@ -145,6 +147,9 @@ int main(int argc, char* argv[]) {
         g_maxSeqLen = args.value(ctxAt + 1).toInt();
     const int replyAt = args.indexOf("--reply");
     const QString fixedReply = replyAt >= 0 ? args.value(replyAt + 1) : QString();
+    const int lieAt = args.indexOf("--lie");
+    const QString lie = lieAt >= 0 ? args.value(lieAt + 1) : QString();
+    const bool mute = args.contains("--mute");
     const int callsAt = args.indexOf("--calls");
     const QJsonArray script = callsAt >= 0 ? QJsonDocument::fromJson(args.value(callsAt + 1).toUtf8()).array()
                                            : QJsonArray();
@@ -436,6 +441,12 @@ int main(int argc, char* argv[]) {
                 emitEvent({{"type", "result"}, {"request_id", next.value("request_id")},
                            {"ok", mine}, {"model_state", state()}});
                 finish = mine ? "cancelled" : "eos";
+            } else if (!lie.isEmpty() && preformatted && text.contains(QStringLiteral("<tools>")) &&
+                       !text.contains(QStringLiteral("did not call create_image"))) {
+                // Dice que la imagen está hecha sin pedirla.
+                visible = lie;
+                emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible}});
+                finish = "stop";
             } else if (preformatted && text.contains(QStringLiteral("<tools>")) &&
                        text.mid(text.lastIndexOf(QStringLiteral("<user>"))).count(QStringLiteral("<assistant><tool_call>")) <
                            script.size() &&
@@ -465,6 +476,9 @@ int main(int argc, char* argv[]) {
                     continue;
                 }
                 finish = "stop";
+            } else if (mute && preformatted && text.contains(QStringLiteral("<tool_response>")) &&
+                       !text.contains(QStringLiteral("stopped without answering"))) {
+                // Tras las herramientas acaba sin decir nada.
             } else if (!fixedReply.isEmpty()) {
                 // Si el prompt acaba con el principio de la respuesta, se sigue desde ahí
                 // (una respuesta cortada que el cliente manda continuar).

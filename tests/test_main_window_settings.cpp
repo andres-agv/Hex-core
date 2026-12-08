@@ -101,12 +101,12 @@ private slots:
 
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("openSettings"), "clicked"));
         QVERIFY(window->property("showSettings").toBool());
-        QObject* system = window->findChild<QObject*>("settingsLanguageSystem");
-        QObject* english = window->findChild<QObject*>("settingsLanguageEn");
-        QVERIFY(system && english);
-        QVERIFY(system->property("checked").toBool());
-        QVERIFY(QMetaObject::invokeMethod(english, "clicked"));
-        QVERIFY(english->property("checked").toBool());
+        QObject* language = window->findChild<QObject*>("settingsLanguage");
+        QVERIFY(language);
+        QCOMPARE(language->property("currentIndex").toInt(), 0);
+        QCOMPARE(language->property("displayText").toString(), QStringLiteral("El del sistema"));
+        QVERIFY(QMetaObject::invokeMethod(language, "activated", Q_ARG(int, 1)));
+        QCOMPARE(language->property("currentIndex").toInt(), 1);
         QVERIFY(paints(window->contentItem(), QStringLiteral("Engine and model")));
         QTRY_COMPARE(textOf(window, "status"), QStringLiteral("Ready"));
         QCOMPARE(textOf(window, "openSettings"), QStringLiteral("Settings"));

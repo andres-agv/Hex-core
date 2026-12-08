@@ -67,6 +67,9 @@ class ChatSession : public QObject {
     Q_PROPERTY(QString modelPath READ modelPath NOTIFY modelChanged)
     Q_PROPERTY(int contextLength READ contextLength NOTIFY modelChanged)
     Q_PROPERTY(bool vision READ vision NOTIFY modelChanged)
+    // false: el modelo de chat no sirve para pedirle imágenes (el catálogo lo
+    // marca) y no se le ofrece crearlas, aunque haya modelo de imagen.
+    Q_PROPERTY(bool imageChat READ imageChat NOTIFY imageChatChanged)
     Q_PROPERTY(bool usesModelTemplate READ usesModelTemplate NOTIFY modelChanged)
     Q_PROPERTY(bool canThink READ canThink NOTIFY modelChanged)
     Q_PROPERTY(int thinkingLevel READ thinkingLevel WRITE setThinkingLevel NOTIFY thinkingLevelChanged)
@@ -154,6 +157,8 @@ public:
     // El .hnf del modelo de imagen; vacío, sin imágenes. Se carga cuando hace falta.
     void setImageModel(const QString& path);
     QString imageModel() const { return m_imageModelPath; }
+    void setImageChat(bool allowed);
+    bool imageChat() const { return m_imageChat; }
     // La VRAM de la gráfica, en GB, para decidir si caben los dos modelos a la vez.
     // 0: no se sabe, y se cambia de uno a otro.
     void setVramGb(double gb) { m_vramGb = gb; }
@@ -228,6 +233,7 @@ public:
 signals:
     void stateChanged();
     void modelChanged();
+    void imageChatChanged();
     void statsChanged();
     void storeChanged();
     void conversationChanged();
@@ -268,6 +274,10 @@ private:
     void toolFinished(const ToolResult& result);
     QJsonArray closeRound();
     void resetTools();
+    // chat_session_images.cpp: dijo que la imagen estaba hecha sin pedirla.
+    bool nudgeForImage(const QString& reason, const QString& visible);
+    // chat_session_tools.cpp: tras usar herramientas acabó sin decir nada.
+    bool nudgeForAnswer(const QString& reason, const QString& visible);
     int pageRoom() const;
     QStringList modelMarks() const;
     // chat_session_images.cpp: `create_image` y el motor de imagen.
@@ -316,6 +326,12 @@ private:
     // tiene en el KV. Si la cuenta falla el motor lo dice y se rehace de cero.
     int m_engineImages = 0;
     bool m_imagesRetried = false;
+    // La nota de la app que se le añade al mensaje para la vuelta siguiente: dijo
+    // que había hecho una imagen sin llamar a create_image, o acabó sin contestar
+    // tras usar herramientas (cada aviso, una vez por turno).
+    QString m_appNote;
+    bool m_imageNudged = false;
+    bool m_answerNudged = false;
     // La respuesta en curso, cuando va por tramos: lo dicho en los anteriores,
     // cuántos van y si ya se recortó la conversación para hacerle sitio.
     QString m_answerPrefix;
@@ -376,6 +392,7 @@ private:
     // cargar el de texto.
     enum class ImagePhase { None, Parking, Loading, Generating, Closing, Restoring };
     QString m_imageModelPath;
+    bool m_imageChat = true;
     double m_vramGb = 0;
     RuntimeClient m_imageRuntime;
     bool m_turnImages = false;

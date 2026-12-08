@@ -173,6 +173,11 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     chat.setImageModel(settings.imageModelPath());
     QObject::connect(&settings, &hexcore::Settings::imageModelChanged, &chat,
                      [&chat, &settings] { chat.setImageModel(settings.imageModelPath()); });
+    // Con un modelo de chat que el catálogo marca `image_chat: false`, sin imágenes.
+    const auto followImageChat = [&chat, models] { chat.setImageChat(models->imageChatOf(chat.modelPath())); };
+    followImageChat();
+    QObject::connect(&chat, &hexcore::ChatSession::modelChanged, models, followImageChat);
+    QObject::connect(models, &hexcore::ModelLibrary::catalogChanged, &chat, followImageChat);
     chat.setVramGb(models->vramGb());
     QObject::connect(models, &hexcore::ModelLibrary::gpuChanged, &chat,
                      [&chat, models] { chat.setVramGb(models->vramGb()); });
