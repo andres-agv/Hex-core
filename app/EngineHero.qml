@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
 import HexCore.Backend
 
@@ -76,23 +77,36 @@ Rectangle {
                 color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.08)
                 border.width: 1
                 border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35)
-                HxIcon {
+                // El caballo de Héctor, el motor, del color del texto.
+                Image {
+                    id: engineLogo
                     anchors.centerIn: parent
-                    name: "cpu"
-                    size: 22
-                    tone: Theme.accent
+                    width: 30
+                    height: 30
+                    source: "assets/hector.png"
+                    sourceSize: Qt.size(60, 60)
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    visible: false
+                }
+                MultiEffect {
+                    anchors.fill: engineLogo
+                    source: engineLogo
+                    colorization: 1
+                    colorizationColor: Theme.text
                 }
             }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 4
-                RowLayout {
+                // El nombre entero si cabe, con el estado justo detrás.
+                Row {
                     Layout.fillWidth: true
                     spacing: 10
                     Label {
                         objectName: "heroModel"
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: implicitWidth
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, parent.width - heroBadge.width - parent.spacing)
                         text: hero.modelName !== "" ? hero.modelName : qsTr("No model loaded")
                         elide: Text.ElideRight
                         font.pixelSize: Theme.fontSize + 3
@@ -102,6 +116,7 @@ Rectangle {
                     // El estado, en una píldora con su punto.
                     Rectangle {
                         id: heroBadge
+                        anchors.verticalCenter: parent.verticalCenter
                         implicitWidth: badgeRow.implicitWidth + 18
                         implicitHeight: badgeRow.implicitHeight + 6
                         radius: height / 2
@@ -127,7 +142,6 @@ Rectangle {
                             }
                         }
                     }
-                    Item { Layout.fillWidth: true }
                 }
                 Label {
                     objectName: "heroDetail"
@@ -163,7 +177,7 @@ Rectangle {
                       hint: hero.models.gpuName, meter: -1 },
                     { name: qsTr("Images"),
                       value: hero.imageModelName !== "" ? hero.imageModelName : qsTr("None"),
-                      meter: -1 }
+                      hint: hero.imageModelName, meter: -1 }
                 ]
                 Item {
                     id: stat

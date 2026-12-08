@@ -122,7 +122,7 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(eight, "clicked"));
         QTRY_VERIFY(painted(root, QStringLiteral("catalogModel"))->property("description").toString().contains(QStringLiteral("hq4")));
         QVERIFY(QMetaObject::invokeMethod(painted(root, QStringLiteral("catalogAction")), "clicked"));
-        QTRY_VERIFY_WITH_TIMEOUT(painted(root, QStringLiteral("installedModel"), QStringLiteral("Qwen 3.5 9B · Para 8 GB")), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(painted(root, QStringLiteral("installedModel"), QStringLiteral("Qwen 3.5 9B")), 5000);
         QVERIFY(QFile::exists(dir.filePath(QStringLiteral("modelos/q9-8.hnf"))));
         QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("modelos/q9-12.hnf"))));
         // Sigue elegida la bajada aunque la lista se rehaga.
@@ -130,7 +130,7 @@ private slots:
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
         // Con la variante cargada, la cabecera dice su nombre del catálogo.
         chat.start(QStringLiteral(FAKE_RUNTIME), dir.filePath(QStringLiteral("modelos/q9-8.hnf")));
-        QTRY_COMPARE_WITH_TIMEOUT(textOf(window, "modelInfo"), QStringLiteral("Qwen 3.5 9B · Para 8 GB · visión"), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(textOf(window, "modelInfo"), QStringLiteral("Qwen 3.5 9B · visión"), 5000);
         // La píldora de la cabecera abre los modelos de la carpeta, con el cargado marcado.
         window->setProperty("showSettings", false);
         QObject* modelMenu = window->findChild<QObject*>("modelMenu");
@@ -138,7 +138,7 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("modelPill"), "clicked"));
         QTRY_VERIFY(modelMenu->property("opened").toBool());
         auto* menuItem = qobject_cast<QQuickItem*>(modelMenu->property("contentItem").value<QObject*>());
-        QQuickItem* loaded = paintedWith(menuItem, QStringLiteral("modelChoice"), QStringLiteral("Qwen 3.5 9B · Para 8 GB"));
+        QQuickItem* loaded = paintedWith(menuItem, QStringLiteral("modelChoice"), QStringLiteral("Qwen 3.5 9B"));
         QVERIFY(loaded);
         QVERIFY(loaded->property("chosen").toBool());
         QVERIFY(paintedWith(menuItem, QStringLiteral("modelSettings"), QStringLiteral("Configuración del motor y el modelo…")));

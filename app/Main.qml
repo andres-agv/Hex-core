@@ -25,13 +25,12 @@ ApplicationWindow {
         const file = String(path).replace(/\\/g, "/").split("/").pop()
         if (file === "")
             return chat.architecture
-        const spanish = Helpers.spanish(settings.language)
+        // Solo el nombre del catálogo: la variante («Para 8 GB») se elige en
+        // Modelos y aquí no dice nada útil.
         for (const m of models.catalog)
             for (const v of m.variants)
-                if (v.file.toLowerCase() === file.toLowerCase()) {
-                    const variant = m.variants.length > 1 ? (spanish ? v.nameEs : v.nameEn) : ""
-                    return variant === "" ? m.name : m.name + " · " + variant
-                }
+                if (v.file.toLowerCase() === file.toLowerCase())
+                    return m.name
         return file.replace(/\.hnf$/i, "")
     }
     // Los modelos de texto de la carpeta, con su nombre, para cambiar de

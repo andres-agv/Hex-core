@@ -73,10 +73,10 @@ SettingsPage {
     readonly property var textModels: models.installed.filter(m => m.kind !== "image")
     readonly property bool spanish: Helpers.spanish(settings.language)
 
-    // El nombre de un modelo de la carpeta: el del catálogo con su variante o el fichero.
+    // El nombre de un modelo de la carpeta: el del catálogo, sin la variante
+    // (que distingue la línea de abajo, con el fichero), o el fichero.
     function installedName(m) {
-        const variant = spanish ? m.variantEs : m.variantEn
-        return m.catalogName === "" ? m.file : variant === "" ? m.catalogName : m.catalogName + " · " + variant
+        return m.catalogName === "" ? m.file : m.catalogName
     }
     // Carga ese modelo con el motor y el contexto de ahora. Uno de imagen no se
     // carga: queda elegido como modelo de imagen.
