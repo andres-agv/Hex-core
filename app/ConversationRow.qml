@@ -39,7 +39,8 @@ ItemDelegate {
                 text: row.title
                 elide: Text.ElideRight
                 font.pixelSize: Theme.fontList
-                color: !row.enabled ? Theme.textDim : Theme.text
+                // Mientras carga o responde, algo más apagadas pero legibles.
+                color: !row.enabled ? Theme.textSoft : Theme.text
                 Layout.fillWidth: true
             }
             // Intro (o salir del campo) lo guarda; Esc lo deja como estaba.
