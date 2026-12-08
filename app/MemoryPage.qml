@@ -12,7 +12,7 @@ SettingsPage {
     // null si no se pudo abrir memory.db.
     property MemoryService memory: null
 
-    Dialog {
+    HxDialog {
         id: confirmForgetAll
         objectName: "confirmForgetAll"
         parent: Overlay.overlay

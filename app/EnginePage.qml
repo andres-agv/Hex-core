@@ -96,7 +96,7 @@ SettingsPage {
         title: qsTr("Choose the models folder")
         onAccepted: page.settings.modelsFolder = page.settings.localPath(selectedFolder)
     }
-    Dialog {
+    HxDialog {
         id: confirmModelDelete
         objectName: "confirmModelDelete"
         property string file: ""

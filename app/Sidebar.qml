@@ -26,7 +26,7 @@ Rectangle {
     signal conversationRequested()
     signal sectionChosen(int page)
 
-    Dialog {
+    HxDialog {
         id: confirmDelete
         objectName: "confirmDelete"
         // Sobre toda la ventana, no solo sobre la barra.

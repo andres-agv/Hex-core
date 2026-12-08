@@ -14,9 +14,13 @@ Column {
     required property FileActions fileActions
     // Pide abrirla en grande.
     signal opened(var picture)
-    readonly property real shownWidth: Math.min(512, picture.columnWidth)
-    readonly property real shownHeight: modelData.width > 0
-        ? Math.round(shownWidth * modelData.height / modelData.width) : shownWidth
+    // Cabe en un cuadro de Theme.pictureBox (y en la columna), con su forma.
+    readonly property real fit: modelData.width > 0 && modelData.height > 0
+        ? Math.min(Theme.pictureBox / modelData.width, Theme.pictureBox / modelData.height,
+                   picture.columnWidth / modelData.width) : 0
+    readonly property real shownWidth: fit > 0 ? Math.round(modelData.width * fit)
+                                               : Math.min(Theme.pictureBox, picture.columnWidth)
+    readonly property real shownHeight: fit > 0 ? Math.round(modelData.height * fit) : shownWidth
     property bool details: false
     width: picture.columnWidth
     spacing: 4

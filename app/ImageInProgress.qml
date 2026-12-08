@@ -14,8 +14,11 @@ Rectangle {
     property string activity: ""
     // Lo más que puede medir: el ancho de la columna.
     property real maxWidth: 0
-    width: Math.min(512, maxWidth)
-    height: job && job.width > 0 ? Math.round(width * job.height / job.width) : width
+    // Del mismo tamaño que tendrá la imagen (ver GeneratedImage).
+    readonly property real fit: job && job.width > 0 && job.height > 0
+        ? Math.min(Theme.pictureBox / job.width, Theme.pictureBox / job.height, maxWidth / job.width) : 0
+    width: fit > 0 ? Math.round(job.width * fit) : Math.min(Theme.pictureBox, maxWidth)
+    height: fit > 0 ? Math.round(job.height * fit) : width
     radius: 12
     color: Theme.surface
     border.color: Theme.hairline

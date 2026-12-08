@@ -8,7 +8,7 @@ qt_add_qml_module(hexui
     VERSION 1.0
     QML_FILES Main.qml SettingsView.qml HxButton.qml HxField.qml HxIcon.qml Theme.qml
               SettingsPage.qml SettingsGroup.qml SettingRow.qml SegmentBar.qml Segment.qml
-              SettingsButton.qml SettingsField.qml SettingsNote.qml SettingsCombo.qml SettingsSpin.qml
+              SettingsButton.qml SettingsField.qml SettingsNote.qml SettingsCombo.qml SettingsSpin.qml HxDialog.qml
               PersonalityPage.qml MemoryPage.qml
               Helpers.qml EnginePage.qml EngineGroup.qml ModelsPage.qml ModelTile.qml AbilityIcon.qml
               CopyablePath.qml DownloadProgress.qml ConversationSettingsPage.qml WebPage.qml
