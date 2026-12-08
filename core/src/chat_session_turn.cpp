@@ -401,10 +401,9 @@ void ChatSession::stop() {
         return;
     // Creando una imagen: se cancela si ya está en el motor; si no, se deja de
     // hacer en cuanto se pueda. El modelo de texto vuelve igualmente.
-    if (m_imagePhase != ImagePhase::None) {
+    if (imageBusy()) {
         m_stopRequested = true;
-        if (m_imagePhase == ImagePhase::Generating && !m_imageRequestId.isEmpty())
-            m_imageRuntime.cancel(m_imageRequestId);
+        m_images.cancel();
         return;
     }
     // Ejecutando herramientas: no hay nada en el motor que cortar. La vuelta a

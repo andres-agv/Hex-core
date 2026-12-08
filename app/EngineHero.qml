@@ -91,7 +91,8 @@ Rectangle {
                     spacing: 10
                     Label {
                         objectName: "heroModel"
-                        Layout.maximumWidth: parent.width - heroBadge.width - 10
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: implicitWidth
                         text: hero.modelName !== "" ? hero.modelName : qsTr("No model loaded")
                         elide: Text.ElideRight
                         font.pixelSize: Theme.fontSize + 3

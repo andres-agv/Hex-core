@@ -65,6 +65,8 @@ qt_add_library(hexcore STATIC
     src/chat_session_tools.cpp
     src/chat_session_images.cpp
     src/chat_session_store.cpp
+    include/hexcore/image_maker.hpp
+    src/image_maker.cpp
     # La memoria entre conversaciones: módulo aparte; ChatSession solo ve MemoryHooks.
     include/hexcore/memory/memory_types.hpp
     include/hexcore/memory/memory_hooks.hpp

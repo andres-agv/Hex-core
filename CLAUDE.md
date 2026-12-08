@@ -561,8 +561,8 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   pasa la llamada; el único tope suyo es el de 8 llamadas por mensaje. Las de
   la web son `WebTools`; documentos e imágenes, `DocumentTool` e `ImageTool`
   (internas, `core/src/builtin_tools`). `ImageTool` solo pasa la llamada a
-  `ChatSession::beginImage`, que sigue llevando el motor de imagen y entrega
-  el resultado él mismo. Una herramienta nueva (también un plugin MCP) es otra
+  `ChatSession::beginImage`, que se la da a `ImageMaker` y entrega el
+  resultado cuando vuelve el modelo de texto. Una herramienta nueva (también un plugin MCP) es otra
   clase así más un `ToolBox::add`, sin tocar el turno.
 - **Imágenes: el modelo de texto pide, el de imagen pinta** (2026-12-06, con el
   motor engine-2026.12.06.2). Con un modelo de imagen elegido
@@ -571,8 +571,14 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   resolution, edit, seed)` y un párrafo en las instrucciones: el prompt lo escribe él, en
   inglés y detallado, rellena los huecos creativos y pregunta solo lo
   imprescindible; no hay botón de «prompt directo» (decisión del usuario: un
-  prompt a medias da una imagen que no es). El modelo de imagen corre en otro
-  `RuntimeClient` (`m_imageRuntime`, `--model <hnf de imagen>`), que anuncia
+  prompt a medias da una imagen que no es). Todo lo de la imagen lo lleva
+  `ImageMaker` (`hexcore/image_maker.hpp`, desde el 2026-12-08): su propio
+  `RuntimeClient` (`--model <hnf de imagen>`), la petición, los reintentos y
+  el PNG; no sabe nada del modelo de texto ni de la conversación. Pide sitio
+  con `roomNeeded` (la sesión cierra el de texto y contesta `roomMade`), dice
+  lo que hace por `activity` y `pending` (el hueco de la imagen) y acaba con
+  `finished(result, textClosed)`; `ChatSession` (en `chat_session_images.cpp`)
+  solo une eso con el turno. El motor de imagen anuncia
   `kind: image` y sus límites en `ready.model.image` (`ImageInfo`: tamaño por
   defecto, múltiplo, píxeles máximos, pasos, referencias); el tamaño sale de
   `aspect` (1024², 1344×768, 768×1344, ajustado a esos límites) y de
@@ -583,7 +589,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   la tarjeta (en 8 GB, FLUX llega a ~3,7 MP y hex-image del motor 2026.12.06.2,
   con el VAE sin teselas, a ~1,7 MP): si el motor contesta `insufficient_vram`
   con una imagen mayor de la normal, se pide otra vez con un 20 % menos de
-  píxeles (`m_imageShrink`) hasta que quepa o llegue a la normal, y al modelo
+  píxeles (`m_shrink` de `ImageMaker`) hasta que quepa o llegue a la normal, y al modelo
   se le dice el tamaño con que salió. Si ni la normal cabe, la herramienta le
   devuelve que falta memoria en la tarjeta y que repita en el acto con
   `resolution: low`; si tampoco cabe a ~0,5 MP, que no lo intente más y
@@ -601,8 +607,8 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   los lee en binario y emite `imageReceived`; el progreso, `imageProgress`.
   **Cambio de modelo**: si los dos no caben (`imageNeedsSwap`: pesos de los dos
   + 2,5 GB contra `ModelLibrary::vramGb`; sin VRAM conocida, siempre), se cierra
-  el de texto (`ImagePhase::Parking`), se carga el de imagen, se genera, se
-  cierra (`Closing`) y se vuelve a lanzar el de texto (`Restoring`), que al
+  el de texto (`ImageMaker::waitingForRoom`), se carga el de imagen, se genera,
+  se cierra y se vuelve a lanzar el de texto (`m_restoringText` de la sesión), que al
   quedar listo recibe el resultado y sigue el turno con la conversación entera.
   Si caben, el de imagen se queda cargado y se cierra con el de texto al
   soltar por inactividad, al recargar o al cambiar de modelo de imagen. Un

@@ -47,12 +47,11 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     connect(&m_runtime, &RuntimeClient::failed, this, [this](const QString& reason) {
         // El motor que se está cerrando para lanzar otro, o para soltar la
         // memoria, no cuenta como fallo.
-        if (m_restarting || m_unloading || m_imagePhase == ImagePhase::Parking)
+        if (m_restarting || m_unloading || m_images.waitingForRoom())
             return;
         setState(State::Failed, reason);
         // No volvió a cargar tras una imagen: el turno se cierra con el porqué.
-        if (m_imagePhase == ImagePhase::Restoring) {
-            m_imagePhase = ImagePhase::None;
+        if (std::exchange(m_restoringText, false)) {
             finishTurn(reason, {}, true);
             return;
         }
@@ -62,17 +61,12 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     });
     connect(&m_runtime, &RuntimeClient::stopped, this, [this] {
         // Cerrado para hacerle sitio al modelo de imagen.
-        if (m_imagePhase == ImagePhase::Parking) {
-            if (m_stopRequested)
-                imageFailed({}, true);
-            else if (m_imageRuntime.state() == RuntimeClient::State::Ready)
-                sendImageRequest();
-            else
-                launchImage();
+        if (m_images.waitingForRoom()) {
+            m_images.roomMade();
             return;
         }
-        if (m_imagePhase == ImagePhase::Restoring && m_state != State::Failed) {
-            m_imagePhase = ImagePhase::None;
+        if (m_restoringText && m_state != State::Failed) {
+            m_restoringText = false;
             setState(State::Failed, tr("The engine stopped."));
             finishTurn(m_error, {}, true);
             return;
@@ -100,7 +94,7 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
         if (midTurn)
             finishTurn(m_error, m_rawBlock, true);
     });
-    connectImageRuntime();
+    connectImages();
     connect(&m_background, &BackgroundTurns::finished, this, [this](const QString& id, const QString& answer) {
         emit backgroundFinished(id, answer);
         if (backgroundReady())
@@ -199,11 +193,11 @@ void ChatSession::launch(const QString& runtimePath, const QString& modelPath,
 
 void ChatSession::restart(const QString& runtimePath, const QString& modelPath,
                           const QStringList& extraArguments) {
-    if (m_state == State::Generating || m_imagePhase != ImagePhase::None)
+    if (m_state == State::Generating || imageBusy())
         return;
     m_background.drop(true);
     m_wakeTurn = false;
-    stopImageRuntime();
+    m_images.close();
     if (!m_runtime.running()) {
         m_unloading = false;
         setState(State::Idle);
@@ -267,8 +261,8 @@ void ChatSession::setAsleep(bool asleep) {
 // Cierra el motor para soltar la memoria. La sesión sigue en Ready, con la
 // conversación y lo que se sabe del modelo; `dispatchTurn` lo vuelve a cargar.
 void ChatSession::unload() {
-    if (m_state == State::Ready && m_imagePhase == ImagePhase::None)
-        stopImageRuntime();
+    if (m_state == State::Ready && !imageBusy())
+        m_images.close();
     if (m_state != State::Ready || m_asleep || m_unloading || !m_runtime.running())
         return;
     m_background.drop(true);
@@ -278,7 +272,7 @@ void ChatSession::unload() {
 
 bool ChatSession::backgroundReady() const {
     return m_state == State::Ready && !m_asleep && !m_unloading && m_useTemplate && m_background.idle() &&
-           m_imagePhase == ImagePhase::None && m_runtime.state() == RuntimeClient::State::Ready &&
+           !imageBusy() && m_runtime.state() == RuntimeClient::State::Ready &&
            contextLength() > 0;
 }
 
@@ -307,8 +301,7 @@ void ChatSession::becomeReady(bool useTemplate, const QString& note) {
     m_templateNote = note;
     emit modelChanged();
     // Ha vuelto tras una imagen: el turno sigue donde estaba.
-    if (m_imagePhase == ImagePhase::Restoring) {
-        m_imagePhase = ImagePhase::None;
+    if (std::exchange(m_restoringText, false)) {
         setState(State::Generating);
         deliverImage();
         return;

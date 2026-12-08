@@ -22,6 +22,7 @@ void ChatSession::newConversation() {
 
 void ChatSession::setStore(ConversationStore* store) {
     m_store = store;
+    m_images.setStore(store);
     reloadConversations();
     emit storeChanged();
 }
@@ -55,10 +56,8 @@ void ChatSession::openConversation(qint64 conversation) {
             m_messages.setToolsUsed(row, roundUsage(rounds));
             for (const QJsonValue& round : rounds)
                 for (const QJsonValue& call : round.toArray())
-                    if (!call[QLatin1String("image")].toObject().isEmpty()) {
-                        m_lastImage = call[QLatin1String("image")].toObject();
-                        m_lastImagePath = generatedLabel(m_lastImage).value(QStringLiteral("path")).toString();
-                    }
+                    if (!call[QLatin1String("image")].toObject().isEmpty())
+                        m_images.setLastImage(call[QLatin1String("image")].toObject());
         } else
             sources = sourceLabels(papers);
         // Un turno que el modelo no llegó a procesar se enseña, pero no se le envía.
@@ -123,8 +122,7 @@ void ChatSession::clearConversation() {
         resetEngine();
     m_messages.clear();
     m_history = {};
-    m_lastImagePath.clear();
-    m_lastImage = {};
+    m_images.forgetLastImage();
     m_pendingUser = {};
     m_synced = true;
     m_engineImages = 0;

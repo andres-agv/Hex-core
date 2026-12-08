@@ -569,42 +569,42 @@
         <translation>solo texto</translation>
     </message>
     <message>
-        <location filename="../EngineHero.qml" line="95"/>
+        <location filename="../EngineHero.qml" line="96"/>
         <source>No model loaded</source>
         <translation>Ningún modelo cargado</translation>
     </message>
     <message>
-        <location filename="../EngineHero.qml" line="152"/>
+        <location filename="../EngineHero.qml" line="153"/>
         <source>Speed</source>
         <translation>Velocidad</translation>
     </message>
     <message>
-        <location filename="../EngineHero.qml" line="153"/>
+        <location filename="../EngineHero.qml" line="154"/>
         <source>%1 tok/s</source>
         <translation>%1 tok/s</translation>
     </message>
     <message>
-        <location filename="../EngineHero.qml" line="155"/>
+        <location filename="../EngineHero.qml" line="156"/>
         <source>Context</source>
         <translation>Contexto</translation>
     </message>
     <message>
-        <location filename="../EngineHero.qml" line="159"/>
+        <location filename="../EngineHero.qml" line="160"/>
         <source>Graphics card</source>
         <translation>Tarjeta gráfica</translation>
     </message>
     <message>
-        <location filename="../EngineHero.qml" line="161"/>
+        <location filename="../EngineHero.qml" line="162"/>
         <source>%1 GB</source>
         <translation>%1 GB</translation>
     </message>
     <message>
-        <location filename="../EngineHero.qml" line="163"/>
+        <location filename="../EngineHero.qml" line="164"/>
         <source>Images</source>
         <translation>Imágenes</translation>
     </message>
     <message>
-        <location filename="../EngineHero.qml" line="164"/>
+        <location filename="../EngineHero.qml" line="165"/>
         <source>None</source>
         <translation>Ninguno</translation>
     </message>
@@ -2632,36 +2632,30 @@
 <context>
     <name>hexcore::ChatSession</name>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="76"/>
-        <location filename="../../core/src/chat_session.cpp" line="98"/>
+        <location filename="../../core/src/chat_session.cpp" line="70"/>
+        <location filename="../../core/src/chat_session.cpp" line="92"/>
         <source>The engine stopped.</source>
         <translation>El motor se ha detenido.</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_images.cpp" line="36"/>
         <source>the model chosen for images is not an image model</source>
-        <translation>el modelo elegido para imágenes no es un modelo de imagen</translation>
+        <translation type="vanished">el modelo elegido para imágenes no es un modelo de imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_images.cpp" line="53"/>
         <source>the image engine stopped</source>
-        <translation>el motor de imagen se paró</translation>
+        <translation type="vanished">el motor de imagen se paró</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_images.cpp" line="64"/>
         <source>Creating the image… %1 of %2</source>
-        <translation>Creando la imagen… %1 de %2</translation>
+        <translation type="vanished">Creando la imagen… %1 de %2</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_images.cpp" line="67"/>
         <source>Finishing the image…</source>
-        <translation>Terminando la imagen…</translation>
+        <translation type="vanished">Terminando la imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_images.cpp" line="85"/>
-        <location filename="../../core/src/chat_session_images.cpp" line="185"/>
         <source>Making room for the image model…</source>
-        <translation>Haciendo sitio al modelo de imagen…</translation>
+        <translation type="vanished">Haciendo sitio al modelo de imagen…</translation>
     </message>
     <message>
         <location filename="../../core/src/chat_session_turn.cpp" line="90"/>
@@ -2670,7 +2664,7 @@
     </message>
     <message>
         <location filename="../../core/src/chat_session_tools.cpp" line="54"/>
-        <location filename="../../core/src/chat_session_images.cpp" line="516"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="175"/>
         <source>that is not a folder on this computer</source>
         <translation>eso no es una carpeta de este equipo</translation>
     </message>
@@ -2679,8 +2673,7 @@
         <translation type="vanished">Creando el documento…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_images.cpp" line="131"/>
-        <location filename="../../core/src/chat_session_images.cpp" line="477"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="156"/>
         <source>Preparing the image…</source>
         <translation>Preparando la imagen…</translation>
     </message>
@@ -2697,38 +2690,33 @@
         <translation type="vanished">Escribiendo el documento…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_images.cpp" line="194"/>
         <source>Loading the image model…</source>
-        <translation>Cargando el modelo de imagen…</translation>
+        <translation type="vanished">Cargando el modelo de imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_images.cpp" line="247"/>
         <source>Creating the image…</source>
-        <translation>Creando la imagen…</translation>
+        <translation type="vanished">Creando la imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_images.cpp" line="262"/>
         <source>the image engine sent an incomplete image</source>
-        <translation>el motor de imagen mandó una imagen incompleta</translation>
+        <translation type="vanished">el motor de imagen mandó una imagen incompleta</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_images.cpp" line="273"/>
         <source>the image could not be saved</source>
-        <translation>no se pudo guardar la imagen</translation>
+        <translation type="vanished">no se pudo guardar la imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_images.cpp" line="388"/>
-        <location filename="../../core/src/chat_session_images.cpp" line="402"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="81"/>
         <source>Loading the chat model again…</source>
         <translation>Volviendo a cargar el modelo de chat…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_images.cpp" line="526"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="185"/>
         <source>the image could not be copied</source>
         <translation>no se pudo copiar la imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="447"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="446"/>
         <source>The model tried to use a tool but wrote the call wrong.</source>
         <translation>El modelo intentó usar una herramienta pero escribió mal la llamada.</translation>
     </message>
@@ -2837,6 +2825,65 @@
         <location filename="../../core/src/file_download.cpp" line="188"/>
         <source>Could not put %1 in its place: %2</source>
         <translation>No se pudo poner %1 en su sitio: %2</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::ImageMaker</name>
+    <message>
+        <location filename="../../core/src/image_maker.cpp" line="35"/>
+        <source>the model chosen for images is not an image model</source>
+        <translation>el modelo elegido para imágenes no es un modelo de imagen</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/image_maker.cpp" line="43"/>
+        <source>the image engine stopped</source>
+        <translation>el motor de imagen se paró</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/image_maker.cpp" line="54"/>
+        <source>Creating the image… %1 of %2</source>
+        <translation>Creando la imagen… %1 de %2</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/image_maker.cpp" line="56"/>
+        <source>Finishing the image…</source>
+        <translation>Terminando la imagen…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/image_maker.cpp" line="74"/>
+        <location filename="../../core/src/image_maker.cpp" line="180"/>
+        <source>Making room for the image model…</source>
+        <translation>Haciendo sitio al modelo de imagen…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/image_maker.cpp" line="156"/>
+        <source>Preparing the image…</source>
+        <translation>Preparando la imagen…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/image_maker.cpp" line="206"/>
+        <source>Loading the image model…</source>
+        <translation>Cargando el modelo de imagen…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/image_maker.cpp" line="257"/>
+        <source>Creating the image…</source>
+        <translation>Creando la imagen…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/image_maker.cpp" line="272"/>
+        <source>the image engine sent an incomplete image</source>
+        <translation>el motor de imagen mandó una imagen incompleta</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/image_maker.cpp" line="283"/>
+        <source>the image could not be saved</source>
+        <translation>no se pudo guardar la imagen</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/image_maker.cpp" line="387"/>
+        <source>Loading the chat model again…</source>
+        <translation>Volviendo a cargar el modelo de chat…</translation>
     </message>
 </context>
 <context>

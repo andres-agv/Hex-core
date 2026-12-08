@@ -16,6 +16,7 @@
 #include "hexcore/chat_template.hpp"
 #include "hexcore/chat_tool.hpp"
 #include "hexcore/conversation_store.hpp"
+#include "hexcore/image_maker.hpp"
 #include "hexcore/memory/memory_hooks.hpp"
 #include "hexcore/message_model.hpp"
 #include "hexcore/runtime_client.hpp"
@@ -156,16 +157,16 @@ public:
     QString runBackground(const QJsonArray& messages, int maxTokens, int thinkingTokens = 0);
 
     // El .hnf del modelo de imagen; vacío, sin imágenes. Se carga cuando hace falta.
-    void setImageModel(const QString& path);
-    QString imageModel() const { return m_imageModelPath; }
+    void setImageModel(const QString& path) { m_images.setModel(path); }
+    QString imageModel() const { return m_images.model(); }
     void setImageChat(bool allowed);
     bool imageChat() const { return m_imageChat; }
     // La VRAM de la gráfica, en GB, para decidir si caben los dos modelos a la vez.
     // 0: no se sabe, y se cambia de uno a otro.
     void setVramGb(double gb) { m_vramGb = gb; }
     // Si hay que cerrar el modelo de texto para crear una imagen.
-    bool imageNeedsSwap() const;
-    RuntimeClient& imageRuntime() { return m_imageRuntime; }
+    bool imageNeedsSwap() const { return m_images.needsSwap(m_modelPath, m_vramGb); }
+    RuntimeClient& imageRuntime() { return m_images.runtime(); }
 
     // Lanza `runtimePath --model modelPath` más los argumentos extra.
     Q_INVOKABLE void start(const QString& runtimePath, const QString& modelPath,
@@ -289,21 +290,15 @@ private:
     bool nudgeForAnswer(const QString& reason, const QString& visible);
     int pageRoom() const;
     QStringList modelMarks() const;
-    // chat_session_images.cpp: `create_image` y el motor de imagen.
-    void connectImageRuntime();
+    // chat_session_images.cpp: lo que une la sesión con ImageMaker (darle
+    // sitio, volver a cargar el de texto y seguir el turno con el resultado).
+    void connectImages();
     QString beginImage(const ToolCall& call);
-    void startImage();
-    void launchImage();
-    void sendImageRequest();
-    QSize lastImageSize() const;
-    void imageDone(const QString& id, const QJsonObject& event, const QByteArray& rgb);
-    void imageFailed(const QString& why, bool cancelled = false, bool memory = false);
-    void finishImage(const ToolResult& result);
+    void imageFinished(const ToolResult& result, bool textClosed);
     void deliverImage();
-    void stopImageRuntime();
-    void restoreText();
+    // Hay una imagen en curso, o se vuelve a cargar el de texto tras ella.
+    bool imageBusy() const { return m_images.busy() || m_restoringText; }
     void showGenerated();
-    QVariantMap generatedLabel(const QJsonObject& image) const;
     QVariantList roundImages(const QJsonArray& rounds) const;
     // chat_session_store.cpp: las conversaciones guardadas.
     void clearConversation();
@@ -398,33 +393,15 @@ private:
     QString m_turnSaid;  // lo que dijo a la persona antes de llamar a herramientas
     QVariantList m_turnSources;
     QVariantList m_turnFiles;
-    // Imágenes. Por dónde va la que se está creando: cerrando el motor de texto,
-    // cargando el de imagen, generando, cerrando el de imagen o volviendo a
-    // cargar el de texto.
-    enum class ImagePhase { None, Parking, Loading, Generating, Closing, Restoring };
-    QString m_imageModelPath;
+    QElapsedTimer m_toolClock;       // desde que empezó la herramienta en curso
+    // Imágenes: las hace ImageMaker; aquí, si se pueden pedir, la VRAM, lo
+    // creado en este turno y el resultado mientras vuelve el modelo de texto.
+    ImageMaker m_images;
     bool m_imageChat = true;
     double m_vramGb = 0;
-    RuntimeClient m_imageRuntime;
-    ImagePhase m_imagePhase = ImagePhase::None;
-    bool m_imageSwap = false;        // el de texto se cerró para esta imagen
-    QElapsedTimer m_toolClock;       // desde que empezó la herramienta en curso
-    bool m_imageRetried = false;     // ya se reintentó tras `insufficient_vram`
-    double m_imageShrink = 1.0;      // fracción de píxeles, si no cabía más grande
-    QSize m_imageSentSize;           // el tamaño pedido al motor la última vez
-    ToolCall m_imageCall;
-    QJsonObject m_imageParams;       // la petición `image`, sin `type` ni id
-    bool m_imageEdit = false;
-    QString m_imageAspect;
-    bool m_imageTransparent = false;  // se pidió fondo transparente
-    QString m_imageResolution;  // vacía: la normal; "low", "high" o "max"
-    QString m_imageRequestId;
+    bool m_restoringText = false;    // se vuelve a cargar el de texto tras una imagen
     ToolResult m_imageResult;        // lo que se le dará al modelo cuando vuelva
     QVariantList m_turnGenerated;
-    QVariantMap m_pendingImage;      // la que se está creando, para la vista
-    // La última imagen creada en esta conversación: su fichero y con qué se hizo.
-    QString m_lastImagePath;
-    QJsonObject m_lastImage;
     // Las instrucciones de sistema con las que se formateó el último prompt.
     QString m_lastSystem;
     // La memoria y su bloque, congelado al empezar la conversación (ver MemoryHooks).

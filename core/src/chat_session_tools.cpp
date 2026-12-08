@@ -80,7 +80,7 @@ void ChatSession::chooseTools(bool web) {
         if (web && webAvailable())
             tools.append(&m_webTools);
         tools.append(m_documentTool);
-        if (m_imageChat && !m_imageModelPath.isEmpty() && QFileInfo::exists(m_imageModelPath))
+        if (m_imageChat && !m_images.model().isEmpty() && QFileInfo::exists(m_images.model()))
             tools.append(m_imageTool);
     }
     m_toolBox.setActive(tools);
@@ -103,7 +103,6 @@ void ChatSession::resetTools() {
     m_turnSources.clear();
     m_turnFiles.clear();
     m_turnGenerated.clear();
-    m_pendingImage.clear();
     m_appNote.clear();
     m_imageNudged = false;
     m_answerNudged = false;
