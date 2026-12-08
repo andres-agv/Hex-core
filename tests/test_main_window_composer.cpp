@@ -268,7 +268,7 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QTRY_VERIFY_WITH_TIMEOUT(
             paintsIn(window->contentItem(), QStringLiteral("thinkingBlock"), QStringLiteral("cavilo{tope=2048")), 5000);
-        QVERIFY(paints(window->contentItem(), QStringLiteral("▸  Razonamiento")));
+        QVERIFY(paints(window->contentItem(), QStringLiteral("Razonamiento")));
         // La respuesta no lleva el razonamiento.
         QVERIFY(!paintsIn(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("cavilo")));
         QVERIFY(paintsIn(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("pre:")));
@@ -280,7 +280,7 @@ private slots:
         QQuickItem* toggle = painted(block, QStringLiteral("thinkingToggle"));
         QVERIFY(toggle && QMetaObject::invokeMethod(toggle, "clicked"));
         QVERIFY(block->property("open").toBool());
-        QVERIFY(paints(window->contentItem(), QStringLiteral("▾  Razonamiento")));
+        QCOMPARE(toggle->property("text").toString(), QStringLiteral("Razonamiento"));
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
         if (!folder.isEmpty()) {
             QVERIFY(QTest::qWaitForWindowExposed(window));

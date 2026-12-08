@@ -1366,59 +1366,69 @@
 <context>
     <name>MessageItem</name>
     <message>
-        <location filename="../MessageItem.qml" line="40"/>
+        <location filename="../MessageItem.qml" line="41"/>
         <source>Web search</source>
         <translation>Búsqueda web</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="41"/>
+        <location filename="../MessageItem.qml" line="42"/>
         <source>Page read</source>
         <translation>Página leída</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="42"/>
+        <location filename="../MessageItem.qml" line="43"/>
         <source>File offered</source>
         <translation>Archivo ofrecido</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="43"/>
+        <location filename="../MessageItem.qml" line="44"/>
         <source>Document created</source>
         <translation>Documento creado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="44"/>
+        <location filename="../MessageItem.qml" line="45"/>
         <source>Image created</source>
         <translation>Imagen creada</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="53"/>
+        <location filename="../MessageItem.qml" line="54"/>
         <source>failed</source>
         <translation>falló</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="53"/>
+        <location filename="../MessageItem.qml" line="54"/>
         <source>%1 failed</source>
         <translation>%1 fallaron</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="67"/>
+        <location filename="../MessageItem.qml" line="68"/>
         <source>Stopped.</source>
         <translation>Detenido.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="68"/>
+        <location filename="../MessageItem.qml" line="69"/>
         <source>Cut off: it reached the answer length limit.</source>
         <translation>Cortado: llegó al límite de longitud de la respuesta.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="69"/>
+        <location filename="../MessageItem.qml" line="70"/>
         <source>Cut off: the context is full.</source>
         <translation>Cortado: el contexto está lleno.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="71"/>
+        <location filename="../MessageItem.qml" line="72"/>
         <source>Error: %1</source>
         <translation>Error: %1</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="346"/>
+        <source>Copied</source>
+        <translation>Copiado</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="346"/>
+        <source>Copy the answer</source>
+        <translation>Copiar la respuesta</translation>
     </message>
 </context>
 <context>
@@ -2054,12 +2064,12 @@
 <context>
     <name>ThinkingBlock</name>
     <message>
-        <location filename="../ThinkingBlock.qml" line="25"/>
+        <location filename="../ThinkingBlock.qml" line="20"/>
         <source>Thinking…</source>
         <translation>Pensando…</translation>
     </message>
     <message>
-        <location filename="../ThinkingBlock.qml" line="25"/>
+        <location filename="../ThinkingBlock.qml" line="20"/>
         <source>Thought process</source>
         <translation>Razonamiento</translation>
     </message>

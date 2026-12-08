@@ -321,6 +321,14 @@ private slots:
                  QStringLiteral("# Saluda\ndef saluda(nombre):\n    return f\"Hola, {nombre}\" * 2"));
         QVERIFY(paintsIn(block, QStringLiteral("codeNote"), QStringLiteral("Copiado")));
 
+        // Bajo la respuesta, Copiar la lleva entera, en Markdown.
+        QQuickItem* copyAll = shown(window->contentItem(), QStringLiteral("copyAnswer"));
+        QVERIFY(copyAll);
+        QVERIFY(QMetaObject::invokeMethod(copyAll, "clicked"));
+        QVERIFY(QGuiApplication::clipboard()->text().contains(QStringLiteral("```python\n# Saluda")));
+        QVERIFY(QGuiApplication::clipboard()->text().contains(QStringLiteral("Eso es todo.")));
+        QCOMPARE(copyAll->property("text").toString(), QStringLiteral("Copiado"));
+
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
         if (!folder.isEmpty()) {
             QVERIFY(QTest::qWaitForWindowExposed(window));

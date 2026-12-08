@@ -1,11 +1,12 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import HexCore.Backend
 
 // Un mensaje de la conversación. Lo de la persona va a la derecha, en una
-// burbuja; lo del modelo, suelto y a todo el ancho de la columna: lo que
-// pensó, las imágenes que creó, lo que usó, las páginas que leyó, la
-// respuesta y los archivos que ofrece.
+// burbuja; lo del modelo, suelto y a todo el ancho de la columna, con el
+// logo de Hex en el margen: lo que pensó, las imágenes que creó, lo que
+// usó, las páginas que leyó, la respuesta, los archivos que ofrece y Copiar.
 Item {
     id: entry
     required property string role
@@ -88,6 +89,39 @@ Item {
     }
 
     height: body.height
+
+    // El logo de Hex en un círculo, en el margen izquierdo de la columna;
+    // solo si hay sitio para él fuera de ella.
+    Rectangle {
+        objectName: "answerAvatar"
+        visible: entry.role !== "user" && body.x >= width + 14
+        x: body.x - width - 14
+        y: 0
+        width: 30
+        height: 30
+        radius: width / 2
+        color: Qt.tint(Theme.window, Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.10))
+        border.width: 1
+        border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.28)
+        Image {
+            id: avatarLogo
+            anchors.centerIn: parent
+            width: 17
+            height: 17
+            source: "assets/hex-logo.png"
+            sourceSize.width: 64
+            sourceSize.height: 64
+            smooth: true
+            mipmap: true
+            visible: false
+        }
+        MultiEffect {
+            anchors.fill: avatarLogo
+            source: avatarLogo
+            colorization: 1
+            colorizationColor: Theme.accent
+        }
+    }
 
     Column {
         id: body
@@ -299,6 +333,43 @@ Item {
             color: Theme.textDim
             wrapMode: Text.Wrap
             width: parent.width
+        }
+        // Copiar la respuesta entera, en Markdown, cuando ha terminado.
+        AbstractButton {
+            id: copyAnswer
+            objectName: "copyAnswer"
+            property bool copied: false
+            visible: !body.mine && !entry.generating && entry.text.trim() !== ""
+            implicitWidth: 30
+            implicitHeight: 30
+            x: -6
+            text: copied ? qsTr("Copied") : qsTr("Copy the answer")
+            Accessible.name: text
+            ToolTip.text: text
+            ToolTip.visible: hovered
+            ToolTip.delay: 500
+            onClicked: {
+                Markdown.copy(entry.text)
+                copied = true
+                copiedTimer.restart()
+            }
+            Timer {
+                id: copiedTimer
+                interval: 1500
+                onTriggered: copyAnswer.copied = false
+            }
+            background: Rectangle {
+                radius: Theme.radius
+                color: copyAnswer.hovered ? Theme.surface : "transparent"
+            }
+            contentItem: Item {
+                HxIcon {
+                    anchors.centerIn: parent
+                    name: copyAnswer.copied ? "check" : "copy"
+                    size: 15
+                    tone: copyAnswer.copied ? Theme.accent : copyAnswer.hovered ? Theme.text : Theme.textDim
+                }
+            }
         }
     }
 }
