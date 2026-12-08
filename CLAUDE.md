@@ -646,7 +646,10 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   llamada en sí no la necesita: el núcleo sigue corriendo sin pantalla.
 
 Las conversaciones guardadas se renombran desde la barra (el lápiz o doble
-clic; renombrar no la sube en la lista) y se buscan con la caja de encima:
+clic; renombrar no la sube en la lista), se anclan con la chincheta (columna
+`pinned` de `conversations`, esquema 5: van primero, en su grupo «Ancladas»,
+`ConversationListModel::Pinned`, y escribir en otras no las mueve; al
+soltarlas vuelven a su fecha) y se buscan con la caja de encima:
 `ConversationStore::search` mira el título y lo que se dijo (no los documentos
 ni las fuentes), sin mayúsculas ni acentos y con todas las palabras, y de un
 mensaje devuelve el trozo donde salió, que se enseña bajo el título. Recorre los

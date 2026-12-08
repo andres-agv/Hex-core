@@ -23,7 +23,7 @@ namespace {
 
 // Versión del esquema, en `PRAGMA user_version`. Al cambiar las tablas se sube
 // y se escribe aquí el paso de la anterior a la nueva.
-const int kSchema = 4;
+const int kSchema = 5;
 
 const char* kCreate[] = {
     "CREATE TABLE conversations ("
@@ -31,7 +31,8 @@ const char* kCreate[] = {
     " title TEXT NOT NULL,"
     " model TEXT NOT NULL,"
     " created_at TEXT NOT NULL,"
-    " updated_at TEXT NOT NULL)",
+    " updated_at TEXT NOT NULL,"
+    " pinned INTEGER NOT NULL DEFAULT 0)",
     "CREATE TABLE messages ("
     " id INTEGER PRIMARY KEY AUTOINCREMENT,"
     " conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,"
@@ -78,6 +79,9 @@ const char* kFrom2 =
 
 // De la versión 3 a la 4: una respuesta guarda las herramientas que usó.
 const char* kFrom3 = "ALTER TABLE messages ADD COLUMN tools TEXT NOT NULL DEFAULT ''";
+
+// De la versión 4 a la 5: una conversación se puede anclar arriba de la lista.
+const char* kFrom4 = "ALTER TABLE conversations ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0";
 
 QString now() {
     return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
@@ -224,7 +228,8 @@ bool ConversationStore::open(const QString& path, QString* error) {
         if (!db.transaction())
             return fail(db.lastError().text());
         // Cada paso que falte, en orden.
-        for (const char* step : {version < 2 ? kFrom1 : nullptr, version < 3 ? kFrom2 : nullptr, kFrom3}) {
+        for (const char* step : {version < 2 ? kFrom1 : nullptr, version < 3 ? kFrom2 : nullptr,
+                                  version < 4 ? kFrom3 : nullptr, kFrom4}) {
             if (step && !query.exec(QString::fromLatin1(step))) {
                 const QString why = query.lastError().text();
                 db.rollback();
@@ -267,9 +272,14 @@ QList<ConversationSummary> ConversationStore::conversations() const {
     if (!isOpen())
         return list;
     QSqlQuery query(QSqlDatabase::database(m_connection, false));
-    query.exec(QStringLiteral("SELECT id, title, updated_at FROM conversations ORDER BY updated_at DESC, id DESC"));
-    while (query.next())
-        list.append({query.value(0).toLongLong(), query.value(1).toString(), parse(query.value(2))});
+    // Las ancladas primero; dentro de cada grupo, la última usada arriba.
+    query.exec(QStringLiteral(
+        "SELECT id, title, updated_at, pinned FROM conversations ORDER BY pinned DESC, updated_at DESC, id DESC"));
+    while (query.next()) {
+        ConversationSummary summary{query.value(0).toLongLong(), query.value(1).toString(), parse(query.value(2))};
+        summary.pinned = query.value(3).toBool();
+        list.append(summary);
+    }
     return list;
 }
 
@@ -324,6 +334,16 @@ bool ConversationStore::renameConversation(qint64 conversation, const QString& t
     QSqlQuery query(QSqlDatabase::database(m_connection, false));
     query.prepare(QStringLiteral("UPDATE conversations SET title = ? WHERE id = ?"));
     query.addBindValue(clean);
+    query.addBindValue(conversation);
+    return query.exec() && query.numRowsAffected() > 0;
+}
+
+bool ConversationStore::pinConversation(qint64 conversation, bool pinned) {
+    if (!isOpen())
+        return false;
+    QSqlQuery query(QSqlDatabase::database(m_connection, false));
+    query.prepare(QStringLiteral("UPDATE conversations SET pinned = ? WHERE id = ?"));
+    query.addBindValue(pinned ? 1 : 0);
     query.addBindValue(conversation);
     return query.exec() && query.numRowsAffected() > 0;
 }

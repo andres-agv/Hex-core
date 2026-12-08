@@ -202,6 +202,14 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(row = painted(window->contentItem(), "conversationRow", QStringLiteral("la primera")), 5000);
         QVERIFY(row->property("highlighted").toBool());
 
+        // La chincheta la ancla arriba, en su grupo, aunque la otra sea más nueva.
+        QCOMPARE(store.conversations().first().title, QStringLiteral("la segunda"));
+        QVERIFY(QMetaObject::invokeMethod(painted(row, "pinConversation"), "clicked"));
+        QCOMPARE(store.conversations().first().title, QStringLiteral("la primera"));
+        QTRY_VERIFY(paints(window->contentItem(), QStringLiteral("ANCLADAS")));
+        QTRY_VERIFY_WITH_TIMEOUT(row = painted(window->contentItem(), "conversationRow", QStringLiteral("la primera")), 5000);
+        QVERIFY(row->property("pinned").toBool());
+
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
         if (!folder.isEmpty()) {
             QVERIFY(QTest::qWaitForWindowExposed(window));

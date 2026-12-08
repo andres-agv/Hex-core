@@ -81,11 +81,12 @@ private:
 class ConversationListModel : public QAbstractListModel {
     Q_OBJECT
 public:
-    enum Roles { IdRole = Qt::UserRole + 1, TitleRole, UpdatedRole, SnippetRole, PeriodRole };
+    enum Roles { IdRole = Qt::UserRole + 1, TitleRole, UpdatedRole, SnippetRole, PeriodRole, PinnedRole };
     // Cuándo se tocó por última vez, para agruparlas en la barra: hoy, ayer,
     // los 7 días de antes, los 30 de antes o más atrás. Por fecha del
-    // calendario, no por horas: lo de anoche es «ayer».
-    enum Period { Today, Yesterday, LastWeek, LastMonth, Older };
+    // calendario, no por horas: lo de anoche es «ayer». Las ancladas van
+    // aparte, en `Pinned`, encima de todas.
+    enum Period { Today, Yesterday, LastWeek, LastMonth, Older, Pinned };
     static Period periodOf(const QDateTime& when, const QDateTime& now);
 
     using QAbstractListModel::QAbstractListModel;

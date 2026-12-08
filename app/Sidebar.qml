@@ -38,6 +38,7 @@ Rectangle {
         case 1: return qsTr("Yesterday")
         case 2: return qsTr("Previous 7 days")
         case 3: return qsTr("Previous 30 days")
+        case 5: return qsTr("Pinned")
         }
         return qsTr("Older")
     }

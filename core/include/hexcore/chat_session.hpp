@@ -226,6 +226,8 @@ public:
     // Le cambia el título a una conversación guardada; vale también mientras
     // responde. false si no se pudo (título vacío, no existe).
     Q_INVOKABLE bool renameConversation(qint64 conversation, const QString& title);
+    // La ancla arriba de la lista de la barra, o la suelta.
+    Q_INVOKABLE bool pinConversation(qint64 conversation, bool pinned);
     // Lo que se busca en las conversaciones guardadas: la lista enseña solo las
     // que lo tienen (ver `ConversationStore::search`). Vacío: todas.
     QString conversationFilter() const { return m_filter; }

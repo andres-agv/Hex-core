@@ -148,7 +148,8 @@ QVariant ConversationListModel::data(const QModelIndex& index, int role) const {
     case TitleRole: return c.title;
     case UpdatedRole: return c.updatedAt;
     case SnippetRole: return c.snippet;
-    case PeriodRole: return int(periodOf(c.updatedAt, QDateTime::currentDateTime()));
+    case PeriodRole: return int(c.pinned ? Pinned : periodOf(c.updatedAt, QDateTime::currentDateTime()));
+    case PinnedRole: return c.pinned;
     }
     return {};
 }
@@ -168,7 +169,7 @@ ConversationListModel::Period ConversationListModel::periodOf(const QDateTime& w
 
 QHash<int, QByteArray> ConversationListModel::roleNames() const {
     return {{IdRole, "conversationId"}, {TitleRole, "title"}, {UpdatedRole, "updatedAt"},
-            {SnippetRole, "snippet"}, {PeriodRole, "period"}};
+            {SnippetRole, "snippet"}, {PeriodRole, "period"}, {PinnedRole, "pinned"}};
 }
 
 void ConversationListModel::reload(const QList<ConversationSummary>& conversations) {

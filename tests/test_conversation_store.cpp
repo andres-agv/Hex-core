@@ -81,6 +81,42 @@ private slots:
         QCOMPARE(store.conversations().last().title, QStringLiteral("Viaje a Lisboa"));
     }
 
+    // Una anclada va arriba aunque otras sean más nuevas, conserva su sitio al
+    // escribir en las demás, y al soltarla vuelve a su fecha. Sobrevive a
+    // cerrar el fichero.
+    void anclarLaSubeArriba() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("ancladas.db");
+        qint64 old = 0, middle = 0, recent = 0;
+        {
+            ConversationStore store;
+            QVERIFY(store.open(path));
+            old = store.createConversation("vieja", "m");
+            QTest::qWait(5);
+            middle = store.createConversation("media", "m");
+            QTest::qWait(5);
+            recent = store.createConversation("reciente", "m");
+            QVERIFY(!store.conversations().first().pinned);
+            QVERIFY(store.pinConversation(old, true));
+            QVERIFY(!store.pinConversation(9999, true));
+            QTest::qWait(5);
+            store.appendMessage(middle, "user", "hola");
+            const auto list = store.conversations();
+            QCOMPARE(list.at(0).id, old);
+            QVERIFY(list.at(0).pinned);
+            QCOMPARE(list.at(1).id, middle);
+            QCOMPARE(list.at(2).id, recent);
+            // La búsqueda las da en el mismo orden.
+            QCOMPARE(store.search("a").first().id, old);
+        }
+        ConversationStore again;
+        QVERIFY(again.open(path));
+        QCOMPARE(again.conversations().first().id, old);
+        QVERIFY(again.pinConversation(old, false));
+        QCOMPARE(again.conversations().last().id, old);
+        QVERIFY(!again.conversations().last().pinned);
+    }
+
     // Se busca en el título y en lo que se dijo, sin mayúsculas ni acentos y
     // con todas las palabras; de un mensaje sale el trozo donde está.
     void buscaEnTituloYMensajes() {
@@ -273,6 +309,7 @@ private slots:
             QVERIFY(db.open());
             QSqlQuery query(db);
             QVERIFY(query.exec("ALTER TABLE messages DROP COLUMN tools"));
+            QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN pinned"));
             QVERIFY(query.exec("PRAGMA user_version = 3"));
             db.close();
         }
@@ -287,6 +324,9 @@ private slots:
         QVERIFY(messages[1].tools.isEmpty());
         store.setTools(messages[1].id, "[]");
         QCOMPARE(store.messages(1)[1].tools, QStringLiteral("[]"));
+        // Y de paso la de anclar, de la versión 5.
+        QVERIFY(store.pinConversation(1, true));
+        QVERIFY(store.conversations().first().pinned);
     }
 
     // Los documentos de un mensaje: su texto se guarda entero, en su orden, y

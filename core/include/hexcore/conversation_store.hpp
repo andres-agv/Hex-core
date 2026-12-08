@@ -15,6 +15,8 @@ struct ConversationSummary {
     qint64 id = 0;
     QString title;
     QDateTime updatedAt;
+    // Anclada: va arriba de la lista, aparte, sea cual sea su fecha.
+    bool pinned = false;
     // En una búsqueda, el trozo de lo que se dijo donde sale lo buscado; vacío
     // si sale en el título.
     QString snippet;
@@ -80,6 +82,9 @@ public:
     // Le cambia el título. No la mueve en la lista: renombrarla no es usarla.
     // false si no existe o el título queda vacío.
     bool renameConversation(qint64 conversation, const QString& title);
+    // La ancla arriba de la lista o la suelta. Tampoco la mueve por fecha.
+    // false si no existe.
+    bool pinConversation(qint64 conversation, bool pinned);
 
     // Devuelve el id del mensaje, o 0 si no se pudo guardar. `images` son nombres
     // devueltos por `importImage`.

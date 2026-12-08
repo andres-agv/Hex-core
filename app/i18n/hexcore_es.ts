@@ -227,12 +227,22 @@
 <context>
     <name>ConversationRow</name>
     <message>
-        <location filename="../ConversationRow.qml" line="85"/>
+        <location filename="../ConversationRow.qml" line="88"/>
+        <source>Unpin</source>
+        <translation>Desanclar</translation>
+    </message>
+    <message>
+        <location filename="../ConversationRow.qml" line="88"/>
+        <source>Pin</source>
+        <translation>Anclar</translation>
+    </message>
+    <message>
+        <location filename="../ConversationRow.qml" line="111"/>
         <source>Rename</source>
         <translation>Renombrar</translation>
     </message>
     <message>
-        <location filename="../ConversationRow.qml" line="98"/>
+        <location filename="../ConversationRow.qml" line="124"/>
         <source>Delete</source>
         <translation>Borrar</translation>
     </message>
@@ -1943,32 +1953,32 @@
 <context>
     <name>Sidebar</name>
     <message>
-        <location filename="../Sidebar.qml" line="52"/>
+        <location filename="../Sidebar.qml" line="53"/>
         <source>Delete conversation</source>
         <translation>Borrar conversación</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="59"/>
+        <location filename="../Sidebar.qml" line="60"/>
         <source>Delete “%1”? This cannot be undone.</source>
         <translation>¿Borrar «%1»? No se puede deshacer.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="66"/>
+        <location filename="../Sidebar.qml" line="67"/>
         <source>Delete</source>
         <translation>Borrar</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="74"/>
+        <location filename="../Sidebar.qml" line="75"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="100"/>
+        <location filename="../Sidebar.qml" line="101"/>
         <source>Hide the sidebar</source>
         <translation>Ocultar la barra lateral</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="122"/>
+        <location filename="../Sidebar.qml" line="123"/>
         <source>New conversation</source>
         <translation>Conversación nueva</translation>
     </message>
@@ -1997,48 +2007,53 @@
         <translation>Últimos 30 días</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="42"/>
+        <location filename="../Sidebar.qml" line="41"/>
+        <source>Pinned</source>
+        <translation>Ancladas</translation>
+    </message>
+    <message>
+        <location filename="../Sidebar.qml" line="43"/>
         <source>Older</source>
         <translation>Anteriores</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="141"/>
+        <location filename="../Sidebar.qml" line="142"/>
         <source>Search conversations</source>
         <translation>Buscar conversaciones</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="152"/>
+        <location filename="../Sidebar.qml" line="153"/>
         <source>Nothing found.</source>
         <translation>No se encontró nada.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="152"/>
+        <location filename="../Sidebar.qml" line="153"/>
         <source>No saved conversations yet.</source>
         <translation>Todavía no hay conversaciones guardadas.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="228"/>
+        <location filename="../Sidebar.qml" line="229"/>
         <source>Hex and engine updates</source>
         <translation>Actualizaciones de Hex y del motor</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="229"/>
+        <location filename="../Sidebar.qml" line="230"/>
         <source>Hex %1 is available</source>
         <translation>Hex %1 disponible</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="230"/>
+        <location filename="../Sidebar.qml" line="231"/>
         <source>Engine %1 is available</source>
         <translation>Motor %1 disponible</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="246"/>
+        <location filename="../Sidebar.qml" line="247"/>
         <source>Settings</source>
         <translation>Configuración</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="271"/>
         <location filename="../Sidebar.qml" line="272"/>
+        <location filename="../Sidebar.qml" line="273"/>
         <source>Back to the conversation</source>
         <translation>Volver a la conversación</translation>
     </message>

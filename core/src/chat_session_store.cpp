@@ -93,6 +93,13 @@ bool ChatSession::renameConversation(qint64 conversation, const QString& title) 
     return true;
 }
 
+bool ChatSession::pinConversation(qint64 conversation, bool pinned) {
+    if (!persistent() || !m_store->pinConversation(conversation, pinned))
+        return false;
+    reloadConversations();
+    return true;
+}
+
 void ChatSession::setConversationFilter(const QString& filter) {
     if (filter == m_filter)
         return;

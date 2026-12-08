@@ -4,13 +4,15 @@ import QtQuick.Layouts
 import HexCore.Backend
 
 // Una conversación guardada en la barra lateral: su título (que se cambia
-// con doble clic o el lápiz), dónde salió lo buscado y el botón de borrar.
+// con doble clic o el lápiz), dónde salió lo buscado, la chincheta para
+// anclarla arriba de la lista y el botón de borrar.
 ItemDelegate {
     id: row
     objectName: "conversationRow"
     required property var conversationId
     required property string title
     required property string snippet
+    required property bool pinned
     // Con el título a la vista para cambiarlo.
     property bool editing: false
     required property ChatSession chat
@@ -74,6 +76,29 @@ ItemDelegate {
                 color: Theme.textDim
                 Layout.fillWidth: true
             }
+        }
+        // Anclarla arriba de la lista, o soltarla.
+        AbstractButton {
+            id: pinButton
+            objectName: "pinConversation"
+            visible: !row.editing
+            opacity: row.hovered || row.highlighted ? 1 : 0
+            hoverEnabled: true
+            padding: 5
+            Accessible.name: row.pinned ? qsTr("Unpin") : qsTr("Pin")
+            ToolTip.text: Accessible.name
+            ToolTip.visible: hovered
+            ToolTip.delay: 600
+            background: Rectangle {
+                radius: Theme.radius
+                color: pinButton.hovered ? Theme.surfaceHover : "transparent"
+            }
+            contentItem: HxIcon {
+                name: row.pinned ? "pin-off" : "pin"
+                size: 14
+                tone: pinButton.hovered ? Theme.text : Theme.textSoft
+            }
+            onClicked: row.chat.pinConversation(row.conversationId, !row.pinned)
         }
         HxButton {
             objectName: "renameConversation"
