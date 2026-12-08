@@ -195,6 +195,8 @@ ApplicationWindow {
             chat: window.chat
             updater: window.updater
             engines: window.engines
+            settings: window.settings
+            loadedModelName: window.loadedModelName
             engineUpdate: window.engineUpdate
             showSettings: window.showSettings
             sections: window.sections
@@ -204,6 +206,10 @@ ApplicationWindow {
             onUpdatesRequested: window.openUpdates()
             onConversationRequested: window.showSettings = false
             onSectionChosen: page => window.settingsSection = page
+            onEngineRequested: {
+                window.settingsSection = 0
+                window.showSettings = true
+            }
         }
 
         // ---- El panel: la conversación o los ajustes, separado del borde

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QAbstractListModel>
+#include <QDateTime>
 #include <QList>
 #include <QSet>
 #include <QString>
@@ -80,7 +81,12 @@ private:
 class ConversationListModel : public QAbstractListModel {
     Q_OBJECT
 public:
-    enum Roles { IdRole = Qt::UserRole + 1, TitleRole, UpdatedRole, SnippetRole };
+    enum Roles { IdRole = Qt::UserRole + 1, TitleRole, UpdatedRole, SnippetRole, PeriodRole };
+    // Cuándo se tocó por última vez, para agruparlas en la barra: hoy, ayer,
+    // los 7 días de antes, los 30 de antes o más atrás. Por fecha del
+    // calendario, no por horas: lo de anoche es «ayer».
+    enum Period { Today, Yesterday, LastWeek, LastMonth, Older };
+    static Period periodOf(const QDateTime& when, const QDateTime& now);
 
     using QAbstractListModel::QAbstractListModel;
 

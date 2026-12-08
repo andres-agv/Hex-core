@@ -246,7 +246,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   (`contextLow`), que es donde se mira mientras se escribe. Las pantallas
   no salen a la red (`NoNetwork` en `backend.cpp`): sin eso, una imagen
   enlazada en la respuesta del modelo haría una petición a donde él dijera. En la barra, las
-  conversaciones guardadas (abrir, borrar con confirmación) y Ajustes; se
+  conversaciones guardadas agrupadas por fecha (Hoy, Ayer, Últimos 7 y 30 días, Anteriores: `ConversationListModel::periodOf`, por día del calendario; abrir, borrar con confirmación), la tarjeta del motor (`EngineCard`: estado con un punto, modelo y tok/s; lleva a Motor y modelo) y Configuración; se
   pliega con su botón (`sidebarOpen`), salvo con los ajustes abiertos.
 - **Aspecto**: sobrio, un solo acento. Colores y medidas salen todos de
   `Theme.qml` (singleton); las pantallas no escriben colores sueltos. Hay tres

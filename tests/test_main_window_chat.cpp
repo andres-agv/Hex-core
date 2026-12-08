@@ -158,8 +158,10 @@ private slots:
         QObject* messages = window->findChild<QObject*>("messages");
         QObject* saved = window->findChild<QObject*>("conversations");
         QVERIFY(input && sendButton && messages && saved);
-        QVERIFY(paints(window->contentItem(), QStringLiteral("Conversaciones")));
         QVERIFY(paints(window->contentItem(), QStringLiteral("Todavía no hay conversaciones guardadas.")));
+        // Al pie, la tarjeta del motor: el modelo y su estado.
+        QCOMPARE(textOf(window, "engineModel"), QStringLiteral("modelo"));
+        QCOMPARE(textOf(window, "engineState"), QStringLiteral("Listo"));
 
         const auto say = [&](const QString& text) {
             input->setProperty("text", text);
@@ -171,6 +173,8 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("newConversation"), "clicked"));
         QVERIFY(say(QStringLiteral("la segunda")));
         QCOMPARE(saved->property("count").toInt(), 2);
+        // Agrupadas por fecha: las dos son de hoy.
+        QTRY_VERIFY(paints(window->contentItem(), QStringLiteral("HOY")));
 
         // Pulsar una conversación de la lista la pone en pantalla.
         QQuickItem* row = nullptr;

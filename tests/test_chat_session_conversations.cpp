@@ -258,6 +258,21 @@ private slots:
         QCOMPARE(list->rowCount(), 2);
     }
 
+    // En la barra se agrupan por fecha del calendario: lo de anoche es ayer.
+    void elPeriodoDeUnaConversacion() {
+        using L = hexcore::ConversationListModel;
+        const QDateTime now(QDate(2026, 12, 8), QTime(9, 0));
+        QCOMPARE(L::periodOf(QDateTime(QDate(2026, 12, 8), QTime(0, 5)), now), L::Today);
+        QCOMPARE(L::periodOf(QDateTime(QDate(2026, 12, 7), QTime(23, 50)), now), L::Yesterday);
+        QCOMPARE(L::periodOf(QDateTime(QDate(2026, 12, 2), QTime(12, 0)), now), L::LastWeek);
+        QCOMPARE(L::periodOf(QDateTime(QDate(2026, 12, 1), QTime(12, 0)), now), L::LastWeek);
+        QCOMPARE(L::periodOf(QDateTime(QDate(2026, 11, 30), QTime(12, 0)), now), L::LastMonth);
+        QCOMPARE(L::periodOf(QDateTime(QDate(2026, 11, 8), QTime(12, 0)), now), L::LastMonth);
+        QCOMPARE(L::periodOf(QDateTime(QDate(2026, 11, 7), QTime(12, 0)), now), L::Older);
+        // Una fecha del futuro (reloj cambiado) cuenta como hoy.
+        QCOMPARE(L::periodOf(QDateTime(QDate(2026, 12, 9), QTime(12, 0)), now), L::Today);
+    }
+
     // Una conversación guardada se puede leer sin motor.
     void seLeeSinMotor() {
         ConversationStore store;

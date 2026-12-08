@@ -148,13 +148,27 @@ QVariant ConversationListModel::data(const QModelIndex& index, int role) const {
     case TitleRole: return c.title;
     case UpdatedRole: return c.updatedAt;
     case SnippetRole: return c.snippet;
+    case PeriodRole: return int(periodOf(c.updatedAt, QDateTime::currentDateTime()));
     }
     return {};
 }
 
+ConversationListModel::Period ConversationListModel::periodOf(const QDateTime& when, const QDateTime& now) {
+    const qint64 days = when.toLocalTime().date().daysTo(now.toLocalTime().date());
+    if (days <= 0)
+        return Today;
+    if (days == 1)
+        return Yesterday;
+    if (days <= 7)
+        return LastWeek;
+    if (days <= 30)
+        return LastMonth;
+    return Older;
+}
+
 QHash<int, QByteArray> ConversationListModel::roleNames() const {
     return {{IdRole, "conversationId"}, {TitleRole, "title"}, {UpdatedRole, "updatedAt"},
-            {SnippetRole, "snippet"}};
+            {SnippetRole, "snippet"}, {PeriodRole, "period"}};
 }
 
 void ConversationListModel::reload(const QList<ConversationSummary>& conversations) {

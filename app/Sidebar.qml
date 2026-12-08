@@ -12,6 +12,9 @@ Rectangle {
     required property ChatSession chat
     required property AppUpdater updater
     required property EngineManager engines
+    required property AppSettings settings
+    // El nombre del modelo cargado, para la tarjeta del motor.
+    property string loadedModelName: ""
     // Hay un motor más nuevo que el instalado.
     property bool engineUpdate: false
     readonly property bool anyUpdate: updater.updateAvailable || engineUpdate
@@ -25,6 +28,19 @@ Rectangle {
     signal updatesRequested()
     signal conversationRequested()
     signal sectionChosen(int page)
+    // Pulsaron la tarjeta del motor: Configuración › Motor y modelo.
+    signal engineRequested()
+
+    // El nombre de cada grupo de conversaciones (`period` del modelo).
+    function periodName(period) {
+        switch (Number(period)) {
+        case 0: return qsTr("Today")
+        case 1: return qsTr("Yesterday")
+        case 2: return qsTr("Previous 7 days")
+        case 3: return qsTr("Previous 30 days")
+        }
+        return qsTr("Older")
+    }
 
     HxDialog {
         id: confirmDelete
@@ -118,15 +134,6 @@ Rectangle {
             }
         }
 
-        Label {
-            visible: sidebar.chat.persistent
-            text: qsTr("Conversations")
-            font.pixelSize: Theme.fontSmall
-            color: Theme.textMuted
-            leftPadding: 6
-            topPadding: 10
-            bottomPadding: 2
-        }
         HxField {
             id: search
             objectName: "conversationSearch"
@@ -135,7 +142,8 @@ Rectangle {
             font.pixelSize: Theme.fontSmall
             padding: 5
             Layout.fillWidth: true
-            Layout.bottomMargin: 4
+            Layout.topMargin: 10
+            Layout.bottomMargin: 2
             onTextChanged: sidebar.chat.conversationFilter = text
             Keys.onEscapePressed: text = ""
         }
@@ -158,6 +166,22 @@ Rectangle {
             spacing: 2
             model: sidebar.chat.conversations
             ScrollBar.vertical: ScrollBar {}
+            // Por fechas: Hoy, Ayer, los 7 días de antes…, con su nombre
+            // pequeño, en mayúsculas espaciadas, encima.
+            section.property: "period"
+            section.delegate: Label {
+                required property string section
+                objectName: "conversationPeriod"
+                width: ListView.view ? ListView.view.width : 0
+                text: sidebar.periodName(section).toLocaleUpperCase()
+                font.pixelSize: Theme.fontSmall - 1
+                font.weight: Font.DemiBold
+                font.letterSpacing: 1.4
+                color: Theme.textDim
+                leftPadding: 10
+                topPadding: 14
+                bottomPadding: 6
+            }
 
             delegate: ConversationRow {
                 chat: sidebar.chat
@@ -173,15 +197,24 @@ Rectangle {
             Layout.fillHeight: true
         }
 
-        // Una raya separa de la lista el pie de la barra (aviso de
-        // versión nueva, si lo hay, y Ajustes).
+        // Una raya separa de la lista el pie de la barra (el motor, el aviso
+        // de versión nueva, si lo hay, y Ajustes).
         Rectangle {
             objectName: "sidebarFooterLine"
             Layout.fillWidth: true
             Layout.preferredHeight: 1
             Layout.topMargin: 4
-            Layout.bottomMargin: 4
+            Layout.bottomMargin: 6
             color: Theme.hairline
+        }
+
+        EngineCard {
+            chat: sidebar.chat
+            settings: sidebar.settings
+            modelName: sidebar.loadedModelName
+            Layout.fillWidth: true
+            Layout.bottomMargin: 2
+            onClicked: sidebar.engineRequested()
         }
 
         // Hay una versión nueva de Hex: se dice aquí, sin molestar, y
