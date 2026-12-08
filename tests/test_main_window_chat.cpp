@@ -21,7 +21,7 @@ class MainWindowChatTest : public WindowTestBase {
         QVERIFY(textOf(window, "modelInfo").startsWith(QStringLiteral("modelo · ")));
         // Listo lo dice el icono; los recortes, junto al rosco de arriba (0, sin enseñarse).
         QVERIFY(!window->findChild<QObject*>("status")->property("visible").toBool());
-        QVERIFY(window->findChild<QObject*>("engineIcon"));
+        QVERIFY(window->findChild<QObject*>("modelPill"));
         QCOMPARE(textOf(window, "compactions"), QStringLiteral("0"));
 
         QObject* input = window->findChild<QObject*>("input");

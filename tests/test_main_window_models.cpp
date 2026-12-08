@@ -131,6 +131,19 @@ private slots:
         // Con la variante cargada, la cabecera dice su nombre del catálogo.
         chat.start(QStringLiteral(FAKE_RUNTIME), dir.filePath(QStringLiteral("modelos/q9-8.hnf")));
         QTRY_COMPARE_WITH_TIMEOUT(textOf(window, "modelInfo"), QStringLiteral("Qwen 3.5 9B · Para 8 GB · visión"), 5000);
+        // La píldora de la cabecera abre los modelos de la carpeta, con el cargado marcado.
+        window->setProperty("showSettings", false);
+        QObject* modelMenu = window->findChild<QObject*>("modelMenu");
+        QVERIFY(modelMenu);
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("modelPill"), "clicked"));
+        QTRY_VERIFY(modelMenu->property("opened").toBool());
+        auto* menuItem = qobject_cast<QQuickItem*>(modelMenu->property("contentItem").value<QObject*>());
+        QQuickItem* loaded = paintedWith(menuItem, QStringLiteral("modelChoice"), QStringLiteral("Qwen 3.5 9B · Para 8 GB"));
+        QVERIFY(loaded);
+        QVERIFY(loaded->property("chosen").toBool());
+        QVERIFY(paintedWith(menuItem, QStringLiteral("modelSettings"), QStringLiteral("Configuración del motor y el modelo…")));
+        QVERIFY(QMetaObject::invokeMethod(loaded, "clicked"));
+        QTRY_VERIFY(!modelMenu->property("visible").toBool());
         if (!folder.isEmpty()) {
             window->resize(1280, 800);
             QVERIFY(QTest::qWaitForWindowExposed(window));

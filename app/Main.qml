@@ -34,6 +34,10 @@ ApplicationWindow {
                 }
         return file.replace(/\.hnf$/i, "")
     }
+    // Los modelos de texto de la carpeta, con su nombre, para cambiar de
+    // modelo desde la píldora de la cabecera.
+    readonly property var textModelChoices: models.installed.filter(m => m.kind !== "image")
+        .map(m => ({ path: m.path, label: modelName(m.path) }))
     required property EngineManager engines
     required property AppUpdater updater
     // La memoria entre conversaciones; null si no se pudo abrir memory.db.
@@ -288,6 +292,11 @@ ApplicationWindow {
                             storageError: window.storageError
                             loadedModelName: window.loadedModelName
                             imageModelName: window.modelName(window.settings.imageModelPath)
+                            textModels: window.textModelChoices
+                            onEngineSettingsRequested: {
+                                window.settingsSection = 0
+                                window.showSettings = true
+                            }
                             sidebarOpen: window.sidebarOpen
                             attachedImages: window.attachedImages
                             attachedDocuments: window.attachedDocuments

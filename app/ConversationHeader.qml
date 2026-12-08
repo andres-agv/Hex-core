@@ -1,14 +1,14 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Effects
 import QtQuick.Shapes
 import HexCore.Backend
 
 // ---- Motor y modelo ----
-// El icono de Héctor late mientras carga el modelo y se queda fijo, con
-// el nombre del modelo al lado, cuando está listo.
-// Además: el modelo de imagen, el estado y cuánto contexto se lleva usado.
+// El modelo de chat en una píldora (para cambiarlo), el de imagen al lado,
+// el estado mientras no está listo y, a la derecha, cuánto contexto se
+// lleva usado. La velocidad y el estado del motor están en la tarjeta del
+// pie de la barra lateral.
 RowLayout {
     id: header
     required property ChatSession chat
@@ -16,6 +16,11 @@ RowLayout {
     // Los nombres de los modelos de texto (el cargado) y de imagen (el elegido).
     property string loadedModelName: ""
     property string imageModelName: ""
+    // Los modelos de texto de la carpeta, para cambiar desde la píldora:
+    // `{ path, label }`.
+    property var textModels: []
+    // Pidieron la configuración del motor (desde la lista de la píldora).
+    signal engineSettingsRequested()
 
     // Un número de tokens corto: 812, 12,8k.
     function tokenCount(n) {
@@ -39,72 +44,115 @@ RowLayout {
     Layout.rightMargin: 18
     spacing: 10
 
-    Rectangle {
-        id: engineIcon
-        objectName: "engineIcon"
-        readonly property bool loading: header.chat.state === ChatSession.Loading
-        width: 24
-        height: 24
-        // Solo el caballo, sin marco: el dibujo es blanco sobre
-        // transparente y se tiñe con el color del texto del tema.
-        color: "transparent"
-        opacity: (header.chat.state === ChatSession.Ready && !header.chat.asleep) || header.chat.state === ChatSession.Generating ? 1 : 0.4
-        Image {
-            id: horse
-            anchors.fill: parent
-            source: "assets/hector.png"
-            sourceSize.width: 96
-            sourceSize.height: 96
-            smooth: true
-            mipmap: true
-            visible: false
-        }
-        MultiEffect {
-            anchors.fill: horse
-            source: horse
-            colorization: 1
-            colorizationColor: Theme.textSoft
-        }
-        SequentialAnimation on opacity {
-            running: engineIcon.loading
-            loops: Animation.Infinite
-            alwaysRunToEnd: true
-            NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutSine }
-            NumberAnimation { to: 0.3; duration: 900; easing.type: Easing.InOutSine }
-        }
-    }
-    // El modelo de texto, con una nota; al lado, el de imagen. Los dos
-    // iconos del mismo tamaño.
-    Row {
-        objectName: "textModelInfo"
+    // El modelo de chat, en una píldora: pulsarla abre la lista de los
+    // modelos de texto de la carpeta para cambiar a otro (recarga el motor),
+    // y al final, la configuración del motor.
+    AbstractButton {
+        id: modelPill
+        objectName: "modelPill"
         visible: header.chat.architecture !== "" && header.chat.state !== ChatSession.Loading
-        spacing: 5
-        HxIcon {
-            objectName: "textModelIcon"
-            anchors.verticalCenter: parent.verticalCenter
-            name: "file-text"
-            size: 14
-            tone: Theme.textSoft
+        implicitHeight: 32
+        implicitWidth: pillRow.implicitWidth + 26
+        Accessible.name: modelInfo.text
+        ToolTip.visible: hovered && !modelMenu.visible
+        ToolTip.text: qsTr("Chat model")
+        ToolTip.delay: 600
+        onClicked: modelMenu.visible ? modelMenu.close() : modelMenu.open()
+        background: Rectangle {
+            radius: height / 2
+            color: modelPill.hovered || modelMenu.visible ? Theme.surface : "transparent"
+            border.width: 1
+            border.color: Theme.surfaceHover
         }
-        Label {
-            objectName: "modelInfo"
-            anchors.verticalCenter: parent.verticalCenter
-            font.pixelSize: Theme.fontSmall + 1
-            color: Theme.text
-            textFormat: Text.PlainText
-            text: (header.chat.vision ? qsTr("%1 · vision") : qsTr("%1 · text only")).arg(header.loadedModelName)
+        contentItem: Item {
+            Row {
+                id: pillRow
+                objectName: "textModelInfo"
+                anchors.centerIn: parent
+                spacing: 7
+                HxIcon {
+                    objectName: "textModelIcon"
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "message-square"
+                    size: 14
+                    tone: Theme.textSoft
+                }
+                Label {
+                    id: modelInfo
+                    objectName: "modelInfo"
+                    anchors.verticalCenter: parent.verticalCenter
+                    font.pixelSize: Theme.fontSmall + 1
+                    color: Theme.text
+                    textFormat: Text.PlainText
+                    text: (header.chat.vision ? qsTr("%1 · vision") : qsTr("%1 · text only")).arg(header.loadedModelName)
+                }
+                HxIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "chevron-down"
+                    size: 14
+                    tone: Theme.textDim
+                    rotation: modelMenu.visible ? 180 : 0
+                }
+            }
         }
-        HoverHandler { id: textModelHover }
-        ToolTip.visible: textModelHover.hovered
-        ToolTip.text: qsTr("Text model")
-        ToolTip.delay: 400
+        PopupCard {
+            id: modelMenu
+            objectName: "modelMenu"
+            y: modelPill.height + 6
+            ColumnLayout {
+                spacing: 2
+                Label {
+                    Layout.leftMargin: 10
+                    Layout.topMargin: 4
+                    Layout.bottomMargin: 2
+                    text: qsTr("Chat model")
+                    font.pixelSize: Theme.fontSmall
+                    color: Theme.textDim
+                }
+                Repeater {
+                    model: header.textModels
+                    ChoiceRow {
+                        required property var modelData
+                        objectName: "modelChoice"
+                        Layout.fillWidth: true
+                        text: modelData.label
+                        chosen: Helpers.samePath(modelData.path, header.chat.modelPath)
+                        // A media respuesta no se recarga.
+                        enabled: header.chat.state !== ChatSession.Generating && header.settings.runtimePath !== ""
+                        onClicked: {
+                            modelMenu.close()
+                            if (!chosen)
+                                header.settings.setEngine(header.settings.runtimePath, modelData.path,
+                                                          header.settings.contextTokens)
+                        }
+                    }
+                }
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    Layout.topMargin: 4
+                    Layout.bottomMargin: 4
+                    color: Theme.surfaceHover
+                }
+                ChoiceRow {
+                    objectName: "modelSettings"
+                    Layout.fillWidth: true
+                    text: qsTr("Engine and model settings…")
+                    onClicked: {
+                        modelMenu.close()
+                        header.engineSettingsRequested()
+                    }
+                }
+            }
+        }
     }
-    // El modelo de imagen elegido, discreto: un icono y su nombre.
+    // El modelo de imagen elegido, discreto: otra píldora, sin borde.
     Row {
         objectName: "imageModelInfo"
         visible: header.settings.imageModelPath !== "" && header.chat.imageChat && header.chat.architecture !== ""
                  && header.chat.state !== ChatSession.Loading
-        spacing: 5
+        spacing: 6
+        leftPadding: 4
         HxIcon {
             anchors.verticalCenter: parent.verticalCenter
             name: "image"
@@ -138,7 +186,7 @@ RowLayout {
 
     // Cuánto contexto lleva usado la conversación (el rosco y en
     // números), cuántas veces se ha recortado para caber (solo si
-    // alguna) y a qué velocidad salió la última respuesta.
+    // alguna).
     Row {
         id: gauge
         objectName: "contextGauge"
@@ -198,15 +246,6 @@ RowLayout {
             leftPadding: -4
             text: header.chat.compactions
             font.pixelSize: Theme.fontSmall
-            color: Theme.textMuted
-        }
-        Label {
-            objectName: "speed"
-            visible: header.chat.tokensPerSecond > 0
-            anchors.verticalCenter: parent.verticalCenter
-            text: "·  " + qsTr("%1 tok/s").arg(header.chat.tokensPerSecond.toFixed(1))
-            font.pixelSize: Theme.fontSmall
-            font.features: { "tnum": 1 }
             color: Theme.textMuted
         }
     }

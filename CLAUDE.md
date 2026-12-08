@@ -235,14 +235,15 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   conversación en una columna de lectura centrada (lo de la persona a la
   derecha en una burbuja, como texto llano; lo del modelo suelto y pintado como
   Markdown, que `hexui::Markdown` pasa a texto con formato fijando la
-  separación de párrafos y listas y sin interpretar HTML incrustado; los bloques de código salen aparte, con `Markdown::pieces`, en un recuadro sin borde algo más oscuro que la ventana, centrado, tan ancho como su línea más larga (mínimo 400 px), coloreado por `Markdown::highlight` y con Copiar y Guardar…), la caja de escritura (una tarjeta: el texto arriba y, debajo, el clip de adjuntar a la izquierda y a la derecha el pensamiento y Enviar, un círculo claro con una flecha, `RoundAction`, que mientras responde es Parar; la web no va ahí, se pone en Configuración; el pensamiento se elige en una tarjeta con lo que supone cada nivel). La conversación y los ajustes van en un panel redondeado (`panel`, `Theme.panelGap`/`panelRadius`) sobre el fondo de la barra lateral. Sin mensajes, la pantalla de inicio (`HomeIntro`): el logo de Hex en un círculo con halo del acento, el saludo según la hora (con `userName` si lo hay) y «¿En qué trabajamos hoy?», con la caja en el centro. Arriba a la izquierda, el icono de Héctor
-  (`app/assets/hector.png`, solo el caballo, blanco sobre transparente, sin marco ni círculo; se tiñe con `Theme.textSoft` con un `MultiEffect`): late mientras carga el
-  modelo y se queda fijo con el nombre del modelo al lado; el texto de estado
-  solo se enseña cuando no está listo. Es una barra con una raya debajo; a su
-  derecha, un rosco pequeño con el contexto usado, el mismo en números
-  («12,8k / 61,4k», `tokenCount`), los recortes de la conversación
-  (`ChatSession::compactions`, solo si hubo alguno) y la velocidad de la última
-  respuesta. Pasado el 85 % del contexto sale un aviso encima de la caja
+  separación de párrafos y listas y sin interpretar HTML incrustado; los bloques de código salen aparte, con `Markdown::pieces`, en un recuadro sin borde algo más oscuro que la ventana, centrado, tan ancho como su línea más larga (mínimo 400 px), coloreado por `Markdown::highlight` y con Copiar y Guardar…), la caja de escritura (una tarjeta: el texto arriba y, debajo, el clip de adjuntar a la izquierda y a la derecha el pensamiento y Enviar, un círculo claro con una flecha, `RoundAction`, que mientras responde es Parar; la web no va ahí, se pone en Configuración; el pensamiento se elige en una tarjeta con lo que supone cada nivel). La conversación y los ajustes van en un panel redondeado (`panel`, `Theme.panelGap`/`panelRadius`) sobre el fondo de la barra lateral. Sin mensajes, la pantalla de inicio (`HomeIntro`): el logo de Hex en un círculo con halo del acento, el saludo según la hora (con `userName` si lo hay) y «¿En qué trabajamos hoy?», con la caja en el centro. Arriba a la izquierda, el modelo de chat en una píldora (`modelPill`):
+  pulsarla abre los modelos de texto de la carpeta para cambiar a otro
+  (`Settings::setEngine`, recarga el motor; no a media respuesta) y, al final,
+  la configuración del motor. Al lado, el de imagen, discreto; el texto de
+  estado solo se enseña cuando no está listo. A la derecha, un rosco pequeño
+  con el contexto usado, el mismo en números («12,8k / 61,4k», `tokenCount`)
+  y los recortes de la conversación (`ChatSession::compactions`, solo si hubo
+  alguno). La velocidad está en la tarjeta del motor. El icono de Héctor
+  (`app/assets/hector.png`) ya no va en la cabecera. Pasado el 85 % del contexto sale un aviso encima de la caja
   (`contextLow`), que es donde se mira mientras se escribe. Las pantallas
   no salen a la red (`NoNetwork` en `backend.cpp`): sin eso, una imagen
   enlazada en la respuesta del modelo haría una petición a donde él dijera. En la barra, las

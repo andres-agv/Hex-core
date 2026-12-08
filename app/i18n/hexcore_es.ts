@@ -150,69 +150,78 @@
 <context>
     <name>ConversationHeader</name>
     <message>
-        <location filename="../ConversationHeader.qml" line="27"/>
+        <location filename="../ConversationHeader.qml" line="32"/>
         <source>No engine or model chosen. Open Settings.</source>
         <translation>No hay motor ni modelo elegidos. Abre la configuración.</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="29"/>
+        <location filename="../ConversationHeader.qml" line="34"/>
         <source>Loading the model…</source>
         <translation>Cargando el modelo…</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="31"/>
+        <location filename="../ConversationHeader.qml" line="36"/>
         <source>Released to free memory; your next message loads it again.</source>
         <translation>Descargado para liberar memoria; tu próximo mensaje lo vuelve a cargar.</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="31"/>
+        <location filename="../ConversationHeader.qml" line="36"/>
         <source>Ready</source>
         <translation>Listo</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="32"/>
+        <location filename="../ConversationHeader.qml" line="37"/>
         <source>Answering…</source>
         <translation>Respondiendo…</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="33"/>
+        <location filename="../ConversationHeader.qml" line="38"/>
         <source>Error: %1</source>
         <translation>Error: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="95"/>
+        <location filename="../ConversationHeader.qml" line="58"/>
+        <location filename="../ConversationHeader.qml" line="108"/>
+        <source>Chat model</source>
+        <translation>Modelo de chat</translation>
+    </message>
+    <message>
+        <location filename="../ConversationHeader.qml" line="87"/>
         <source>%1 · vision</source>
         <translation>%1 · visión</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="95"/>
+        <location filename="../ConversationHeader.qml" line="87"/>
         <source>%1 · text only</source>
         <translation>%1 · solo texto</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="99"/>
-        <source>Text model</source>
-        <translation>Modelo de texto</translation>
+        <location filename="../ConversationHeader.qml" line="140"/>
+        <source>Engine and model settings…</source>
+        <translation>Configuración del motor y el modelo…</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="124"/>
+        <source>Text model</source>
+        <translation type="vanished">Modelo de texto</translation>
+    </message>
+    <message>
+        <location filename="../ConversationHeader.qml" line="172"/>
         <source>Image model</source>
         <translation>Modelo de imagen</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="152"/>
+        <location filename="../ConversationHeader.qml" line="200"/>
         <source>context %1 / %2</source>
         <translation>contexto %1 / %2</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="153"/>
+        <location filename="../ConversationHeader.qml" line="201"/>
         <source>Times trimmed to fit: %1</source>
         <translation>Veces que se ha recortado para caber: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="207"/>
         <source>%1 tok/s</source>
-        <translation>%1 tok/s</translation>
+        <translation type="vanished">%1 tok/s</translation>
     </message>
 </context>
 <context>
@@ -265,37 +274,37 @@
 <context>
     <name>ConversationView</name>
     <message>
-        <location filename="../ConversationView.qml" line="42"/>
+        <location filename="../ConversationView.qml" line="46"/>
         <source>Good morning</source>
         <translation>Buenos días</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="43"/>
+        <location filename="../ConversationView.qml" line="47"/>
         <source>Good afternoon</source>
         <translation>Buenas tardes</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="43"/>
+        <location filename="../ConversationView.qml" line="47"/>
         <source>Good evening</source>
         <translation>Buenas noches</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="45"/>
+        <location filename="../ConversationView.qml" line="49"/>
         <source>%1, %2</source>
         <translation>%1, %2</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="76"/>
+        <location filename="../ConversationView.qml" line="82"/>
         <source>Conversations are not being saved: %1</source>
         <translation>Las conversaciones no se están guardando: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="87"/>
+        <location filename="../ConversationView.qml" line="93"/>
         <source>Older messages no longer sent to the model, to fit its context: %1</source>
         <translation>Mensajes antiguos que ya no se envían al modelo, para caber en su contexto: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="140"/>
+        <location filename="../ConversationView.qml" line="146"/>
         <source>Little context left: the oldest turns will stop being sent to the model to make room.</source>
         <translation>Queda poco contexto: los turnos más antiguos dejarán de enviarse al modelo para hacer sitio.</translation>
     </message>
@@ -1090,84 +1099,84 @@
 <context>
     <name>Main</name>
     <message>
-        <location filename="../Main.qml" line="330"/>
+        <location filename="../Main.qml" line="339"/>
         <source>New conversation</source>
         <translation>Conversación nueva</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="61"/>
+        <location filename="../Main.qml" line="65"/>
         <source>Engine and model</source>
         <translation>Motor y modelo</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="62"/>
+        <location filename="../Main.qml" line="66"/>
         <source>Models</source>
         <translation>Modelos</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="63"/>
+        <location filename="../Main.qml" line="67"/>
         <source>Conversation</source>
         <translation>Conversación</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="68"/>
+        <location filename="../Main.qml" line="72"/>
         <source>Interface</source>
         <translation>Interfaz</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="69"/>
+        <location filename="../Main.qml" line="73"/>
         <source>Data</source>
         <translation>Datos</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="70"/>
+        <location filename="../Main.qml" line="74"/>
         <source>Updates</source>
         <translation>Actualizaciones</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="67"/>
+        <location filename="../Main.qml" line="71"/>
         <source>Tools</source>
         <translation>Herramientas</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="61"/>
-        <location filename="../Main.qml" line="62"/>
+        <location filename="../Main.qml" line="65"/>
+        <location filename="../Main.qml" line="66"/>
         <source>Model</source>
         <translation>Modelo</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="63"/>
-        <location filename="../Main.qml" line="64"/>
-        <location filename="../Main.qml" line="65"/>
-        <location filename="../Main.qml" line="66"/>
         <location filename="../Main.qml" line="67"/>
+        <location filename="../Main.qml" line="68"/>
+        <location filename="../Main.qml" line="69"/>
+        <location filename="../Main.qml" line="70"/>
+        <location filename="../Main.qml" line="71"/>
         <source>Assistant</source>
         <translation>Asistente</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="64"/>
+        <location filename="../Main.qml" line="68"/>
         <source>Personality</source>
         <translation>Personalidad</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="65"/>
+        <location filename="../Main.qml" line="69"/>
         <source>Memory</source>
         <translation>Memoria</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="68"/>
-        <location filename="../Main.qml" line="69"/>
-        <location filename="../Main.qml" line="70"/>
+        <location filename="../Main.qml" line="72"/>
+        <location filename="../Main.qml" line="73"/>
+        <location filename="../Main.qml" line="74"/>
         <source>Application</source>
         <translation>Aplicación</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="71"/>
+        <location filename="../Main.qml" line="75"/>
         <source>External access</source>
         <translation>Acceso externo</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="71"/>
+        <location filename="../Main.qml" line="75"/>
         <source>Devices</source>
         <translation>Dispositivos</translation>
     </message>
@@ -1208,7 +1217,7 @@
         <translation type="vanished">Búsqueda web encendida. Pulsa para apagarla.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="66"/>
+        <location filename="../Main.qml" line="70"/>
         <source>Web</source>
         <translation>Web</translation>
     </message>
@@ -1217,7 +1226,7 @@
         <translation type="vanished">Buscar en la web antes de contestar. Lo que se busca se envía al buscador.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="316"/>
+        <location filename="../Main.qml" line="325"/>
         <source>Show the sidebar</source>
         <translation>Mostrar la barra lateral</translation>
     </message>

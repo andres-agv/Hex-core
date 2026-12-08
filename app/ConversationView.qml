@@ -20,6 +20,10 @@ Item {
     // Los nombres de los modelos de texto (el cargado) y de imagen (el elegido).
     property string loadedModelName: ""
     property string imageModelName: ""
+    // Los modelos de texto de la carpeta (`{ path, label }`), para la píldora.
+    property var textModels: []
+    // Pidieron la configuración del motor.
+    signal engineSettingsRequested()
     // La barra lateral está abierta (si no, sus botones van en la esquina).
     property bool sidebarOpen: true
     // Las imágenes y los documentos que acompañarán al mensaje siguiente (URL).
@@ -66,6 +70,8 @@ Item {
             settings: conversation.settings
             loadedModelName: conversation.loadedModelName
             imageModelName: conversation.imageModelName
+            textModels: conversation.textModels
+            onEngineSettingsRequested: conversation.engineSettingsRequested()
             Layout.fillWidth: true
             // Con la barra plegada, en la esquina están sus dos botones.
             Layout.leftMargin: conversation.sidebarOpen ? 14 : 92
