@@ -52,17 +52,18 @@ Rectangle {
     }
 
     objectName: "composerBox"
-    Layout.preferredHeight: composer.implicitHeight + 16
+    Layout.preferredHeight: composer.implicitHeight + 22
 
-    radius: 14
-    color: Theme.surface
-    border.width: input.activeFocus ? 1 : 0
-    border.color: Theme.hairline
+    radius: 18
+    color: Theme.card
+    border.width: 1
+    border.color: input.activeFocus ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.45) : Theme.surfaceHover
 
     ColumnLayout {
         id: composer
         anchors.fill: parent
-        anchors.margins: 8
+        anchors.margins: 10
+        anchors.topMargin: 12
         spacing: 6
 
         // Las imágenes elegidas para el mensaje siguiente.
@@ -131,34 +132,49 @@ Rectangle {
             }
         }
 
-        // Una sola fila (el +, lo que se escribe, el pensamiento y
-        // Enviar) mientras el texto quepa en ella; si no cabe, o
-        // lleva saltos de línea, el texto arriba y los botones abajo.
-        TextMetrics {
-            id: inputMetrics
-            font: input.font
-            text: input.text
-        }
-        GridLayout {
-            id: composerGrid
-            readonly property real sideWidth: plusButton.implicitWidth
-                                              + (thinkingButton.visible ? thinkingButton.implicitWidth + columnSpacing : 0)
-                                              + sendCell.implicitWidth + 2 * columnSpacing + 24
-            readonly property bool expanded: input.text.indexOf("\n") >= 0
-                                             || inputMetrics.advanceWidth > width - sideWidth
-            objectName: "composerGrid"
+        // Lo que se escribe, arriba; debajo, el clip a la izquierda y, a la
+        // derecha, el pensamiento y Enviar (o Parar).
+        ScrollView {
             Layout.fillWidth: true
-            columns: 4
-            rowSpacing: 4
-            columnSpacing: 8
+            Layout.maximumHeight: 200
+            TextArea {
+                id: input
+                objectName: "input"
+                placeholderText: qsTr("Write a message")
+                ToolTip.text: qsTr("Enter sends, Shift+Enter adds a line.")
+                ToolTip.visible: inputHover.hovered && text === ""
+                ToolTip.delay: 1200
+                HoverHandler { id: inputHover }
+                placeholderTextColor: Theme.textDim
+                wrapMode: TextEdit.Wrap
+                font.pixelSize: Theme.fontChat
+                color: Theme.text
+                selectionColor: Theme.accent
+                selectedTextColor: Theme.accentText
+                background: null
+                leftPadding: 6
+                rightPadding: 6
+                topPadding: 4
+                bottomPadding: 4
+                enabled: composerBox.chat.state === ChatSession.Ready || composerBox.chat.state === ChatSession.Generating
+                Keys.onReturnPressed: event => {
+                    if (event.modifiers & Qt.ShiftModifier) event.accepted = false
+                    else composerBox.submit()
+                }
+                Keys.onEnterPressed: composerBox.submit()
+            }
+        }
 
-            // El +: adjuntar archivos.
+        RowLayout {
+            id: composerTools
+            objectName: "composerTools"
+            Layout.fillWidth: true
+            spacing: 8
+
+            // El clip: adjuntar archivos.
             AbstractButton {
-                id: plusButton
+                id: attachButton
                 objectName: "attach"
-                Layout.row: composerGrid.expanded ? 1 : 0
-                Layout.column: 0
-                Layout.alignment: Qt.AlignVCenter
                 implicitWidth: 34
                 implicitHeight: 34
                 enabled: composerBox.chat.state === ChatSession.Ready
@@ -172,74 +188,24 @@ Rectangle {
                 onClicked: imageDialog.open()
                 background: Rectangle {
                     radius: height / 2
-                    color: plusButton.hovered && plusButton.enabled ? Theme.surfaceHover : "transparent"
+                    color: attachButton.hovered && attachButton.enabled ? Theme.surfaceHover : "transparent"
                 }
                 contentItem: Item {
-                    // Una cruz dibujada, para que quede centrada con cualquier letra.
-                    Rectangle {
+                    HxIcon {
                         anchors.centerIn: parent
-                        width: 14
-                        height: 1.6
-                        radius: 1
-                        color: plusButton.enabled ? Theme.textSoft : Theme.textDim
-                    }
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 1.6
-                        height: 14
-                        radius: 1
-                        color: plusButton.enabled ? Theme.textSoft : Theme.textDim
+                        name: "paperclip"
+                        size: 18
+                        tone: !attachButton.enabled ? Theme.textDim
+                            : attachButton.hovered ? Theme.text : Theme.textSoft
                     }
                 }
             }
 
-            ScrollView {
-                Layout.row: 0
-                Layout.column: composerGrid.expanded ? 0 : 1
-                Layout.columnSpan: composerGrid.expanded ? 4 : 1
-                Layout.fillWidth: true
-                Layout.maximumHeight: 160
-                Layout.alignment: Qt.AlignVCenter
-                TextArea {
-                    id: input
-                    objectName: "input"
-                    // Corto, para que quepa en la fila: un texto de ayuda que se
-                    // parta también hace crecer la caja.
-                    placeholderText: qsTr("Write a message")
-                    ToolTip.text: qsTr("Enter sends, Shift+Enter adds a line.")
-                    ToolTip.visible: inputHover.hovered && text === ""
-                    ToolTip.delay: 1200
-                    HoverHandler { id: inputHover }
-                    placeholderTextColor: Theme.textDim
-                    wrapMode: TextEdit.Wrap
-                    font.pixelSize: Theme.fontChat
-                    color: Theme.text
-                    selectionColor: Theme.accent
-                    selectedTextColor: Theme.accentText
-                    background: null
-                    leftPadding: composerGrid.expanded ? 6 : 2
-                    enabled: composerBox.chat.state === ChatSession.Ready || composerBox.chat.state === ChatSession.Generating
-                    Keys.onReturnPressed: event => {
-                        if (event.modifiers & Qt.ShiftModifier) event.accepted = false
-                        else composerBox.submit()
-                    }
-                    Keys.onEnterPressed: composerBox.submit()
-                }
-            }
-
-            Item {
-                visible: composerGrid.expanded
-                Layout.row: 1
-                Layout.column: 1
-                Layout.fillWidth: true
-            }
+            Item { Layout.fillWidth: true }
 
             AbstractButton {
                 id: thinkingButton
                 objectName: "thinking"
-                Layout.row: composerGrid.expanded ? 1 : 0
-                Layout.column: 2
-                Layout.alignment: Qt.AlignVCenter
                 // Solo con un modelo que piensa: lo anuncia el motor.
                 visible: composerBox.chat.canThink
                 // Una píldora con el cerebro y el nivel elegido; apagado,
@@ -247,8 +213,8 @@ Rectangle {
                 readonly property bool on: composerBox.settings.thinking > 0
                 readonly property string hint: qsTr("Thinking: %1").arg(composerBox.thinkingLevels[composerBox.settings.thinking])
                 text: on ? composerBox.capitalized(composerBox.thinkingLevels[composerBox.settings.thinking]) : ""
-                implicitHeight: 32
-                implicitWidth: on ? pillContent.implicitWidth + 24 : 32
+                implicitHeight: 34
+                implicitWidth: on ? pillContent.implicitWidth + 26 : 34
                 Accessible.name: hint
                 ToolTip.text: hint + ". " + qsTr("How much the model reasons before it answers")
                 ToolTip.visible: hovered && !thinkingMenu.visible
@@ -257,7 +223,10 @@ Rectangle {
                                                 : thinkingMenu.open()
                 background: Rectangle {
                     radius: height / 2
-                    color: thinkingButton.hovered || thinkingMenu.visible ? Theme.surfaceHover : Theme.window
+                    color: thinkingButton.hovered || thinkingMenu.visible ? Theme.surfaceHover : "transparent"
+                    border.width: 1
+                    border.color: thinkingButton.on ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35)
+                                                    : Theme.surfaceHover
                 }
                 contentItem: Item {
                     Row {
@@ -273,7 +242,7 @@ Rectangle {
                             visible: thinkingButton.on
                             anchors.verticalCenter: parent.verticalCenter
                             text: thinkingButton.text
-                            font.pixelSize: Theme.fontSmall
+                            font.pixelSize: Theme.fontSmall + 1
                             color: Theme.accent
                         }
                     }
@@ -313,27 +282,24 @@ Rectangle {
                 }
             }
 
-            Row {
-                id: sendCell
-                Layout.row: composerGrid.expanded ? 1 : 0
-                Layout.column: 3
-                Layout.alignment: Qt.AlignVCenter
-                HxButton {
-                    objectName: "send"
-                    visible: composerBox.chat.state !== ChatSession.Generating
-                    kind: "accent"
-                    text: qsTr("Send")
-                    enabled: composerBox.chat.state === ChatSession.Ready
-                             && (input.text.trim() !== "" || composerBox.attachedImages.length > 0
-                                 || composerBox.attachedDocuments.length > 0)
-                    onClicked: composerBox.submit()
-                }
-                HxButton {
-                    objectName: "stop"
-                    visible: composerBox.chat.state === ChatSession.Generating
-                    text: qsTr("Stop")
-                    onClicked: composerBox.chat.stop()
-                }
+            // Enviar: un círculo con la flecha, claro cuando hay algo que
+            // enviar. Mientras responde, Parar en su sitio, con un cuadrado.
+            RoundAction {
+                objectName: "send"
+                visible: composerBox.chat.state !== ChatSession.Generating
+                text: qsTr("Send")
+                glyph: "arrow-up"
+                enabled: composerBox.chat.state === ChatSession.Ready
+                         && (input.text.trim() !== "" || composerBox.attachedImages.length > 0
+                             || composerBox.attachedDocuments.length > 0)
+                onClicked: composerBox.submit()
+            }
+            RoundAction {
+                objectName: "stop"
+                visible: composerBox.chat.state === ChatSession.Generating
+                text: qsTr("Stop")
+                stop: true
+                onClicked: composerBox.chat.stop()
             }
         }
     }

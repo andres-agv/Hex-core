@@ -81,11 +81,13 @@ ApplicationWindow {
     minimumHeight: 420
     visible: true
     title: "Hex-core " + Qt.application.version
-    color: Theme.window
+    // El fondo es el de la barra lateral; la conversación y los ajustes van
+    // encima, en un panel redondeado (`panel`).
+    color: Theme.sidebar
     // La barra de título de Windows, con los colores del tema y no con el acento del sistema.
-    readonly property var frameColors: [Theme.window, Theme.textSoft, Theme.light]
+    readonly property var frameColors: [Theme.sidebar, Theme.textSoft, Theme.light]
     function paintFrame() {
-        TitleBar.paint(window, Theme.window, Theme.textSoft, !Theme.light)
+        TitleBar.paint(window, Theme.sidebar, Theme.textSoft, !Theme.light)
     }
     onFrameColorsChanged: paintFrame()
     Component.onCompleted: paintFrame()
@@ -204,73 +206,97 @@ ApplicationWindow {
             onSectionChosen: page => window.settingsSection = page
         }
 
-        // ---- Ajustes ----
-        ColumnLayout {
-            visible: window.showSettings
+        // ---- El panel: la conversación o los ajustes, separado del borde
+        // de la ventana y de la barra lateral ----
+        Rectangle {
+            id: panel
+            objectName: "panel"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 0
-            UpdateBanner {
-                updater: window.updater
-                engines: window.engines
-                engineUpdate: window.engineUpdate
-                closed: window.updateBannerClosed
-                onUpdatesPage: window.showSettings && window.settingsSection === 6
-                onShowRequested: window.openUpdates()
-                onCloseRequested: window.updateBannerClosed = true
-            }
-            SettingsView {
-                objectName: "settingsView"
-                visible: window.showSettings
-                chat: window.chat
-                settings: window.settings
-                models: window.models
-                loadedModelName: window.loadedModelName
-                engineManager: window.engines
-                updater: window.updater
-                memory: window.memory
-                section: window.settingsSection
-                onSectionRequested: page => window.settingsSection = page
-                title: window.settingsTitle
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-            }
-        }
+            Layout.topMargin: Theme.panelGap
+            Layout.bottomMargin: Theme.panelGap
+            Layout.rightMargin: Theme.panelGap
+            Layout.leftMargin: window.sidebarOpen || window.showSettings ? 0 : Theme.panelGap
+            radius: Theme.panelRadius
+            color: Theme.window
+            border.width: 1
+            border.color: Theme.hairline
+            Item {
+                anchors.fill: parent
+                anchors.margins: 1
+                RowLayout {
+                    anchors.fill: parent
+                    spacing: 0
+                    // ---- Ajustes ----
+                    ColumnLayout {
+                        visible: window.showSettings
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 0
+                        UpdateBanner {
+                            updater: window.updater
+                            engines: window.engines
+                            engineUpdate: window.engineUpdate
+                            closed: window.updateBannerClosed
+                            onUpdatesPage: window.showSettings && window.settingsSection === 6
+                            onShowRequested: window.openUpdates()
+                            onCloseRequested: window.updateBannerClosed = true
+                        }
+                        SettingsView {
+                            objectName: "settingsView"
+                            visible: window.showSettings
+                            chat: window.chat
+                            settings: window.settings
+                            models: window.models
+                            loadedModelName: window.loadedModelName
+                            engineManager: window.engines
+                            updater: window.updater
+                            memory: window.memory
+                            section: window.settingsSection
+                            onSectionRequested: page => window.settingsSection = page
+                            title: window.settingsTitle
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                        }
+                    }
 
-        // ---- Conversación ----
-        ColumnLayout {
-            visible: !window.showSettings
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: 0
-            UpdateBanner {
-                updater: window.updater
-                engines: window.engines
-                engineUpdate: window.engineUpdate
-                closed: window.updateBannerClosed
-                onUpdatesPage: window.showSettings && window.settingsSection === 6
-                onShowRequested: window.openUpdates()
-                onCloseRequested: window.updateBannerClosed = true
-            }
-            ConversationView {
-                chat: window.chat
-                settings: window.settings
-                fileActions: fileActions
-                storageError: window.storageError
-                loadedModelName: window.loadedModelName
-                imageModelName: window.modelName(window.settings.imageModelPath)
-                sidebarOpen: window.sidebarOpen
-                attachedImages: window.attachedImages
-                attachedDocuments: window.attachedDocuments
-                onAttachRequested: urls => window.attach(urls)
-                onImageRemoved: index => window.detach(index)
-                onDocumentRemoved: index => window.detachDocument(index)
-                onSent: {
-                    window.attachedImages = []
-                    window.attachedDocuments = []
+                    // ---- Conversación ----
+                    ColumnLayout {
+                        visible: !window.showSettings
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 0
+                        UpdateBanner {
+                            updater: window.updater
+                            engines: window.engines
+                            engineUpdate: window.engineUpdate
+                            closed: window.updateBannerClosed
+                            onUpdatesPage: window.showSettings && window.settingsSection === 6
+                            onShowRequested: window.openUpdates()
+                            onCloseRequested: window.updateBannerClosed = true
+                        }
+                        ConversationView {
+                            chat: window.chat
+                            settings: window.settings
+                            fileActions: fileActions
+                            storageError: window.storageError
+                            loadedModelName: window.loadedModelName
+                            imageModelName: window.modelName(window.settings.imageModelPath)
+                            sidebarOpen: window.sidebarOpen
+                            attachedImages: window.attachedImages
+                            attachedDocuments: window.attachedDocuments
+                            onAttachRequested: urls => window.attach(urls)
+                            onImageRemoved: index => window.detach(index)
+                            onDocumentRemoved: index => window.detachDocument(index)
+                            onSent: {
+                                window.attachedImages = []
+                                window.attachedDocuments = []
+                            }
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                        }
+                    }
                 }
-                Layout.fillWidth: true
-                Layout.fillHeight: true
             }
         }
     }
@@ -279,8 +305,8 @@ ApplicationWindow {
     SidebarButton {
         objectName: "openSidebar"
         visible: !window.sidebarOpen && !window.showSettings
-        x: 10
-        y: 4
+        x: Theme.panelGap + 8
+        y: Theme.panelGap + 4
         hint: qsTr("Show the sidebar")
         onClicked: window.sidebarOpen = true
     }
@@ -289,8 +315,8 @@ ApplicationWindow {
         id: newConversationFolded
         objectName: "newConversationFolded"
         visible: !window.sidebarOpen && !window.showSettings
-        x: 10 + 34 + 4
-        y: 4
+        x: Theme.panelGap + 8 + 38
+        y: Theme.panelGap + 4
         kind: "quiet"
         padding: 7
         leftPadding: 8

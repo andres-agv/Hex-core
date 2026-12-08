@@ -97,52 +97,52 @@
         <translation>Todos los ficheros</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="107"/>
+        <location filename="../Composer.qml" line="108"/>
         <source>Remove image</source>
         <translation>Quitar la imagen</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="166"/>
+        <location filename="../Composer.qml" line="182"/>
         <source>Attach images, PDF or text</source>
         <translation>Adjuntar imágenes, PDF o texto</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="167"/>
+        <location filename="../Composer.qml" line="183"/>
         <source>Attach PDF or text</source>
         <translation>Adjuntar PDF o texto</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="208"/>
+        <location filename="../Composer.qml" line="143"/>
         <source>Write a message</source>
         <translation>Escribe un mensaje</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="209"/>
+        <location filename="../Composer.qml" line="144"/>
         <source>Enter sends, Shift+Enter adds a line.</source>
         <translation>Intro envía; Mayús+Intro añade una línea.</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="248"/>
+        <location filename="../Composer.qml" line="214"/>
         <source>Thinking: %1</source>
         <translation>Pensar: %1</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="253"/>
+        <location filename="../Composer.qml" line="219"/>
         <source>How much the model reasons before it answers</source>
         <translation>Cuánto razona el modelo antes de contestar</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="292"/>
+        <location filename="../Composer.qml" line="261"/>
         <source>Thinking before answering</source>
         <translation>Pensar antes de contestar</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="325"/>
+        <location filename="../Composer.qml" line="290"/>
         <source>Send</source>
         <translation>Enviar</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="334"/>
+        <location filename="../Composer.qml" line="300"/>
         <source>Stop</source>
         <translation>Parar</translation>
     </message>
@@ -265,17 +265,37 @@
 <context>
     <name>ConversationView</name>
     <message>
-        <location filename="../ConversationView.qml" line="57"/>
+        <location filename="../ConversationView.qml" line="42"/>
+        <source>Good morning</source>
+        <translation>Buenos días</translation>
+    </message>
+    <message>
+        <location filename="../ConversationView.qml" line="43"/>
+        <source>Good afternoon</source>
+        <translation>Buenas tardes</translation>
+    </message>
+    <message>
+        <location filename="../ConversationView.qml" line="43"/>
+        <source>Good evening</source>
+        <translation>Buenas noches</translation>
+    </message>
+    <message>
+        <location filename="../ConversationView.qml" line="45"/>
+        <source>%1, %2</source>
+        <translation>%1, %2</translation>
+    </message>
+    <message>
+        <location filename="../ConversationView.qml" line="76"/>
         <source>Conversations are not being saved: %1</source>
         <translation>Las conversaciones no se están guardando: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="68"/>
+        <location filename="../ConversationView.qml" line="87"/>
         <source>Older messages no longer sent to the model, to fit its context: %1</source>
         <translation>Mensajes antiguos que ya no se envían al modelo, para caber en su contexto: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="141"/>
+        <location filename="../ConversationView.qml" line="140"/>
         <source>Little context left: the oldest turns will stop being sent to the model to make room.</source>
         <translation>Queda poco contexto: los turnos más antiguos dejarán de enviarse al modelo para hacer sitio.</translation>
     </message>
@@ -845,42 +865,42 @@
 <context>
     <name>GeneratedImage</name>
     <message>
-        <location filename="../GeneratedImage.qml" line="96"/>
+        <location filename="../GeneratedImage.qml" line="100"/>
         <source>How the image was made</source>
         <translation>Cómo se hizo la imagen</translation>
     </message>
     <message>
-        <location filename="../GeneratedImage.qml" line="103"/>
+        <location filename="../GeneratedImage.qml" line="107"/>
         <source>Save the image where you choose</source>
         <translation>Guardar la imagen donde elijas</translation>
     </message>
     <message>
-        <location filename="../GeneratedImage.qml" line="109"/>
+        <location filename="../GeneratedImage.qml" line="113"/>
         <source>Enlarge</source>
         <translation>Agrandar</translation>
     </message>
     <message>
-        <location filename="../GeneratedImage.qml" line="136"/>
+        <location filename="../GeneratedImage.qml" line="140"/>
         <source>You asked: %1</source>
         <translation>Pediste: %1</translation>
     </message>
     <message>
-        <location filename="../GeneratedImage.qml" line="137"/>
+        <location filename="../GeneratedImage.qml" line="141"/>
         <source>Prompt: %1</source>
         <translation>Prompt: %1</translation>
     </message>
     <message>
-        <location filename="../GeneratedImage.qml" line="138"/>
+        <location filename="../GeneratedImage.qml" line="142"/>
         <source>Seed: %1  ·  Size: %2×%3  ·  Steps: %4</source>
         <translation>Semilla: %1  ·  Tamaño: %2×%3  ·  Pasos: %4</translation>
     </message>
     <message>
-        <location filename="../GeneratedImage.qml" line="140"/>
+        <location filename="../GeneratedImage.qml" line="144"/>
         <source>Model: %1  ·  %2 s</source>
         <translation>Modelo: %1  ·  %2 s</translation>
     </message>
     <message>
-        <location filename="../GeneratedImage.qml" line="142"/>
+        <location filename="../GeneratedImage.qml" line="146"/>
         <source>Made by changing the previous image</source>
         <translation>Hecha cambiando la imagen anterior</translation>
     </message>
@@ -896,6 +916,14 @@
         <location filename="../Helpers.qml" line="13"/>
         <source>%1 MB</source>
         <translation>%1 MB</translation>
+    </message>
+</context>
+<context>
+    <name>HomeIntro</name>
+    <message>
+        <location filename="../HomeIntro.qml" line="96"/>
+        <source>What shall we work on today?</source>
+        <translation>¿En qué trabajamos hoy?</translation>
     </message>
 </context>
 <context>
@@ -1009,7 +1037,7 @@
 <context>
     <name>Main</name>
     <message>
-        <location filename="../Main.qml" line="298"/>
+        <location filename="../Main.qml" line="324"/>
         <source>New conversation</source>
         <translation>Conversación nueva</translation>
     </message>
@@ -1136,7 +1164,7 @@
         <translation type="vanished">Buscar en la web antes de contestar. Lo que se busca se envía al buscador.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="284"/>
+        <location filename="../Main.qml" line="310"/>
         <source>Show the sidebar</source>
         <translation>Mostrar la barra lateral</translation>
     </message>

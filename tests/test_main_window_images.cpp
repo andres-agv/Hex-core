@@ -58,11 +58,15 @@ private slots:
         QVERIFY(answer);
         QVERIFY(textIn(answer).contains(QStringLiteral("Aquí tienes el zorro")));
         QVERIFY(!textIn(answer).contains(QStringLiteral("Voy a dibujar")));
-        const qreal leadY = lead->mapToScene({0, 0}).y();
-        const qreal pictureY = picture->mapToScene({0, 0}).y();
-        const qreal answerY = answer->mapToScene({0, 0}).y();
-        QVERIFY2(leadY < pictureY && pictureY < answerY,
-                 qPrintable(QStringLiteral("%1 %2 %3").arg(leadY).arg(pictureY).arg(answerY)));
+        // Se mira cuando la lista ya ha colocado las piezas.
+        auto ordered = [&] {
+            const qreal leadY = lead->mapToScene({0, 0}).y();
+            const qreal pictureY = picture->mapToScene({0, 0}).y();
+            const qreal answerY = answer->mapToScene({0, 0}).y();
+            return leadY < pictureY && pictureY < answerY;
+        };
+        QTRY_VERIFY2(ordered(), qPrintable(QStringLiteral("%1 %2 %3").arg(lead->mapToScene({0, 0}).y())
+                                               .arg(picture->mapToScene({0, 0}).y()).arg(answer->mapToScene({0, 0}).y())));
         QVERIFY(picture->isAncestorOf(shown(window->contentItem(), QStringLiteral("saveImage"))));
         QVERIFY(picture->isAncestorOf(shown(window->contentItem(), QStringLiteral("enlargeImage"))));
         QVERIFY(QMetaObject::invokeMethod(toggle, "clicked"));

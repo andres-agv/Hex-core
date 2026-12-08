@@ -114,6 +114,10 @@ QtObject {
     // Las explicaciones, botones y campos de los ajustes.
     readonly property int fontSettings: fontSmall + 1
     readonly property int radius: 8
+    // El panel de la conversación y los ajustes: su separación del borde de
+    // la ventana y de la barra lateral, y sus esquinas.
+    readonly property int panelGap: 10
+    readonly property int panelRadius: 16
     readonly property int sidebarWidth: 302
     // La conversación se lee en una columna, no a todo el ancho.
     readonly property int readingWidth: 820

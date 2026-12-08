@@ -165,9 +165,9 @@ private slots:
         }
     }
 
-    // La caja es una fila mientras lo escrito quepa; con más texto o un salto
-    // de línea, el texto arriba y los botones abajo. El + lleva adjuntar y la
-    // web, y la web encendida se ve al lado. El pensamiento se elige en su tarjeta.
+    // La caja lleva lo escrito arriba y, debajo, el clip a la izquierda y el
+    // pensamiento y Enviar a la derecha; crece con el texto. El pensamiento se
+    // elige en su tarjeta.
     void laCajaCreceCuandoHaceFalta() {
         hexui::installTranslation(QLocale("es"));
         CannedWeb web;
@@ -180,12 +180,11 @@ private slots:
         chat.start(m_settings.runtimePath(), m_settings.modelPath(),
                    {"--bos", "<bos>", "--think", "--tools", "--ctx", "30000"});
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
-        QObject* grid = window->findChild<QObject*>("composerGrid");
         QObject* input = window->findChild<QObject*>("input");
         auto* plus = window->findChild<QQuickItem*>("attach");
         auto* send = window->findChild<QQuickItem*>("send");
         auto* inputItem = qobject_cast<QQuickItem*>(input);
-        QVERIFY(grid && input && plus && send);
+        QVERIFY(input && plus && send);
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
         auto shot = [&](const char* name) {
             if (folder.isEmpty())
@@ -195,32 +194,27 @@ private slots:
             QVERIFY(window->grabWindow().save(QDir(folder).filePath(QString::fromLatin1(name))));
         };
 
-        // Vacía, una fila del alto justo: el texto de ayuda no la hace crecer.
+        // Vacía, del alto justo: el texto de ayuda no la hace crecer.
         auto* box = inputItem->parentItem();
         while (box && box->objectName() != QLatin1String("composerBox"))
             box = box->parentItem();
         QVERIFY(box);
-        const qreal oneRow = box->height();
-        QVERIFY(oneRow < 70);
+        const qreal empty = box->height();
+        QVERIFY(empty < 120);
         input->setProperty("text", QStringLiteral("hola"));
-        QTRY_VERIFY(!grid->property("expanded").toBool());
-        // En una fila: el +, el texto y Enviar a la misma altura.
-        QTRY_VERIFY(qAbs(plus->mapToScene({0, plus->height() / 2}).y()
-                         - send->mapToScene({0, send->height() / 2}).y()) < 2);
-
-        QCOMPARE(box->height(), oneRow);
+        // El texto arriba; el clip y Enviar debajo, a la misma altura.
+        QTRY_VERIFY(send->mapToScene({0, 0}).y() > inputItem->mapToScene({0, 0}).y() + 20);
+        QVERIFY(qAbs(plus->mapToScene({0, plus->height() / 2}).y()
+                     - send->mapToScene({0, send->height() / 2}).y()) < 2);
+        QVERIFY(plus->mapToScene({0, 0}).x() < send->mapToScene({0, 0}).x());
+        QCOMPARE(box->height(), empty);
         shot("hex-core_caja_una_fila.png");
 
-        input->setProperty("text", QStringLiteral("Una pregunta bastante más larga, de las que ya no caben en una sola "
-                                                  "línea de la caja de escritura y que obligan a partirla en dos."));
-        QTRY_VERIFY(grid->property("expanded").toBool());
-        QTRY_VERIFY(send->mapToScene({0, 0}).y() > inputItem->mapToScene({0, 0}).y() + 20);
-        shot("hex-core_caja_doble.png");
         input->setProperty("text", QStringLiteral("dos\nlíneas"));
-        QTRY_VERIFY(grid->property("expanded").toBool());
+        QTRY_VERIFY(box->height() > empty);
+        shot("hex-core_caja_doble.png");
         input->setProperty("text", QString());
-        QTRY_VERIFY(!grid->property("expanded").toBool());
-
+        QTRY_COMPARE(box->height(), empty);
 
         // El pensamiento, en su tarjeta: cada nivel con lo que supone.
         QObject* thinkingMenu = window->findChild<QObject*>("thinkingMenu");
