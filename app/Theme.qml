@@ -35,10 +35,10 @@ QtObject {
         },
         light: {
             light: true,
-            sidebar: "#efefed", window: "#fafaf9", surface: "#ececea", surfaceHover: "#e1e1de",
-            hairline: "#e0e0dd", codeBackground: "#f0f0ee",
+            sidebar: "#efefed", window: "#fafaf9", surface: "#e4e4e0", surfaceHover: "#dadad6",
+            hairline: "#dcdcd8", codeBackground: "#f0f0ee",
             card: "#ffffff", control: "#ececea", controlHover: "#e1e1de",
-            text: "#1d1e20", textSoft: "#4a4b4e", textMuted: "#5f6064", textDim: "#86878b",
+            text: "#141517", textSoft: "#3a3b3f", textMuted: "#55565b", textDim: "#77787d",
             danger: "#c2513f"
         }
     })

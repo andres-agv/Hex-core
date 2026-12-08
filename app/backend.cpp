@@ -17,6 +17,7 @@
 #include <QNetworkRequest>
 #include <QQmlNetworkAccessManagerFactory>
 #include <QQuickStyle>
+#include <QQuickWindow>
 #include <QTranslator>
 #include <QtQml>
 
@@ -80,6 +81,10 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     static bool styled = false;
     if (!styled) {
         QQuickStyle::setStyle(QStringLiteral("Fusion"));
+        // El texto con el rasterizado del sistema (ClearType/FreeType, con su
+        // ajuste a los píxeles), no con el de Qt Quick por campos de distancia:
+        // ese sale fino y desvaído, sobre todo letra oscura en el tema claro.
+        QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
         styled = true;
     }
     qmlRegisterUncreatableType<hexcore::ChatSession>("HexCore.Backend", 1, 0, "ChatSession",
