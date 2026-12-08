@@ -24,12 +24,15 @@ Item {
     property MemoryService memory: null
     // El nombre del modelo cargado, como lo enseña la cabecera del chat.
     property string loadedModelName: ""
+    // Y el de imagen elegido.
+    property string imageModelName: ""
     // Qué sección se enseña: su página (`page` en `sections` de Main.qml).
     property int section: 0
     // Pide enseñar otra sección (la cambia Main.qml).
     signal sectionRequested(int page)
-    // Su nombre, para la cabecera.
+    // Su nombre y lo que se ajusta en ella, para la cabecera.
     property string title: ""
+    property string about: ""
     readonly property int fontSize: Theme.fontSize
     // Para las pruebas: el modelo abierto en el catálogo y si Motor y modelo
     // tiene cambios sin guardar.
@@ -60,27 +63,38 @@ Item {
     }
 
     // ---- Cabecera ----
-    Rectangle {
+    // El nombre de la sección en grande y, debajo, qué se ajusta en ella,
+    // alineados con la columna de las tarjetas (`SettingsPage`).
+    Item {
         id: header
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        height: 52
-        color: "transparent"
-        Label {
-            objectName: "settingsTitle"
-            anchors.verticalCenter: parent.verticalCenter
-            x: 24
-            text: view.title
-            font.pixelSize: view.fontSize + 3
-            font.weight: Font.Medium
-            color: Theme.text
-        }
-        Rectangle {
-            anchors.bottom: parent.bottom
-            width: parent.width
-            height: 1
-            color: Theme.hairline
+        height: headerColumn.implicitHeight + 44
+        ColumnLayout {
+            id: headerColumn
+            y: 36
+            width: Math.min(Theme.settingsWidth, view.width - 64)
+            x: Math.round((view.width - width) / 2)
+            spacing: 6
+            Label {
+                objectName: "settingsTitle"
+                text: view.title
+                font.pixelSize: 26
+                font.weight: Font.DemiBold
+                color: Theme.text
+            }
+            Label {
+                objectName: "settingsAbout"
+                visible: view.about !== ""
+                Layout.fillWidth: true
+                Layout.maximumWidth: 640
+                text: view.about
+                wrapMode: Text.Wrap
+                lineHeight: 1.15
+                font.pixelSize: Theme.fontSize
+                color: Theme.textMuted
+            }
         }
     }
 
@@ -100,6 +114,7 @@ Item {
             models: view.models
             engineManager: view.engineManager
             loadedModelName: view.loadedModelName
+            imageModelName: view.imageModelName
             dialogParent: view
             onCatalogRequested: kind => {
                 modelsPage.libraryKind = kind

@@ -17,6 +17,8 @@ SettingsPage {
     required property EngineManager engineManager
     // El nombre del modelo cargado, como lo enseña la cabecera del chat.
     property string loadedModelName: ""
+    // Y el de imagen elegido, para la tarjeta de arriba.
+    property string imageModelName: ""
     // Sobre qué se centran los diálogos: la vista de los ajustes entera.
     property Item dialogParent: page
     // Pide abrir el catálogo en la pestaña de ese tipo («text» o «image»).
@@ -146,6 +148,16 @@ SettingsPage {
         engineManager: page.engineManager
         visible: page.engineManager.installedVersion === ""
                  || (page.engineManager.installedRuntime !== "" && !Helpers.samePath(page.engineManager.installedRuntime, page.settings.runtimePath))
+    }
+
+    EngineHero {
+        objectName: "engineHero"
+        chat: page.chat
+        settings: page.settings
+        models: page.models
+        engineManager: page.engineManager
+        modelName: page.loadedModelName
+        imageModelName: page.imageModelName
     }
 
     SettingsGroup {
@@ -285,15 +297,41 @@ SettingsPage {
                 }
             }
         }
-        SettingRow {
-            title: page.chat.architecture === "" ? qsTr("Nothing loaded.")
-                : qsTr("Loaded now: %1").arg(page.loadedModelName)
-                  + " · " + (page.chat.vision ? qsTr("vision") : qsTr("text only"))
-            descriptionName: "settingsUnsaved"
-            descriptionColor: page.engineUnsaved ? Theme.accent : Theme.textMuted
-            description: page.engineUnsaved
-                ? qsTr("Not saved yet: press Save and reload to apply these changes. If you leave, they are lost.")
-                : qsTr("Engine, model and context change together, reloading the model. The conversation on screen is kept.")
+    }
+    // Motor, modelo y contexto se aplican juntos: con algo cambiado sale esta
+    // barra, con lo que falta y el botón que lo guarda y recarga el modelo.
+    Rectangle {
+        objectName: "saveBar"
+        visible: page.engineUnsaved || page.chatModelError !== ""
+        Layout.fillWidth: true
+        Layout.topMargin: 4
+        implicitHeight: saveRow.implicitHeight + 24
+        radius: 14
+        color: Theme.surface
+        border.width: 1
+        border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35)
+        RowLayout {
+            id: saveRow
+            x: 20
+            width: parent.width - 34
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 10
+            Label {
+                objectName: "settingsUnsaved"
+                Layout.fillWidth: true
+                text: page.engineUnsaved
+                    ? qsTr("Not saved yet: press Save and reload to apply these changes. If you leave, they are lost.")
+                    : qsTr("Engine, model and context change together, reloading the model. The conversation on screen is kept.")
+                wrapMode: Text.Wrap
+                font.pixelSize: Theme.fontSettings
+                color: Theme.textSoft
+            }
+            SettingsButton {
+                objectName: "settingsDiscard"
+                kind: "quiet"
+                text: qsTr("Discard")
+                onClicked: page.load()
+            }
             SettingsButton {
                 objectName: "settingsSave"
                 kind: "accent"
@@ -377,8 +415,8 @@ SettingsPage {
 
                 Rectangle {
                     visible: !installedRow.Positioner.isFirstItem
-                    x: 16
-                    width: parent.width - 32
+                    x: 20
+                    width: parent.width - 40
                     height: 1
                     color: Theme.hairline
                 }
@@ -394,8 +432,8 @@ SettingsPage {
                 HoverHandler { id: installedHover }
                 RowLayout {
                     id: installedHead
-                    x: 16
-                    width: parent.width - 32
+                    x: 20
+                    width: parent.width - 40
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 14
                     ModelTile {
@@ -459,7 +497,7 @@ SettingsPage {
 
     // Soltar el modelo sin uso: se aplica al momento, sin recargar.
     SettingsGroup {
-        title: qsTr("Memory")
+        title: qsTr("Graphics card memory")
         SettingRow {
             title: qsTr("Release the model when unused")
             description: page.settings.unloadMinutes === 0

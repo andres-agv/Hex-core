@@ -286,17 +286,31 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   y el turno siguiente se la lleva entera al motor nuevo. A media respuesta no
   se puede recargar. El idioma cambia al momento (`engine.retranslate()`). Lo que
   ata ajustes y sesión está en `hexui::loadMainWindow` (`backend.cpp`).
-  Aspecto de los ajustes (2026-12-05, a imagen de Bionic): el menú lateral va
-  por grupos (Modelo, Asistente, Aplicación, Dispositivos; `group` y `page` en
+  Aspecto de los ajustes (rehecho el 2026-12-08 sobre la maqueta
+  `informes/maqueta-ui/ajustes.html`): el menú lateral va por grupos
+  (Modelo, Asistente, Aplicación, Dispositivos; `group`, `page` y `about` en
   `sections` de `Main.qml`; `settingsSection` es la página, no la posición en
-  el menú) con la sección elegida pintada del acento y «← Volver a la
-  conversación» arriba. La página lleva su nombre en una cabecera y debajo
-  grupos: un título y una tarjeta (`Theme.card`) con filas (`SettingRow`:
+  el menú) con los nombres de grupo en versalitas, la sección elegida sobre
+  `Theme.surface` con su icono del acento y una raya del acento a la
+  izquierda, las que aún no existen con «Pronto», y «← Volver a la
+  conversación» discreto arriba. La página lleva su nombre en grande y debajo
+  qué se ajusta en ella (`about`), sin raya, alineados con la columna, y
+  luego grupos: un título pequeño y una tarjeta (`Theme.card`, esquinas de
+  `panelRadius`, borde fino) con filas (`SettingRow`:
   nombre y explicación a la izquierda, controles a la derecha, `below` para
   lo que no cabe al lado). Las opciones de una sola elección son
-  `SegmentBar`/`Segment`. Dentro de las tarjetas, `SettingsButton` y
-  `SettingsField` usan `Theme.control`/`controlHover` y `Theme.window`. La
-  letra es fija; la columna se ensancha con la ventana hasta 960 px. Estas
+  `SegmentBar`/`Segment`, en píldora hundida con la elegida en relieve; los
+  `SettingsButton` son píldoras con raya (`HxButton.cornerRadius`/`edge`) y
+  hay un solo botón del acento por sitio. Motor y modelo empieza con
+  `EngineHero` (el modelo cargado con su estado, el motor y lo que sabe hacer,
+  y cuatro cifras: velocidad, contexto con su barra, VRAM de la tarjeta y
+  modelo de imagen), y «Guardar y recargar» va en una barra (`saveBar`, con
+  «Descartar») que solo sale con cambios sin guardar. Modelos lleva arriba la
+  tarjeta gráfica en un aviso del acento, una barra con las pestañas, la
+  búsqueda (en QML: todas las palabras en el nombre, la familia o la
+  descripción, sin mayúsculas ni acentos) y Actualizar, y la dirección del
+  catálogo plegada en «Avanzado». La letra es fija; la columna se ensancha
+  con la ventana hasta `Theme.settingsWidth` (880 px). Estas
   piezas son ficheros propios (`SettingsPage`, `SettingsGroup`, `SettingRow`,
   `SegmentBar`, `Segment`, `SettingsButton`, `SettingsField`, `SettingsNote`)
   y no dependen de `SettingsView`. Cada página va en su fichero, con sus

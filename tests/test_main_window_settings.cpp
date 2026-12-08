@@ -219,7 +219,7 @@ private slots:
         const int font = view->property("fontSize").toInt();
         shot(QStringLiteral("hex-core_ajustes_1100.png"));
         window->resize(1700, 1000);
-        QTRY_COMPARE(column->width(), 960.0);
+        QTRY_COMPARE(column->width(), 880.0);
         QVERIFY(column->width() > small);
         QCOMPARE(view->property("fontSize").toInt(), font);
         shot(QStringLiteral("hex-core_ajustes_1700.png"));

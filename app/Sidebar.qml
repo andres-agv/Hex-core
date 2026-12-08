@@ -258,24 +258,43 @@ Rectangle {
     }
 
     // Con los ajustes: su menú.
-    // Arriba, volver; debajo, las secciones por grupos, con la elegida
-    // pintada del acento.
+    // Arriba, volver, como una línea discreta; debajo, las secciones por
+    // grupos. La elegida, como la conversación abierta: fondo suave, el icono
+    // del acento y una raya del acento a la izquierda.
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 12
         spacing: 2
         visible: sidebar.showSettings
 
-        HxButton {
+        AbstractButton {
+            id: backButton
             objectName: "closeSettings"
-            align: Text.AlignLeft
-            text: "←  " + qsTr("Back to the conversation")
-            hint: qsTr("Back to the conversation")
-            padding: 6
-            leftPadding: 12
-            rightPadding: 14
-            Layout.bottomMargin: 8
+            text: qsTr("Back to the conversation")
+            Accessible.name: text
+            hoverEnabled: true
+            Layout.fillWidth: true
+            Layout.bottomMargin: 4
+            implicitHeight: 34
             onClicked: sidebar.conversationRequested()
+            background: Rectangle {
+                radius: Theme.radius
+                color: backButton.hovered ? Theme.surface : "transparent"
+            }
+            contentItem: Text {
+                text: backButton.text
+                leftPadding: 10 + 16 + 8
+                font.pixelSize: Theme.fontSize
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+                color: backButton.hovered ? Theme.text : Theme.textMuted
+            }
+            HxIcon {
+                x: 10
+                anchors.verticalCenter: parent.verticalCenter
+                name: "arrow-left"
+                tone: backButton.contentItem.color
+            }
         }
         Repeater {
             model: sidebar.sections
@@ -289,13 +308,16 @@ Rectangle {
                 readonly property bool chosen: modelData.page === sidebar.settingsSection
                 Layout.fillWidth: true
                 spacing: 2
+                // Como los grupos de fechas de las conversaciones.
                 Label {
                     visible: sectionEntry.opensGroup
-                    text: sectionEntry.modelData.group
-                    font.pixelSize: Theme.fontSmall + 1
-                    color: Theme.textMuted
+                    text: sectionEntry.modelData.group.toLocaleUpperCase()
+                    font.pixelSize: Theme.fontSmall - 1
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: 1.4
+                    color: Theme.textDim
                     leftPadding: 10
-                    topPadding: sectionEntry.index === 0 ? 6 : 16
+                    topPadding: sectionEntry.index === 0 ? 8 : 18
                     bottomPadding: 4
                 }
                 AbstractButton {
@@ -304,31 +326,67 @@ Rectangle {
                     text: sectionEntry.modelData.name
                     enabled: sectionEntry.modelData.ready
                     checked: sectionEntry.chosen
+                    hoverEnabled: true
                     Layout.fillWidth: true
                     implicitHeight: 36
                     Accessible.name: text
                     onClicked: sidebar.sectionChosen(sectionEntry.modelData.page)
                     background: Rectangle {
                         radius: Theme.radius
-                        color: sectionEntry.chosen ? Theme.accent
+                        color: sectionEntry.chosen ? Theme.surface
                              : sectionButton.hovered && sectionButton.enabled ? Theme.surface : "transparent"
+                        Rectangle {
+                            objectName: "sectionMark"
+                            visible: sectionEntry.chosen
+                            x: -12
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 3
+                            height: parent.height - 18
+                            radius: 1.5
+                            color: Theme.accent
+                        }
                     }
-                    contentItem: Text {
-                        text: sectionButton.text
-                        leftPadding: 10 + 16 + 10
-                        font.pixelSize: Theme.fontSize + 1
-                        font.weight: sectionEntry.chosen ? Font.Medium : Font.Normal
-                        verticalAlignment: Text.AlignVCenter
-                        elide: Text.ElideRight
-                        color: sectionEntry.chosen ? Theme.accentText
-                             : !sectionButton.enabled ? Theme.textDim
-                             : Theme.text
+                    contentItem: RowLayout {
+                        spacing: 0
+                        Text {
+                            text: sectionButton.text
+                            leftPadding: 10 + 16 + 11
+                            font.pixelSize: Theme.fontSize + 1
+                            font.weight: sectionEntry.chosen ? Font.Medium : Font.Normal
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            color: !sectionButton.enabled ? Theme.textDim
+                                 : sectionEntry.chosen || sectionButton.hovered ? Theme.text
+                                 : Theme.textSoft
+                        }
+                        // Lo que aún no existe lo dice, en vez de solo apagarse.
+                        Label {
+                            visible: !sectionEntry.modelData.ready
+                            text: qsTr("Soon")
+                            font.pixelSize: Theme.fontSmall - 1
+                            color: Theme.textDim
+                            leftPadding: 7
+                            rightPadding: 7
+                            topPadding: 1
+                            bottomPadding: 1
+                            Layout.rightMargin: 8
+                            background: Rectangle {
+                                radius: height / 2
+                                color: "transparent"
+                                border.width: 1
+                                border.color: Theme.hairline
+                            }
+                        }
                     }
                     HxIcon {
                         x: 10
                         anchors.verticalCenter: parent.verticalCenter
                         name: sectionEntry.modelData.icon
-                        tone: sectionButton.contentItem.color
+                        tone: !sectionButton.enabled ? Theme.textDim
+                            : sectionEntry.chosen ? Theme.accent
+                            : sectionButton.hovered ? Theme.text : Theme.textSoft
                     }
                 }
             }

@@ -17,7 +17,20 @@ SettingsPage {
     property string libraryKind: "text"
     // El modelo del catálogo que está abierto (su id), o ninguno.
     property string openModel: ""
-    readonly property var libraryCatalog: models.catalog.filter(m => m.kind === libraryKind)
+    // Lo que se busca en el catálogo: todas las palabras, en el nombre o en lo que
+    // dice de sí, sin mayúsculas ni acentos.
+    property string search: ""
+    function plain(text) {
+        return String(text).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    }
+    function matches(m) {
+        const words = plain(search).split(/\s+/).filter(w => w !== "")
+        const haystack = plain([m.name, m.family, m.aboutEn, m.aboutEs].join(" "))
+        return words.every(w => haystack.includes(w))
+    }
+    readonly property var libraryCatalog: models.catalog.filter(m => m.kind === libraryKind && matches(m))
+    // La dirección del catálogo va plegada: casi nadie la cambia.
+    property bool advancedOpen: false
     readonly property bool spanish: Helpers.spanish(settings.language)
 
     // Lo que se dice de un modelo con la variante `v` elegida.
@@ -67,45 +80,75 @@ SettingsPage {
         return qsTr("Recommended for your graphics card (%1 GB): %2.").arg(vram).arg(spanish ? best.nameEs : best.nameEn)
     }
 
-    SettingsNote {
+    // La tarjeta gráfica: de ella sale la versión recomendada de cada modelo.
+    Rectangle {
         Layout.fillWidth: true
-        leftPadding: 2
-        text: qsTr("The catalog: models are downloaded only when you ask, and kept in the models folder. Once downloaded, choose which one is used for text and which for images in Engine and model. Without Internet, the ones already downloaded keep working.")
-    }
-    // Texto o imagen: cada pestaña con sus modelos, descargas y variantes.
-    SegmentBar {
-        Segment {
-            objectName: "libraryText"
-            text: qsTr("Text")
-            hint: qsTr("Models to chat with")
-            checked: page.libraryKind === "text"
-            onClicked: page.libraryKind = "text"
+        Layout.topMargin: 14
+        implicitHeight: gpuRow.implicitHeight + 24
+        radius: 12
+        color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.08)
+        border.width: 1
+        border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.30)
+        RowLayout {
+            id: gpuRow
+            x: 16
+            width: parent.width - 32
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 10
+            HxIcon { name: "cpu"; size: 16; tone: Theme.accent }
+            Label {
+                objectName: "gpuNote"
+                Layout.fillWidth: true
+                text: page.models.vramGb > 0
+                    ? qsTr("Your graphics card: %1, %2 GB of VRAM. The catalog recommends the version of each model that fits.")
+                      .arg(page.models.gpuName).arg(Helpers.number(Math.round(page.models.vramGb * 10) / 10))
+                    : qsTr("The VRAM of your graphics card is not known: choose the version of each model yourself.")
+                wrapMode: Text.Wrap
+                font.pixelSize: Theme.fontSettings
+                color: Theme.textSoft
+            }
         }
-        Segment {
-            objectName: "libraryImage"
-            text: qsTr("Image")
-            hint: qsTr("Models that create images")
-            checked: page.libraryKind === "image"
-            onClicked: page.libraryKind = "image"
+    }
+    // Las pestañas, la búsqueda y Actualizar.
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.topMargin: 16
+        spacing: 12
+        // Texto o imagen: cada pestaña con sus modelos, descargas y variantes.
+        SegmentBar {
+            Segment {
+                objectName: "libraryText"
+                text: qsTr("Text")
+                hint: qsTr("Models to chat with")
+                checked: page.libraryKind === "text"
+                onClicked: page.libraryKind = "text"
+            }
+            Segment {
+                objectName: "libraryImage"
+                text: qsTr("Image")
+                hint: qsTr("Models that create images")
+                checked: page.libraryKind === "image"
+                onClicked: page.libraryKind = "image"
+            }
+        }
+        SettingsField {
+            objectName: "catalogSearch"
+            Layout.fillWidth: true
+            placeholderText: qsTr("Search the catalog")
+            onTextChanged: page.search = text
+        }
+        SettingsButton {
+            objectName: "refreshCatalog"
+            kind: "quiet"
+            text: qsTr("Refresh")
+            enabled: page.models.catalogState !== "loading" && page.settings.catalogUrl !== ""
+            onClicked: page.models.refreshCatalog()
         }
     }
 
     // El catálogo.
     SettingsGroup {
-        title: qsTr("Catalog")
-        actions: SettingsButton {
-            objectName: "refreshCatalog"
-            text: qsTr("Refresh")
-            enabled: page.models.catalogState !== "loading" && page.settings.catalogUrl !== ""
-            onClicked: page.models.refreshCatalog()
-        }
-        SettingRow {
-            descriptionName: "gpuNote"
-            description: page.models.vramGb > 0
-                ? qsTr("Your graphics card: %1, %2 GB of VRAM. The catalog recommends the version of each model that fits.")
-                  .arg(page.models.gpuName).arg(Helpers.number(Math.round(page.models.vramGb * 10) / 10))
-                : qsTr("The VRAM of your graphics card is not known: choose the version of each model yourself.")
-        }
+        Layout.topMargin: 6
         SettingRow {
             visible: description !== ""
             descriptionName: "catalogNote"
@@ -113,6 +156,8 @@ SettingsPage {
             description: page.settings.catalogUrl === "" ? qsTr("There is no published catalog yet.")
                 : page.models.catalogState === "loading" ? qsTr("Getting the catalog…")
                 : page.models.catalogState === "error" ? page.models.catalogError
+                : page.models.catalogState === "ready" && page.libraryCatalog.length === 0 && page.search.trim() !== ""
+                  ? qsTr("Nothing in the catalog matches “%1”.").arg(page.search.trim())
                 : page.models.catalogState === "ready" && page.libraryCatalog.length === 0
                   ? (page.libraryKind === "image" ? qsTr("The catalog has no image models yet.") : qsTr("The catalog is empty."))
                 : ""
@@ -140,8 +185,8 @@ SettingsPage {
 
                 Rectangle {
                     visible: !card.Positioner.isFirstItem
-                    x: 16
-                    width: parent.width - 32
+                    x: 20
+                    width: parent.width - 40
                     height: 1
                     color: Theme.hairline
                 }
@@ -156,9 +201,9 @@ SettingsPage {
                 }
                 ColumnLayout {
                     id: cardColumn
-                    x: 16
+                    x: 20
                     y: 6
-                    width: parent.width - 32
+                    width: parent.width - 40
                     spacing: 0
 
                     // La cabecera: se pulsa para abrir o cerrar.
@@ -334,8 +379,19 @@ SettingsPage {
         }
     }
 
-    // De dónde sale el catálogo.
+    // De dónde sale el catálogo, plegado.
+    HxButton {
+        objectName: "catalogAdvanced"
+        Layout.topMargin: 10
+        kind: "quiet"
+        quietText: Theme.textMuted
+        text: qsTr("Advanced: catalog address") + (page.advancedOpen ? "  ▴" : "  ▾")
+        font.pixelSize: Theme.fontSettings
+        onClicked: page.advancedOpen = !page.advancedOpen
+    }
     SettingsGroup {
+        visible: page.advancedOpen
+        Layout.topMargin: 0
         SettingRow {
             title: qsTr("Catalog address")
             description: qsTr("A catalog.json with the models that can be downloaded.")

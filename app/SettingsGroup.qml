@@ -10,7 +10,7 @@ ColumnLayout {
     default property alias rows: groupRows.data
     property alias actions: groupActions.data
     Layout.fillWidth: true
-    Layout.topMargin: 10
+    Layout.topMargin: 22
     spacing: 10
     RowLayout {
         visible: group.title !== ""
@@ -19,10 +19,10 @@ ColumnLayout {
         Label {
             text: group.title
             Layout.fillWidth: true
-            leftPadding: 2
-            font.pixelSize: Theme.fontSize + 2
-            font.weight: Font.Medium
-            color: Theme.text
+            leftPadding: 4
+            font.pixelSize: Theme.fontSettings
+            font.weight: Font.DemiBold
+            color: Theme.textSoft
         }
         RowLayout {
             id: groupActions
@@ -32,10 +32,10 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: groupRows.implicitHeight
-        radius: 10
+        radius: Theme.panelRadius
         color: Theme.card
-        border.width: Theme.light ? 1 : 0
-        border.color: Theme.hairline
+        border.width: 1
+        border.color: Theme.light ? Theme.hairline : Qt.rgba(1, 1, 1, 0.07)
         Column {
             id: groupRows
             width: parent.width

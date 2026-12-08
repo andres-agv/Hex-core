@@ -17,23 +17,23 @@ Item {
     property alias titleExtras: rowTitleExtras.data
     property alias below: rowBelow.data
     width: parent ? parent.width : 0
-    implicitHeight: rowColumn.implicitHeight + 28
+    implicitHeight: rowColumn.implicitHeight + 32
     Rectangle {
         visible: !row.Positioner.isFirstItem
-        x: 16
-        width: parent.width - 32
+        x: 20
+        width: parent.width - 40
         height: 1
         color: Theme.hairline
     }
     ColumnLayout {
         id: rowColumn
-        x: 16
-        y: 14
-        width: parent.width - 32
+        x: 20
+        y: 16
+        width: parent.width - 40
         spacing: 0
         RowLayout {
             Layout.fillWidth: true
-            spacing: 16
+            spacing: 20
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 4

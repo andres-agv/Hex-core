@@ -121,6 +121,8 @@ QtObject {
     readonly property int sidebarWidth: 302
     // La conversación se lee en una columna, no a todo el ancho.
     readonly property int readingWidth: 820
+    // Lo más que mide la columna de los ajustes.
+    readonly property int settingsWidth: 880
     // Lo más que ocupa una imagen creada en el chat, de ancho y de alto:
     // una vertical no pasa de este alto. Entera, con el visor.
     readonly property int pictureBox: 512

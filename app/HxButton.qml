@@ -15,6 +15,9 @@ Button {
     property color fillHover: Theme.surfaceHover
     // El color del texto de "quiet" en reposo.
     property color quietText: Theme.textSoft
+    // Las esquinas y el borde del fondo (los ajustes lo usan en píldora y con raya).
+    property real cornerRadius: Theme.radius
+    property color edge: "transparent"
 
     flat: true
     padding: 7
@@ -39,7 +42,9 @@ Button {
              : Theme.text
     }
     background: Rectangle {
-        radius: Theme.radius
+        radius: control.cornerRadius
+        border.width: control.kind === "plain" ? 1 : 0
+        border.color: control.edge
         color: control.kind === "accent"
                ? (!control.enabled ? Theme.surface : control.hovered ? Theme.accentHover : Theme.accent)
                : control.kind === "quiet"
