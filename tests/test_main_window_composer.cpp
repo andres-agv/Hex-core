@@ -68,7 +68,7 @@ private slots:
         QQuickItem* shown = nullptr;
         QTRY_VERIFY_WITH_TIMEOUT((shown = painted(window->contentItem(), "messageImage")) &&
                                  shown->property("status").toInt() == 1 /* Image.Ready */, 5000);
-        QVERIFY(shown->isVisible());
+        QTRY_VERIFY(shown->isVisible());  // la lista aparece con la animación del inicio
         QVERIFY(shown->width() > 0 && shown->height() > 0);
 
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");

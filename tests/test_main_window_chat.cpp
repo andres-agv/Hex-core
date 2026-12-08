@@ -28,6 +28,21 @@ class MainWindowChatTest : public WindowTestBase {
         QObject* sendButton = window->findChild<QObject*>("send");
         QObject* list = window->findChild<QObject*>("messages");
         QVERIFY(input && sendButton && list);
+        // Sin mensajes, el inicio (logo, saludo y caja) va centrado en el hueco
+        // bajo la cabecera, algo por encima del centro.
+        QQuickItem* intro = painted(window->contentItem(), QStringLiteral("homeIntro"));
+        QQuickItem* box = painted(window->contentItem(), QStringLiteral("composerBox"));
+        QVERIFY(intro && box && intro->isVisible());
+        const qreal above = intro->y() - painted(window->contentItem(), QStringLiteral("modelPill"))->height();
+        const qreal below = box->parentItem()->height() - box->y() - box->height();
+        QVERIFY2(above > 0 && above < below && below < above * 1.5,
+                 qPrintable(QStringLiteral("%1 encima, %2 debajo").arg(above).arg(below)));
+        const QString shots = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!shots.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(shots).filePath("hex-core_inicio_" + language + ".png")));
+        }
         // Sin texto no se puede enviar.
         QVERIFY(!sendButton->property("enabled").toBool());
         input->setProperty("text", QStringLiteral("¿qué tal?"));

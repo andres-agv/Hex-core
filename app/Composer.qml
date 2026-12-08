@@ -52,7 +52,7 @@ Rectangle {
     }
 
     objectName: "composerBox"
-    Layout.preferredHeight: composer.implicitHeight + 22
+    implicitHeight: composer.implicitHeight + 22
 
     radius: 18
     color: Theme.card

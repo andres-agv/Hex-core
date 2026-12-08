@@ -6,7 +6,7 @@ import HexCore.Backend
 
 // La conversación: la cabecera con el modelo, los mensajes y la caja de
 // escritura, en una columna de lectura centrada. Sin mensajes, la pantalla de
-// inicio: Héctor, el saludo y la caja en el centro. Los adjuntos del mensaje
+// inicio: el logo, el saludo y la caja en el centro. Los adjuntos del mensaje
 // siguiente son de la ventana: llegan como propiedades y se piden cambiar con
 // señales.
 Item {
@@ -60,8 +60,19 @@ Item {
         }
     }
 
+    // Del inicio (0) a la conversación (1). La caja baja del centro a su sitio
+    // con este valor, no de golpe; la altura de la caja al escribir va sin
+    // animar.
+    property real progress: home ? 0 : 1
+    Behavior on progress {
+        NumberAnimation { duration: 420; easing.type: Easing.OutCubic }
+    }
+
     ColumnLayout {
-        anchors.fill: parent
+        id: heading
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
         spacing: 0
 
         // ---- Motor y modelo ----
@@ -98,81 +109,91 @@ Item {
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: conversation.column
         }
+    }
 
-        // ---- Inicio: Héctor, el saludo y la caja, en el centro ----
-        Item {
-            visible: conversation.home
-            Layout.fillHeight: true
-        }
-        HomeIntro {
-            objectName: "homeIntro"
-            visible: conversation.home
-            greeting: conversation.greeting()
-            ready: conversation.chat.state === ChatSession.Ready && !conversation.chat.asleep
-            loading: conversation.chat.state === ChatSession.Loading
-            Layout.alignment: Qt.AlignHCenter
-            Layout.bottomMargin: 36
-        }
+    ListView {
+        id: list
+        objectName: "messages"
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: heading.bottom
+        anchors.bottom: contextLow.top
+        opacity: conversation.progress
+        visible: opacity > 0
+        clip: true
+        spacing: 36
+        topMargin: 24
+        footer: Item { height: 40 }
+        model: conversation.chat.messages
+        onCountChanged: positionViewAtEnd()
+        onContentHeightChanged: if (conversation.chat.state === ChatSession.Generating) positionViewAtEnd()
+        ScrollBar.vertical: ScrollBar {}
 
-        ListView {
-            id: list
-            objectName: "messages"
-            visible: !conversation.home
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
-            spacing: 36
-            topMargin: 24
-            footer: Item { height: 40 }
-            model: conversation.chat.messages
-            onCountChanged: positionViewAtEnd()
-            onContentHeightChanged: if (conversation.chat.state === ChatSession.Generating) positionViewAtEnd()
-            ScrollBar.vertical: ScrollBar {}
+        delegate: MessageItem {
+            width: ListView.view.width
+            column: conversation.column
+            generating: conversation.chat.state === ChatSession.Generating && index === list.count - 1
+            fileActions: conversation.fileActions
+            onImageOpened: picture => imageViewer.show(picture)
+        }
+    }
 
-            delegate: MessageItem {
-                width: ListView.view.width
-                column: conversation.column
-                generating: conversation.chat.state === ChatSession.Generating && index === list.count - 1
-                fileActions: conversation.fileActions
-                onImageOpened: picture => imageViewer.show(picture)
-            }
-        }
+    // ---- Inicio: el logo, el saludo y la pregunta, encima de la caja ----
+    // Se va hacia arriba y se desvanece mientras la caja baja.
+    HomeIntro {
+        id: intro
+        objectName: "homeIntro"
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: composerBox.y - height - 36 - conversation.progress * 40
+        opacity: 1 - Math.min(1, conversation.progress * 1.6)
+        visible: opacity > 0
+        greeting: conversation.greeting()
+        ready: conversation.chat.state === ChatSession.Ready && !conversation.chat.asleep
+        loading: conversation.chat.state === ChatSession.Loading
+    }
 
-        // Con el contexto casi lleno, un aviso encima de la caja: es cuando
-        // importa, y el rosco de arriba queda lejos mientras se escribe.
-        Label {
-            objectName: "contextLow"
-            visible: conversation.chat.contextLength > 0 && conversation.chat.contextUsed / conversation.chat.contextLength > 0.85
-            text: qsTr("Little context left: the oldest turns will stop being sent to the model to make room.")
-            font.pixelSize: Theme.fontSmall
-            color: Theme.textMuted
-            wrapMode: Text.Wrap
-            horizontalAlignment: Text.AlignHCenter
-            bottomPadding: 8
-            Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: conversation.column
-        }
+    // Con el contexto casi lleno, un aviso encima de la caja: es cuando
+    // importa, y el rosco de arriba queda lejos mientras se escribe.
+    Label {
+        id: contextLow
+        objectName: "contextLow"
+        visible: conversation.chat.contextLength > 0 && conversation.chat.contextUsed / conversation.chat.contextLength > 0.85
+        height: visible ? implicitHeight : 0
+        text: qsTr("Little context left: the oldest turns will stop being sent to the model to make room.")
+        font.pixelSize: Theme.fontSmall
+        color: Theme.textMuted
+        wrapMode: Text.Wrap
+        horizontalAlignment: Text.AlignHCenter
+        bottomPadding: 8
+        width: conversation.column
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: composerBox.top
+    }
 
-        // ---- Escritura ----
-        Composer {
-            chat: conversation.chat
-            settings: conversation.settings
-            attachedImages: conversation.attachedImages
-            attachedDocuments: conversation.attachedDocuments
-            Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: conversation.column
-            Layout.bottomMargin: 16
-            onAttachRequested: urls => conversation.attachRequested(urls)
-            onImageRemoved: index => conversation.imageRemoved(index)
-            onDocumentRemoved: index => conversation.documentRemoved(index)
-            onSent: conversation.sent()
+    // ---- Escritura ----
+    // En el inicio, el bloque (logo, saludo y caja) va centrado en el hueco
+    // bajo la cabecera, un poco por encima del centro; en la conversación,
+    // abajo del todo.
+    Composer {
+        id: composerBox
+        readonly property real homeY: {
+            const block = intro.implicitHeight + 36 + height
+            const free = conversation.height - heading.height
+            return heading.height + Math.max(0, (free - block) * 0.45) + intro.implicitHeight + 36
         }
-        // Más hueco debajo que encima: el inicio queda algo por encima del centro.
-        Item {
-            visible: conversation.home
-            Layout.fillHeight: true
-            Layout.minimumHeight: 120
-        }
+        readonly property real bottomY: conversation.height - height - 16
+        chat: conversation.chat
+        settings: conversation.settings
+        attachedImages: conversation.attachedImages
+        attachedDocuments: conversation.attachedDocuments
+        x: (conversation.width - width) / 2
+        width: conversation.column
+        height: implicitHeight
+        y: homeY + (bottomY - homeY) * conversation.progress
+        onAttachRequested: urls => conversation.attachRequested(urls)
+        onImageRemoved: index => conversation.imageRemoved(index)
+        onDocumentRemoved: index => conversation.documentRemoved(index)
+        onSent: conversation.sent()
     }
 
     // La imagen en grande, sobre toda la ventana.

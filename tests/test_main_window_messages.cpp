@@ -322,8 +322,9 @@ private slots:
         QVERIFY(paintsIn(block, QStringLiteral("codeNote"), QStringLiteral("Copiado")));
 
         // Bajo la respuesta, Copiar la lleva entera, en Markdown.
+        // La lista aparece con la animación que baja la caja desde el inicio.
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("copyAnswer")));
         QQuickItem* copyAll = shown(window->contentItem(), QStringLiteral("copyAnswer"));
-        QVERIFY(copyAll);
         QVERIFY(QMetaObject::invokeMethod(copyAll, "clicked"));
         QVERIFY(QGuiApplication::clipboard()->text().contains(QStringLiteral("```python\n# Saluda")));
         QVERIFY(QGuiApplication::clipboard()->text().contains(QStringLiteral("Eso es todo.")));
