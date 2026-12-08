@@ -1,0 +1,139 @@
+#pragma once
+
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QList>
+#include <QObject>
+#include <QString>
+#include <QStringList>
+
+#include "hexcore/tool_calls.hpp"
+#include "hexcore/web_client.hpp"
+
+namespace hexcore {
+
+namespace memory {
+class MemoryHooks;
+}
+
+// Lo que devuelve una herramienta: el texto que lee el modelo y, si se leyó una
+// página, su dirección y su título, para enseñarla como fuente; si se ofreció un
+// archivo, lo que se sabe de él, para ponerlo con la respuesta.
+struct ToolResult {
+    QString callId;
+    QString name;
+    QString text;
+    QString url;
+    QString title;
+    bool failed = false;
+    // Hex no la ejecutó a propósito (no hacía falta): no sale entre las
+    // herramientas usadas.
+    bool declined = false;
+    qint64 ms = 0;          // lo que tardó, puesto por ChatSession
+    bool offered = false;   // `file` es un archivo ofrecido a la persona
+    WebFile file;
+    // Un documento creado (`create_document`): `name` (el del fichero), `format`,
+    // `title` y `content` (el Markdown). Se guarda así y se escribe cuando la
+    // persona lo pide.
+    QJsonObject document;
+    // Una imagen creada (`create_image`): `file` y lo que se usó para hacerla
+    // (`prompt`, `seed`, `width`, `height`, `steps`, `model`, `ms`, `edited`,
+    // `request`). Se guarda así con la respuesta.
+    QJsonObject image;
+};
+
+// Lo que se le enseña a la persona mientras trabaja una herramienta: el texto y
+// el icono (`kind`: vacío para el de siempre, "document" o "image").
+struct ToolActivity {
+    QString text;
+    QString kind;
+};
+
+// Lo que una herramienta puede saber del turno al ejecutarse.
+struct ToolContext {
+    // El mensaje de la persona de este turno.
+    QString userText;
+    // Cuántos caracteres caben ahora en la conversación para lo que devuelva.
+    int room = 0;
+    // La memoria entre conversaciones, si la hay.
+    memory::MemoryHooks* memory = nullptr;
+};
+
+// Una herramienta del chat (o un grupo de ellas que van juntas, como las de la
+// web): lo que se le declara al modelo, lo que se le explica en el mensaje de
+// sistema, lo que ve la persona mientras trabaja y cómo se ejecuta.
+// `ChatSession` solo las reparte: elige las de cada mensaje, pasa cada llamada
+// a la suya y le devuelve al modelo lo que contesten. Una herramienta nueva
+// (también las de los plugins MCP) es otra clase así, sin tocar el turno.
+class ChatTool : public QObject {
+    Q_OBJECT
+public:
+    using QObject::QObject;
+
+    // Las funciones que ofrece, como las reciben las plantillas de chat
+    // (`tools`), al estilo de OpenAI: nombre, descripción y parámetros.
+    virtual QJsonArray declarations() const = 0;
+    // Su párrafo en el mensaje de sistema (en inglés, acabado en salto de
+    // línea), o nada. Cambiarlo cambia el principio del prompt: el motor
+    // reprocesa la conversación entera.
+    virtual QString instructions() const { return {}; }
+    // Lo que se ve mientras el modelo escribe una llamada suya, mientras se
+    // ejecuta esa llamada y, tras la vuelta, mientras el modelo sigue.
+    virtual ToolActivity writing() const = 0;
+    virtual ToolActivity running(const ToolCall& call) const = 0;
+    virtual ToolActivity afterwards() const = 0;
+    // Lo que se le contesta al modelo si la llama sin tenerla en este mensaje.
+    virtual QString unavailable() const = 0;
+
+    // Empieza un mensaje de la persona: los topes por mensaje vuelven a cero.
+    virtual void beginMessage() {}
+    // Ejecuta una llamada. El resultado llega por `finished`, con el `callId`
+    // y el `name` de la llamada; puede llegar ya dentro de `run`.
+    virtual void run(const ToolCall& call, const ToolContext& context) = 0;
+    // Olvida la llamada en curso: su resultado ya no llega.
+    virtual void cancel() {}
+
+    // Si `name` es una de sus funciones.
+    bool handles(const QString& name) const;
+    // Los nombres de sus funciones.
+    QStringList names() const;
+
+signals:
+    void finished(const hexcore::ToolResult& result);
+
+protected:
+    // Un resultado vacío para esa llamada, con su id y su nombre.
+    static ToolResult resultFor(const ToolCall& call);
+    // Un resultado fallido, con el porqué para el modelo.
+    static ToolResult failure(const ToolCall& call, const QString& why);
+};
+
+// Las herramientas del chat, en el orden en que se declaran y se explican, y
+// cuáles valen en el mensaje en curso. No es dueña de ninguna.
+class ToolBox {
+public:
+    void add(ChatTool* tool) { m_all.append(tool); }
+    const QList<ChatTool*>& all() const { return m_all; }
+
+    // Las de este mensaje, en el orden de `add` sea cual sea el de `tools`.
+    void setActive(const QList<ChatTool*>& tools);
+    bool any() const { return !m_active.isEmpty(); }
+    bool isActive(const ChatTool* tool) const { return m_active.contains(tool); }
+
+    // Entre todas, la que tiene esa función; nullptr si ninguna.
+    ChatTool* find(const QString& name) const;
+    // Las declaraciones y los párrafos de las de este mensaje, en orden.
+    QJsonArray declarations() const;
+    QStringList instructions() const;
+    // Los nombres de las funciones de este mensaje, para decírselos al modelo.
+    QStringList names() const;
+    // Lo que se enseña mientras escribe una llamada, de la que se nombra en lo
+    // escrito hasta ahora o, si aún no se ve, de la primera de este mensaje.
+    ToolActivity writing(const QString& partial) const;
+
+private:
+    QList<ChatTool*> m_all;
+    QList<const ChatTool*> m_active;
+};
+
+}

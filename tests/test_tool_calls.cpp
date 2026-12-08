@@ -161,7 +161,7 @@ private slots:
     }
 
     void lasHerramientasSeDeclaranComoLasEsperanLasPlantillas() {
-        const QJsonArray tools = WebTools::declarations();
+        const QJsonArray tools = WebTools().declarations();
         QCOMPARE(tools.size(), 3);
         const QJsonObject search = tools.at(0)["function"].toObject();
         QCOMPARE(search.value("name").toString(), QStringLiteral("web_search"));
@@ -208,7 +208,7 @@ private slots:
         QSignalSpy finished(&tools, &WebTools::finished);
         const ToolCall call{QStringLiteral("c1"), QStringLiteral("web_download"),
                             {{"url", "https://archivo.org/download/manual/manual.pdf"}}};
-        QCOMPARE(WebTools::activity(call), QStringLiteral("Preparing the download: manual.pdf"));
+        QCOMPARE(tools.running(call).text, QStringLiteral("Preparing the download: manual.pdf"));
         tools.run(call, 5000);
         QVERIFY(tools.busy());
         QVERIFY(finished.wait());

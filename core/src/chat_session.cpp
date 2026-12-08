@@ -7,6 +7,7 @@
 #include <limits>
 #include <utility>
 
+#include "builtin_tools.hpp"
 #include "hexcore/thinking.hpp"
 
 namespace hexcore {
@@ -14,7 +15,13 @@ namespace hexcore {
 ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     m_idleTimer.setSingleShot(true);
     connect(&m_idleTimer, &QTimer::timeout, this, &ChatSession::unload);
-    connect(&m_tools, &WebTools::finished, this, &ChatSession::toolFinished);
+    // Las herramientas, en el orden en que se le declaran y se le explican.
+    m_documentTool = new detail::DocumentTool(this);
+    m_imageTool = new detail::ImageTool([this](const ToolCall& call) { return beginImage(call); }, this);
+    for (ChatTool* tool : {static_cast<ChatTool*>(&m_webTools), m_documentTool, m_imageTool}) {
+        m_toolBox.add(tool);
+        connect(tool, &ChatTool::finished, this, &ChatSession::toolFinished);
+    }
     // Si se puede ofrecer la web depende también del modelo cargado.
     connect(this, &ChatSession::modelChanged, this, &ChatSession::webChanged);
     connect(&m_runtime, &RuntimeClient::ready, this, [this] {
@@ -128,11 +135,11 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
         const bool normal = reason == QLatin1String("eos") || reason == QLatin1String("stop");
         const QString visible = event.value(QStringLiteral("visible_text")).toString();
         // Si ha escrito llamadas a herramientas, se ejecutan y él sigue después.
-        if (m_turnTools && takeToolCalls(reason, visible))
+        if (turnTools() && takeToolCalls(reason, visible))
             return;
-        if (m_turnTools && nudgeForImage(reason, visible))
+        if (turnTools() && nudgeForImage(reason, visible))
             return;
-        if (m_turnTools && nudgeForAnswer(reason, visible))
+        if (turnTools() && nudgeForAnswer(reason, visible))
             return;
         if (!continueAnswer(reason, visible))
             finishTurn(normal ? QString() : reason, visible, false);

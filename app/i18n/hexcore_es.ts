@@ -294,17 +294,17 @@
         <translation>%1, %2</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="82"/>
+        <location filename="../ConversationView.qml" line="93"/>
         <source>Conversations are not being saved: %1</source>
         <translation>Las conversaciones no se están guardando: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="93"/>
+        <location filename="../ConversationView.qml" line="104"/>
         <source>Older messages no longer sent to the model, to fit its context: %1</source>
         <translation>Mensajes antiguos que ya no se envían al modelo, para caber en su contexto: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="146"/>
+        <location filename="../ConversationView.qml" line="162"/>
         <source>Little context left: the oldest turns will stop being sent to the model to make room.</source>
         <translation>Queda poco contexto: los turnos más antiguos dejarán de enviarse al modelo para hacer sitio.</translation>
     </message>
@@ -2447,8 +2447,8 @@
 <context>
     <name>hexcore::ChatSession</name>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="69"/>
-        <location filename="../../core/src/chat_session.cpp" line="91"/>
+        <location filename="../../core/src/chat_session.cpp" line="76"/>
+        <location filename="../../core/src/chat_session.cpp" line="98"/>
         <source>The engine stopped.</source>
         <translation>El motor se ha detenido.</translation>
     </message>
@@ -2474,82 +2474,76 @@
     </message>
     <message>
         <location filename="../../core/src/chat_session_images.cpp" line="85"/>
-        <location filename="../../core/src/chat_session_images.cpp" line="188"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="185"/>
         <source>Making room for the image model…</source>
         <translation>Haciendo sitio al modelo de imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="92"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="90"/>
         <source>Image</source>
         <translation>Imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_tools.cpp" line="53"/>
-        <location filename="../../core/src/chat_session_images.cpp" line="519"/>
+        <location filename="../../core/src/chat_session_tools.cpp" line="54"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="516"/>
         <source>that is not a folder on this computer</source>
         <translation>eso no es una carpeta de este equipo</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_tools.cpp" line="213"/>
         <source>Creating the document…</source>
-        <translation>Creando el documento…</translation>
+        <translation type="vanished">Creando el documento…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="181"/>
-        <location filename="../../core/src/chat_session_images.cpp" line="134"/>
-        <location filename="../../core/src/chat_session_images.cpp" line="480"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="131"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="477"/>
         <source>Preparing the image…</source>
         <translation>Preparando la imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="185"/>
-        <location filename="../../core/src/chat_session_tools.cpp" line="252"/>
         <source>Using the web…</source>
-        <translation>Usando la web…</translation>
+        <translation type="vanished">Usando la web…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_tools.cpp" line="254"/>
         <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
+        <translation type="vanished">Escribiendo la respuesta…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="183"/>
         <source>Writing the document…</source>
-        <translation>Escribiendo el documento…</translation>
+        <translation type="vanished">Escribiendo el documento…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_images.cpp" line="197"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="194"/>
         <source>Loading the image model…</source>
         <translation>Cargando el modelo de imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_images.cpp" line="250"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="247"/>
         <source>Creating the image…</source>
         <translation>Creando la imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_images.cpp" line="265"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="262"/>
         <source>the image engine sent an incomplete image</source>
         <translation>el motor de imagen mandó una imagen incompleta</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_images.cpp" line="276"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="273"/>
         <source>the image could not be saved</source>
         <translation>no se pudo guardar la imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_images.cpp" line="391"/>
-        <location filename="../../core/src/chat_session_images.cpp" line="405"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="388"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="402"/>
         <source>Loading the chat model again…</source>
         <translation>Volviendo a cargar el modelo de chat…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_images.cpp" line="529"/>
+        <location filename="../../core/src/chat_session_images.cpp" line="526"/>
         <source>the image could not be copied</source>
         <translation>no se pudo copiar la imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="457"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="447"/>
         <source>The model tried to use a tool but wrote the call wrong.</source>
         <translation>El modelo intentó usar una herramienta pero escribió mal la llamada.</translation>
     </message>
@@ -2950,24 +2944,62 @@
 <context>
     <name>hexcore::WebTools</name>
     <message>
-        <location filename="../../core/src/web_tools.cpp" line="186"/>
+        <location filename="../../core/src/web_tools.cpp" line="207"/>
+        <location filename="../../core/src/web_tools.cpp" line="211"/>
+        <source>Using the web…</source>
+        <translation>Usando la web…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_tools.cpp" line="220"/>
         <source>Searching the web: %1</source>
         <translation>Buscando en la web: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_tools.cpp" line="189"/>
+        <location filename="../../core/src/web_tools.cpp" line="223"/>
         <source>Reading %1</source>
         <translation>Leyendo %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_tools.cpp" line="194"/>
+        <location filename="../../core/src/web_tools.cpp" line="228"/>
         <source>Preparing the download: %1</source>
         <translation>Preparando la descarga: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_tools.cpp" line="196"/>
+        <location filename="../../core/src/web_tools.cpp" line="230"/>
         <source>Using %1</source>
         <translation>Usando %1</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::detail::DocumentTool</name>
+    <message>
+        <location filename="../../core/src/builtin_tools.cpp" line="23"/>
+        <source>Writing the document…</source>
+        <translation>Escribiendo el documento…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/builtin_tools.cpp" line="27"/>
+        <source>Creating the document…</source>
+        <translation>Creando el documento…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/builtin_tools.cpp" line="31"/>
+        <source>Writing the answer…</source>
+        <translation>Escribiendo la respuesta…</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::detail::ImageTool</name>
+    <message>
+        <location filename="../../core/src/builtin_tools.cpp" line="75"/>
+        <location filename="../../core/src/builtin_tools.cpp" line="79"/>
+        <source>Preparing the image…</source>
+        <translation>Preparando la imagen…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/builtin_tools.cpp" line="84"/>
+        <source>Writing the answer…</source>
+        <translation>Escribiendo la respuesta…</translation>
     </message>
 </context>
 </TS>

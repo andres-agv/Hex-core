@@ -80,9 +80,7 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
     m_blocks = 1;
     m_rebuilt = false;
     resetTools();
-    m_turnTools = canUseTools();
-    m_turnWeb = web && webAvailable();
-    m_turnImages = m_turnTools && m_imageChat && !m_imageModelPath.isEmpty() && QFileInfo::exists(m_imageModelPath);
+    chooseTools(web);
     if (persistent()) {
         // La conversación se crea en disco con su primer mensaje, no antes.
         if (m_conversation == 0) {
@@ -166,7 +164,7 @@ void ChatSession::showAnswer(const QString& raw, bool final) {
     const ThinkingSplit parts = splitThinking(raw, model.thinkOpen, model.thinkClose, m_startsOpen, final);
     QString answer = parts.answer;
     QString thinking = parts.thinking;
-    if (m_turnTools) {
+    if (turnTools()) {
         // Las llamadas a herramientas no se enseñan: mientras escribe una, se
         // dice qué está haciendo.
         const ToolCallScan scan = scanToolCalls(answer, model.tools, final);
@@ -174,15 +172,11 @@ void ChatSession::showAnswer(const QString& raw, bool final) {
         if (!m_turnThinking.isEmpty())
             thinking = m_turnThinking + (thinking.isEmpty() ? QString() : QStringLiteral("\n\n") + thinking);
         // Un documento largo tarda en escribirse: que se vea qué está haciendo.
+        // Se sabe de qué herramienta es cuando asoma su nombre; hasta entonces,
+        // la primera del mensaje.
         if (scan.open) {
-            // Sin web ni imágenes solo puede ser un documento; si no, se sabe
-            // cuando asoma el nombre de la herramienta.
-            if (parts.answer.contains(QLatin1String("create_image")))
-                m_messages.setActivity(m_answerRow, tr("Preparing the image…"), QStringLiteral("image"));
-            else if ((!m_turnWeb && !m_turnImages) || parts.answer.contains(QLatin1String("create_document")))
-                m_messages.setActivity(m_answerRow, tr("Writing the document…"), QStringLiteral("document"));
-            else if (m_turnWeb)
-                m_messages.setActivity(m_answerRow, tr("Using the web…"));
+            const ToolActivity activity = m_toolBox.writing(parts.answer);
+            m_messages.setActivity(m_answerRow, activity.text, activity.kind);
         }
         else if (!answer.trimmed().isEmpty() || !parts.thinking.isEmpty())
             m_messages.setActivity(m_answerRow, {});
@@ -243,7 +237,7 @@ void ChatSession::dispatchTurn() {
     // prompt: si cambian (se pone o se quita la web, se reabre la conversación
     // con otra memoria), el motor reprocesa todo, imágenes incluidas.
     const QString system = systemPreamble(
-        m_personalityBlock, m_memoryBlock, m_turnTools ? toolInstructions(m_turnWeb, m_turnImages) : QString(),
+        m_personalityBlock, m_memoryBlock, turnTools() ? toolInstructions(m_toolBox.instructions()) : QString(),
         m_memoryNote);
     if (m_useTemplate && system != m_lastSystem) {
         m_engineImages = 0;
@@ -293,13 +287,7 @@ void ChatSession::dispatchTurn() {
         if (!system.isEmpty())
             inputs.messages.append(QJsonObject{{QStringLiteral("role"), QStringLiteral("system")},
                                                {QStringLiteral("content"), system}});
-        if (m_turnTools) {
-            if (m_turnWeb)
-                inputs.tools = WebTools::declarations();
-            inputs.tools.append(documentDeclaration());
-            if (m_turnImages)
-                inputs.tools.append(imageDeclaration());
-        }
+        inputs.tools = m_toolBox.declarations();
         for (const QJsonValue& message : forTemplate(m_history))
             inputs.messages.append(message);
         QJsonObject user = forTemplate({m_pendingUser}).first().toObject();
@@ -341,7 +329,7 @@ void ChatSession::dispatchTurn() {
         generation.insert(QStringLiteral("close_turn"), false);
         // El modelo que tras una llamada abre él mismo la respuesta se corta ahí:
         // la respuesta la pone este cliente.
-        if (m_turnTools && !model.tools.responseOpen.isEmpty())
+        if (turnTools() && !model.tools.responseOpen.isEmpty())
             generation.insert(QStringLiteral("stop_tokens"), QJsonArray{model.tools.responseOpen});
     } else if (!m_synced) {
         // El motor no tiene esta conversación (se acaba de reabrir, se recortó o
@@ -422,7 +410,8 @@ void ChatSession::stop() {
     // Ejecutando herramientas: no hay nada en el motor que cortar. La vuelta a
     // medias se pierde; lo de las anteriores, si las hubo, se conserva.
     if (m_runningTools) {
-        m_tools.cancel();
+        for (ChatTool* tool : m_toolBox.all())
+            tool->cancel();
         m_runningTools = false;
         m_calls.clear();
         m_results.clear();
@@ -441,14 +430,15 @@ void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool
     // Lo generado, tal cual; a la conversación va solo la respuesta, sin el
     // razonamiento: es lo que las plantillas esperan de un turno anterior.
     // El motor murió mientras se buscaba: lo pendiente de la web ya no se espera.
-    m_tools.cancel();
+    for (ChatTool* tool : m_toolBox.all())
+        tool->cancel();
     m_runningTools = false;
     m_messages.setActivity(m_answerRow, {});
     const QString raw = std::exchange(m_answerPrefix, {}) + lastBlock;
     const ModelInfo& model = m_runtime.model();
     QString answer = splitThinking(raw, model.thinkOpen, model.thinkClose, m_startsOpen, true).answer;
     QString why = note;
-    if (m_turnTools) {
+    if (turnTools()) {
         const ToolCallScan scan = scanToolCalls(answer, model.tools, true);
         answer = scan.text.trimmed();
         // Quiso usar una herramienta y escribió mal la llamada: que se sepa por

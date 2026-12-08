@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QSize>
 #include <QString>
+#include <QStringList>
 #include <QVariantList>
 
 #include "hexcore/runtime_client.hpp"
@@ -20,10 +21,14 @@ namespace hexcore::detail {
 QJsonObject documentDeclaration();
 // La declaración de `create_image`.
 QJsonObject imageDeclaration();
-// Lo que se le dice al modelo cuando puede usar herramientas: la web, si se le
-// deja, y los documentos. En inglés, que es como mejor lo siguen los modelos;
-// él contesta en el idioma de la persona.
-QString toolInstructions(bool web, bool images);
+// Los párrafos del mensaje de sistema de `create_document` y `create_image`.
+QString documentInstructions();
+QString imageInstructions();
+// Lo que se le dice al modelo cuando puede usar herramientas: la fecha, el
+// párrafo de cada herramienta del mensaje (`ToolBox::instructions`) y que
+// conteste en el idioma de la persona. En inglés, que es como mejor lo siguen
+// los modelos; él contesta en el idioma de la persona.
+QString toolInstructions(const QStringList& paragraphs);
 
 // Una llamada a `create_document`: se comprueba y se describe lo que lleva. El
 // fichero no se escribe aquí: se escribe cuando la persona lo ve o lo guarda.

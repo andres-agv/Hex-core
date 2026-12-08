@@ -5,6 +5,7 @@
 #include "hexcore/chat_session.hpp"
 
 #include <QDir>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QStandardPaths>
@@ -23,20 +24,20 @@ using namespace detail;
 namespace {
 // Llamadas a herramientas que se le atienden al modelo en un mismo mensaje.
 const int kMaxToolCalls = 8;
-// Intentos fallidos de crear un documento en un mismo mensaje: con más, un
-// modelo pequeño lo reintenta cada vez un poco peor.
-const int kMaxDocumentFailures = 3;
-// Cuánto texto de una página se le da como mucho, y por debajo de cuánto ya no
-// merece la pena leer otra.
-const int kMaxPageChars = 10000;
-const int kMinPageChars = 1000;
+
+// «a, b y c», en inglés: para decirle al modelo qué herramientas tiene.
+QString listed(const QStringList& names) {
+    if (names.size() < 2)
+        return names.join(QString());
+    return names.mid(0, names.size() - 1).join(QStringLiteral(", ")) + QStringLiteral(" and ") + names.last();
+}
 }
 
 void ChatSession::setWeb(WebSource* web) {
     if (m_web)
         m_web->disconnect(this);
     m_web = web;
-    m_tools.setSource(web);
+    m_webTools.setSource(web);
     if (m_web)
         connect(m_web, &WebSource::downloaded, this, &ChatSession::sourceSaved);
     emit webChanged();
@@ -73,11 +74,24 @@ QString ChatSession::previewDocument(const QVariantMap& file) {
     return error.isEmpty() ? path : QString();
 }
 
+void ChatSession::chooseTools(bool web) {
+    QList<ChatTool*> tools;
+    if (canUseTools()) {
+        if (web && webAvailable())
+            tools.append(&m_webTools);
+        tools.append(m_documentTool);
+        if (m_imageChat && !m_imageModelPath.isEmpty() && QFileInfo::exists(m_imageModelPath))
+            tools.append(m_imageTool);
+    }
+    m_toolBox.setActive(tools);
+}
+
 void ChatSession::resetTools() {
-    m_tools.cancel();
-    m_turnTools = false;
-    m_turnWeb = false;
-    m_documentFailures = 0;
+    for (ChatTool* tool : m_toolBox.all()) {
+        tool->cancel();
+        tool->beginMessage();
+    }
+    m_toolBox.setActive({});
     m_toolMessages = {};
     m_toolRounds = {};
     m_calls.clear();
@@ -88,7 +102,6 @@ void ChatSession::resetTools() {
     m_turnSaid.clear();
     m_turnSources.clear();
     m_turnFiles.clear();
-    m_turnImages = false;
     m_turnGenerated.clear();
     m_pendingImage.clear();
     m_appNote.clear();
@@ -189,70 +202,32 @@ void ChatSession::runNextTool() {
                                   "Answer now with what you have.").arg(kMaxToolCalls));
             return;
         }
-        if (call.name == QLatin1String("create_document")) {
-            // Pidió recordar algo y no un documento: lo guarda la memoria. El
-            // modelo a veces creaba además un documento con ello.
-            if (m_memory && m_memory->keepsMessage(m_pendingUser.value(QLatin1String("content")).toString())) {
-                ToolResult result;
-                result.callId = call.id;
-                result.name = call.name;
-                result.declined = true;
-                result.text = QStringLiteral(
-                    "Not created: Hex's memory keeps what the person asked you to remember, so no document is "
-                    "needed. Do not call create_document for it. Just acknowledge it in one short sentence, in "
-                    "the language they are writing in.");
-                toolFinished(result);
-                return;
-            }
-            if (m_documentFailures >= kMaxDocumentFailures) {
-                refuse(QStringLiteral("Error: the document could not be created after %1 tries. Do not try again: "
-                                      "tell the person in one sentence what went wrong, according to the last "
-                                      "error, and ask whether to retry.").arg(kMaxDocumentFailures));
-                return;
-            }
-            m_messages.setActivity(m_answerRow, tr("Creating the document…"), QStringLiteral("document"));
-            ToolResult result = createDocument(call);
-            result.callId = call.id;
-            result.name = call.name;
-            if (result.failed)
-                ++m_documentFailures;
-            toolFinished(result);
+        ChatTool* tool = m_toolBox.find(call.name);
+        if (!tool) {
+            refuse(QStringLiteral("Error: there is no tool called %1. The tools are %2.")
+                       .arg(call.name, listed(m_toolBox.names())));
             return;
         }
-        if (call.name == QLatin1String("create_image")) {
-            const QString refused = beginImage(call);
-            if (!refused.isEmpty())
-                refuse(refused);
+        if (!m_toolBox.isActive(tool)) {
+            refuse(tool->unavailable());
             return;
         }
-        if (!m_turnWeb && (call.name == QLatin1String("web_search") || call.name == QLatin1String("web_read") ||
-                           call.name == QLatin1String("web_download"))) {
-            refuse(QStringLiteral("Error: the web is turned off for this message. Answer without it."));
-            return;
-        }
-        if (call.name == QLatin1String("web_read") && pageRoom() < kMinPageChars) {
-            refuse(QStringLiteral("Error: there is no room left in the conversation to read more pages. "
-                                  "Answer now with what you have."));
-            return;
-        }
-        m_messages.setActivity(m_answerRow, WebTools::activity(call));
-        m_tools.run(call, qMin(pageRoom(), kMaxPageChars));
+        const ToolActivity activity = tool->running(call);
+        m_messages.setActivity(m_answerRow, activity.text, activity.kind);
+        ToolContext context;
+        context.userText = m_pendingUser.value(QLatin1String("content")).toString();
+        context.room = pageRoom();
+        context.memory = m_memory;
+        tool->run(call, context);
         return;
     }
     const QJsonArray round = closeRound();
-    // Tras una vuelta sin la web, nada de la web.
-    const bool withoutWeb = std::none_of(round.cbegin(), round.cend(), [](const QJsonValue& call) {
-        return call[QLatin1String("name")].toString().startsWith(QLatin1String("web_"));
-    });
-    // Tras una imagen, el logo de Hex hasta que empiece a contestar.
-    const bool drew = std::any_of(round.cbegin(), round.cend(), [](const QJsonValue& call) {
-        return call[QLatin1String("name")].toString() == QLatin1String("create_image");
-    });
-    if (m_turnWeb && !withoutWeb)
-        m_messages.setActivity(m_answerRow, tr("Using the web…"));
-    else
-        m_messages.setActivity(m_answerRow, tr("Writing the answer…"),
-                               drew ? QStringLiteral("image") : QStringLiteral("document"));
+    // Mientras sigue, lo que diga la herramienta de la última llamada.
+    const ChatTool* last = round.isEmpty() ? nullptr
+                                           : m_toolBox.find(round.last()[QLatin1String("name")].toString());
+    const ToolActivity activity = last && m_toolBox.isActive(last) ? last->afterwards()
+                                                                   : m_documentTool->afterwards();
+    m_messages.setActivity(m_answerRow, activity.text, activity.kind);
     qsizetype added = 0;
     for (const QJsonValue& call : round)
         added += call[QLatin1String("result")].toString().size();

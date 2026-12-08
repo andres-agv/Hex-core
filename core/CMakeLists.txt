@@ -13,6 +13,8 @@ qt_add_library(hexcore STATIC
     src/thinking.cpp
     include/hexcore/tool_calls.hpp
     src/tool_calls.cpp
+    include/hexcore/chat_tool.hpp
+    src/chat_tool.cpp
     include/hexcore/web_tools.hpp
     src/web_tools.cpp
     include/hexcore/image.hpp
@@ -55,6 +57,8 @@ qt_add_library(hexcore STATIC
     src/chat_messages.cpp
     src/chat_tools.hpp
     src/chat_tools.cpp
+    src/builtin_tools.hpp
+    src/builtin_tools.cpp
     include/hexcore/chat_session.hpp
     src/chat_session.cpp
     src/chat_session_turn.cpp

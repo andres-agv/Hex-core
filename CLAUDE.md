@@ -533,6 +533,23 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   Las herramientas del agente llegarán como plugins MCP; las del chat (las de
   la web y la de los documentos) van integradas, fijas, y el mismo bucle
   servirá para las del agente.
+  **Cada herramienta es un `ChatTool`** (`hexcore/chat_tool.hpp`, 2026-12-08):
+  sus declaraciones, su párrafo del mensaje de sistema (`instructions`), lo que
+  se ve mientras el modelo escribe la llamada, mientras se ejecuta y tras la
+  vuelta (`writing`, `running`, `afterwards`), lo que se le contesta si la
+  llama sin tenerla (`unavailable`), su tope por mensaje (`beginMessage`) y
+  cómo se ejecuta (`run`, con `ToolContext`: el mensaje de la persona, el
+  sitio que queda y la memoria; contesta por `finished`). `ToolBox` las guarda
+  en orden (web, documentos, imágenes) y dice cuáles valen en el mensaje
+  (`ChatSession::chooseTools`); declaraciones y párrafos salen de ahí en ese
+  orden, así que el prompt es el de antes byte a byte. `ChatSession` no
+  nombra ninguna herramienta: busca la de cada llamada (`ToolBox::find`) y le
+  pasa la llamada; el único tope suyo es el de 8 llamadas por mensaje. Las de
+  la web son `WebTools`; documentos e imágenes, `DocumentTool` e `ImageTool`
+  (internas, `core/src/builtin_tools`). `ImageTool` solo pasa la llamada a
+  `ChatSession::beginImage`, que sigue llevando el motor de imagen y entrega
+  el resultado él mismo. Una herramienta nueva (también un plugin MCP) es otra
+  clase así más un `ToolBox::add`, sin tocar el turno.
 - **Imágenes: el modelo de texto pide, el de imagen pinta** (2026-12-06, con el
   motor engine-2026.12.06.2). Con un modelo de imagen elegido
   (`ChatSession::setImageModel`, desde `Settings::imageModelPath`) y un modelo
@@ -595,9 +612,9 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   lleva «flux» (ver su cabecera).
 - **Documentos: el modelo crea PDF, Word y texto** (2026-12-05). Con un modelo
   que llama a herramientas se le ofrece siempre `create_document(name, format,
-  content)`, con la web puesta o no (`m_turnTools` es «el modelo sabe llamar»;
-  `m_turnWeb`, «y además la web»; sin web, una llamada a la web se le contesta
-  que está apagada). Escribe el documento en Markdown y `format` es pdf, docx,
+  content)`, con la web puesta o no (`turnTools()` es «el modelo sabe llamar»;
+  `turnWeb()`, «y además la web»; sin web, una llamada a la web se le contesta
+  que está apagada, con `WebTools::unavailable`). Escribe el documento en Markdown y `format` es pdf, docx,
   txt o md (se aceptan «PDF», «word», «.docx»…; Excel no, de momento: en
   Hexos legacy salía flojo). La llamada no escribe ningún fichero: se comprueba
   (formato, contenido no vacío, hasta 200 000 caracteres), se le devuelve lo

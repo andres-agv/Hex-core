@@ -14,6 +14,7 @@
 
 #include "hexcore/background_turns.hpp"
 #include "hexcore/chat_template.hpp"
+#include "hexcore/chat_tool.hpp"
 #include "hexcore/conversation_store.hpp"
 #include "hexcore/memory/memory_hooks.hpp"
 #include "hexcore/message_model.hpp"
@@ -274,6 +275,12 @@ private:
     void toolFinished(const ToolResult& result);
     QJsonArray closeRound();
     void resetTools();
+    // Las herramientas que se le ofrecen en este mensaje (con `web`, la web si se puede).
+    void chooseTools(bool web);
+    // Si en este mensaje tiene herramientas, la web o las imágenes.
+    bool turnTools() const { return m_toolBox.any(); }
+    bool turnWeb() const { return m_toolBox.isActive(&m_webTools); }
+    bool turnImages() const { return m_toolBox.isActive(m_imageTool); }
     // chat_session_images.cpp: dijo que la imagen estaba hecha sin pedirla.
     bool nudgeForImage(const QString& reason, const QString& visible);
     // chat_session_tools.cpp: tras usar herramientas acabó sin decir nada.
@@ -368,15 +375,17 @@ private:
     double m_tokensPerSecond = 0;
 
     WebSource* m_web = nullptr;
-    WebTools m_tools;
+    // Las herramientas del chat, en el orden en que se declaran y se explican
+    // (la web, documentos, imágenes), y cuáles valen en el mensaje en curso.
+    WebTools m_webTools;
+    ChatTool* m_documentTool = nullptr;
+    ChatTool* m_imageTool = nullptr;
+    ToolBox m_toolBox;
     // Del turno en curso, si se le ofrecen herramientas: las vueltas terminadas,
     // como mensajes para la plantilla (el del modelo con sus `tool_calls` y una
     // respuesta `tool` por llamada) y como se guardan (`toolRounds`); las llamadas
     // de la vuelta en curso con los resultados que ya han llegado; lo que ha
     // razonado en las vueltas anteriores, y las páginas leídas.
-    bool m_turnTools = false;
-    bool m_turnWeb = false;      // y entre ellas las de la web
-    int m_documentFailures = 0;  // intentos de crear un documento que fallaron en este turno
     QJsonArray m_toolMessages;
     QJsonArray m_toolRounds;
     QList<ToolCall> m_calls;
@@ -395,7 +404,6 @@ private:
     bool m_imageChat = true;
     double m_vramGb = 0;
     RuntimeClient m_imageRuntime;
-    bool m_turnImages = false;
     ImagePhase m_imagePhase = ImagePhase::None;
     bool m_imageSwap = false;        // el de texto se cerró para esta imagen
     QElapsedTimer m_toolClock;       // desde que empezó la herramienta en curso

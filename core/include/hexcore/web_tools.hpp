@@ -6,36 +6,11 @@
 #include <QPointer>
 #include <QString>
 
+#include "hexcore/chat_tool.hpp"
 #include "hexcore/tool_calls.hpp"
 #include "hexcore/web_client.hpp"
 
 namespace hexcore {
-
-// Lo que devuelve una herramienta: el texto que lee el modelo y, si se leyó una
-// página, su dirección y su título, para enseñarla como fuente; si se ofreció un
-// archivo, lo que se sabe de él, para ponerlo con la respuesta.
-struct ToolResult {
-    QString callId;
-    QString name;
-    QString text;
-    QString url;
-    QString title;
-    bool failed = false;
-    // Hex no la ejecutó a propósito (no hacía falta): no sale entre las
-    // herramientas usadas.
-    bool declined = false;
-    qint64 ms = 0;          // lo que tardó, puesto por ChatSession
-    bool offered = false;   // `file` es un archivo ofrecido a la persona
-    WebFile file;
-    // Un documento creado (`create_document`): `name` (el del fichero), `format`,
-    // `title` y `content` (el Markdown). Se guarda así y se escribe cuando la
-    // persona lo pide.
-    QJsonObject document;
-    // Una imagen creada (`create_image`): `file` y lo que se usó para hacerla
-    // (`prompt`, `seed`, `width`, `height`, `steps`, `model`, `ms`, `edited`,
-    // `request`). Se guarda así con la respuesta.
-    QJsonObject image;
-};
 
 // Las herramientas de la web que el modelo puede usar en el chat: `web_search`
 // (buscar), `web_read` (leer una página) y `web_download` (ofrecerle a la
@@ -43,7 +18,7 @@ struct ToolResult {
 // lo pide y elige dónde). Las ejecuta sobre una `WebSource`, una cada vez. Lo
 // que devuelven es contenido ajeno: se le da al modelo como datos, y así se lo
 // dicen las instrucciones del chat.
-class WebTools : public QObject {
+class WebTools : public ChatTool {
     Q_OBJECT
 public:
     explicit WebTools(QObject* parent = nullptr);
@@ -52,23 +27,27 @@ public:
     void setSource(WebSource* web);
     WebSource* source() const { return m_web; }
 
-    // Las herramientas como las reciben las plantillas de chat (`tools`), al
-    // estilo de OpenAI: nombre, descripción y parámetros en JSON Schema.
-    static QJsonArray declarations();
-    // Lo que se está haciendo con esa llamada, para la persona.
-    static QString activity(const ToolCall& call);
+    // Las tres funciones, su párrafo del mensaje de sistema y lo que se ve
+    // mientras trabajan (ver ChatTool).
+    QJsonArray declarations() const override;
+    QString instructions() const override;
+    ToolActivity writing() const override;
+    ToolActivity running(const ToolCall& call) const override;
+    ToolActivity afterwards() const override;
+    QString unavailable() const override;
 
+    // Como `run(call, maxChars)`, con lo que cabe en el turno (`room`), hasta
+    // 10.000 caracteres; si no caben 1.000, la página no se lee y se le dice
+    // al modelo que conteste con lo que tiene.
+    void run(const ToolCall& call, const ToolContext& context) override;
     // Ejecuta una llamada. `maxChars`: cuánto texto de una página cabe. El
     // resultado llega siempre después, por `finished`, nunca dentro de `run`.
     // Una llamada que no se puede hacer (herramienta desconocida, argumentos
     // que faltan) también llega por ahí, con el error explicado para el modelo.
     void run(const ToolCall& call, int maxChars);
     // Olvida la llamada en curso: su resultado ya no llega.
-    void cancel();
+    void cancel() override;
     bool busy() const { return m_pending != Pending::None; }
-
-signals:
-    void finished(const hexcore::ToolResult& result);
 
 private:
     enum class Pending { None, Search, Read, Inspect, Answer };

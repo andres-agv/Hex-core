@@ -106,9 +106,6 @@ void ChatSession::connectImageRuntime() {
 // Una llamada a `create_image`: se comprueba y se empieza la imagen. Devuelve
 // el error para el modelo si no se puede; vacío si ya está en marcha.
 QString ChatSession::beginImage(const ToolCall& call) {
-    if (!m_turnImages)
-        return QStringLiteral("Error: no image model is set up. Tell the person they can choose one in "
-                              "Settings.");
     const QString prompt = call.arguments.value(QLatin1String("prompt")).toString().trimmed();
     if (prompt.isEmpty())
         return QStringLiteral("Error: create_image needs the prompt: a detailed description of the image, "
@@ -455,7 +452,7 @@ bool claimsImage(const QString& answer, const QString& request) {
 // tiene que llamar a la herramienta. Es una heurística: pide una frase de ese
 // tipo y que se hable de una imagen.
 bool ChatSession::nudgeForImage(const QString& reason, const QString& visible) {
-    if (!m_turnImages || m_imageNudged || !m_useTemplate || m_stopRequested ||
+    if (!turnImages() || m_imageNudged || !m_useTemplate || m_stopRequested ||
         (reason != QLatin1String("eos") && reason != QLatin1String("stop")))
         return false;
     // Si en este turno ya creó una, lo que diga de ella es verdad.
