@@ -168,6 +168,13 @@ signals:
     void downloaded(const QString& key, const QString& path);
 
 private:
+    // El último catálogo bueno, guardado en la carpeta de los modelos: con él
+    // los modelos tienen su nombre y su tipo mientras llega el nuevo, o si no
+    // llega (sin Internet).
+    QString cachePath() const;
+    void loadCachedCatalog();
+    void saveCachedCatalog(const QByteArray& body, const QUrl& base) const;
+
     struct Job {
         QString key;
         QString state;       // como en `catalog`

@@ -443,6 +443,29 @@ private slots:
         QCOMPARE(lib->kindOf(QString()), QString());
     }
 
+    // El último catálogo bueno se guarda en la carpeta: al abrir otra vez, los
+    // modelos tienen su tipo y su nombre antes de que llegue, y si no llega
+    // (sin Internet) se quedan con ellos.
+    void sinInternetSeQuedaElUltimoCatalogo() {
+        m_server.files.insert("/repo/resolve/main/catalog.json",
+            "{\"format\": \"hex-catalog\", \"version\": 1, \"models\": [], \"image_models\": [{\"id\": \"flux\", "
+            "\"name\": \"FLUX\", " + fileFields("flux.hnf", m_model.size(), sha(m_model)) + "}]}");
+        const QString folder = library(QStringLiteral("cache"))->folder();
+        ModelLibrary again;
+        again.setFolder(folder);
+        again.setCatalogUrl(QUrl(m_server.url(QStringLiteral("/repo/resolve/main/catalog.json"))));
+        QCOMPARE(again.kindOf(QStringLiteral("flux.hnf")), QStringLiteral("image"));
+        m_server.files.remove("/repo/resolve/main/catalog.json");
+        again.refreshCatalog();
+        QTRY_COMPARE(again.catalogState(), QStringLiteral("error"));
+        QCOMPARE(again.kindOf(QStringLiteral("flux.hnf")), QStringLiteral("image"));
+        // Otro catálogo no se sirve del guardado.
+        ModelLibrary other;
+        other.setFolder(folder);
+        other.setCatalogUrl(QUrl(m_server.url(QStringLiteral("/otro/catalog.json"))));
+        QCOMPARE(other.kindOf(QStringLiteral("flux.hnf")), QString());
+    }
+
     void elModeloDeImagenSeGuarda() {
         QTemporaryDir dir;
         {

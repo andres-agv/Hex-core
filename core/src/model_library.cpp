@@ -8,6 +8,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QStorageInfo>
 #include <QTimer>
 
@@ -52,6 +53,7 @@ void ModelLibrary::setFolder(const QString& folder) {
     m_jobs.clear();
     m_folder = clean;
     emit folderChanged();
+    loadCachedCatalog();
     refreshInstalled();
     changed(true);
 }
@@ -76,7 +78,45 @@ void ModelLibrary::setCatalogUrl(const QUrl& url) {
     m_models.clear();
     m_catalogState = QStringLiteral("idle");
     m_catalogError.clear();
+    loadCachedCatalog();
+    refreshInstalled();
     emit catalogChanged();
+}
+
+QString ModelLibrary::cachePath() const {
+    return m_folder.isEmpty() ? QString() : QDir(m_folder).filePath(QStringLiteral(".catalog-cache.json"));
+}
+
+// Solo si es del catálogo que está puesto, y sin pisar uno ya leído.
+void ModelLibrary::loadCachedCatalog() {
+    const QString path = cachePath();
+    if (!m_models.isEmpty() || path.isEmpty() || m_catalogUrl.isEmpty())
+        return;
+    QFile file(path);
+    if (file.size() > 2 * kMaxCatalogBytes || !file.open(QIODevice::ReadOnly))
+        return;
+    const QJsonObject cached = QJsonDocument::fromJson(file.readAll()).object();
+    if (cached.value(QStringLiteral("url")).toString() != m_catalogUrl.toString())
+        return;
+    QString error;
+    const QList<CatalogModel> models = parseCatalog(cached.value(QStringLiteral("body")).toString().toUtf8(),
+                                                    QUrl(cached.value(QStringLiteral("base")).toString()), &error);
+    if (error.isEmpty())
+        m_models = models;
+}
+
+void ModelLibrary::saveCachedCatalog(const QByteArray& body, const QUrl& base) const {
+    const QString path = cachePath();
+    if (path.isEmpty() || !QDir().mkpath(m_folder))
+        return;
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly))
+        return;
+    file.write(QJsonDocument(QJsonObject{{QStringLiteral("url"), m_catalogUrl.toString()},
+                                         {QStringLiteral("base"), base.toString()},
+                                         {QStringLiteral("body"), QString::fromUtf8(body)}})
+                   .toJson(QJsonDocument::Compact));
+    file.commit();
 }
 
 void ModelLibrary::refreshCatalog() {
@@ -113,9 +153,14 @@ void ModelLibrary::refreshCatalog() {
         } else {
             const QUrl base = reply->url().isValid() ? reply->url() : m_catalogUrl;
             m_models = parseCatalog(body, base, &error);
+            if (error.isEmpty())
+                saveCachedCatalog(body, base);
         }
-        if (!error.isEmpty())
+        // Si no se pudo, se queda el último bueno que haya.
+        if (!error.isEmpty()) {
             m_models.clear();
+            loadCachedCatalog();
+        }
         m_catalogState = error.isEmpty() ? QStringLiteral("ready") : QStringLiteral("error");
         m_catalogError = error;
         refreshInstalled();
