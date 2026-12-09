@@ -163,63 +163,63 @@
 <context>
     <name>ConversationHeader</name>
     <message>
-        <location filename="../ConversationHeader.qml" line="30"/>
+        <location filename="../ConversationHeader.qml" line="32"/>
         <source>No engine or model chosen. Open Settings.</source>
         <translation>No hay motor ni modelo elegidos. Abre la configuración.</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="32"/>
+        <location filename="../ConversationHeader.qml" line="34"/>
         <source>Loading the model…</source>
         <translation>Cargando el modelo…</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="34"/>
+        <location filename="../ConversationHeader.qml" line="36"/>
         <source>Released to free memory; your next message loads it again.</source>
         <translation>Descargado para liberar memoria; tu próximo mensaje lo vuelve a cargar.</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="34"/>
+        <location filename="../ConversationHeader.qml" line="36"/>
         <source>Ready</source>
         <translation>Listo</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="35"/>
+        <location filename="../ConversationHeader.qml" line="37"/>
         <source>Answering…</source>
         <translation>Respondiendo…</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="36"/>
+        <location filename="../ConversationHeader.qml" line="38"/>
         <source>Error: %1</source>
         <translation>Error: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="56"/>
-        <location filename="../ConversationHeader.qml" line="107"/>
+        <location filename="../ConversationHeader.qml" line="58"/>
+        <location filename="../ConversationHeader.qml" line="109"/>
         <source>Chat model</source>
         <translation>Modelo de chat</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="56"/>
+        <location filename="../ConversationHeader.qml" line="58"/>
         <source>Image model, creating the image</source>
         <translation>Modelo de imagen, creando la imagen</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="86"/>
+        <location filename="../ConversationHeader.qml" line="88"/>
         <source>%1 · vision</source>
         <translation>%1 · visión</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="86"/>
+        <location filename="../ConversationHeader.qml" line="88"/>
         <source>%1 · text only</source>
         <translation>%1 · solo texto</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="152"/>
+        <location filename="../ConversationHeader.qml" line="154"/>
         <source>None</source>
         <translation>Ninguno</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="179"/>
+        <location filename="../ConversationHeader.qml" line="181"/>
         <source>Engine and model settings…</source>
         <translation>Configuración del motor y el modelo…</translation>
     </message>
@@ -228,7 +228,7 @@
         <translation type="vanished">Modelo de texto</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="147"/>
+        <location filename="../ConversationHeader.qml" line="149"/>
         <source>Image model</source>
         <translation>Modelo de imagen</translation>
     </message>
@@ -305,37 +305,37 @@
 <context>
     <name>ConversationView</name>
     <message>
-        <location filename="../ConversationView.qml" line="47"/>
+        <location filename="../ConversationView.qml" line="49"/>
         <source>Good morning</source>
         <translation>Buenos días</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="48"/>
+        <location filename="../ConversationView.qml" line="50"/>
         <source>Good afternoon</source>
         <translation>Buenas tardes</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="48"/>
+        <location filename="../ConversationView.qml" line="50"/>
         <source>Good evening</source>
         <translation>Buenas noches</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="50"/>
+        <location filename="../ConversationView.qml" line="52"/>
         <source>%1, %2</source>
         <translation>%1, %2</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="95"/>
+        <location filename="../ConversationView.qml" line="98"/>
         <source>Conversations are not being saved: %1</source>
         <translation>Las conversaciones no se están guardando: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="106"/>
+        <location filename="../ConversationView.qml" line="109"/>
         <source>Older messages no longer sent to the model, to fit its context: %1</source>
         <translation>Mensajes antiguos que ya no se envían al modelo, para caber en su contexto: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="164"/>
+        <location filename="../ConversationView.qml" line="167"/>
         <source>Little context left: the oldest turns will stop being sent to the model to make room.</source>
         <translation>Queda poco contexto: los turnos más antiguos dejarán de enviarse al modelo para hacer sitio.</translation>
     </message>
@@ -379,52 +379,52 @@
 <context>
     <name>EngineCard</name>
     <message>
-        <location filename="../EngineCard.qml" line="24"/>
+        <location filename="../EngineCard.qml" line="26"/>
         <source>No engine or model</source>
         <translation>Sin motor ni modelo</translation>
     </message>
     <message>
-        <location filename="../EngineCard.qml" line="26"/>
+        <location filename="../EngineCard.qml" line="28"/>
         <source>Loading…</source>
         <translation>Cargando…</translation>
     </message>
     <message>
-        <location filename="../EngineCard.qml" line="27"/>
+        <location filename="../EngineCard.qml" line="29"/>
         <source>Answering…</source>
         <translation>Respondiendo…</translation>
     </message>
     <message>
-        <location filename="../EngineCard.qml" line="28"/>
+        <location filename="../EngineCard.qml" line="30"/>
         <source>Failed</source>
         <translation>Falló</translation>
     </message>
     <message>
-        <location filename="../EngineCard.qml" line="29"/>
+        <location filename="../EngineCard.qml" line="31"/>
         <source>Resting</source>
         <translation>En reposo</translation>
     </message>
     <message>
-        <location filename="../EngineCard.qml" line="29"/>
+        <location filename="../EngineCard.qml" line="31"/>
         <source>Ready</source>
         <translation>Listo</translation>
     </message>
     <message>
-        <location filename="../EngineCard.qml" line="36"/>
+        <location filename="../EngineCard.qml" line="38"/>
         <source>Engine and model</source>
         <translation>Motor y modelo</translation>
     </message>
     <message>
-        <location filename="../EngineCard.qml" line="37"/>
+        <location filename="../EngineCard.qml" line="39"/>
         <source>Engine and model settings</source>
         <translation>Configuración del motor y el modelo</translation>
     </message>
     <message>
-        <location filename="../EngineCard.qml" line="87"/>
+        <location filename="../EngineCard.qml" line="89"/>
         <source>No model loaded</source>
         <translation>Ningún modelo cargado</translation>
     </message>
     <message>
-        <location filename="../EngineCard.qml" line="101"/>
+        <location filename="../EngineCard.qml" line="103"/>
         <source>%1 · %2 tok/s</source>
         <translation>%1 · %2 tok/s</translation>
     </message>
@@ -1238,7 +1238,7 @@
 <context>
     <name>Main</name>
     <message>
-        <location filename="../Main.qml" line="348"/>
+        <location filename="../Main.qml" line="365"/>
         <source>New conversation</source>
         <translation>Conversación nueva</translation>
     </message>
@@ -1365,6 +1365,16 @@
         <translation>Dispositivos</translation>
     </message>
     <message>
+        <location filename="../Main.qml" line="147"/>
+        <source>Downloading the Héctor engine… %1 %</source>
+        <translation>Bajando el motor Héctor… %1 %</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="152"/>
+        <source>Downloading %1… %2 %</source>
+        <translation>Bajando %1… %2 %</translation>
+    </message>
+    <message>
         <source>Details</source>
         <translation type="vanished">Detalles</translation>
     </message>
@@ -1410,7 +1420,7 @@
         <translation type="vanished">Buscar en la web antes de contestar. Lo que se busca se envía al buscador.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="334"/>
+        <location filename="../Main.qml" line="351"/>
         <source>Show the sidebar</source>
         <translation>Mostrar la barra lateral</translation>
     </message>
@@ -2140,32 +2150,32 @@
 <context>
     <name>Sidebar</name>
     <message>
-        <location filename="../Sidebar.qml" line="53"/>
+        <location filename="../Sidebar.qml" line="55"/>
         <source>Delete conversation</source>
         <translation>Borrar conversación</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="60"/>
+        <location filename="../Sidebar.qml" line="62"/>
         <source>Delete “%1”? This cannot be undone.</source>
         <translation>¿Borrar «%1»? No se puede deshacer.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="67"/>
+        <location filename="../Sidebar.qml" line="69"/>
         <source>Delete</source>
         <translation>Borrar</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="75"/>
+        <location filename="../Sidebar.qml" line="77"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="101"/>
+        <location filename="../Sidebar.qml" line="103"/>
         <source>Hide the sidebar</source>
         <translation>Ocultar la barra lateral</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="123"/>
+        <location filename="../Sidebar.qml" line="125"/>
         <source>New conversation</source>
         <translation>Conversación nueva</translation>
     </message>
@@ -2174,77 +2184,77 @@
         <translation type="vanished">Conversaciones</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="37"/>
+        <location filename="../Sidebar.qml" line="39"/>
         <source>Today</source>
         <translation>Hoy</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="38"/>
+        <location filename="../Sidebar.qml" line="40"/>
         <source>Yesterday</source>
         <translation>Ayer</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="39"/>
+        <location filename="../Sidebar.qml" line="41"/>
         <source>Previous 7 days</source>
         <translation>Últimos 7 días</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="40"/>
+        <location filename="../Sidebar.qml" line="42"/>
         <source>Previous 30 days</source>
         <translation>Últimos 30 días</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="41"/>
+        <location filename="../Sidebar.qml" line="43"/>
         <source>Pinned</source>
         <translation>Ancladas</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="43"/>
+        <location filename="../Sidebar.qml" line="45"/>
         <source>Older</source>
         <translation>Anteriores</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="142"/>
+        <location filename="../Sidebar.qml" line="144"/>
         <source>Search conversations</source>
         <translation>Buscar conversaciones</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="153"/>
+        <location filename="../Sidebar.qml" line="155"/>
         <source>Nothing found.</source>
         <translation>No se encontró nada.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="153"/>
+        <location filename="../Sidebar.qml" line="155"/>
         <source>No saved conversations yet.</source>
         <translation>Todavía no hay conversaciones guardadas.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="229"/>
+        <location filename="../Sidebar.qml" line="232"/>
         <source>Hex and engine updates</source>
         <translation>Actualizaciones de Hex y del motor</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="230"/>
+        <location filename="../Sidebar.qml" line="233"/>
         <source>Hex %1 is available</source>
         <translation>Hex %1 disponible</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="231"/>
+        <location filename="../Sidebar.qml" line="234"/>
         <source>Engine %1 is available</source>
         <translation>Motor %1 disponible</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="247"/>
+        <location filename="../Sidebar.qml" line="250"/>
         <source>Settings</source>
         <translation>Configuración</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="273"/>
+        <location filename="../Sidebar.qml" line="276"/>
         <source>Back to the conversation</source>
         <translation>Volver a la conversación</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="367"/>
+        <location filename="../Sidebar.qml" line="370"/>
         <source>Soon</source>
         <translation>Pronto</translation>
     </message>
@@ -2624,77 +2634,81 @@
 <context>
     <name>WelcomeModels</name>
     <message>
-        <location filename="../WelcomeModels.qml" line="50"/>
+        <location filename="../WelcomeModels.qml" line="52"/>
         <source>Choose your first model</source>
         <translation>Elige tu primer modelo</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="58"/>
         <source>These fit your card. It starts downloading as soon as you pick it; you can carry on meanwhile.</source>
-        <translation>Estos caben en tu tarjeta. Empieza a bajar en cuanto lo eliges, y mientras puedes seguir.</translation>
+        <translation type="vanished">Estos caben en tu tarjeta. Empieza a bajar en cuanto lo eliges, y mientras puedes seguir.</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="79"/>
+        <location filename="../WelcomeModels.qml" line="60"/>
+        <source>The ones that fit your card come first. It starts downloading as soon as you pick it; you can carry on meanwhile.</source>
+        <translation>Primero, los que caben en tu tarjeta. Empieza a bajar en cuanto lo eliges, y mientras puedes seguir.</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeModels.qml" line="81"/>
         <source>Your card: %1 · %2 GB</source>
         <translation>Tu tarjeta: %1 · %2 GB</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="91"/>
+        <location filename="../WelcomeModels.qml" line="93"/>
         <source>The model catalog can&apos;t be reached. You can give a model you already have, or choose one later in Settings.</source>
         <translation>No se llega al catálogo de modelos. Puedes dar uno que ya tengas, o elegirlo luego en Configuración.</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="92"/>
+        <location filename="../WelcomeModels.qml" line="94"/>
         <source>Loading the catalog…</source>
         <translation>Cargando el catálogo…</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="146"/>
+        <location filename="../WelcomeModels.qml" line="148"/>
         <source>Recommended</source>
         <translation>Recomendado</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="148"/>
+        <location filename="../WelcomeModels.qml" line="150"/>
         <source>Already on this computer</source>
         <translation>Ya en este equipo</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="150"/>
+        <location filename="../WelcomeModels.qml" line="152"/>
         <source>Sees images</source>
         <translation>Ve imágenes</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="152"/>
+        <location filename="../WelcomeModels.qml" line="154"/>
         <source>Web</source>
         <translation>Web</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="154"/>
+        <location filename="../WelcomeModels.qml" line="156"/>
         <source>Reasons</source>
         <translation>Razona</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="156"/>
+        <location filename="../WelcomeModels.qml" line="158"/>
         <source>Doesn&apos;t fit in %1 GB</source>
         <translation>No cabe en %1 GB</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="197"/>
+        <location filename="../WelcomeModels.qml" line="199"/>
         <source>I already have a .hnf model</source>
         <translation>Ya tengo un modelo .hnf</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="211"/>
+        <location filename="../WelcomeModels.qml" line="213"/>
         <source>Choose the model</source>
         <translation>Elige el modelo</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="212"/>
+        <location filename="../WelcomeModels.qml" line="214"/>
         <source>HNF models</source>
         <translation>Modelos HNF</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="212"/>
+        <location filename="../WelcomeModels.qml" line="214"/>
         <source>All files</source>
         <translation>Todos los ficheros</translation>
     </message>

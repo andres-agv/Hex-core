@@ -17,6 +17,8 @@ Item {
     required property FileActions fileActions
     // Por qué no se guardan las conversaciones, si no se pudo abrir el fichero.
     property string storageError: ""
+    // Lo que se baja mientras falta el motor o el modelo.
+    property string pendingSetup: ""
     // Los nombres de los modelos de texto (el cargado) y de imagen (el elegido).
     property string loadedModelName: ""
     property string imageModelName: ""
@@ -80,6 +82,7 @@ Item {
         ConversationHeader {
             chat: conversation.chat
             settings: conversation.settings
+            pendingSetup: conversation.pendingSetup
             loadedModelName: conversation.loadedModelName
             imageModelName: conversation.imageModelName
             textModels: conversation.textModels

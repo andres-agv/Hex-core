@@ -16,6 +16,8 @@ RowLayout {
     // Los nombres de los modelos de texto (el cargado) y de imagen (el elegido).
     property string loadedModelName: ""
     property string imageModelName: ""
+    // Lo que se baja mientras falta el motor o el modelo.
+    property string pendingSetup: ""
     // Los modelos de texto y de imagen de la carpeta, para cambiar desde la
     // píldora: `{ path, label }`.
     property var textModels: []
@@ -27,7 +29,7 @@ RowLayout {
 
     function statusText() {
         if (!header.settings.configured)
-            return qsTr("No engine or model chosen. Open Settings.")
+            return header.pendingSetup !== "" ? header.pendingSetup : qsTr("No engine or model chosen. Open Settings.")
         switch (header.chat.state) {
         case ChatSession.Loading: return qsTr("Loading the model…")
         case ChatSession.Ready:

@@ -14,6 +14,8 @@ AbstractButton {
     required property ChatSession chat
     required property AppSettings settings
     property string modelName: ""
+    // Lo que se baja mientras falta el motor o el modelo.
+    property string pendingSetup: ""
 
     readonly property bool working: chat.state === ChatSession.Loading || chat.state === ChatSession.Generating
     readonly property color dotColor: chat.state === ChatSession.Failed ? Theme.danger
@@ -21,7 +23,7 @@ AbstractButton {
 
     function stateText() {
         if (!card.settings.configured)
-            return qsTr("No engine or model")
+            return card.pendingSetup !== "" ? card.pendingSetup : qsTr("No engine or model")
         switch (card.chat.state) {
         case ChatSession.Loading: return qsTr("Loading…")
         case ChatSession.Generating: return qsTr("Answering…")

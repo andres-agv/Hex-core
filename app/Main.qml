@@ -138,6 +138,21 @@ ApplicationWindow {
     // actualización: se instala en Motor y modelo).
     readonly property bool engineUpdate: engines.updateAvailable && engines.installedVersion !== ""
 
+    // Sin motor o sin modelo, lo que se está bajando para tenerlos (lo pidió la
+    // bienvenida o Ajustes), para decirlo en vez de «no hay motor ni modelo».
+    readonly property string pendingSetup: {
+        if (settings.configured)
+            return ""
+        if (settings.runtimePath === "" && (engines.state === "downloading" || engines.state === "verifying"))
+            return qsTr("Downloading the Héctor engine… %1 %").arg(Math.floor(100 * engines.received / Math.max(1, engines.total)))
+        if (settings.modelPath === "")
+            for (const m of models.catalog)
+                for (const v of m.variants)
+                    if (m.kind !== "image" && (v.state === "downloading" || v.state === "verifying"))
+                        return qsTr("Downloading %1… %2 %").arg(m.name).arg(Math.floor(100 * v.received / Math.max(1, v.size)))
+        return ""
+    }
+
     // Ir a Ajustes › Actualizaciones.
     function openUpdates() {
         settingsSection = 6
@@ -206,6 +221,7 @@ ApplicationWindow {
             engines: window.engines
             settings: window.settings
             loadedModelName: window.loadedModelName
+            pendingSetup: window.pendingSetup
             engineUpdate: window.engineUpdate
             showSettings: window.showSettings
             sections: window.sections
@@ -298,6 +314,7 @@ ApplicationWindow {
                             settings: window.settings
                             fileActions: fileActions
                             storageError: window.storageError
+                            pendingSetup: window.pendingSetup
                             loadedModelName: window.loadedModelName
                             imageModelName: window.modelName(window.settings.imageModelPath)
                             textModels: window.textModelChoices

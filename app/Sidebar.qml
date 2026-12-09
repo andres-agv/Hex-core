@@ -17,6 +17,8 @@ Rectangle {
     property string loadedModelName: ""
     // Hay un motor más nuevo que el instalado.
     property bool engineUpdate: false
+    // Lo que se baja mientras falta el motor o el modelo (ver Main).
+    property string pendingSetup: ""
     readonly property bool anyUpdate: updater.updateAvailable || engineUpdate
     // Se enseñan los ajustes: la barra es su menú.
     property bool showSettings: false
@@ -213,6 +215,7 @@ Rectangle {
             chat: sidebar.chat
             settings: sidebar.settings
             modelName: sidebar.loadedModelName
+            pendingSetup: sidebar.pendingSetup
             Layout.fillWidth: true
             Layout.bottomMargin: 2
             onClicked: sidebar.engineRequested()

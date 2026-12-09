@@ -29,7 +29,9 @@ ColumnLayout {
                    || m.variants.find(x => x.key === m.preferred) || m.variants[0]
             out.push({ model: m, variant: v })
         }
-        return out
+        // Los que caben (o ya están bajados), primero; dentro, el orden del catálogo.
+        const usable = o => o.model.fits || o.variant.state === "installed"
+        return out.filter(usable).concat(out.filter(o => !usable(o)))
     }
     // Se recomienda el primero del catálogo que cabe: el catálogo va en orden.
     readonly property string recommendedKey: {
@@ -55,7 +57,7 @@ ColumnLayout {
     Label {
         Layout.fillWidth: true
         Layout.topMargin: -8
-        text: qsTr("These fit your card. It starts downloading as soon as you pick it; you can carry on meanwhile.")
+        text: qsTr("The ones that fit your card come first. It starts downloading as soon as you pick it; you can carry on meanwhile.")
         wrapMode: Text.WordWrap
         font.pixelSize: 14
         color: Theme.textMuted
