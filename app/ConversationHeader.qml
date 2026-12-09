@@ -1,14 +1,13 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Shapes
 import HexCore.Backend
 
 // ---- Motor y modelo ----
 // El modelo que trabaja en una píldora: el de chat y, mientras se crea una
 // imagen, el de imagen. Al pulsarla, los dos para cambiarlos. Al lado, el
-// estado mientras no está listo y, a la derecha, cuánto contexto se lleva
-// usado. La velocidad y el estado del motor están en la tarjeta del
+// estado mientras no está listo. El contexto usado está en la tarjeta del
+// motor, al pie de la barra lateral. La velocidad y el estado del motor están en la tarjeta del
 // pie de la barra lateral.
 RowLayout {
     id: header
@@ -25,11 +24,6 @@ RowLayout {
     readonly property bool showsImage: chat.imageWorking && imageModelName !== ""
     // Pidieron la configuración del motor (desde la lista de la píldora).
     signal engineSettingsRequested()
-
-    // Un número de tokens corto: 812, 12,8k.
-    function tokenCount(n) {
-        return n < 1000 ? String(n) : (n / 1000).toLocaleString(Qt.locale(), "f", 1) + "k"
-    }
 
     function statusText() {
         if (!header.settings.configured)
@@ -202,70 +196,4 @@ RowLayout {
         Layout.fillWidth: true
     }
     Item { Layout.fillWidth: true }
-
-    // Cuánto contexto lleva usado la conversación (el rosco y en
-    // números), cuántas veces se ha recortado para caber (solo si
-    // alguna).
-    Row {
-        id: gauge
-        objectName: "contextGauge"
-        readonly property real used: header.chat.contextLength > 0
-                                     ? Math.min(1, header.chat.contextUsed / header.chat.contextLength) : 0
-        visible: header.chat.architecture !== "" && header.chat.state !== ChatSession.Loading
-        spacing: 8
-        HoverHandler { id: gaugeHover }
-        ToolTip.visible: gaugeHover.hovered
-        ToolTip.delay: 300
-        ToolTip.text: qsTr("context %1 / %2").arg(header.chat.contextUsed).arg(header.chat.contextLength)
-                      + "\n" + qsTr("Times trimmed to fit: %1").arg(header.chat.compactions)
-
-        Shape {
-            width: 18
-            height: 18
-            anchors.verticalCenter: parent.verticalCenter
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                strokeColor: Theme.surfaceHover
-                strokeWidth: 2.6
-                fillColor: "transparent"
-                PathAngleArc { centerX: 9; centerY: 9; radiusX: 7.4; radiusY: 7.4; startAngle: 0; sweepAngle: 360 }
-            }
-            ShapePath {
-                strokeColor: gauge.used > 0.9 ? Theme.danger : Theme.accent
-                strokeWidth: 2.6
-                capStyle: ShapePath.RoundCap
-                fillColor: "transparent"
-                PathAngleArc {
-                    centerX: 9; centerY: 9; radiusX: 7.4; radiusY: 7.4
-                    startAngle: -90
-                    sweepAngle: 360 * gauge.used
-                }
-            }
-        }
-        Label {
-            objectName: "contextNumbers"
-            anchors.verticalCenter: parent.verticalCenter
-            visible: header.chat.contextLength > 0
-            text: header.tokenCount(header.chat.contextUsed) + " / " + header.tokenCount(header.chat.contextLength)
-            font.pixelSize: Theme.fontSmall
-            font.features: { "tnum": 1 }
-            color: Theme.textMuted
-        }
-        HxIcon {
-            visible: header.chat.compactions > 0
-            anchors.verticalCenter: parent.verticalCenter
-            name: "refresh-cw"
-            size: 12
-            tone: Theme.textMuted
-        }
-        Label {
-            objectName: "compactions"
-            visible: header.chat.compactions > 0
-            anchors.verticalCenter: parent.verticalCenter
-            leftPadding: -4
-            text: header.chat.compactions
-            font.pixelSize: Theme.fontSmall
-            color: Theme.textMuted
-        }
-    }
 }

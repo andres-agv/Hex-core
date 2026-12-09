@@ -148,65 +148,78 @@
     </message>
 </context>
 <context>
+    <name>ContextRing</name>
+    <message>
+        <location filename="../ContextRing.qml" line="18"/>
+        <source>Context: %1 of %2 tokens (%3 %)</source>
+        <translation>Contexto: %1 de %2 tokens (%3 %)</translation>
+    </message>
+    <message>
+        <location filename="../ContextRing.qml" line="23"/>
+        <source>Trimmed to fit: %1 times</source>
+        <translation>Recortada para caber: %1 veces</translation>
+    </message>
+</context>
+<context>
     <name>ConversationHeader</name>
     <message>
-        <location filename="../ConversationHeader.qml" line="36"/>
+        <location filename="../ConversationHeader.qml" line="30"/>
         <source>No engine or model chosen. Open Settings.</source>
         <translation>No hay motor ni modelo elegidos. Abre la configuración.</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="38"/>
+        <location filename="../ConversationHeader.qml" line="32"/>
         <source>Loading the model…</source>
         <translation>Cargando el modelo…</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="40"/>
+        <location filename="../ConversationHeader.qml" line="34"/>
         <source>Released to free memory; your next message loads it again.</source>
         <translation>Descargado para liberar memoria; tu próximo mensaje lo vuelve a cargar.</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="40"/>
+        <location filename="../ConversationHeader.qml" line="34"/>
         <source>Ready</source>
         <translation>Listo</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="41"/>
+        <location filename="../ConversationHeader.qml" line="35"/>
         <source>Answering…</source>
         <translation>Respondiendo…</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="42"/>
+        <location filename="../ConversationHeader.qml" line="36"/>
         <source>Error: %1</source>
         <translation>Error: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="62"/>
-        <location filename="../ConversationHeader.qml" line="113"/>
+        <location filename="../ConversationHeader.qml" line="56"/>
+        <location filename="../ConversationHeader.qml" line="107"/>
         <source>Chat model</source>
         <translation>Modelo de chat</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="62"/>
+        <location filename="../ConversationHeader.qml" line="56"/>
         <source>Image model, creating the image</source>
         <translation>Modelo de imagen, creando la imagen</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="92"/>
+        <location filename="../ConversationHeader.qml" line="86"/>
         <source>%1 · vision</source>
         <translation>%1 · visión</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="92"/>
+        <location filename="../ConversationHeader.qml" line="86"/>
         <source>%1 · text only</source>
         <translation>%1 · solo texto</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="158"/>
+        <location filename="../ConversationHeader.qml" line="152"/>
         <source>None</source>
         <translation>Ninguno</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="185"/>
+        <location filename="../ConversationHeader.qml" line="179"/>
         <source>Engine and model settings…</source>
         <translation>Configuración del motor y el modelo…</translation>
     </message>
@@ -215,19 +228,17 @@
         <translation type="vanished">Modelo de texto</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="153"/>
+        <location filename="../ConversationHeader.qml" line="147"/>
         <source>Image model</source>
         <translation>Modelo de imagen</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="219"/>
         <source>context %1 / %2</source>
-        <translation>contexto %1 / %2</translation>
+        <translation type="vanished">contexto %1 / %2</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="220"/>
         <source>Times trimmed to fit: %1</source>
-        <translation>Veces que se ha recortado para caber: %1</translation>
+        <translation type="vanished">Veces que se ha recortado para caber: %1</translation>
     </message>
     <message>
         <source>%1 tok/s</source>
@@ -368,52 +379,52 @@
 <context>
     <name>EngineCard</name>
     <message>
-        <location filename="../EngineCard.qml" line="23"/>
+        <location filename="../EngineCard.qml" line="24"/>
         <source>No engine or model</source>
         <translation>Sin motor ni modelo</translation>
     </message>
     <message>
-        <location filename="../EngineCard.qml" line="25"/>
+        <location filename="../EngineCard.qml" line="26"/>
         <source>Loading…</source>
         <translation>Cargando…</translation>
     </message>
     <message>
-        <location filename="../EngineCard.qml" line="26"/>
+        <location filename="../EngineCard.qml" line="27"/>
         <source>Answering…</source>
         <translation>Respondiendo…</translation>
     </message>
     <message>
-        <location filename="../EngineCard.qml" line="27"/>
+        <location filename="../EngineCard.qml" line="28"/>
         <source>Failed</source>
         <translation>Falló</translation>
     </message>
     <message>
-        <location filename="../EngineCard.qml" line="28"/>
+        <location filename="../EngineCard.qml" line="29"/>
         <source>Resting</source>
         <translation>En reposo</translation>
     </message>
     <message>
-        <location filename="../EngineCard.qml" line="28"/>
+        <location filename="../EngineCard.qml" line="29"/>
         <source>Ready</source>
         <translation>Listo</translation>
     </message>
     <message>
-        <location filename="../EngineCard.qml" line="35"/>
+        <location filename="../EngineCard.qml" line="36"/>
         <source>Engine and model</source>
         <translation>Motor y modelo</translation>
     </message>
     <message>
-        <location filename="../EngineCard.qml" line="36"/>
+        <location filename="../EngineCard.qml" line="37"/>
         <source>Engine and model settings</source>
         <translation>Configuración del motor y el modelo</translation>
     </message>
     <message>
-        <location filename="../EngineCard.qml" line="86"/>
+        <location filename="../EngineCard.qml" line="87"/>
         <source>No model loaded</source>
         <translation>Ningún modelo cargado</translation>
     </message>
     <message>
-        <location filename="../EngineCard.qml" line="100"/>
+        <location filename="../EngineCard.qml" line="101"/>
         <source>%1 · %2 tok/s</source>
         <translation>%1 · %2 tok/s</translation>
     </message>
@@ -2909,87 +2920,87 @@
         <translation>El catálogo está en un formato más nuevo; actualiza Hex-core para leerlo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="87"/>
+        <location filename="../../core/src/model_library.cpp" line="127"/>
         <source>There is no catalog address.</source>
         <translation>No hay dirección del catálogo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="111"/>
+        <location filename="../../core/src/model_library.cpp" line="151"/>
         <source>The catalog is too big.</source>
         <translation>El catálogo es demasiado grande.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="112"/>
+        <location filename="../../core/src/model_library.cpp" line="152"/>
         <source>Could not get the catalog: %1</source>
         <translation>No se pudo leer el catálogo: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="288"/>
+        <location filename="../../core/src/model_library.cpp" line="333"/>
         <source>The models folder cannot be used.</source>
         <translation>No se puede usar la carpeta de modelos.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="303"/>
+        <location filename="../../core/src/model_library.cpp" line="348"/>
         <source>There is not enough free space: it needs %1 GB and there are %2 GB free.</source>
         <translation>No hay sitio suficiente: hacen falta %1 GB y hay %2 GB libres.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="310"/>
+        <location filename="../../core/src/model_library.cpp" line="355"/>
         <source>Could not write in the models folder: %1</source>
         <translation>No se pudo escribir en la carpeta de modelos: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="332"/>
+        <location filename="../../core/src/model_library.cpp" line="377"/>
         <source>Could not read what was already downloaded.</source>
         <translation>No se pudo leer lo que ya estaba bajado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="383"/>
+        <location filename="../../core/src/model_library.cpp" line="428"/>
         <source>Could not write the model: %1</source>
         <translation>No se pudo escribir el modelo: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="389"/>
+        <location filename="../../core/src/model_library.cpp" line="434"/>
         <source>The file is bigger than the catalog says; it was thrown away.</source>
         <translation>El archivo es más grande de lo que dice el catálogo; se ha tirado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="407"/>
+        <location filename="../../core/src/model_library.cpp" line="452"/>
         <source>the server answered %1</source>
         <translation>el servidor contestó %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="408"/>
+        <location filename="../../core/src/model_library.cpp" line="453"/>
         <source>The download stopped (%1). What was downloaded is kept; it can go on later.</source>
         <translation>La descarga se cortó (%1). Lo bajado se guarda; se puede seguir luego.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="413"/>
+        <location filename="../../core/src/model_library.cpp" line="458"/>
         <source>The download ended early. What was downloaded is kept; it can go on later.</source>
         <translation>La descarga acabó antes de tiempo. Lo bajado se guarda; se puede seguir luego.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="428"/>
+        <location filename="../../core/src/model_library.cpp" line="473"/>
         <source>The downloaded file does not match the catalog, so it was thrown away. Try again.</source>
         <translation>Lo bajado no coincide con el catálogo, así que se ha tirado. Prueba otra vez.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="434"/>
+        <location filename="../../core/src/model_library.cpp" line="479"/>
         <source>Could not put the model in its place: %1</source>
         <translation>No se pudo dejar el modelo en su sitio: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="489"/>
+        <location filename="../../core/src/model_library.cpp" line="534"/>
         <source>That is not a model of this folder.</source>
         <translation>Eso no es un modelo de esta carpeta.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="492"/>
+        <location filename="../../core/src/model_library.cpp" line="537"/>
         <source>It is not there any more.</source>
         <translation>Ya no está.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="494"/>
+        <location filename="../../core/src/model_library.cpp" line="539"/>
         <source>Could not delete it: %1</source>
         <translation>No se pudo borrar: %1</translation>
     </message>

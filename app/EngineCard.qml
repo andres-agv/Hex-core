@@ -5,8 +5,9 @@ import HexCore.Backend
 // La tarjeta del motor, al pie de la barra lateral: un punto con el estado
 // (del acento si está listo, latiendo mientras carga o responde, apagado en
 // reposo, rojo si falló), el modelo cargado y, debajo, el estado en palabras
-// y la velocidad de la última respuesta. Pulsarla lleva a Configuración ›
-// Motor y modelo.
+// y la velocidad de la última respuesta, y a la derecha el rosco del
+// contexto usado (con las cifras al pasar el ratón). Pulsarla lleva a
+// Configuración › Motor y modelo.
 AbstractButton {
     id: card
     objectName: "engineCard"
@@ -34,7 +35,7 @@ AbstractButton {
     hoverEnabled: true
     Accessible.name: qsTr("Engine and model")
     ToolTip.text: qsTr("Engine and model settings")
-    ToolTip.visible: hovered
+    ToolTip.visible: hovered && !ring.hovered
     ToolTip.delay: 800
 
     background: Rectangle {
@@ -47,9 +48,9 @@ AbstractButton {
         Column {
             id: content
             anchors.left: parent.left
-            anchors.right: parent.right
+            anchors.right: ring.visible ? ring.left : parent.right
             anchors.leftMargin: 12
-            anchors.rightMargin: 12
+            anchors.rightMargin: ring.visible ? 10 : 12
             anchors.verticalCenter: parent.verticalCenter
             spacing: 4
             Row {
@@ -103,6 +104,14 @@ AbstractButton {
                 font.features: { "tnum": 1 }
                 color: card.chat.state === ChatSession.Failed ? Theme.danger : Theme.textDim
             }
+        }
+        ContextRing {
+            id: ring
+            chat: card.chat
+            visible: card.chat.contextLength > 0 && card.settings.configured
+            anchors.right: parent.right
+            anchors.rightMargin: 14
+            anchors.verticalCenter: parent.verticalCenter
         }
     }
 }

@@ -19,10 +19,18 @@ class MainWindowChatTest : public WindowTestBase {
         QCOMPARE(textOf(window, "send"), send);
         // Fuera del catálogo, el nombre del fichero; la arquitectura del motor («fake») no se enseña.
         QVERIFY(textOf(window, "modelInfo").startsWith(QStringLiteral("modelo · ")));
-        // Listo lo dice el icono; los recortes, junto al rosco de arriba (0, sin enseñarse).
+        // Listo lo dice el icono. El contexto, en el rosco de la tarjeta del
+        // motor: al pasar el ratón, lo usado y el máximo (sin recortes, no los nombra).
         QVERIFY(!window->findChild<QObject*>("status")->property("visible").toBool());
         QVERIFY(window->findChild<QObject*>("modelPill"));
-        QCOMPARE(textOf(window, "compactions"), QStringLiteral("0"));
+        auto* ring = qobject_cast<QQuickItem*>(window->findChild<QObject*>("contextGauge"));
+        QVERIFY(ring && ring->isVisible());
+        QVERIFY(qobject_cast<QQuickItem*>(window->findChild<QObject*>("engineCard"))->isAncestorOf(ring));
+        const QString tip = ring->property("tip").toString();
+        const bool english = language == QLatin1String("en");
+        QVERIFY2(tip.startsWith(english ? QStringLiteral("Context: 0 of ") : QStringLiteral("Contexto: 0 de ")),
+                 qPrintable(tip));
+        QVERIFY(!tip.contains(QLatin1Char('\n')));
 
         QObject* input = window->findChild<QObject*>("input");
         QObject* sendButton = window->findChild<QObject*>("send");

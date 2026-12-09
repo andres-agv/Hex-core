@@ -241,15 +241,13 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   la configuración del motor; debajo de los de texto, los de imagen con
   «Ninguno» (elegir uno no recarga nada). Mientras el de imagen trabaja
   (`ChatSession::imageWorking`), la píldora lo enseña a él, con el icono de
-  imagen. El texto de estado solo se enseña cuando no está listo. A la derecha, un rosco pequeño
-  con el contexto usado, el mismo en números («12,8k / 61,4k», `tokenCount`)
-  y los recortes de la conversación (`ChatSession::compactions`, solo si hubo
-  alguno). La velocidad está en la tarjeta del motor. El icono de Héctor
+  imagen. El texto de estado solo se enseña cuando no está listo. El contexto usado
+  y la velocidad están en la tarjeta del motor. El icono de Héctor
   (`app/assets/hector.png`) ya no va en la cabecera. Pasado el 85 % del contexto sale un aviso encima de la caja
   (`contextLow`), que es donde se mira mientras se escribe. Las pantallas
   no salen a la red (`NoNetwork` en `backend.cpp`): sin eso, una imagen
   enlazada en la respuesta del modelo haría una petición a donde él dijera. En la barra, las
-  conversaciones guardadas agrupadas por fecha (Hoy, Ayer, Últimos 7 y 30 días, Anteriores: `ConversationListModel::periodOf`, por día del calendario; abrir, borrar con confirmación), la tarjeta del motor (`EngineCard`: estado con un punto, modelo y tok/s; lleva a Motor y modelo) y Configuración; se
+  conversaciones guardadas agrupadas por fecha (Hoy, Ayer, Últimos 7 y 30 días, Anteriores: `ConversationListModel::periodOf`, por día del calendario; abrir, borrar con confirmación), la tarjeta del motor (`EngineCard`: estado con un punto, modelo y tok/s, y a la derecha el rosco del contexto usado, `ContextRing`, que al pasar el ratón dice lo usado, el máximo y los recortes, `ChatSession::compactions`, si hubo; lleva a Motor y modelo) y Configuración; se
   pliega con su botón (`sidebarOpen`), salvo con los ajustes abiertos.
 - **Aspecto**: sobrio, un solo acento. Colores y medidas salen todos de
   `Theme.qml` (singleton); las pantallas no escriben colores sueltos. Hay tres
@@ -327,7 +325,10 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   entrada `Settings::kDefaultCatalog`, el `catalog.json` público de
   `hex-community` en Hugging Face; hoy en el repo del E4B), lista los `.hnf`
   de `Settings::modelsFolder` (de entrada `models/` en la carpeta de datos) y
-  baja los que pida la persona a `<fichero>.part`. Al reanudar vuelve a leer lo
+  baja los que pida la persona a `<fichero>.part`. El último catálogo bueno se
+  guarda en la carpeta de los modelos (`.catalog-cache.json`, con su
+  dirección) y se usa mientras llega el nuevo o si no llega: sin él, un `.hnf`
+  no tiene nombre ni tipo, y uno de imagen saldría como modelo de chat. Al reanudar vuelve a leer lo
   bajado para su huella y pide el resto con `Range`; si el servidor contesta
   entero, empieza de cero. Al acabar comprueba tamaño y SHA-256 y solo entonces
   quita el `.part`; si no cuadra, lo tira. Un corte de red deja el `.part` y la
