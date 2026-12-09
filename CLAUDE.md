@@ -669,6 +669,26 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   tiene; por eso las `test_chat_session_*` no son `QTEST_GUILESS_MAIN`). La
   llamada en sí no la necesita: el núcleo sigue corriendo sin pantalla.
 
+- **Bienvenida del primer arranque** (2026-12-09; maqueta y reglas en la
+  documentación privada, `primer-arranque`). `Welcome.qml` va encima de toda la
+  ventana: la intro (`WelcomeIntro`: Héctor, el caballo de su logo en
+  `assets/hector-caballo.png`, tumba el lateral del PC y se mete; salen ojos,
+  baja un .hnf y queda el logo de Hex; todo sale de un solo reloj `time` y
+  `keys`, así que Saltar es poner el reloj al final) y cuatro pasos partidos en
+  ángulo, la historia a la izquierda (`WelcomeStory`) y lo que se elige a la
+  derecha (`WelcomeSteps`, `WelcomeModels`): idioma, tema y acento
+  (`ThemeCard`/`AccentChip`, los mismos de Interfaz), primer modelo y nombre.
+  Todo se guarda al momento. Sale sola una vez: sin `setup/done` y sin motor ni
+  modelo; al abrir un `settings.ini` con motor y modelo se marca hecha sola
+  (quien actualiza no la ve). Cerrada a medias vuelve en `setup/step`. Mientras
+  tanto baja el motor (si no hay ninguno elegido) y el modelo elegido
+  (`WelcomeDownloads`); se puede entrar sin que acaben: el primer modelo de
+  texto que acaba de bajar pasa a ser el de chat si no había ninguno
+  (`backend.cpp`, también en otra ejecución), y al abrir sin motor elegido se
+  pone el instalado. Se vuelve a ver desde Ajustes › Actualizaciones
+  («Bienvenida», `open(true)`): no marca nada ni cambia lo que la persona no
+  cambie. Los textos de los pasos 2 a 4, provisionales.
+
 Las conversaciones guardadas se renombran desde la barra (el lápiz o doble
 clic; renombrar no la sube en la lista), se anclan con la chincheta (columna
 `pinned` de `conversations`, esquema 5: van primero, en su grupo «Ancladas»,

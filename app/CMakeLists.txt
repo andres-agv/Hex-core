@@ -18,7 +18,9 @@ qt_add_qml_module(hexui
               UserBubble.qml ImageInProgress.qml GeneratedImage.qml PictureButton.qml SourcesBlock.qml
               WebIcon.qml DocumentIcon.qml AnswerText.qml CodeBlock.qml FileCard.qml DocumentChip.qml
               FileActions.qml Composer.qml PopupCard.qml ChoiceRow.qml BrainIcon.qml ImageViewer.qml
-    RESOURCES assets/hector.png assets/hex.png assets/hex-logo.png
+              ThemeCard.qml AccentChip.qml Welcome.qml WelcomeIntro.qml WelcomeStory.qml WelcomeSteps.qml
+              WelcomeModels.qml WelcomeDownloads.qml
+    RESOURCES assets/hector.png assets/hector-caballo.png assets/hex.png assets/hex-logo.png
 )
 target_include_directories(hexui PUBLIC .)
 target_link_libraries(hexui PUBLIC Qt6::Quick Qt6::QuickControls2 hexcore PRIVATE Qt6::Network)

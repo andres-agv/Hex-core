@@ -12,6 +12,8 @@ SettingsPage {
     required property EngineManager engineManager
     required property AppUpdater updater
     readonly property bool spanish: Helpers.spanish(settings.language)
+    // Volver a ver la bienvenida del primer arranque.
+    signal welcomeRequested()
 
     SettingsGroup {
         title: "Hex"
@@ -87,6 +89,15 @@ SettingsPage {
                         : ""
                 }
             ]
+        }
+        SettingRow {
+            title: qsTr("Welcome")
+            description: qsTr("See the introduction to Hex and Héctor again. Nothing changes unless you change it.")
+            SettingsButton {
+                objectName: "welcomeAgain"
+                text: qsTr("Watch")
+                onClicked: page.welcomeRequested()
+            }
         }
     }
     EngineGroup {

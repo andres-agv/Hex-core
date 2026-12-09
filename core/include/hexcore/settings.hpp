@@ -46,6 +46,8 @@ class Settings : public QObject {
     Q_PROPERTY(QString catalogUrl READ catalogUrl WRITE setCatalogUrl NOTIFY modelsChanged)
     Q_PROPERTY(QString engineFolder READ engineFolder NOTIFY dataFolderChanged)
     Q_PROPERTY(QString engineManifest READ engineManifest WRITE setEngineManifest NOTIFY engineSourceChanged)
+    Q_PROPERTY(bool setupDone READ setupDone WRITE setSetupDone NOTIFY setupChanged)
+    Q_PROPERTY(int setupStep READ setupStep WRITE setSetupStep NOTIFY setupChanged)
 public:
     explicit Settings(QObject* parent = nullptr);
     ~Settings() override;
@@ -168,6 +170,14 @@ public:
     QString engineManifest() const { return m_engineManifest; }
     void setEngineManifest(const QString& url);
 
+    // La bienvenida del primer arranque. `setupDone`: ya se hizo (o Hex ya estaba
+    // configurado de antes, que al abrir el fichero cuenta como hecha), así que no
+    // vuelve a salir sola; `setupStep`, el paso donde se quedó si se cerró a medias.
+    bool setupDone() const { return m_setupDone; }
+    void setSetupDone(bool done);
+    int setupStep() const { return m_setupStep; }
+    void setSetupStep(int step);
+
     // La ruta de un fichero elegido en un diálogo, que llega como URL.
     Q_INVOKABLE static QString localPath(const QUrl& url);
 
@@ -189,6 +199,7 @@ signals:
     void dataFolderChanged();
     void modelsChanged();
     void engineSourceChanged();
+    void setupChanged();
 
 private:
     void store(const QString& key, const QVariant& value);
@@ -216,6 +227,8 @@ private:
     QString m_modelsFolder;   // la elegida; vacía: la de entrada
     QString m_catalogUrl;
     QString m_engineManifest;
+    bool m_setupDone = false;
+    int m_setupStep = 0;
 };
 
 }

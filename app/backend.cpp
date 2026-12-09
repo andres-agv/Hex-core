@@ -151,9 +151,18 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     };
     QObject::connect(engines, &hexcore::EngineManager::installed, &settings,
                      [useEngine](const QString&, const QString& runtime) { useEngine(runtime); });
+    // El primer modelo de texto que se baja pasa a ser el de chat si aún no hay
+    // ninguno (la bienvenida baja uno mientras se sigue con los pasos, y la
+    // descarga puede acabar con la bienvenida ya cerrada o en otra ejecución).
+    QObject::connect(models, &hexcore::ModelLibrary::downloaded, &settings,
+                     [models, &settings](const QString&, const QString& path) {
+        if (settings.modelPath().isEmpty() && models->kindOf(path) != QLatin1String("image"))
+            settings.setEngine(settings.runtimePath(), path, settings.contextTokens());
+    });
     // Y al abrir, el más nuevo de los instalados: si Hex se cerró mientras se
     // instalaba uno (al actualizarse Hex a la vez), seguía con el anterior.
-    if (settings.configured()) {
+    // Sin motor elegido también: uno instalado por la bienvenida en otra ejecución.
+    if (settings.configured() || settings.runtimePath().isEmpty()) {
         engines->refreshInstalled();
         useEngine(engines->installedRuntime());
     }

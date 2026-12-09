@@ -174,6 +174,8 @@ private slots:
     void sinMotorNiModeloSeEligenEnAjustes() {
         hexui::installTranslation(QLocale("es"));
         hexcore::Settings empty;
+        // La bienvenida ya se hizo (o se cerró): aquí se mira lo de después.
+        empty.setSetupDone(true);
         ChatSession chat;
         QQmlApplicationEngine engine;
         hexui::loadMainWindow(engine, chat, empty);

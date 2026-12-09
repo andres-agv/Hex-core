@@ -94,7 +94,12 @@ ApplicationWindow {
         TitleBar.paint(window, Theme.sidebar, Theme.textSoft, !Theme.light)
     }
     onFrameColorsChanged: paintFrame()
-    Component.onCompleted: paintFrame()
+    Component.onCompleted: {
+        paintFrame()
+        // La bienvenida sale sola una vez: sin motor ni modelo y sin haberse hecho.
+        if (!settings.setupDone && !settings.configured)
+            welcome.open(false)
+    }
 
     // Lo que no se dibuja a mano (diálogos, barras de desplazamiento, cajas de
     // número) toma de aquí los colores del tema.
@@ -265,6 +270,7 @@ ApplicationWindow {
                             memory: window.memory
                             section: window.settingsSection
                             onSectionRequested: page => window.settingsSection = page
+                            onWelcomeRequested: welcome.open(true)
                             title: window.settingsTitle
                             about: window.settingsAbout
                             Layout.fillWidth: true
@@ -352,5 +358,16 @@ ApplicationWindow {
                 tone: newConversationFolded.enabled ? Theme.text : Theme.textDim
             }
         }
+    }
+
+    // La bienvenida, encima de todo (la intro y los pasos del primer arranque).
+    Welcome {
+        id: welcome
+        objectName: "welcome"
+        anchors.fill: parent
+        z: 10
+        settings: window.settings
+        models: window.models
+        engines: window.engines
     }
 }

@@ -30,6 +30,7 @@ Item {
     property int section: 0
     // Pide enseñar otra sección (la cambia Main.qml).
     signal sectionRequested(int page)
+    signal welcomeRequested()
     // Su nombre y lo que se ajusta en ella, para la cabecera.
     property string title: ""
     property string about: ""
@@ -154,6 +155,7 @@ Item {
             settings: view.settings
             engineManager: view.engineManager
             updater: view.updater
+            onWelcomeRequested: view.welcomeRequested()
         }
         // 7 y 8: Herramientas y Acceso externo, aún sin página.
         Item {}

@@ -37,6 +37,8 @@ const QStringList kTones = {QStringLiteral("neutral"), QStringLiteral("warm"), Q
 const QLatin1String kModelsFolder("models/folder");
 const QLatin1String kCatalog("models/catalog");
 const QLatin1String kEngineManifest("engine/manifest");
+const QLatin1String kSetupDone("setup/done");
+const QLatin1String kSetupStep("setup/step");
 const QLatin1String kSearchEngine("web/search_engine");
 // Donde estaba la clave de Tavily antes de tener su propio fichero.
 const QLatin1String kOldTavilyKey("web/tavily_key");
@@ -115,6 +117,11 @@ void Settings::open(const QString& file) {
     }
     if (!kEngines.contains(m_searchEngine))
         m_searchEngine = QStringLiteral("duckduckgo");
+    m_setupDone = m_file->value(kSetupDone, false).toBool();
+    m_setupStep = qBound(0, m_file->value(kSetupStep, 0).toInt(), 3);
+    // Quien ya usaba Hex antes de que hubiera bienvenida no la ve: ya tiene motor y modelo.
+    if (!m_setupDone && configured())
+        store(kSetupDone, m_setupDone = true);
     emit engineChanged();
     emit imageModelChanged();
     emit temperatureChanged();
@@ -130,6 +137,7 @@ void Settings::open(const QString& file) {
     emit dataFolderChanged();
     emit modelsChanged();
     emit engineSourceChanged();
+    emit setupChanged();
 }
 
 QString Settings::engineFolder() const {
@@ -262,6 +270,23 @@ void Settings::setWebAllowed(bool allowed) {
     m_webAllowed = allowed;
     store(kWebAllowed, allowed);
     emit webAllowedChanged();
+}
+
+void Settings::setSetupDone(bool done) {
+    if (done == m_setupDone)
+        return;
+    m_setupDone = done;
+    store(kSetupDone, done);
+    emit setupChanged();
+}
+
+void Settings::setSetupStep(int step) {
+    step = qBound(0, step, 3);
+    if (step == m_setupStep)
+        return;
+    m_setupStep = step;
+    store(kSetupStep, step);
+    emit setupChanged();
 }
 
 void Settings::setMemoryEnabled(bool enabled) {

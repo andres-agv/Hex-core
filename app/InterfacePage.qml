@@ -25,87 +25,14 @@ SettingsPage {
                         { id: "black", name: qsTr("Black") },
                         { id: "light", name: qsTr("Light", "theme") }
                     ]
-                    AbstractButton {
-                        id: themeCard
+                    ThemeCard {
                         required property var modelData
-                        readonly property var colors: Theme.palettes[modelData.id]
-                        readonly property bool chosen: page.settings.theme === modelData.id
                         objectName: "settingsTheme_" + modelData.id
+                        themeId: modelData.id
+                        accent: page.settings.accent
+                        chosen: page.settings.theme === modelData.id
                         text: modelData.name
-                        implicitWidth: 132
-                        implicitHeight: 80 + 8 + Theme.fontSettings + 6
-                        Accessible.name: text
                         onClicked: page.settings.theme = modelData.id
-                        contentItem: Column {
-                            spacing: 8
-                            Rectangle {
-                                width: 132
-                                height: 80
-                                radius: 10
-                                color: themeCard.colors.window
-                                border.width: themeCard.chosen ? 2 : 1
-                                border.color: themeCard.chosen ? Theme.accent
-                                              : themeCard.hovered ? Theme.textDim : Theme.hairline
-                                clip: true
-                                Rectangle {
-                                    x: 2
-                                    y: 2
-                                    width: 34
-                                    height: parent.height - 4
-                                    radius: 8
-                                    color: themeCard.colors.sidebar
-                                }
-                                Rectangle {
-                                    x: 74
-                                    y: 14
-                                    width: 46
-                                    height: 12
-                                    radius: 6
-                                    color: themeCard.colors.surface
-                                }
-                                Rectangle {
-                                    x: 46
-                                    y: 34
-                                    width: 60
-                                    height: 5
-                                    radius: 2
-                                    color: themeCard.colors.textSoft
-                                }
-                                Rectangle {
-                                    x: 46
-                                    y: 44
-                                    width: 42
-                                    height: 5
-                                    radius: 2
-                                    color: themeCard.colors.textDim
-                                }
-                                Rectangle {
-                                    x: 46
-                                    y: 60
-                                    width: 74
-                                    height: 12
-                                    radius: 6
-                                    color: themeCard.colors.surface
-                                    Rectangle {
-                                        anchors.right: parent.right
-                                        anchors.rightMargin: 2
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: 16
-                                        height: 8
-                                        radius: 4
-                                        color: Theme.accentIn(themeCard.modelData.id, page.settings.accent)
-                                    }
-                                }
-                            }
-                            Label {
-                                width: 132
-                                horizontalAlignment: Text.AlignHCenter
-                                text: themeCard.text
-                                font.pixelSize: Theme.fontSettings
-                                color: themeCard.chosen ? Theme.accent : Theme.textMuted
-                            }
-                        }
-                        background: null
                     }
                 }
             }
@@ -127,45 +54,13 @@ SettingsPage {
                         { id: "rose", name: qsTr("Rose") },
                         { id: "neutral", name: qsTr("Neutral", "accent") }
                     ]
-                    AbstractButton {
-                        id: accentChip
+                    AccentChip {
                         required property var modelData
-                        readonly property bool chosen: page.settings.accent === modelData.id
-                        readonly property color swatch: Theme.accentIn(Theme.name, modelData.id)
                         objectName: "settingsAccent_" + modelData.id
+                        accentId: modelData.id
+                        chosen: page.settings.accent === modelData.id
                         text: modelData.name
-                        implicitWidth: 64
-                        implicitHeight: 34 + 6 + Theme.fontSettings + 6
-                        Accessible.name: text
                         onClicked: page.settings.accent = modelData.id
-                        contentItem: Column {
-                            spacing: 6
-                            Rectangle {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                width: 34
-                                height: width
-                                radius: width / 2
-                                color: "transparent"
-                                border.width: 2
-                                border.color: accentChip.chosen ? accentChip.swatch
-                                              : accentChip.hovered ? Theme.hairline : "transparent"
-                                Rectangle {
-                                    anchors.centerIn: parent
-                                    width: 24
-                                    height: width
-                                    radius: width / 2
-                                    color: accentChip.swatch
-                                }
-                            }
-                            Label {
-                                width: 64
-                                horizontalAlignment: Text.AlignHCenter
-                                text: accentChip.text
-                                font.pixelSize: Theme.fontSettings
-                                color: accentChip.chosen ? Theme.text : Theme.textMuted
-                            }
-                        }
-                        background: null
                     }
                 }
             }

@@ -1179,58 +1179,58 @@
         <translation>Claro</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="114"/>
+        <location filename="../InterfacePage.qml" line="41"/>
         <source>Accent colour</source>
         <translation>Color de acento</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="115"/>
+        <location filename="../InterfacePage.qml" line="42"/>
         <source>For the selection, the main buttons and the links.</source>
         <translation>Para lo elegido, los botones principales y los enlaces.</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="123"/>
+        <location filename="../InterfacePage.qml" line="50"/>
         <source>Mint</source>
         <translation>Menta</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="124"/>
+        <location filename="../InterfacePage.qml" line="51"/>
         <source>Blue</source>
         <translation>Azul</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="125"/>
+        <location filename="../InterfacePage.qml" line="52"/>
         <source>Violet</source>
         <translation>Violeta</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="126"/>
+        <location filename="../InterfacePage.qml" line="53"/>
         <source>Amber</source>
         <translation>Ámbar</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="127"/>
+        <location filename="../InterfacePage.qml" line="54"/>
         <source>Rose</source>
         <translation>Rosa</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="128"/>
+        <location filename="../InterfacePage.qml" line="55"/>
         <source>Neutral</source>
         <comment>accent</comment>
         <translation>Neutro</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="174"/>
+        <location filename="../InterfacePage.qml" line="69"/>
         <source>Language</source>
         <translation>Idioma</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="175"/>
+        <location filename="../InterfacePage.qml" line="70"/>
         <source>It changes at once, without reloading anything.</source>
         <translation>Cambia al momento, sin recargar nada.</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="182"/>
+        <location filename="../InterfacePage.qml" line="77"/>
         <source>System</source>
         <translation>El del sistema</translation>
     </message>
@@ -1238,7 +1238,7 @@
 <context>
     <name>Main</name>
     <message>
-        <location filename="../Main.qml" line="342"/>
+        <location filename="../Main.qml" line="348"/>
         <source>New conversation</source>
         <translation>Conversación nueva</translation>
     </message>
@@ -1410,7 +1410,7 @@
         <translation type="vanished">Buscar en la web antes de contestar. Lo que se busca se envía al buscador.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="328"/>
+        <location filename="../Main.qml" line="334"/>
         <source>Show the sidebar</source>
         <translation>Mostrar la barra lateral</translation>
     </message>
@@ -2316,99 +2316,114 @@
 <context>
     <name>UpdatesPage</name>
     <message>
-        <location filename="../UpdatesPage.qml" line="24"/>
+        <location filename="../UpdatesPage.qml" line="26"/>
         <source>This version: %1</source>
         <translation>Esta versión: %1</translation>
     </message>
     <message>
-        <location filename="../UpdatesPage.qml" line="27"/>
+        <location filename="../UpdatesPage.qml" line="29"/>
         <source>Updates install by themselves: Hex closes, updates and opens again. Your conversations and settings are kept.</source>
         <translation>Las actualizaciones se instalan solas: Hex se cierra, se actualiza y vuelve a abrirse. Tus conversaciones y ajustes se quedan.</translation>
     </message>
     <message>
-        <location filename="../UpdatesPage.qml" line="29"/>
+        <location filename="../UpdatesPage.qml" line="31"/>
         <source>This copy is not the Hex AppImage: the update opens the new AppImage from the updates folder. This copy is not touched.</source>
         <translation>Esta copia no es el AppImage de Hex: la actualización abre el AppImage nuevo desde la carpeta de actualizaciones. Esta copia no se toca.</translation>
     </message>
     <message>
-        <location filename="../UpdatesPage.qml" line="30"/>
+        <location filename="../UpdatesPage.qml" line="32"/>
         <source>This copy was not installed with the installer: the update opens the installer, which puts Hex in its place. This copy is not touched.</source>
         <translation>Esta copia no se instaló con el instalador: la actualización abre el instalador, que pone Hex en su sitio. Esta copia no se toca.</translation>
     </message>
     <message>
-        <location filename="../UpdatesPage.qml" line="36"/>
+        <location filename="../UpdatesPage.qml" line="38"/>
         <source>Pause</source>
         <translation>Pausa</translation>
     </message>
     <message>
-        <location filename="../UpdatesPage.qml" line="37"/>
+        <location filename="../UpdatesPage.qml" line="39"/>
         <source>Restart and update</source>
         <translation>Reiniciar y actualizar</translation>
     </message>
     <message>
-        <location filename="../UpdatesPage.qml" line="38"/>
+        <location filename="../UpdatesPage.qml" line="40"/>
         <source>Open the new version</source>
         <translation>Abrir la versión nueva</translation>
     </message>
     <message>
-        <location filename="../UpdatesPage.qml" line="38"/>
+        <location filename="../UpdatesPage.qml" line="40"/>
         <source>Open the installer</source>
         <translation>Abrir el instalador</translation>
     </message>
     <message>
-        <location filename="../UpdatesPage.qml" line="39"/>
+        <location filename="../UpdatesPage.qml" line="41"/>
         <source>Resume</source>
         <translation>Reanudar</translation>
     </message>
     <message>
-        <location filename="../UpdatesPage.qml" line="40"/>
+        <location filename="../UpdatesPage.qml" line="42"/>
         <source>Try again</source>
         <translation>Reintentar</translation>
     </message>
     <message>
-        <location filename="../UpdatesPage.qml" line="41"/>
+        <location filename="../UpdatesPage.qml" line="43"/>
         <source>Download update</source>
         <translation>Descargar actualización</translation>
     </message>
     <message>
-        <location filename="../UpdatesPage.qml" line="50"/>
+        <location filename="../UpdatesPage.qml" line="52"/>
         <source>Check for updates</source>
         <translation>Buscar actualizaciones</translation>
     </message>
     <message>
-        <location filename="../UpdatesPage.qml" line="61"/>
+        <location filename="../UpdatesPage.qml" line="63"/>
         <source>Looking for a new version…</source>
         <translation>Buscando una versión nueva…</translation>
     </message>
     <message>
-        <location filename="../UpdatesPage.qml" line="65"/>
+        <location filename="../UpdatesPage.qml" line="67"/>
         <source>Version %1 is available (%2).</source>
         <translation>Está disponible la versión %1 (%2).</translation>
     </message>
     <message>
-        <location filename="../UpdatesPage.qml" line="68"/>
+        <location filename="../UpdatesPage.qml" line="70"/>
         <source>It is the latest version.</source>
         <translation>Es la última versión.</translation>
     </message>
     <message>
-        <location filename="../UpdatesPage.qml" line="80"/>
+        <location filename="../UpdatesPage.qml" line="82"/>
         <source>Checking what was already downloaded… %1 of %2</source>
         <translation>Comprobando lo ya bajado… %1 de %2</translation>
     </message>
     <message>
-        <location filename="../UpdatesPage.qml" line="82"/>
+        <location filename="../UpdatesPage.qml" line="84"/>
         <source>Downloading… %1 of %2</source>
         <translation>Descargando… %1 de %2</translation>
     </message>
     <message>
-        <location filename="../UpdatesPage.qml" line="85"/>
+        <location filename="../UpdatesPage.qml" line="87"/>
         <source>Paused at %1 of %2.</source>
         <translation>En pausa en %1 de %2.</translation>
     </message>
     <message>
-        <location filename="../UpdatesPage.qml" line="86"/>
+        <location filename="../UpdatesPage.qml" line="88"/>
         <source>Downloaded and checked. The conversation is saved before closing.</source>
         <translation>Descargada y comprobada. La conversación queda guardada antes de cerrar.</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="94"/>
+        <source>Welcome</source>
+        <translation>Bienvenida</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="95"/>
+        <source>See the introduction to Hex and Héctor again. Nothing changes unless you change it.</source>
+        <translation>Vuelve a ver la presentación de Hex y de Héctor. No cambia nada salvo lo que cambies tú.</translation>
+    </message>
+    <message>
+        <location filename="../UpdatesPage.qml" line="98"/>
+        <source>Watch</source>
+        <translation>Ver</translation>
     </message>
 </context>
 <context>
@@ -2551,6 +2566,415 @@
         <location filename="../WebPage.qml" line="175"/>
         <source>Remove</source>
         <translation>Quitar</translation>
+    </message>
+</context>
+<context>
+    <name>WelcomeDownloads</name>
+    <message>
+        <location filename="../WelcomeDownloads.qml" line="47"/>
+        <location filename="../WelcomeDownloads.qml" line="65"/>
+        <source>Checking</source>
+        <translation>Comprobando</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeDownloads.qml" line="50"/>
+        <location filename="../WelcomeDownloads.qml" line="67"/>
+        <source>Paused</source>
+        <translation>En pausa</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeDownloads.qml" line="53"/>
+        <source>No connection</source>
+        <translation>Sin conexión</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeDownloads.qml" line="57"/>
+        <source>Héctor engine</source>
+        <translation>Motor Héctor</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeDownloads.qml" line="69"/>
+        <source>Failed</source>
+        <translation>Falló</translation>
+    </message>
+</context>
+<context>
+    <name>WelcomeIntro</name>
+    <message>
+        <location filename="../WelcomeIntro.qml" line="416"/>
+        <source>Hi, I&apos;m Hex</source>
+        <translation>Hola, soy Hex</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeIntro.qml" line="424"/>
+        <source>I run entirely on your computer. Let&apos;s make me yours.</source>
+        <translation>Funciono entero en tu equipo. Vamos a dejarlo a tu gusto.</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeIntro.qml" line="442"/>
+        <source>Get started</source>
+        <translation>Empezar</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeIntro.qml" line="458"/>
+        <source>Skip</source>
+        <translation>Saltar</translation>
+    </message>
+</context>
+<context>
+    <name>WelcomeModels</name>
+    <message>
+        <location filename="../WelcomeModels.qml" line="50"/>
+        <source>Choose your first model</source>
+        <translation>Elige tu primer modelo</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeModels.qml" line="58"/>
+        <source>These fit your card. It starts downloading as soon as you pick it; you can carry on meanwhile.</source>
+        <translation>Estos caben en tu tarjeta. Empieza a bajar en cuanto lo eliges, y mientras puedes seguir.</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeModels.qml" line="79"/>
+        <source>Your card: %1 · %2 GB</source>
+        <translation>Tu tarjeta: %1 · %2 GB</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeModels.qml" line="91"/>
+        <source>The model catalog can&apos;t be reached. You can give a model you already have, or choose one later in Settings.</source>
+        <translation>No se llega al catálogo de modelos. Puedes dar uno que ya tengas, o elegirlo luego en Configuración.</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeModels.qml" line="92"/>
+        <source>Loading the catalog…</source>
+        <translation>Cargando el catálogo…</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeModels.qml" line="146"/>
+        <source>Recommended</source>
+        <translation>Recomendado</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeModels.qml" line="148"/>
+        <source>Already on this computer</source>
+        <translation>Ya en este equipo</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeModels.qml" line="150"/>
+        <source>Sees images</source>
+        <translation>Ve imágenes</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeModels.qml" line="152"/>
+        <source>Web</source>
+        <translation>Web</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeModels.qml" line="154"/>
+        <source>Reasons</source>
+        <translation>Razona</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeModels.qml" line="156"/>
+        <source>Doesn&apos;t fit in %1 GB</source>
+        <translation>No cabe en %1 GB</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeModels.qml" line="197"/>
+        <source>I already have a .hnf model</source>
+        <translation>Ya tengo un modelo .hnf</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeModels.qml" line="211"/>
+        <source>Choose the model</source>
+        <translation>Elige el modelo</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeModels.qml" line="212"/>
+        <source>HNF models</source>
+        <translation>Modelos HNF</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeModels.qml" line="212"/>
+        <source>All files</source>
+        <translation>Todos los ficheros</translation>
+    </message>
+</context>
+<context>
+    <name>WelcomeSteps</name>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="80"/>
+        <source>Which language shall we speak?</source>
+        <translation>¿En qué idioma hablamos?</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="87"/>
+        <source>You can change it any time in Settings.</source>
+        <translation>Puedes cambiarlo cuando quieras en Configuración.</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="142"/>
+        <source>How do you want it to look?</source>
+        <translation>¿Cómo lo quieres ver?</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="149"/>
+        <source>Theme and accent colour. Applied right away.</source>
+        <translation>Tema y color de acento. Se aplica al momento.</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="158"/>
+        <source>Graphite</source>
+        <translation>Grafito</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="159"/>
+        <source>Black</source>
+        <translation>Negro</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="160"/>
+        <source>Light</source>
+        <comment>theme</comment>
+        <translation>Claro</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="178"/>
+        <source>Mint</source>
+        <translation>Menta</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="179"/>
+        <source>Blue</source>
+        <translation>Azul</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="180"/>
+        <source>Violet</source>
+        <translation>Violeta</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="181"/>
+        <source>Amber</source>
+        <translation>Ámbar</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="182"/>
+        <source>Rose</source>
+        <translation>Rosa</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="183"/>
+        <source>Neutral</source>
+        <comment>accent</comment>
+        <translation>Neutro</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="213"/>
+        <source>Almost there</source>
+        <translation>Casi listo</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="220"/>
+        <source>What should I call you? (optional)</source>
+        <translation>¿Cómo quieres que te llame? (opcional)</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="232"/>
+        <source>Your name</source>
+        <translation>Tu nombre</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="249"/>
+        <source>Everything downloaded and checked.</source>
+        <translation>Todo bajado y comprobado.</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="251"/>
+        <source>You haven&apos;t chosen a model: you can do it later in Settings › Models.</source>
+        <translation>No has elegido modelo: puedes hacerlo luego en Configuración › Modelos.</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="252"/>
+        <source>You can go in now: the model loads as soon as it finishes downloading.</source>
+        <translation>Puedes entrar ya: el modelo se cargará en cuanto termine de bajar.</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="273"/>
+        <source>Back</source>
+        <translation>Atrás</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="284"/>
+        <source>Enter Hex</source>
+        <translation>Entrar en Hex</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="285"/>
+        <source>Choose later</source>
+        <translation>Elegir luego</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeSteps.qml" line="286"/>
+        <source>Next</source>
+        <translation>Siguiente</translation>
+    </message>
+</context>
+<context>
+    <name>WelcomeStory</name>
+    <message>
+        <location filename="../WelcomeStory.qml" line="17"/>
+        <source>01 · Héctor Engine</source>
+        <translation>01 · Héctor Engine</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="18"/>
+        <source>Local inference. No artificial limits.</source>
+        <translation>Inferencia local. Sin límites artificiales.</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="20"/>
+        <source>An inference engine written from scratch in C++ and CUDA, with its own format and technology.</source>
+        <translation>Un motor de inferencia escrito desde cero en C++ y CUDA, con formato y tecnología propios.</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="21"/>
+        <source>It runs language models, MoE architectures, vision and diffusion right on your hardware, using the GPU, RAM and storage to bring large models even to machines with 8 GB of VRAM.</source>
+        <translation>Ejecuta modelos de lenguaje, arquitecturas MoE, visión y difusión directamente en tu hardware, aprovechando la GPU, la RAM y el almacenamiento para llevar modelos grandes incluso a equipos con 8 GB de VRAM.</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="22"/>
+        <source>No reliance on cloud services. Your conversations are never sent to external servers.</source>
+        <translation>Sin depender de servicios en la nube. Sin enviar tus conversaciones a servidores externos.</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="23"/>
+        <source>Héctor is the engine. Hex is the interface. Your computer is at the centre of it all.</source>
+        <translation>Héctor es el motor. Hex es la interfaz. Tu equipo es el centro de todo.</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="27"/>
+        <source>02 · How it was built</source>
+        <translation>02 · El desarrollo</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="28"/>
+        <source>Made to fit your card</source>
+        <translation>Hecho a medida de tu tarjeta</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="30"/>
+        <source>Models don&apos;t arrive as they are: our own converter turns them into HNF, Héctor&apos;s format, with their template and tokenizer inside.</source>
+        <translation>Los modelos no llegan tal cual: un conversor propio los pasa a HNF, el formato de Héctor, con su plantilla y su tokenizer dentro.</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="31"/>
+        <source>Each model comes in several sizes (hq8, hq5, hq4) so it fits your card&apos;s memory without losing more than it must.</source>
+        <translation>Cada modelo viene en varios tamaños (hq8, hq5, hq4) para que quepa en la memoria de tu tarjeta sin perder más de la cuenta.</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="35"/>
+        <source>03 · The journey</source>
+        <translation>03 · El recorrido</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="36"/>
+        <source>From the original model to this window</source>
+        <translation>Del modelo original a esta ventana</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="38"/>
+        <source>Converter</source>
+        <translation>Conversor</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="38"/>
+        <source>converts and quantizes it</source>
+        <translation>lo convierte y lo cuantiza</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="39"/>
+        <source>one file with everything the model needs</source>
+        <translation>un fichero con todo lo que el modelo necesita</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="40"/>
+        <source>Héctor engine</source>
+        <translation>Motor Héctor</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="40"/>
+        <source>loads it on your card and generates</source>
+        <translation>lo carga en tu tarjeta y genera</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="41"/>
+        <source>talks, searches, creates and remembers</source>
+        <translation>conversa, busca, crea y recuerda</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="45"/>
+        <source>04 · The pieces</source>
+        <translation>04 · Las piezas</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="46"/>
+        <source>What it can already do</source>
+        <translation>Lo que ya sabe hacer</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="47"/>
+        <source>Chat with vision</source>
+        <translation>Chat con visión</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="47"/>
+        <source>Web search</source>
+        <translation>Búsqueda web</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="47"/>
+        <source>PDF and Word documents</source>
+        <translation>Documentos PDF y Word</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="48"/>
+        <source>Images</source>
+        <translation>Imágenes</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="48"/>
+        <source>Memory</source>
+        <translation>Memoria</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="48"/>
+        <source>Reasoning</source>
+        <translation>Razonamiento</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="49"/>
+        <source>Agent mode</source>
+        <translation>Modo agente</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="49"/>
+        <source>MCP plugins</source>
+        <translation>Plugins MCP</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="49"/>
+        <source>From your phone</source>
+        <translation>Desde el móvil</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="141"/>
+        <source>Héctor on GitHub</source>
+        <translation>Héctor en GitHub</translation>
+    </message>
+    <message>
+        <location filename="../WelcomeStory.qml" line="142"/>
+        <source>Hex on GitHub</source>
+        <translation>Hex en GitHub</translation>
     </message>
 </context>
 <context>
@@ -3041,27 +3465,27 @@
 <context>
     <name>hexcore::Settings</name>
     <message>
-        <location filename="../../core/src/settings.cpp" line="324"/>
+        <location filename="../../core/src/settings.cpp" line="349"/>
         <source>Unknown search engine.</source>
         <translation>Buscador desconocido.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="333"/>
+        <location filename="../../core/src/settings.cpp" line="358"/>
         <source>That is not a server address: it should look like https://searx.example.org or http://192.168.1.20:8888.</source>
         <translation>Eso no es la dirección de un servidor: tiene que ser como https://searx.example.org o http://192.168.1.20:8888.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="341"/>
+        <location filename="../../core/src/settings.cpp" line="366"/>
         <source>That does not look like a key: between 8 and 512 characters, without spaces.</source>
         <translation>Eso no parece una clave: entre 8 y 512 caracteres, sin espacios.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="344"/>
+        <location filename="../../core/src/settings.cpp" line="369"/>
         <source>That does not look like a %1 key: theirs start with “%2”. It was not saved.</source>
         <translation>Eso no parece una clave de %1: las suyas empiezan por «%2». No se ha guardado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="362"/>
+        <location filename="../../core/src/settings.cpp" line="387"/>
         <source>There is nothing saved for it yet.</source>
         <translation>Todavía no hay nada guardado para él.</translation>
     </message>
