@@ -101,6 +101,13 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     };
     followModels();
     QObject::connect(&settings, &hexcore::Settings::modelsChanged, models, followModels);
+    // El catálogo da a los modelos de la carpeta su nombre y su tipo (uno de
+    // imagen no se ofrece para conversar), así que se pide al arrancar y no
+    // solo al abrir Ajustes; mientras llega, vale el último guardado.
+    QTimer::singleShot(3000, models, [models, &settings] {
+        if (models->catalogState() == QLatin1String("idle") && !settings.catalogUrl().isEmpty())
+            models->refreshCatalog();
+    });
     // La tarjeta, para recomendar variantes. `HEXCORE_VRAM_GB` la finge (pruebas, o
     // para ver qué se recomendaría en otro equipo); si no, se pregunta en otro
     // hilo, porque en Linux puede tardar lo que tarde `nvidia-smi`.
@@ -132,13 +139,24 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     QObject::connect(&settings, &hexcore::Settings::engineSourceChanged, engines, followEngines);
     // Un motor recién instalado pasa a usarse si no había ninguno o si el de antes
     // también era uno instalado aquí; uno elegido a mano no se cambia solo.
+    const auto useEngine = [&settings](const QString& runtime) {
+        if (runtime.isEmpty())
+            return;
+        const QString managed = QDir::fromNativeSeparators(settings.engineFolder()) + QLatin1Char('/');
+        const QString current = QDir::fromNativeSeparators(settings.runtimePath());
+        if (current.compare(QDir::fromNativeSeparators(runtime), Qt::CaseInsensitive) == 0)
+            return;
+        if (current.isEmpty() || current.startsWith(managed, Qt::CaseInsensitive))
+            settings.setEngine(runtime, settings.modelPath(), settings.contextTokens());
+    };
     QObject::connect(engines, &hexcore::EngineManager::installed, &settings,
-                     [&settings](const QString&, const QString& runtime) {
-                         const QString managed = QDir::fromNativeSeparators(settings.engineFolder()) + QLatin1Char('/');
-                         const QString current = QDir::fromNativeSeparators(settings.runtimePath());
-                         if (current.isEmpty() || current.startsWith(managed, Qt::CaseInsensitive))
-                             settings.setEngine(runtime, settings.modelPath(), settings.contextTokens());
-                     });
+                     [useEngine](const QString&, const QString& runtime) { useEngine(runtime); });
+    // Y al abrir, el más nuevo de los instalados: si Hex se cerró mientras se
+    // instalaba uno (al actualizarse Hex a la vez), seguía con el anterior.
+    if (settings.configured()) {
+        engines->refreshInstalled();
+        useEngine(engines->installedRuntime());
+    }
     // Hex: si hay una versión más nueva publicada. Se mira una vez al abrir,
     // sin molestar; bajarla e instalarla lo pide la persona en Ajustes ›
     // Actualizaciones. HEXCORE_UPDATE_MANIFEST cambia de dónde se lee («off»: no se mira).

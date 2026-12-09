@@ -113,6 +113,46 @@ private slots:
                     .endsWith(onLinux ? QStringLiteral("Hex-x86_64-99.0.0.AppImage") : QStringLiteral("Hex-setup-x64-99.0.0.exe")));
     }
 
+    // Al abrir, Hex usa el más nuevo de los motores que instaló él: si se cerró
+    // mientras instalaba uno (al actualizarse Hex), seguía con el anterior.
+    void alAbrirUsaElMotorInstaladoMasNuevo() {
+        QTemporaryDir dir;
+        const auto install = [&dir](const QString& version) {
+            const QString folder = dir.filePath(QStringLiteral("engine/") + version);
+            QDir().mkpath(folder);
+            QFile marker(QDir(folder).filePath(QStringLiteral("engine.json")));
+            if (!marker.open(QIODevice::WriteOnly))
+                return QString();
+            marker.write("{\"version\": \"" + version.toLatin1() + "\", \"runtime\": \"helios_runtime.exe\"}");
+            QFile exe(QDir(folder).filePath(QStringLiteral("helios_runtime.exe")));
+            if (!exe.open(QIODevice::WriteOnly))
+                return QString();
+            exe.write("e");
+            return QDir::toNativeSeparators(exe.fileName());
+        };
+        const QString old = install(QStringLiteral("2026.12.08"));
+        const QString newest = install(QStringLiteral("2026.12.08.1"));
+        QVERIFY(!old.isEmpty() && !newest.isEmpty());
+        hexcore::Settings settings;
+        settings.open(dir.filePath(QStringLiteral("settings.ini")));
+        settings.setEngine(old, QStringLiteral("modelo.hnf"), 0);
+        {
+            ChatSession chat;
+            QQmlApplicationEngine engine;
+            hexui::loadMainWindow(engine, chat, settings);
+        }
+        QCOMPARE(QDir::fromNativeSeparators(settings.runtimePath()), QDir::fromNativeSeparators(newest));
+        QCOMPARE(settings.modelPath(), QStringLiteral("modelo.hnf"));
+        // Uno elegido a mano, fuera de esa carpeta, no se cambia.
+        settings.setEngine(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), 0);
+        {
+            ChatSession chat;
+            QQmlApplicationEngine engine;
+            hexui::loadMainWindow(engine, chat, settings);
+        }
+        QCOMPARE(settings.runtimePath(), QStringLiteral(FAKE_RUNTIME));
+    }
+
     // El motor se baja e instala desde Ajustes › Motor y modelo.
     void elMotorSeInstalaDesdeAjustes() {
         hexui::installTranslation(QLocale("es"));
