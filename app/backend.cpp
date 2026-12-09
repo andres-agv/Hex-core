@@ -101,13 +101,6 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     };
     followModels();
     QObject::connect(&settings, &hexcore::Settings::modelsChanged, models, followModels);
-    // El catálogo da a los modelos de la carpeta su nombre y su tipo (uno de
-    // imagen no se ofrece para conversar), así que se pide al arrancar y no
-    // solo al abrir Ajustes; mientras llega, vale el último guardado.
-    QTimer::singleShot(3000, models, [models, &settings] {
-        if (models->catalogState() == QLatin1String("idle") && !settings.catalogUrl().isEmpty())
-            models->refreshCatalog();
-    });
     // La tarjeta, para recomendar variantes. `HEXCORE_VRAM_GB` la finge (pruebas, o
     // para ver qué se recomendaría en otro equipo); si no, se pregunta en otro
     // hilo, porque en Linux puede tardar lo que tarde `nvidia-smi`.
