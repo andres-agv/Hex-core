@@ -196,6 +196,31 @@ RowLayout {
         color: header.chat.state === ChatSession.Failed ? Theme.danger : Theme.textDim
         elide: Text.ElideRight
         Layout.fillWidth: true
+        // El motor que no carga (la tarjeta ocupada por otro programa): se lee entero al pasar por encima.
+        ToolTip.text: text
+        ToolTip.visible: header.chat.state === ChatSession.Failed && statusArea.containsMouse
+        ToolTip.delay: 300
+        MouseArea {
+            id: statusArea
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.NoButton
+        }
+    }
+    // Volver a lanzar el motor con lo mismo, tras cerrar lo que ocupaba la tarjeta.
+    HxButton {
+        objectName: "retryEngine"
+        visible: header.chat.state === ChatSession.Failed && header.settings.configured
+        kind: "plain"
+        cornerRadius: height / 2
+        edge: Theme.hairline
+        font.pixelSize: Theme.fontSmall
+        padding: 4
+        leftPadding: 12
+        rightPadding: 12
+        text: qsTr("Retry")
+        onClicked: header.chat.restart(header.settings.runtimePath, header.settings.modelPath,
+                                       header.settings.engineArguments())
     }
     Item { Layout.fillWidth: true }
 }

@@ -180,14 +180,17 @@ private slots:
         QCOMPARE(client.state(), RuntimeClient::State::Failed);
     }
 
-    // Si el motor dice por qué no carga el modelo, el fallo lo cuenta.
+    // Si el motor dice por qué no carga el modelo, el fallo lo cuenta. Que no
+    // quepa en la tarjeta se dice con lo que se puede hacer (cerrar lo que la
+    // ocupa y reintentar), no con las cifras del motor.
     void cuentaPorQueNoCargaElModelo() {
         RuntimeClient client;
         QSignalSpy failed(&client, &RuntimeClient::failed);
         client.start(QStringLiteral(FAKE_RUNTIME), {"--no-fit"});
         QVERIFY(failed.wait(5000));
-        QCOMPARE(failed.first().first().toString(),
-                 QStringLiteral("The engine could not load the model: no cabe una ventana de 4096 tokens"));
+        const QString why = failed.first().first().toString();
+        QVERIFY2(why.startsWith(QStringLiteral("The graphics card has no room for this model.")), qPrintable(why));
+        QVERIFY(why.contains(QStringLiteral("Retry")));
         // Otro arranque empieza sin el motivo del anterior.
         client.start(QStringLiteral(FAKE_RUNTIME), {"--die"});
         QVERIFY(failed.wait(5000));

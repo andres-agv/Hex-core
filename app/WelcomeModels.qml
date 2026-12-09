@@ -175,6 +175,16 @@ ColumnLayout {
                             }
                         }
                     }
+                    // Por qué no se pudo bajar (no hay sitio en el disco, sin conexión…).
+                    Label {
+                        objectName: "welcomeModelError"
+                        visible: card.v.error !== undefined && card.v.error !== ""
+                        Layout.fillWidth: true
+                        text: card.v.error || ""
+                        wrapMode: Text.WordWrap
+                        font.pixelSize: 12
+                        color: Theme.danger
+                    }
                 }
                 // Mientras baja, la barra; si no, su escalón y lo que ocupa.
                 DownloadProgress {

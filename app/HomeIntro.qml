@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
 
-// La cabecera de la pantalla de inicio: el logo de Hex en un círculo con un halo del
-// acento, el saludo en mayúsculas espaciadas y la pregunta. Mientras carga el
+// La cabecera de la pantalla de inicio: el logo de Hex en un círculo con un anillo
+// tenue (sin el acento: con él desentonaba), el saludo en mayúsculas espaciadas y la pregunta. Mientras carga el
 // modelo, el logo late.
 Column {
     id: intro
@@ -23,7 +23,7 @@ Column {
             radius: width / 2
             color: "transparent"
             border.width: 1
-            border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.10)
+            border.color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.06)
         }
         Rectangle {
             id: emblem
@@ -33,16 +33,16 @@ Column {
             height: 92
             radius: width / 2
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.tint(Theme.surface, Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.10)) }
+                GradientStop { position: 0; color: Theme.surface }
                 GradientStop { position: 1; color: Theme.window }
             }
             border.width: 1
-            border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.28)
+            border.color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
             layer.enabled: true
             layer.effect: MultiEffect {
                 shadowEnabled: true
-                shadowColor: Theme.accent
-                shadowOpacity: 0.35
+                shadowColor: "black"
+                shadowOpacity: Theme.light ? 0.12 : 0.35
                 shadowBlur: 1.0
                 shadowHorizontalOffset: 0
                 shadowVerticalOffset: 0

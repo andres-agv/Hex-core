@@ -45,7 +45,10 @@ RuntimeClient::RuntimeClient(QObject* parent) : QObject(parent) {
         // Lo que quedara sin salto de línea al morir el proceso.
         readEvents();
         readDiagnostics();
-        if (m_state == State::Starting && !m_loadError.isEmpty())
+        if (m_state == State::Starting && !m_loadError.isEmpty() && noRoomOnCard(m_loadError))
+            fail(tr("The graphics card has no room for this model. If another program is using it (a game, another "
+                    "engine…), close it and press Retry; if not, choose a smaller variant in Settings › Models."));
+        else if (m_state == State::Starting && !m_loadError.isEmpty())
             fail(tr("The engine could not load the model: %1").arg(m_loadError));
         else if (m_state == State::Starting)
             fail(tr("The engine exited before it was ready (code %1).").arg(exitCode));
@@ -198,6 +201,15 @@ void RuntimeClient::readEvents() {
         }
         handle(event);
     }
+}
+
+// El motor dice así que el modelo no cabe en la tarjeta: «no cabe una ventana de
+// N tokens: quedan X MiB libres…», o lo que contesta CUDA al pedir memoria. El
+// detalle queda en el registro; a la persona se le dice qué puede hacer.
+bool RuntimeClient::noRoomOnCard(const QString& error) {
+    return error.contains(QLatin1String("no cabe"), Qt::CaseInsensitive)
+        || error.contains(QLatin1String("out of memory"), Qt::CaseInsensitive)
+        || error.contains(QLatin1String("MiB libres"), Qt::CaseInsensitive);
 }
 
 void RuntimeClient::readDiagnostics() {

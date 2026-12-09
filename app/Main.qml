@@ -145,12 +145,24 @@ ApplicationWindow {
             return ""
         if (settings.runtimePath === "" && (engines.state === "downloading" || engines.state === "verifying"))
             return qsTr("Downloading the Héctor engine… %1 %").arg(Math.floor(100 * engines.received / Math.max(1, engines.total)))
-        if (settings.modelPath === "")
-            for (const m of models.catalog)
-                for (const v of m.variants)
-                    if (m.kind !== "image" && (v.state === "downloading" || v.state === "verifying"))
-                        return qsTr("Downloading %1… %2 %").arg(m.name).arg(Math.floor(100 * v.received / Math.max(1, v.size)))
-        return ""
+        if (settings.modelPath !== "")
+            return ""
+        let stopped = ""
+        for (const m of models.catalog) {
+            if (m.kind === "image")
+                continue
+            for (const v of m.variants) {
+                if (v.state === "downloading" || v.state === "verifying")
+                    return qsTr("Downloading %1… %2 %").arg(m.name).arg(Math.floor(100 * v.received / Math.max(1, v.size)))
+                // Parada o fallida: se dice por qué y dónde se sigue.
+                if (stopped === "" && v.state === "failed" && v.error)
+                    stopped = qsTr("%1 could not be downloaded: %2").arg(m.name).arg(v.error)
+                else if (stopped === "" && v.state === "paused")
+                    stopped = qsTr("%1 is paused at %2 %. It continues in Settings › Models.")
+                        .arg(m.name).arg(Math.floor(100 * v.received / Math.max(1, v.size)))
+            }
+        }
+        return stopped
     }
 
     // Ir a Ajustes › Actualizaciones.
@@ -375,6 +387,14 @@ ApplicationWindow {
                 tone: newConversationFolded.enabled ? Theme.text : Theme.textDim
             }
         }
+    }
+
+    // Lo que se quedó bajando al cerrar Hex (motor o primer modelo), se retoma al abrirlo.
+    SetupResume {
+        settings: window.settings
+        models: window.models
+        engines: window.engines
+        active: window.settings.setupDone && !welcome.visible
     }
 
     // La bienvenida, encima de todo (la intro y los pasos del primer arranque).

@@ -2,6 +2,7 @@
 // La ventana de verdad; lo común, en window_test_support.
 #include "window_test_support.hpp"
 
+#include <QCryptographicHash>
 #include <QSettings>
 
 class MainWindowWelcomeTest : public WindowTestBase {
@@ -190,6 +191,58 @@ private slots:
         QCOMPARE(m_settings.theme(), QStringLiteral("graphite"));
         QVERIFY(!m_settings.setupDone());
         QCOMPARE(m_settings.setupStep(), 0);
+    }
+
+    // Si el modelo no cabe en la tarjeta (otro programa la ocupa), la ventana
+    // lo dice con lo que se puede hacer y «Reintentar» lanza el motor otra vez.
+    void siLaTarjetaEstaOcupadaSeReintenta() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), {QStringLiteral("--no-fit")});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Failed, 5000);
+        QVERIFY2(textOf(window, "status").contains(QStringLiteral("tarjeta gráfica")), qPrintable(textOf(window, "status")));
+        QObject* retry = window->findChild<QObject*>(QStringLiteral("retryEngine"));
+        QVERIFY(retry && retry->property("visible").toBool());
+        shot(window, QStringLiteral("tarjeta_ocupada"));
+        // Ya libre: los ajustes no llevan --no-fit, y carga.
+        QVERIFY(QMetaObject::invokeMethod(retry, "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(!retry->property("visible").toBool());
+    }
+
+    // Si Hex se cerró con el primer modelo a medias (la bienvenida ya hecha),
+    // al abrirlo se retoma solo y, al acabar, pasa a ser el modelo de chat.
+    void elPrimerModeloAMediasSeRetomaAlAbrir() {
+        hexui::installTranslation(QLocale("es"));
+        QTemporaryDir dir;
+        const QByteArray model(300000, 'q');
+        ModelSite site;
+        site.files.insert("/c/catalog.json",
+                          "{\"format\": \"hex-catalog\", \"version\": 1, \"models\": [{\"id\": \"mini\", "
+                          "\"name\": \"Mini 1B\", \"file\": \"mini.hnf\", \"size\": " + QByteArray::number(model.size()) +
+                          ", \"sha256\": \"" + QCryptographicHash::hash(model, QCryptographicHash::Sha256).toHex() + "\"}]}");
+        site.files.insert("/c/mini.hnf", model);
+        const QString folder = dir.filePath(QStringLiteral("modelos"));
+        QVERIFY(QDir().mkpath(folder));
+        {
+            QFile part(QDir(folder).filePath(QStringLiteral("mini.hnf.part")));
+            QVERIFY(part.open(QIODevice::WriteOnly));
+            part.write(model.left(100000));
+        }
+        m_settings.setModelsFolder(folder);
+        m_settings.setCatalogUrl(site.url(QStringLiteral("/c/catalog.json")));
+        m_settings.setEngine(m_settings.runtimePath(), QString(), 0);
+        m_settings.setSetupDone(true);
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(!window->findChild<QObject*>(QStringLiteral("welcome"))->property("visible").toBool());
+        QTRY_COMPARE_WITH_TIMEOUT(m_settings.modelPath(), QDir(folder).filePath(QStringLiteral("mini.hnf")), 10000);
+        QVERIFY(!QFile::exists(QDir(folder).filePath(QStringLiteral("mini.hnf.part"))));
     }
 };
 

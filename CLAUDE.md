@@ -1,4 +1,4 @@
-# Hex-core: notas para trabajar en el repositorio
+﻿# Hex-core: notas para trabajar en el repositorio
 
 ## Qué es
 
@@ -236,7 +236,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   conversación en una columna de lectura centrada (lo de la persona a la
   derecha en una burbuja, como texto llano; lo del modelo suelto, con el logo de Hex en un círculo en el margen si cabe fuera de la columna (`answerAvatar`), el razonamiento plegado en una píldora (`ThinkingBlock`), Copiar debajo (`copyAnswer`, el Markdown entero) y pintado como
   Markdown, que `hexui::Markdown` pasa a texto con formato fijando la
-  separación de párrafos y listas y sin interpretar HTML incrustado; los bloques de código salen aparte, con `Markdown::pieces`, en un recuadro sin borde algo más oscuro que la ventana, centrado, tan ancho como su línea más larga (mínimo 400 px), coloreado por `Markdown::highlight` y con Copiar y Guardar…), la caja de escritura (una tarjeta: el texto arriba y, debajo, el clip de adjuntar a la izquierda y a la derecha el pensamiento y Enviar, un círculo claro con una flecha, `RoundAction`, que mientras responde es Parar; la web no va ahí, se pone en Configuración; el pensamiento se elige en una tarjeta con lo que supone cada nivel). La conversación y los ajustes van en un panel redondeado (`panel`, `Theme.panelGap`/`panelRadius`) sobre el fondo de la barra lateral. Sin mensajes, la pantalla de inicio (`HomeIntro`): el logo de Hex en un círculo con halo del acento, el saludo según la hora (con `userName` si lo hay) y «¿En qué trabajamos hoy?», con la caja: el bloque va centrado en el hueco bajo la cabecera, algo por encima del centro. Con el primer mensaje la caja baja a su sitio en una animación (`progress` de `ConversationView`, 0 en el inicio y 1 en la conversación) mientras el inicio sube y se desvanece y aparece la lista; la caja se coloca a mano con `y`, no en el `ColumnLayout`. Arriba a la izquierda, el modelo de chat en una píldora (`modelPill`):
+  separación de párrafos y listas y sin interpretar HTML incrustado; los bloques de código salen aparte, con `Markdown::pieces`, en un recuadro sin borde algo más oscuro que la ventana, centrado, tan ancho como su línea más larga (mínimo 400 px), coloreado por `Markdown::highlight` y con Copiar y Guardar…), la caja de escritura (una tarjeta: el texto arriba y, debajo, el clip de adjuntar a la izquierda y a la derecha el pensamiento y Enviar, un círculo claro con una flecha, `RoundAction`, que mientras responde es Parar; la web no va ahí, se pone en Configuración; el pensamiento se elige en una tarjeta con lo que supone cada nivel). La conversación y los ajustes van en un panel redondeado (`panel`, `Theme.panelGap`/`panelRadius`) sobre el fondo de la barra lateral. Sin mensajes, la pantalla de inicio (`HomeIntro`): el logo de Hex en un círculo con un anillo tenue, sin el acento, el saludo según la hora (con `userName` si lo hay) y «¿En qué trabajamos hoy?», con la caja: el bloque va centrado en el hueco bajo la cabecera, algo por encima del centro. Con el primer mensaje la caja baja a su sitio en una animación (`progress` de `ConversationView`, 0 en el inicio y 1 en la conversación) mientras el inicio sube y se desvanece y aparece la lista; la caja se coloca a mano con `y`, no en el `ColumnLayout`. Arriba a la izquierda, el modelo de chat en una píldora (`modelPill`):
   pulsarla abre los modelos de texto de la carpeta para cambiar a otro
   (`Settings::setEngine`, recarga el motor; no a media respuesta) y, al final,
   la configuración del motor; debajo de los de texto, los de imagen con
@@ -687,7 +687,14 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   (`backend.cpp`, también en otra ejecución), y al abrir sin motor elegido se
   pone el instalado. Se vuelve a ver desde Ajustes › Actualizaciones
   («Bienvenida», `open(true)`): no marca nada ni cambia lo que la persona no
-  cambie. Los textos de los pasos 2 a 4, provisionales.
+  cambie. Si Hex se cierra con el motor o el primer modelo a medias, al
+  abrirlo (bienvenida ya hecha) lo retoma `SetupResume`, una vez por
+  ejecución; mientras falta, la cabecera y la tarjeta del motor dicen qué baja
+  y por dónde va, o por qué se paró (`pendingSetup` de `Main.qml`). Si el
+  modelo no cabe en la tarjeta (otro programa la ocupa), el fallo lo dice así
+  (`RuntimeClient::noRoomOnCard`; las cifras del motor quedan en el registro)
+  y la cabecera ofrece «Reintentar». Los textos de los pasos 2 a 4,
+  provisionales.
 
 Las conversaciones guardadas se renombran desde la barra (el lápiz o doble
 clic; renombrar no la sube en la lista), se anclan con la chincheta (columna

@@ -224,6 +224,11 @@
         <translation>Configuración del motor y el modelo…</translation>
     </message>
     <message>
+        <location filename="../ConversationHeader.qml" line="221"/>
+        <source>Retry</source>
+        <translation>Reintentar</translation>
+    </message>
+    <message>
         <source>Text model</source>
         <translation type="vanished">Modelo de texto</translation>
     </message>
@@ -1238,7 +1243,7 @@
 <context>
     <name>Main</name>
     <message>
-        <location filename="../Main.qml" line="365"/>
+        <location filename="../Main.qml" line="377"/>
         <source>New conversation</source>
         <translation>Conversación nueva</translation>
     </message>
@@ -1370,9 +1375,19 @@
         <translation>Bajando el motor Héctor… %1 %</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="152"/>
+        <location filename="../Main.qml" line="156"/>
         <source>Downloading %1… %2 %</source>
         <translation>Bajando %1… %2 %</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="159"/>
+        <source>%1 could not be downloaded: %2</source>
+        <translation>No se pudo bajar %1: %2</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="161"/>
+        <source>%1 is paused at %2 %. It continues in Settings › Models.</source>
+        <translation>%1 está en pausa al %2 %. Se sigue en Configuración › Modelos.</translation>
     </message>
     <message>
         <source>Details</source>
@@ -1420,7 +1435,7 @@
         <translation type="vanished">Buscar en la web antes de contestar. Lo que se busca se envía al buscador.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="351"/>
+        <location filename="../Main.qml" line="363"/>
         <source>Show the sidebar</source>
         <translation>Mostrar la barra lateral</translation>
     </message>
@@ -2693,22 +2708,22 @@
         <translation>No cabe en %1 GB</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="199"/>
+        <location filename="../WelcomeModels.qml" line="209"/>
         <source>I already have a .hnf model</source>
         <translation>Ya tengo un modelo .hnf</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="213"/>
+        <location filename="../WelcomeModels.qml" line="223"/>
         <source>Choose the model</source>
         <translation>Elige el modelo</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="214"/>
+        <location filename="../WelcomeModels.qml" line="224"/>
         <source>HNF models</source>
         <translation>Modelos HNF</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="214"/>
+        <location filename="../WelcomeModels.qml" line="224"/>
         <source>All files</source>
         <translation>Todos los ficheros</translation>
     </message>
@@ -3457,21 +3472,26 @@
     </message>
     <message>
         <location filename="../../core/src/runtime_client.cpp" line="49"/>
+        <source>The graphics card has no room for this model. If another program is using it (a game, another engine…), close it and press Retry; if not, choose a smaller variant in Settings › Models.</source>
+        <translation>El modelo no cabe en la tarjeta gráfica. Si otro programa la está usando (un juego, otro motor…), ciérralo y pulsa Reintentar; si no, elige una variante más pequeña en Configuración › Modelos.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/runtime_client.cpp" line="52"/>
         <source>The engine could not load the model: %1</source>
         <translation>El motor no pudo cargar el modelo: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client.cpp" line="51"/>
+        <location filename="../../core/src/runtime_client.cpp" line="54"/>
         <source>The engine exited before it was ready (code %1).</source>
         <translation>El motor terminó antes de estar listo (código %1).</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client.cpp" line="84"/>
+        <location filename="../../core/src/runtime_client.cpp" line="87"/>
         <source>Could not launch the engine: %1 cannot be made executable.</source>
         <translation>No se pudo lanzar el motor: no se puede dar permiso de ejecución a %1.</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client.cpp" line="230"/>
+        <location filename="../../core/src/runtime_client.cpp" line="242"/>
         <source>The engine speaks protocol %1 and this client speaks %2.</source>
         <translation>El motor habla el protocolo %1 y este cliente el %2.</translation>
     </message>

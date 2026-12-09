@@ -19,7 +19,7 @@ qt_add_qml_module(hexui
               WebIcon.qml DocumentIcon.qml AnswerText.qml CodeBlock.qml FileCard.qml DocumentChip.qml
               FileActions.qml Composer.qml PopupCard.qml ChoiceRow.qml BrainIcon.qml ImageViewer.qml
               ThemeCard.qml AccentChip.qml Welcome.qml WelcomeIntro.qml WelcomeStory.qml WelcomeSteps.qml
-              WelcomeModels.qml WelcomeDownloads.qml
+              WelcomeModels.qml WelcomeDownloads.qml SetupResume.qml
     RESOURCES assets/hector.png assets/hector-caballo.png assets/hex.png assets/hex-logo.png
 )
 target_include_directories(hexui PUBLIC .)

@@ -62,7 +62,7 @@ public:
     // Hay motor y modelo elegidos.
     bool configured() const { return !m_runtime.isEmpty() && !m_model.isEmpty(); }
     // Los argumentos del motor que salen de estos ajustes, sin el modelo.
-    QStringList engineArguments() const;
+    Q_INVOKABLE QStringList engineArguments() const;
 
     // Motor, modelo y contexto cambian juntos: cualquiera de ellos obliga a
     // recargar el modelo, y `engineChanged` se emite una sola vez.
