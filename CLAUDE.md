@@ -112,8 +112,9 @@ que portar.
 
 ## Reglas
 
-- Informes, mediciones y notas de diseño internas se quedan en `informes/`, que
-  está fuera de Git.
+- Comparaciones y decisiones de diseño van en la documentación privada del
+  proyecto, no en este repositorio. Mediciones y borradores sueltos, en
+  `informes/`, que está fuera de Git.
 - Mensajes de commit en inglés.
 - Ningún fichero propio de `core/`, `app/` o `tests/` pasa de 700 líneas: lo
   comprueba `FileSizeTest` (`cmake/check_file_sizes.cmake`). Cuando uno crece,
@@ -287,7 +288,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   se puede recargar. El idioma cambia al momento (`engine.retranslate()`). Lo que
   ata ajustes y sesión está en `hexui::loadMainWindow` (`backend.cpp`).
   Aspecto de los ajustes (rehecho el 2026-12-08 sobre la maqueta
-  `informes/maqueta-ui/ajustes.html`): el menú lateral va por grupos
+  `maqueta-ui/ajustes.html` de la documentación privada): el menú lateral va por grupos
   (Modelo, Asistente, Aplicación, Dispositivos; `group`, `page` y `about` en
   `sections` de `Main.qml`; `settingsSection` es la página, no la posición en
   el menú) con los nombres de grupo en versalitas, la sección elegida sobre
