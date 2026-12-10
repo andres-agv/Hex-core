@@ -1,0 +1,83 @@
+#include "hexcore/turn_prompt.hpp"
+
+#include "chat_messages.hpp"
+#include "hexcore/thinking.hpp"
+
+namespace hexcore {
+
+using namespace detail;
+
+namespace {
+const int kBudget[] = {0, 512, 2048, 6144};
+const char* const kEffort[] = {"", "low", "medium", "high"};
+
+int clampLevel(int level) { return qBound(0, level, 3); }
+}
+
+QJsonObject turnGeneration(int thinkingLevel, int contextLength, int blockTokens, double temperature) {
+    const int level = clampLevel(thinkingLevel);
+    QJsonObject generation{{QStringLiteral("max_thinking_tokens"),
+                            level > 0 ? qMin(kBudget[level], contextLength / 3) : 0},
+                           {QStringLiteral("max_visible_tokens"), blockTokens}};
+    if (temperature >= 0)
+        generation.insert(QStringLiteral("temperature"), temperature);
+    return generation;
+}
+
+bool buildTurnPrompt(const ChatTemplate& chatTemplate, const ModelInfo& model, const TurnPromptParts& parts,
+                     TurnPrompt* prompt, QString* error) {
+    const int level = clampLevel(parts.thinkingLevel);
+    const bool think = level > 0;
+    ChatTemplate::Inputs inputs;
+    // La memoria y las instrucciones de las herramientas van delante como
+    // mensaje de sistema; las herramientas se declaran con la plantilla.
+    if (!parts.system.isEmpty())
+        inputs.messages.append(QJsonObject{{QStringLiteral("role"), QStringLiteral("system")},
+                                           {QStringLiteral("content"), parts.system}});
+    inputs.tools = parts.tools;
+    for (const QJsonValue& message : forTemplate(parts.history))
+        inputs.messages.append(message);
+    QJsonObject user = forTemplate({parts.user}).first().toObject();
+    // Las notas de la app (dijo que había hecho la imagen sin pedirla, o acabó
+    // sin contestar) van aquí; no quedan en la conversación.
+    if (!parts.appNote.isEmpty())
+        user.insert(QStringLiteral("content"),
+                    user.value(QStringLiteral("content")).toString() + QStringLiteral("\n\n") + parts.appNote);
+    inputs.messages.append(user);
+    for (const QJsonValue& message : forTemplate(parts.toolMessages))
+        inputs.messages.append(message);
+    inputs.bosToken = model.bosToken;
+    inputs.eosToken = model.eosToken;
+    inputs.extra = {{QStringLiteral("enable_thinking"), think}};
+    // Para las plantillas que gradúan el razonamiento; las demás lo ignoran.
+    if (think)
+        inputs.extra.insert(QStringLiteral("reasoning_effort"), QLatin1String(kEffort[level]));
+    QString text;
+    if (!chatTemplate.render(inputs, &text, error))
+        return false;
+
+    QJsonObject generation = turnGeneration(level, model.maxSeqLen, parts.blockTokens, parts.temperature);
+    // Si la plantilla acaba con la marca que abre el razonamiento, lo que se
+    // genere empieza dentro de él; el motor tiene que saberlo para contarlo,
+    // salvo que al seguir una respuesta cortada ya lo hubiera cerrado.
+    // Puede acabar con la marca y una etiqueta («<|channel>thought»).
+    const bool startsOpen = think && promptOpensThinking(text, model.thinkOpen, model.thinkClose);
+    if (splitThinking(parts.answerPrefix, model.thinkOpen, model.thinkClose, startsOpen, true).open)
+        generation.insert(QStringLiteral("thinking_open"), true);
+    generation.insert(QStringLiteral("preformatted"), true);
+    // El prompt lleva la conversación entera; el motor salta lo que ya tiene.
+    generation.insert(QStringLiteral("reuse_prefix"), true);
+    // El cierre del turno lo pone la plantilla en el prompt siguiente.
+    generation.insert(QStringLiteral("close_turn"), false);
+    // El modelo que tras una llamada abre él mismo la respuesta se corta ahí:
+    // la respuesta la pone este cliente.
+    if (!parts.tools.isEmpty() && !model.tools.responseOpen.isEmpty())
+        generation.insert(QStringLiteral("stop_tokens"), QJsonArray{model.tools.responseOpen});
+
+    prompt->text = text + parts.answerPrefix;
+    prompt->generation = generation;
+    prompt->startsOpen = startsOpen;
+    return true;
+}
+
+}

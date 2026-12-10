@@ -15,6 +15,7 @@
 #include "hexcore/image.hpp"
 #include "hexcore/system_prompt.hpp"
 #include "hexcore/thinking.hpp"
+#include "hexcore/turn_prompt.hpp"
 
 namespace hexcore {
 
@@ -198,18 +199,9 @@ void ChatSession::dispatchTurn() {
             launch(m_runtimePath, m_modelPath, m_arguments);
         return;
     }
-    // Cuánto puede razonar: un tope de tokens según el nivel, sin comerse más de
-    // un tercio del contexto. Con nivel 0 se le pide que no piense.
-    static const int kBudget[] = {0, 512, 2048, 6144};
-    static const char* const kEffort[] = {"", "low", "medium", "high"};
-    const bool think = m_turnLevel > 0;
     m_rawBlock.clear();
     m_startsOpen = false;
-    QJsonObject generation{{QStringLiteral("max_thinking_tokens"),
-                            think ? qMin(kBudget[m_turnLevel], contextLength() / 3) : 0},
-                           {QStringLiteral("max_visible_tokens"), m_blockTokens}};
-    if (m_temperature >= 0)
-        generation.insert(QStringLiteral("temperature"), m_temperature);
+    QJsonObject generation = turnGeneration(m_turnLevel, contextLength(), m_blockTokens, m_temperature);
     const auto reject = [this](const QString& why) {
         dropAttachments();
         if (!m_answerPrefix.isEmpty()) {
@@ -281,56 +273,29 @@ void ChatSession::dispatchTurn() {
     }
     QJsonArray payload = forEngine({m_pendingUser});
     if (m_useTemplate) {
-        ChatTemplate::Inputs inputs;
-        // La memoria y las instrucciones de las herramientas van delante como
-        // mensaje de sistema; las herramientas se declaran con la plantilla.
-        if (!system.isEmpty())
-            inputs.messages.append(QJsonObject{{QStringLiteral("role"), QStringLiteral("system")},
-                                               {QStringLiteral("content"), system}});
-        inputs.tools = m_toolBox.declarations();
-        for (const QJsonValue& message : forTemplate(m_history))
-            inputs.messages.append(message);
-        QJsonObject user = forTemplate({m_pendingUser}).first().toObject();
-        // Las notas de la app (dijo que había hecho la imagen sin pedirla, o acabó
-        // sin contestar) van aquí; no quedan en la conversación.
-        if (!m_appNote.isEmpty())
-            user.insert(QStringLiteral("content"),
-                        user.value(QStringLiteral("content")).toString() + QStringLiteral("\n\n") + m_appNote);
-        inputs.messages.append(user);
-        // Las vueltas de herramientas de este mensaje que ya terminaron.
-        for (const QJsonValue& message : forTemplate(m_toolMessages))
-            inputs.messages.append(message);
-        inputs.bosToken = m_runtime.model().bosToken;
-        inputs.eosToken = m_runtime.model().eosToken;
-        inputs.extra = {{QStringLiteral("enable_thinking"), think}};
-        // Para las plantillas que gradúan el razonamiento; las demás lo ignoran.
-        if (think)
-            inputs.extra.insert(QStringLiteral("reasoning_effort"), QLatin1String(kEffort[m_turnLevel]));
-        QString prompt, renderError;
-        if (!m_template.render(inputs, &prompt, &renderError)) {
+        // El prompt se hace en `buildTurnPrompt` (turn_prompt.hpp) con lo que
+        // este turno lleva: sistema, herramientas, conversación, mensaje y vueltas.
+        TurnPromptParts parts;
+        parts.system = system;
+        parts.tools = m_toolBox.declarations();
+        parts.history = m_history;
+        parts.user = m_pendingUser;
+        parts.appNote = m_appNote;
+        parts.toolMessages = m_toolMessages;
+        parts.answerPrefix = m_answerPrefix;
+        parts.thinkingLevel = m_turnLevel;
+        parts.blockTokens = m_blockTokens;
+        parts.temperature = m_temperature;
+        TurnPrompt prompt;
+        QString renderError;
+        if (!buildTurnPrompt(m_template, m_runtime.model(), parts, &prompt, &renderError)) {
             // La plantilla rechazó esta conversación: se dice, no se envía otra cosa.
             reject(renderError);
             return;
         }
-        // Si la plantilla acaba con la marca que abre el razonamiento, lo que se
-        // genere empieza dentro de él; el motor tiene que saberlo para contarlo,
-        // salvo que al seguir una respuesta cortada ya lo hubiera cerrado.
-        // Puede acabar con la marca y una etiqueta («<|channel>thought»).
-        const ModelInfo& model = m_runtime.model();
-        m_startsOpen = think && promptOpensThinking(prompt, model.thinkOpen, model.thinkClose);
-        if (splitThinking(m_answerPrefix, model.thinkOpen, model.thinkClose, m_startsOpen, true).open)
-            generation.insert(QStringLiteral("thinking_open"), true);
-        // Lo que el modelo llevaba dicho de esta respuesta, si se está siguiendo.
-        payload = {chatMessage(QStringLiteral("user"), prompt + m_answerPrefix)};
-        generation.insert(QStringLiteral("preformatted"), true);
-        // El prompt lleva la conversación entera; el motor salta lo que ya tiene.
-        generation.insert(QStringLiteral("reuse_prefix"), true);
-        // El cierre del turno lo pone la plantilla en el prompt siguiente.
-        generation.insert(QStringLiteral("close_turn"), false);
-        // El modelo que tras una llamada abre él mismo la respuesta se corta ahí:
-        // la respuesta la pone este cliente.
-        if (turnTools() && !model.tools.responseOpen.isEmpty())
-            generation.insert(QStringLiteral("stop_tokens"), QJsonArray{model.tools.responseOpen});
+        m_startsOpen = prompt.startsOpen;
+        generation = prompt.generation;
+        payload = {chatMessage(QStringLiteral("user"), prompt.text)};
     } else if (!m_synced) {
         // El motor no tiene esta conversación (se acaba de reabrir, se recortó o
         // un turno falló): se vacía y se le da entera, con el mensaje nuevo al final.

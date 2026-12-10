@@ -1,0 +1,60 @@
+#pragma once
+
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QString>
+
+#include "hexcore/chat_template.hpp"
+#include "hexcore/runtime_client.hpp"
+
+namespace hexcore {
+
+// De qué se hace el prompt de un turno cuando formatea este cliente. Los
+// mensajes van como los lleva `ChatSession` (texto en `content`, rutas en
+// `images`, documentos en `documents`); aquí se pasan a la forma de la plantilla.
+struct TurnPromptParts {
+    // El mensaje de sistema ya compuesto (`systemPreamble`); vacío: no se pone.
+    QString system;
+    // Las herramientas que se declaran en este mensaje; vacío: sin herramientas.
+    QJsonArray tools;
+    // La conversación hasta ahora, sin el mensaje en curso.
+    QJsonArray history;
+    // El mensaje de la persona de este turno.
+    QJsonObject user;
+    // Una nota de la app que se añade al mensaje de la persona solo en este
+    // prompt; no queda en la conversación.
+    QString appNote;
+    // Las vueltas de herramientas de este mensaje que ya terminaron.
+    QJsonArray toolMessages;
+    // Lo que el modelo llevaba dicho de esta respuesta, si se está siguiendo.
+    QString answerPrefix;
+    // 0: que no piense. 1 a 3: cuánto puede razonar.
+    int thinkingLevel = 0;
+    // Tokens visibles que se piden de una vez.
+    int blockTokens = 1024;
+    // Negativa: la del motor.
+    double temperature = -1;
+};
+
+// El prompt de un turno, listo para el motor.
+struct TurnPrompt {
+    // La conversación entera formateada, con `answerPrefix` detrás.
+    QString text;
+    // Las opciones de generación que acompañan a ese prompt.
+    QJsonObject generation;
+    // El prompt acaba dentro del razonamiento: lo que se genere empieza ahí.
+    bool startsOpen = false;
+};
+
+// Las opciones de generación comunes a cualquier turno, formatee quien formatee:
+// el tope de razonamiento según el nivel (sin comerse más de un tercio del
+// contexto; con nivel 0, cero), los tokens visibles del tramo y la temperatura.
+QJsonObject turnGeneration(int thinkingLevel, int contextLength, int blockTokens, double temperature);
+
+// Formatea el turno con la plantilla del modelo. No toca nada: de las mismas
+// partes sale siempre el mismo prompt. Devuelve false, con el motivo, si la
+// plantilla rechaza la conversación.
+bool buildTurnPrompt(const ChatTemplate& chatTemplate, const ModelInfo& model, const TurnPromptParts& parts,
+                     TurnPrompt* prompt, QString* error = nullptr);
+
+}

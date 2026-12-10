@@ -1,0 +1,169 @@
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QTest>
+
+#include "hexcore/chat_template.hpp"
+#include "hexcore/turn_prompt.hpp"
+
+using hexcore::buildTurnPrompt;
+using hexcore::ChatTemplate;
+using hexcore::ModelInfo;
+using hexcore::TurnPrompt;
+using hexcore::TurnPromptParts;
+using hexcore::turnGeneration;
+
+namespace {
+
+QJsonObject message(const QString& role, const QString& content) {
+    return {{"role", role}, {"content", content}};
+}
+
+// ChatML que, si se le deja pensar, acaba con el razonamiento abierto.
+const char* kChatML =
+    "{% for message in messages %}\n"
+    "    {%- if message['role'] == 'system' and not loop.first %}\n"
+    "        {{- raise_exception('el mensaje de sistema solo puede ir el primero') }}\n"
+    "    {%- endif %}\n"
+    "    {{- '<|im_start|>' + message['role'] + '\\n' + message['content'] + '<|im_end|>\\n' }}\n"
+    "{%- endfor %}\n"
+    "{{- '<|im_start|>assistant\\n' }}\n"
+    "{%- if enable_thinking %}\n"
+    "    {{- '<think>\\n' }}\n"
+    "{%- endif %}";
+
+ModelInfo thinkingModel() {
+    ModelInfo model;
+    model.maxSeqLen = 3000;
+    model.thinkOpen = QStringLiteral("<think>");
+    model.thinkClose = QStringLiteral("</think>");
+    return model;
+}
+
+QJsonArray oneTool() {
+    return {QJsonObject{{"type", "function"}, {"function", QJsonObject{{"name", "web_search"}}}}};
+}
+
+}
+
+class TurnPromptTest : public QObject {
+    Q_OBJECT
+private:
+    ChatTemplate m_template;
+
+private slots:
+    void initTestCase() { QVERIFY(m_template.load(QString::fromUtf8(kChatML))); }
+
+    void elTopeDeRazonamientoNoPasaDeUnTercioDelContexto() {
+        QCOMPARE(turnGeneration(0, 3000, 1024, -1)["max_thinking_tokens"].toInt(), 0);
+        QCOMPARE(turnGeneration(1, 3000, 1024, -1)["max_thinking_tokens"].toInt(), 512);
+        QCOMPARE(turnGeneration(2, 3000, 1024, -1)["max_thinking_tokens"].toInt(), 1000);
+        QCOMPARE(turnGeneration(3, 100000, 1024, -1)["max_thinking_tokens"].toInt(), 6144);
+        QCOMPARE(turnGeneration(0, 3000, 256, -1)["max_visible_tokens"].toInt(), 256);
+    }
+
+    void laTemperaturaSoloVaSiSePone() {
+        QVERIFY(!turnGeneration(0, 3000, 1024, -1).contains("temperature"));
+        QCOMPARE(turnGeneration(0, 3000, 1024, 0.0)["temperature"].toDouble(), 0.0);
+        QCOMPARE(turnGeneration(0, 3000, 1024, 0.7)["temperature"].toDouble(), 0.7);
+    }
+
+    // Sistema, conversación, mensaje con la nota de la app y vueltas de
+    // herramientas, en ese orden.
+    void juntaLasPartesEnOrden() {
+        TurnPromptParts parts;
+        parts.system = "Eres breve.";
+        parts.history = {message("user", "hola"), message("assistant", "Hola.")};
+        parts.user = message("user", "busca algo");
+        parts.appNote = "(nota)";
+        parts.toolMessages = {message("tool", "resultado")};
+        TurnPrompt prompt;
+        QString error;
+        QVERIFY2(buildTurnPrompt(m_template, thinkingModel(), parts, &prompt, &error), qPrintable(error));
+        QCOMPARE(prompt.text, QStringLiteral(
+            "<|im_start|>system\nEres breve.<|im_end|>\n"
+            "<|im_start|>user\nhola<|im_end|>\n"
+            "<|im_start|>assistant\nHola.<|im_end|>\n"
+            "<|im_start|>user\nbusca algo\n\n(nota)<|im_end|>\n"
+            "<|im_start|>tool\nresultado<|im_end|>\n"
+            "<|im_start|>assistant\n"));
+        QVERIFY(!prompt.startsOpen);
+        QCOMPARE(prompt.generation["preformatted"].toBool(), true);
+        QCOMPARE(prompt.generation["reuse_prefix"].toBool(), true);
+        QVERIFY(prompt.generation.contains("close_turn"));
+        QCOMPARE(prompt.generation["close_turn"].toBool(), false);
+        QCOMPARE(prompt.generation["max_thinking_tokens"].toInt(), 0);
+        QVERIFY(!prompt.generation.contains("thinking_open"));
+        QVERIFY(!prompt.generation.contains("stop_tokens"));
+    }
+
+    void deLasMismasPartesSaleElMismoPrompt() {
+        TurnPromptParts parts;
+        parts.user = message("user", "hola");
+        parts.thinkingLevel = 2;
+        TurnPrompt a, b;
+        QVERIFY(buildTurnPrompt(m_template, thinkingModel(), parts, &a));
+        QVERIFY(buildTurnPrompt(m_template, thinkingModel(), parts, &b));
+        QCOMPARE(a.text, b.text);
+        QCOMPARE(a.generation, b.generation);
+    }
+
+    void siLaPlantillaAbreElRazonamientoSeDice() {
+        TurnPromptParts parts;
+        parts.user = message("user", "hola");
+        parts.thinkingLevel = 2;
+        TurnPrompt prompt;
+        QVERIFY(buildTurnPrompt(m_template, thinkingModel(), parts, &prompt));
+        QVERIFY(prompt.text.endsWith(QStringLiteral("<|im_start|>assistant\n<think>\n")));
+        QVERIFY(prompt.startsOpen);
+        QCOMPARE(prompt.generation["thinking_open"].toBool(), true);
+        QCOMPARE(prompt.generation["max_thinking_tokens"].toInt(), 1000);
+    }
+
+    // Al seguir una respuesta cortada, lo ya dicho va detrás del prompt; si en
+    // ello ya cerró el razonamiento, el motor no empieza dentro de él.
+    void alSeguirUnaRespuestaVaLoYaDicho() {
+        TurnPromptParts parts;
+        parts.user = message("user", "hola");
+        parts.thinkingLevel = 2;
+        parts.answerPrefix = "pienso</think>Hola, te";
+        TurnPrompt prompt;
+        QVERIFY(buildTurnPrompt(m_template, thinkingModel(), parts, &prompt));
+        QVERIFY(prompt.text.endsWith(QStringLiteral("<think>\npienso</think>Hola, te")));
+        QVERIFY(prompt.startsOpen);
+        QVERIFY(!prompt.generation.contains("thinking_open"));
+
+        parts.answerPrefix = "sigo pensando";
+        QVERIFY(buildTurnPrompt(m_template, thinkingModel(), parts, &prompt));
+        QCOMPARE(prompt.generation["thinking_open"].toBool(), true);
+    }
+
+    // El corte en la marca de respuesta solo va con herramientas en el mensaje
+    // y con un modelo que tenga esa marca.
+    void elCorteEnLaRespuestaDeHerramientaSoloConHerramientas() {
+        ModelInfo model = thinkingModel();
+        model.tools.responseOpen = QStringLiteral("<tool_response>");
+        TurnPromptParts parts;
+        parts.user = message("user", "hola");
+        TurnPrompt prompt;
+        QVERIFY(buildTurnPrompt(m_template, model, parts, &prompt));
+        QVERIFY(!prompt.generation.contains("stop_tokens"));
+        parts.tools = oneTool();
+        QVERIFY(buildTurnPrompt(m_template, model, parts, &prompt));
+        QCOMPARE(prompt.generation["stop_tokens"].toArray(), QJsonArray{"<tool_response>"});
+        QVERIFY(buildTurnPrompt(m_template, thinkingModel(), parts, &prompt));
+        QVERIFY(!prompt.generation.contains("stop_tokens"));
+    }
+
+    void siLaPlantillaRechazaLaConversacionDaElMotivo() {
+        TurnPromptParts parts;
+        parts.history = {message("user", "hola"), message("system", "tarde")};
+        parts.user = message("user", "adiós");
+        TurnPrompt prompt;
+        QString error;
+        QVERIFY(!buildTurnPrompt(m_template, thinkingModel(), parts, &prompt, &error));
+        QVERIFY2(error.contains(QStringLiteral("solo puede ir el primero")), qPrintable(error));
+    }
+};
+
+QTEST_APPLESS_MAIN(TurnPromptTest)
+#include "test_turn_prompt.moc"
