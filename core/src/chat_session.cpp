@@ -92,7 +92,7 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
         setState(State::Failed, tr("The engine stopped."));
         // El turno que estaba en curso se cierra con lo que llegó a decir.
         if (midTurn)
-            finishTurn(m_error, m_rawBlock, true);
+            finishTurn(m_error, m_turn.rawBlock, true);
     });
     connectImages();
     connect(&m_background, &BackgroundTurns::finished, this, [this](const QString& id, const QString& answer) {
@@ -104,18 +104,18 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     connect(&m_runtime, &RuntimeClient::turnStarted, this, [this](const QString& id) {
         // La cancelación solo vale sobre el turno activo: si se pidió antes de
         // que el motor lo activara, se envía ahora.
-        if (id == m_turnId && m_stopRequested)
+        if (id == m_turn.id && m_turn.stopRequested)
             m_runtime.cancel(id);
     });
     connect(&m_runtime, &RuntimeClient::textDelta, this, [this](const QString& id, const QString& text) {
-        if (id != m_turnId)
+        if (id != m_turn.id)
             return;
-        m_rawBlock += text;
-        showAnswer(m_answerPrefix + m_rawBlock, false);
+        m_turn.rawBlock += text;
+        showAnswer(m_turn.answerPrefix + m_turn.rawBlock, false);
     });
     connect(&m_runtime, &RuntimeClient::turnCompleted, this,
             [this](const QString& id, const QJsonObject& event) {
-        if (id != m_turnId)
+        if (id != m_turn.id)
             return;
         dropAttachments();
         m_contextUsed = event.value(QStringLiteral("model_state")).toObject()
@@ -143,20 +143,20 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
         if (id == m_templateRequest) {
             m_templateRequest.clear();
             becomeReady(false, message.isEmpty() ? code : message);
-        } else if (id == m_turnId) {
+        } else if (id == m_turn.id) {
             dropAttachments();
             // La cuenta de imágenes que el motor tiene no era la buena: se vacía y
             // se le dan todas otra vez. Una sola vez por mensaje.
-            if (code == QLatin1String("image_marker_mismatch") && m_useTemplate && !m_stopRequested &&
-                !m_imagesRetried) {
-                m_imagesRetried = true;
+            if (code == QLatin1String("image_marker_mismatch") && m_useTemplate && !m_turn.stopRequested &&
+                !m_turn.imagesRetried) {
+                m_turn.imagesRetried = true;
                 resetEngine();
                 m_engineImages = 0;
                 dispatchTurn();
                 return;
             }
             // No cabía: se sueltan los turnos más antiguos y se repite el mismo turno.
-            if (code == QLatin1String("context_full") && !m_stopRequested && dropOldest()) {
+            if (code == QLatin1String("context_full") && !m_turn.stopRequested && dropOldest()) {
                 dispatchTurn();
                 return;
             }

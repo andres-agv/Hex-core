@@ -123,7 +123,7 @@ void ChatSession::clearConversation() {
     m_messages.clear();
     m_history = {};
     m_images.forgetLastImage();
-    m_pendingUser = {};
+    m_turn.user = {};
     m_synced = true;
     m_engineImages = 0;
     m_trimmed = 0;
@@ -145,17 +145,17 @@ void ChatSession::clearConversation() {
 // Cierra en disco el turno en curso. `accepted` false: el modelo no llegó a
 // procesarlo, así que ni la pregunta ni la respuesta se le volverán a enviar.
 void ChatSession::saveTurn(const QString& answer, const QString& note, bool accepted) {
-    if (persistent() && m_answerMessage != 0) {
-        m_store->updateMessage(m_answerMessage, answer, note, accepted);
-        if (accepted && !m_toolRounds.isEmpty())
-            m_store->setTools(m_answerMessage,
-                              QString::fromUtf8(QJsonDocument(m_toolRounds).toJson(QJsonDocument::Compact)));
-        if (!accepted && m_userMessage != 0)
-            m_store->updateMessage(m_userMessage, m_pendingUser.value(QStringLiteral("content")).toString(),
+    if (persistent() && m_turn.answerMessage != 0) {
+        m_store->updateMessage(m_turn.answerMessage, answer, note, accepted);
+        if (accepted && !m_turn.toolRounds.isEmpty())
+            m_store->setTools(m_turn.answerMessage,
+                              QString::fromUtf8(QJsonDocument(m_turn.toolRounds).toJson(QJsonDocument::Compact)));
+        if (!accepted && m_turn.userMessage != 0)
+            m_store->updateMessage(m_turn.userMessage, m_turn.user.value(QStringLiteral("content")).toString(),
                                    {}, false);
     }
-    m_userMessage = 0;
-    m_answerMessage = 0;
+    m_turn.userMessage = 0;
+    m_turn.answerMessage = 0;
 }
 
 }

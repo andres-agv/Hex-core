@@ -1,0 +1,78 @@
+#pragma once
+
+#include <QElapsedTimer>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QList>
+#include <QString>
+#include <QVariantList>
+
+#include "hexcore/chat_tool.hpp"
+#include "hexcore/tool_calls.hpp"
+
+namespace hexcore {
+
+// Todo lo que `ChatSession` lleva de un turno: desde que la persona envía un
+// mensaje hasta que la respuesta queda en la conversación. Se empieza de cero
+// con cada mensaje y se vuelve a dejar de cero al cerrar el turno
+// (`m_turn = {}`): un campo nuevo no hay que acordarse de reiniciarlo, y nada
+// de un turno llega al siguiente.
+struct TurnState {
+    // El mensaje de la persona, como lo lleva la conversación.
+    QJsonObject user;
+    // El id de la petición en curso en el motor.
+    QString id;
+    // La fila de la respuesta en el modelo de mensajes; -1: no hay turno.
+    int answerRow = -1;
+    // Las filas del turno en el almacén; 0: no se guarda (o ya se cerró).
+    qint64 userMessage = 0;
+    qint64 answerMessage = 0;
+    // La persona pidió parar.
+    bool stopRequested = false;
+    // La cuenta de imágenes del motor falló y ya se rehízo una vez.
+    bool imagesRetried = false;
+
+    // Con qué nivel de razonamiento se pidió y si el prompt dejó el
+    // pensamiento abierto.
+    int level = 0;
+    bool startsOpen = false;
+    // Lo que el motor lleva generado en este tramo, tal cual llega
+    // (razonamiento y marcas incluidos).
+    QString rawBlock;
+    // La respuesta cuando va por tramos: lo dicho en los anteriores, cuántos
+    // van y si ya se recortó la conversación para hacerle sitio.
+    QString answerPrefix;
+    int blocks = 1;
+    bool rebuilt = false;
+
+    // La nota de la app que se le añade al mensaje para la vuelta siguiente:
+    // dijo que había hecho una imagen sin llamar a create_image, o acabó sin
+    // contestar tras usar herramientas (cada aviso, una vez por turno).
+    QString appNote;
+    bool imageNudged = false;
+    bool answerNudged = false;
+
+    // Las vueltas de herramientas terminadas, como mensajes para la plantilla
+    // (el del modelo con sus `tool_calls` y una respuesta `tool` por llamada)
+    // y como se guardan.
+    QJsonArray toolMessages;
+    QJsonArray toolRounds;
+    // Las llamadas de la vuelta en curso y los resultados que ya han llegado.
+    QList<ToolCall> calls;
+    QList<ToolResult> results;
+    bool runningTools = false;
+    int toolCallsMade = 0;
+    // Desde que empezó la herramienta en curso.
+    QElapsedTimer toolClock;
+
+    // Lo que se enseña con la respuesta: lo razonado en las vueltas
+    // anteriores, lo que dijo antes de llamar a herramientas, las páginas
+    // leídas, los archivos ofrecidos o creados y las imágenes creadas.
+    QString thinking;
+    QString said;
+    QVariantList sources;
+    QVariantList files;
+    QVariantList generated;
+};
+
+}

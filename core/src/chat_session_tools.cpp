@@ -92,20 +92,6 @@ void ChatSession::resetTools() {
         tool->beginMessage();
     }
     m_toolBox.setActive({});
-    m_toolMessages = {};
-    m_toolRounds = {};
-    m_calls.clear();
-    m_results.clear();
-    m_runningTools = false;
-    m_toolCallsMade = 0;
-    m_turnThinking.clear();
-    m_turnSaid.clear();
-    m_turnSources.clear();
-    m_turnFiles.clear();
-    m_turnGenerated.clear();
-    m_appNote.clear();
-    m_imageNudged = false;
-    m_answerNudged = false;
 }
 
 // Lo que el modelo acaba de generar, si trae llamadas a herramientas: se toman y
@@ -113,12 +99,12 @@ void ChatSession::resetTools() {
 // normal): entonces es la respuesta, y sigue el camino de siempre. Una llamada
 // a medias porque se cortó el tramo tampoco cuenta.
 bool ChatSession::takeToolCalls(const QString& reason, const QString& visible) {
-    if (m_stopRequested || (reason != QLatin1String("eos") && reason != QLatin1String("stop") &&
+    if (m_turn.stopRequested || (reason != QLatin1String("eos") && reason != QLatin1String("stop") &&
                             reason != QLatin1String("max_tokens")))
         return false;
     const ModelInfo& model = m_runtime.model();
-    const ThinkingSplit parts = splitThinking(m_answerPrefix + visible, model.thinkOpen, model.thinkClose,
-                                              m_startsOpen, true);
+    const ThinkingSplit parts = splitThinking(m_turn.answerPrefix + visible, model.thinkOpen, model.thinkClose,
+                                              m_turn.startsOpen, true);
     const ToolCallScan scan = scanToolCalls(parts.answer, model.tools, true);
     if (scan.calls.isEmpty())
         return false;
@@ -126,22 +112,22 @@ bool ChatSession::takeToolCalls(const QString& reason, const QString& visible) {
     // también: se queda mientras trabajan las herramientas (una imagen tarda) y
     // la respuesta final va detrás.
     if (!parts.thinking.isEmpty())
-        m_turnThinking += (m_turnThinking.isEmpty() ? QString() : QStringLiteral("\n\n")) + parts.thinking;
-    m_messages.setThinking(m_answerRow, m_turnThinking);
-    m_turnSaid = withSaid(scan.text.trimmed());
-    m_messages.setText(m_answerRow, m_turnSaid);
-    m_answerPrefix.clear();
-    m_rawBlock.clear();
-    m_blocks = 1;
-    m_rebuilt = false;
+        m_turn.thinking += (m_turn.thinking.isEmpty() ? QString() : QStringLiteral("\n\n")) + parts.thinking;
+    m_messages.setThinking(m_turn.answerRow, m_turn.thinking);
+    m_turn.said = withSaid(scan.text.trimmed());
+    m_messages.setText(m_turn.answerRow, m_turn.said);
+    m_turn.answerPrefix.clear();
+    m_turn.rawBlock.clear();
+    m_turn.blocks = 1;
+    m_turn.rebuilt = false;
     // Lo que ha procesado ya lleva todas las imágenes de la conversación.
-    m_engineImages = imagesIn(m_history) + imagesIn({m_pendingUser});
-    m_calls = scan.calls;
-    for (qsizetype i = 0; i < m_calls.size(); ++i)
-        m_calls[i].id = QStringLiteral("call_%1_%2").arg(m_toolRounds.size()).arg(i);
-    m_results.clear();
-    m_runningTools = true;
-    m_toolClock.start();
+    m_engineImages = imagesIn(m_history) + imagesIn({m_turn.user});
+    m_turn.calls = scan.calls;
+    for (qsizetype i = 0; i < m_turn.calls.size(); ++i)
+        m_turn.calls[i].id = QStringLiteral("call_%1_%2").arg(m_turn.toolRounds.size()).arg(i);
+    m_turn.results.clear();
+    m_turn.runningTools = true;
+    m_turn.toolClock.start();
     runNextTool();
     return true;
 }
@@ -151,43 +137,43 @@ bool ChatSession::takeToolCalls(const QString& reason, const QString& visible) {
 // conteste con lo que tiene. Si no, en pantalla se queda lo que dijo antes de
 // las herramientas, a veces una promesa («déjame buscar…»).
 bool ChatSession::nudgeForAnswer(const QString& reason, const QString& visible) {
-    if (m_toolRounds.isEmpty() || m_answerNudged || !m_useTemplate || m_stopRequested ||
+    if (m_turn.toolRounds.isEmpty() || m_turn.answerNudged || !m_useTemplate || m_turn.stopRequested ||
         (reason != QLatin1String("eos") && reason != QLatin1String("stop")))
         return false;
     const ModelInfo& model = m_runtime.model();
-    const ThinkingSplit parts = splitThinking(m_answerPrefix + visible, model.thinkOpen, model.thinkClose,
-                                              m_startsOpen, true);
+    const ThinkingSplit parts = splitThinking(m_turn.answerPrefix + visible, model.thinkOpen, model.thinkClose,
+                                              m_turn.startsOpen, true);
     if (!parts.answer.trimmed().isEmpty())
         return false;
     if (!parts.thinking.isEmpty()) {
-        m_turnThinking += (m_turnThinking.isEmpty() ? QString() : QStringLiteral("\n\n")) + parts.thinking;
-        m_messages.setThinking(m_answerRow, m_turnThinking);
+        m_turn.thinking += (m_turn.thinking.isEmpty() ? QString() : QStringLiteral("\n\n")) + parts.thinking;
+        m_messages.setThinking(m_turn.answerRow, m_turn.thinking);
     }
-    m_answerNudged = true;
-    m_appNote = QStringLiteral(
+    m_turn.answerNudged = true;
+    m_turn.appNote = QStringLiteral(
         "(Note from the app, not from the person: after using the tools you stopped without answering. Answer "
         "the person now with what you have. If a tool failed, say so briefly and offer what you can, or try "
         "another way with the tools.)");
-    m_answerPrefix.clear();
-    m_rawBlock.clear();
-    m_blocks = 1;
-    m_messages.setText(m_answerRow, m_turnSaid);
-    m_engineImages = imagesIn(m_history) + imagesIn({m_pendingUser});
+    m_turn.answerPrefix.clear();
+    m_turn.rawBlock.clear();
+    m_turn.blocks = 1;
+    m_messages.setText(m_turn.answerRow, m_turn.said);
+    m_engineImages = imagesIn(m_history) + imagesIn({m_turn.user});
     dispatchTurn();
     return true;
 }
 
 QString ChatSession::withSaid(const QString& answer) const {
-    if (m_turnSaid.isEmpty() || answer.trimmed().isEmpty())
-        return m_turnSaid.isEmpty() ? answer : m_turnSaid;
-    return m_turnSaid + QStringLiteral("\n\n") + answer;
+    if (m_turn.said.isEmpty() || answer.trimmed().isEmpty())
+        return m_turn.said.isEmpty() ? answer : m_turn.said;
+    return m_turn.said + QStringLiteral("\n\n") + answer;
 }
 
 // Ejecuta la siguiente llamada de la vuelta en curso o, si ya están todas, pone
 // sus resultados en la conversación y le pide al modelo que siga.
 void ChatSession::runNextTool() {
-    if (m_results.size() < m_calls.size()) {
-        const ToolCall& call = m_calls.at(m_results.size());
+    if (m_turn.results.size() < m_turn.calls.size()) {
+        const ToolCall& call = m_turn.calls.at(m_turn.results.size());
         const auto refuse = [&](const QString& why) {
             ToolResult result;
             result.callId = call.id;
@@ -196,7 +182,7 @@ void ChatSession::runNextTool() {
             result.failed = true;
             toolFinished(result);
         };
-        if (++m_toolCallsMade > kMaxToolCalls) {
+        if (++m_turn.toolCallsMade > kMaxToolCalls) {
             refuse(QStringLiteral("Error: the limit of %1 tool calls for this message has been reached. "
                                   "Answer now with what you have.").arg(kMaxToolCalls));
             return;
@@ -212,9 +198,9 @@ void ChatSession::runNextTool() {
             return;
         }
         const ToolActivity activity = tool->running(call);
-        m_messages.setActivity(m_answerRow, activity.text, activity.kind);
+        m_messages.setActivity(m_turn.answerRow, activity.text, activity.kind);
         ToolContext context;
-        context.userText = m_pendingUser.value(QLatin1String("content")).toString();
+        context.userText = m_turn.user.value(QLatin1String("content")).toString();
         context.room = pageRoom();
         context.memory = m_memory;
         tool->run(call, context);
@@ -226,7 +212,7 @@ void ChatSession::runNextTool() {
                                            : m_toolBox.find(round.last()[QLatin1String("name")].toString());
     const ToolActivity activity = last && m_toolBox.isActive(last) ? last->afterwards()
                                                                    : m_documentTool->afterwards();
-    m_messages.setActivity(m_answerRow, activity.text, activity.kind);
+    m_messages.setActivity(m_turn.answerRow, activity.text, activity.kind);
     qsizetype added = 0;
     for (const QJsonValue& call : round)
         added += call[QLatin1String("result")].toString().size();
@@ -238,26 +224,26 @@ void ChatSession::runNextTool() {
 // La vuelta, terminada: como mensajes para la plantilla y como se guarda.
 QJsonArray ChatSession::closeRound() {
     QJsonArray round;
-    for (qsizetype i = 0; i < m_calls.size(); ++i) {
-        QJsonObject entry{{QStringLiteral("name"), m_calls.at(i).name},
-                          {QStringLiteral("arguments"), m_calls.at(i).arguments},
-                          {QStringLiteral("result"), m_results.at(i).text}};
-        if (m_results.at(i).ms > 0)
-            entry.insert(QStringLiteral("ms"), double(m_results.at(i).ms));
-        if (m_results.at(i).failed)
+    for (qsizetype i = 0; i < m_turn.calls.size(); ++i) {
+        QJsonObject entry{{QStringLiteral("name"), m_turn.calls.at(i).name},
+                          {QStringLiteral("arguments"), m_turn.calls.at(i).arguments},
+                          {QStringLiteral("result"), m_turn.results.at(i).text}};
+        if (m_turn.results.at(i).ms > 0)
+            entry.insert(QStringLiteral("ms"), double(m_turn.results.at(i).ms));
+        if (m_turn.results.at(i).failed)
             entry.insert(QStringLiteral("failed"), true);
-        if (m_results.at(i).declined)
+        if (m_turn.results.at(i).declined)
             entry.insert(QStringLiteral("declined"), true);
-        if (!m_results.at(i).url.isEmpty()) {
-            entry.insert(QStringLiteral("url"), m_results.at(i).url);
-            entry.insert(QStringLiteral("title"), m_results.at(i).title);
+        if (!m_turn.results.at(i).url.isEmpty()) {
+            entry.insert(QStringLiteral("url"), m_turn.results.at(i).url);
+            entry.insert(QStringLiteral("title"), m_turn.results.at(i).title);
         }
-        if (!m_results.at(i).document.isEmpty())
-            entry.insert(QStringLiteral("document"), m_results.at(i).document);
-        if (!m_results.at(i).image.isEmpty())
-            entry.insert(QStringLiteral("image"), m_results.at(i).image);
-        if (m_results.at(i).offered) {
-            const WebFile& file = m_results.at(i).file;
+        if (!m_turn.results.at(i).document.isEmpty())
+            entry.insert(QStringLiteral("document"), m_turn.results.at(i).document);
+        if (!m_turn.results.at(i).image.isEmpty())
+            entry.insert(QStringLiteral("image"), m_turn.results.at(i).image);
+        if (m_turn.results.at(i).offered) {
+            const WebFile& file = m_turn.results.at(i).file;
             entry.insert(QStringLiteral("file"), QJsonObject{{QStringLiteral("url"), file.url},
                                                              {QStringLiteral("name"), file.name},
                                                              {QStringLiteral("size"), double(file.size)},
@@ -265,37 +251,37 @@ QJsonArray ChatSession::closeRound() {
         }
         round.append(entry);
     }
-    m_toolMessages = {};
-    m_toolRounds.append(round);
-    m_messages.setToolsUsed(m_answerRow, roundUsage(m_toolRounds));
-    for (const QJsonValue& message : roundMessages(m_toolRounds))
-        m_toolMessages.append(message);
-    m_calls.clear();
-    m_results.clear();
-    m_runningTools = false;
+    m_turn.toolMessages = {};
+    m_turn.toolRounds.append(round);
+    m_messages.setToolsUsed(m_turn.answerRow, roundUsage(m_turn.toolRounds));
+    for (const QJsonValue& message : roundMessages(m_turn.toolRounds))
+        m_turn.toolMessages.append(message);
+    m_turn.calls.clear();
+    m_turn.results.clear();
+    m_turn.runningTools = false;
     return round;
 }
 
 void ChatSession::toolFinished(const ToolResult& result) {
-    if (!m_runningTools || m_results.size() >= m_calls.size() || result.callId != m_calls.at(m_results.size()).id)
+    if (!m_turn.runningTools || m_turn.results.size() >= m_turn.calls.size() || result.callId != m_turn.calls.at(m_turn.results.size()).id)
         return;
-    m_results.append(result);
-    m_results.last().text = defuseMarks(result.text, modelMarks());
-    if (m_results.last().ms <= 0 && m_toolClock.isValid())
-        m_results.last().ms = qMax<qint64>(1, m_toolClock.elapsed());
-    m_toolClock.start();
+    m_turn.results.append(result);
+    m_turn.results.last().text = defuseMarks(result.text, modelMarks());
+    if (m_turn.results.last().ms <= 0 && m_turn.toolClock.isValid())
+        m_turn.results.last().ms = qMax<qint64>(1, m_turn.toolClock.elapsed());
+    m_turn.toolClock.start();
     if (!result.url.isEmpty()) {
-        m_turnSources.append(sourceLabel(result.title, result.url));
-        m_messages.setSources(m_answerRow, m_turnSources);
+        m_turn.sources.append(sourceLabel(result.title, result.url));
+        m_messages.setSources(m_turn.answerRow, m_turn.sources);
     }
     if (!result.document.isEmpty()) {
         const QVariantMap label = documentLabel(result.document);
-        const bool repeated = std::any_of(m_turnFiles.cbegin(), m_turnFiles.cend(), [&](const QVariant& f) {
+        const bool repeated = std::any_of(m_turn.files.cbegin(), m_turn.files.cend(), [&](const QVariant& f) {
             return f.toMap().value(QStringLiteral("url")) == label.value(QStringLiteral("url"));
         });
         if (!repeated) {
-            m_turnFiles.append(label);
-            m_messages.setFiles(m_answerRow, m_turnFiles);
+            m_turn.files.append(label);
+            m_messages.setFiles(m_turn.answerRow, m_turn.files);
         }
     }
     if (result.offered) {
@@ -303,12 +289,12 @@ void ChatSession::toolFinished(const ToolResult& result) {
                                                         {QStringLiteral("name"), result.file.name},
                                                         {QStringLiteral("size"), double(result.file.size)},
                                                         {QStringLiteral("type"), result.file.type}});
-        const bool repeated = std::any_of(m_turnFiles.cbegin(), m_turnFiles.cend(), [&](const QVariant& f) {
+        const bool repeated = std::any_of(m_turn.files.cbegin(), m_turn.files.cend(), [&](const QVariant& f) {
             return f.toMap().value(QStringLiteral("url")) == label.value(QStringLiteral("url"));
         });
         if (!repeated) {
-            m_turnFiles.append(label);
-            m_messages.setFiles(m_answerRow, m_turnFiles);
+            m_turn.files.append(label);
+            m_messages.setFiles(m_turn.answerRow, m_turn.files);
         }
     }
     runNextTool();
@@ -326,7 +312,7 @@ QStringList ChatSession::modelMarks() const {
 // vuelta en curso.
 int ChatSession::pageRoom() const {
     qsizetype pending = 0;
-    for (const ToolResult& result : m_results)
+    for (const ToolResult& result : m_turn.results)
         pending += result.text.size();
     const int free = contextLength() - m_contextUsed - headroom() - int(pending / 3);
     return qMax(0, free / 2 * 3);

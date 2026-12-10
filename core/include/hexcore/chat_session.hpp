@@ -20,6 +20,7 @@
 #include "hexcore/memory/memory_hooks.hpp"
 #include "hexcore/message_model.hpp"
 #include "hexcore/runtime_client.hpp"
+#include "hexcore/turn_state.hpp"
 #include "hexcore/web_client.hpp"
 #include "hexcore/web_tools.hpp"
 
@@ -325,34 +326,17 @@ private:
     // Cuando formatea el motor: si su KV contiene exactamente `m_history`. Si no,
     // el turno siguiente lo vacía y le reenvía la conversación entera.
     bool m_synced = true;
-    QJsonObject m_pendingUser;   // el mensaje del turno en curso
     int m_trimmed = 0;
     int m_compactions = 0;
 
-    QString m_turnId;
+    // El turno en curso; de cero entre turnos (ver TurnState).
+    TurnState m_turn;
     // Cuántas imágenes de `m_history`, en orden, se da por hecho que el motor
     // tiene en el KV. Si la cuenta falla el motor lo dice y se rehace de cero.
     int m_engineImages = 0;
-    bool m_imagesRetried = false;
-    // La nota de la app que se le añade al mensaje para la vuelta siguiente: dijo
-    // que había hecho una imagen sin llamar a create_image, o acabó sin contestar
-    // tras usar herramientas (cada aviso, una vez por turno).
-    QString m_appNote;
-    bool m_imageNudged = false;
-    bool m_answerNudged = false;
-    // La respuesta en curso, cuando va por tramos: lo dicho en los anteriores,
-    // cuántos van y si ya se recortó la conversación para hacerle sitio.
-    QString m_answerPrefix;
-    int m_blocks = 1;
     int m_blockTokens = 1024;
     double m_temperature = -1;
     int m_thinkingLevel = 0;
-    // Del turno en curso: con qué nivel se pidió, si el prompt dejó el
-    // pensamiento abierto y lo que el motor lleva generado en este tramo, tal
-    // cual llega (razonamiento y marcas incluidos).
-    int m_turnLevel = 0;
-    bool m_startsOpen = false;
-    QString m_rawBlock;
     // Con qué arrancar cuando termine de cerrarse el motor anterior (`restart`).
     bool m_restarting = false;
     QString m_nextRuntime, m_nextModel;
@@ -367,10 +351,7 @@ private:
     bool m_unloading = false;
     bool m_asleep = false;
     bool m_wakeTurn = false;
-    bool m_rebuilt = false;
     QStringList m_attachments;   // ids de los adjuntos subidos para el turno en curso
-    int m_answerRow = -1;
-    bool m_stopRequested = false;
     int m_contextUsed = 0;
     int m_lastPrefillReused = 0;
     double m_tokensPerSecond = 0;
@@ -382,30 +363,13 @@ private:
     ChatTool* m_documentTool = nullptr;
     ChatTool* m_imageTool = nullptr;
     ToolBox m_toolBox;
-    // Del turno en curso, si se le ofrecen herramientas: las vueltas terminadas,
-    // como mensajes para la plantilla (el del modelo con sus `tool_calls` y una
-    // respuesta `tool` por llamada) y como se guardan (`toolRounds`); las llamadas
-    // de la vuelta en curso con los resultados que ya han llegado; lo que ha
-    // razonado en las vueltas anteriores, y las páginas leídas.
-    QJsonArray m_toolMessages;
-    QJsonArray m_toolRounds;
-    QList<ToolCall> m_calls;
-    QList<ToolResult> m_results;
-    bool m_runningTools = false;
-    int m_toolCallsMade = 0;
-    QString m_turnThinking;
-    QString m_turnSaid;  // lo que dijo a la persona antes de llamar a herramientas
-    QVariantList m_turnSources;
-    QVariantList m_turnFiles;
-    QElapsedTimer m_toolClock;       // desde que empezó la herramienta en curso
-    // Imágenes: las hace ImageMaker; aquí, si se pueden pedir, la VRAM, lo
-    // creado en este turno y el resultado mientras vuelve el modelo de texto.
+    // Imágenes: las hace ImageMaker; aquí, si se pueden pedir, la VRAM y el
+    // resultado mientras vuelve el modelo de texto.
     ImageMaker m_images;
     bool m_imageChat = true;
     double m_vramGb = 0;
     bool m_restoringText = false;    // se vuelve a cargar el de texto tras una imagen
     ToolResult m_imageResult;        // lo que se le dará al modelo cuando vuelva
-    QVariantList m_turnGenerated;
     // Las instrucciones de sistema con las que se formateó el último prompt.
     QString m_lastSystem;
     // La memoria y su bloque, congelado al empezar la conversación (ver MemoryHooks).
@@ -420,8 +384,6 @@ private:
     ConversationListModel m_conversations;
     QString m_filter;
     qint64 m_conversation = 0;
-    qint64 m_userMessage = 0;     // filas del turno en curso en el almacén
-    qint64 m_answerMessage = 0;
 };
 
 }
