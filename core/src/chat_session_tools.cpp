@@ -137,7 +137,7 @@ bool ChatSession::takeToolCalls(const QString& reason, const QString& visible) {
 // conteste con lo que tiene. Si no, en pantalla se queda lo que dijo antes de
 // las herramientas, a veces una promesa («déjame buscar…»).
 bool ChatSession::nudgeForAnswer(const QString& reason, const QString& visible) {
-    if (m_turn.toolRounds.isEmpty() || m_turn.answerNudged || !m_useTemplate || m_turn.stopRequested ||
+    if (m_turn.toolRounds.isEmpty() || m_turn.answerNudged || !m_engine.usesTemplate() || m_turn.stopRequested ||
         (reason != QLatin1String("eos") && reason != QLatin1String("stop")))
         return false;
     const ModelInfo& model = m_runtime.model();

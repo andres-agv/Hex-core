@@ -12,6 +12,12 @@ target_compile_definitions(test_runtime_client PRIVATE FAKE_RUNTIME="$<TARGET_FI
 add_dependencies(test_runtime_client fake_runtime)
 add_test(NAME RuntimeClientTest COMMAND test_runtime_client)
 
+qt_add_executable(test_engine_host test_engine_host.cpp)
+target_link_libraries(test_engine_host PRIVATE Qt6::Test hexcore)
+target_compile_definitions(test_engine_host PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
+add_dependencies(test_engine_host fake_runtime)
+add_test(NAME EngineHostTest COMMAND test_engine_host)
+
 qt_add_executable(test_chat_template test_chat_template.cpp)
 target_link_libraries(test_chat_template PRIVATE Qt6::Test hexcore)
 add_test(NAME ChatTemplateTest COMMAND test_chat_template)

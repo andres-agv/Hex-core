@@ -161,7 +161,7 @@ void ChatSession::blockCompleted(const QString& reason, const QString& visible) 
 // Devuelve false si no hay cómo seguir: la respuesta se queda como está, con su nota.
 bool ChatSession::continueAnswer(const QString& reason, const QString& visible) {
     const bool full = reason == QLatin1String("context_full");
-    if (!m_useTemplate || m_turn.stopRequested || visible.isEmpty() ||
+    if (!m_engine.usesTemplate() || m_turn.stopRequested || visible.isEmpty() ||
         (!full && reason != QLatin1String("max_tokens")) || m_turn.blocks >= kMaxBlocks)
         return false;
     const bool needsRoom = full || m_contextUsed + headroom() > contextLength();
@@ -212,11 +212,10 @@ void ChatSession::showAnswer(const QString& raw, bool final) {
 void ChatSession::dispatchTurn() {
     // El motor se soltó por falta de uso (o se está soltando): se vuelve a
     // cargar y el turno sale cuando esté listo.
-    if (m_asleep || m_unloading) {
+    if (m_engine.asleep() || m_engine.unloading()) {
         m_wakeTurn = true;
         setState(State::Loading);
-        if (m_asleep)
-            launch(m_runtimePath, m_modelPath, m_arguments);
+        m_engine.wake();
         return;
     }
     m_turn.rawBlock.clear();
@@ -240,9 +239,9 @@ void ChatSession::dispatchTurn() {
     };
     // La memoria se pide una vez por conversación y se congela (ver MemoryHooks).
     if (!m_memoryFrozen) {
-        m_memoryBlock = m_memory && m_useTemplate ? m_memory->contextFor(m_conversation, contextLength()) : QString();
-        m_memoryNote = m_memory && m_useTemplate ? m_memory->closingNote() : QString();
-        m_personalityBlock = m_useTemplate ? m_personality : QString();
+        m_memoryBlock = m_memory && m_engine.usesTemplate() ? m_memory->contextFor(m_conversation, contextLength()) : QString();
+        m_memoryNote = m_memory && m_engine.usesTemplate() ? m_memory->closingNote() : QString();
+        m_personalityBlock = m_engine.usesTemplate() ? m_personality : QString();
         m_memoryFrozen = true;
     }
     // Las instrucciones de las herramientas y la memoria van al principio del
@@ -251,7 +250,7 @@ void ChatSession::dispatchTurn() {
     const QString system = systemPreamble(
         m_personalityBlock, m_memoryBlock, turnTools() ? toolInstructions(m_toolBox.instructions()) : QString(),
         m_memoryNote);
-    if (m_useTemplate && system != m_lastSystem) {
+    if (m_engine.usesTemplate() && system != m_lastSystem) {
         m_engineImages = 0;
         m_lastSystem = system;
     }
@@ -259,7 +258,7 @@ void ChatSession::dispatchTurn() {
     // conversación que aún no se le han dado (todas, si se acaba de reabrir) y
     // las del mensaje nuevo, en el orden en que aparecen. Si formatea el motor,
     // solo las del mensaje nuevo, que es donde él sabe colocarlas.
-    if (m_useTemplate) {
+    if (m_engine.usesTemplate()) {
         int seen = 0;
         for (int i = 0; i < m_history.size(); ++i) {
             QStringList images = imagesOf(m_history.at(i));
@@ -292,7 +291,7 @@ void ChatSession::dispatchTurn() {
         }
     }
     QJsonArray payload = forEngine({m_turn.user});
-    if (m_useTemplate) {
+    if (m_engine.usesTemplate()) {
         // El prompt se hace en `buildTurnPrompt` (turn_prompt.hpp) con lo que
         // este turno lleva: sistema, herramientas, conversación, mensaje y vueltas.
         TurnPromptParts parts;
@@ -308,7 +307,7 @@ void ChatSession::dispatchTurn() {
         parts.temperature = m_temperature;
         TurnPrompt prompt;
         QString renderError;
-        if (!buildTurnPrompt(m_template, m_runtime.model(), parts, &prompt, &renderError)) {
+        if (!buildTurnPrompt(m_engine.chatTemplate(), m_runtime.model(), parts, &prompt, &renderError)) {
             // La plantilla rechazó esta conversación: se dice, no se envía otra cosa.
             reject(renderError);
             return;
@@ -447,11 +446,11 @@ void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool
             m_history.append(message);
         m_history.append(chatMessage(QStringLiteral("assistant"), answer));
         // Las imágenes de la conversación, el motor las tiene desde ahora.
-        if (m_useTemplate && !failed)
+        if (m_engine.usesTemplate() && !failed)
             m_engineImages = imagesIn(m_history);
     }
     // Tras un fallo no se sabe qué quedó en el KV: el turno siguiente lo rehace.
-    if (!m_useTemplate)
+    if (!m_engine.usesTemplate())
         m_synced = !failed;
     const qint64 userMessage = m_turn.userMessage;
     saveTurn(accepted ? answer : m_messages.text(m_turn.answerRow), why, accepted);

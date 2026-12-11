@@ -61,6 +61,8 @@ qt_add_library(hexcore STATIC
     src/chat_tools.cpp
     src/builtin_tools.hpp
     src/builtin_tools.cpp
+    include/hexcore/engine_host.hpp
+    src/engine_host.cpp
     include/hexcore/turn_state.hpp
     include/hexcore/chat_session.hpp
     src/chat_session.cpp
