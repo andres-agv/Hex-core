@@ -146,7 +146,13 @@ QString Markdown::toHtml(const QString& markdown, bool light, const QString& lin
         for (int i = 0; i < kFadeLetters && last - i >= 0; ++i) {
             QTextCursor letter(&document);
             letter.setPosition(last - i);
+            // Dentro de una tabla no: una selección que pasa de una celda a
+            // otra coge las celdas enteras, y la tabla salía toda gris.
+            if (letter.currentTable())
+                continue;
             letter.setPosition(last - i + 1, QTextCursor::KeepAnchor);
+            if (letter.currentTable())
+                continue;
             // El color que ya tuviera (un enlace) se respeta.
             const QBrush own = letter.charFormat().foreground();
             QColor color = own.style() == Qt::NoBrush ? base : own.color();

@@ -37,6 +37,14 @@ private slots:
         QVERIFY(html.contains(QStringLiteral("105.8 GB")));
         QCOMPARE(html.count(QStringLiteral("<tr>")), 3);
         QVERIFY(html.contains(QStringLiteral("Y ya.")));
+        // Mientras sale, lo de dentro de la tabla no se desvanece: se vería toda gris.
+        const QString coming = Markdown::toHtml(QStringLiteral(
+            "Lo que ocupa:\n\n| Carpeta | Tamaño |\n|---|---|\n| modelos | 105.8 GB |\n| Steam | 97.0 GB |"),
+            false, {}, QStringLiteral("#ffffff"));
+        QVERIFY2(!coming.contains(QStringLiteral("rgba(255,255,255")), qPrintable(coming));
+        // Fuera de una tabla, sí.
+        QVERIFY(Markdown::toHtml(QStringLiteral("Lo que ocupa"), false, {}, QStringLiteral("#ffffff"))
+                    .contains(QStringLiteral("rgba(255,255,255")));
     }
 
     // Mientras sale la respuesta, una última línea que solo es el principio de

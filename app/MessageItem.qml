@@ -283,7 +283,10 @@ Item {
             readonly property string source: body.lead > 0 ? entry.text.slice(body.lead).trim() : entry.text
             readonly property var pieces: body.mine ? []
                 : Markdown.pieces(entry.generating ? Markdown.settled(answer.source) : answer.source,
-                                  Theme.light, String(Theme.accent), entry.generating ? String(Theme.text) : "")
+                                  Theme.light, String(Theme.accent),
+                                  // Solo mientras llega texto: con una herramienta en
+                                  // marcha no llega nada y el final se quedaría a medio ver.
+                                  entry.generating && entry.activity === "" ? String(Theme.text) : "")
             visible: !body.mine
             width: parent.width
             spacing: 12
