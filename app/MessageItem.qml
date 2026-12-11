@@ -46,6 +46,8 @@ Item {
             "disk_overview": qsTr("Drives seen"),
             "folder_sizes": qsTr("Folder measured"),
             "find_files": qsTr("File search"),
+            "find_duplicates": qsTr("Identical files"),
+            "cleanup_candidates": qsTr("What could be cleaned"),
             "move_to_trash": qsTr("Sent to the recycle bin"),
             "delete_permanently": qsTr("Deleted for good")
         }

@@ -51,6 +51,13 @@ que portar.
     sin eso, miraba solo las carpetas de siempre y daba 50 MB como causa. Y
     que dé varias carpetas o ficheros en una tabla de Markdown: en el PC las
     tablas llevan rejilla (`Markdown::toHtml`) y en el móvil ya se pintaban.
+  - Más lecturas de `disk_explore` (en `disk_cleanup.cpp`): `find_duplicates`
+    (ficheros idénticos de una carpeta: mismo tamaño, mismos tres trozos y
+    luego byte a byte mientras dé tiempo; lo que no se comparó entero se dice;
+    dos nombres del mismo fichero no son copia) y `cleanup_candidates` (lo que
+    ocupan temporales, cachés de navegadores y de herramientas, volcados,
+    instaladores en Descargas, la papelera y lo de Windows, con quién puede
+    quitar cada cosa).
   - **Permiso de la persona.** Una herramienta que cambia cosas
     (`info().changes`) no va puesta de entrada y nunca actúa sola: a media
     llamada emite `ChatTool::permissionNeeded` con lo que tocaría y no sigue

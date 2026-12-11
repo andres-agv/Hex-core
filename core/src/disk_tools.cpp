@@ -1,5 +1,6 @@
 #include "hexcore/disk_tools.hpp"
 
+#include "disk_cleanup.hpp"
 #include "disk_walk.hpp"
 
 #include <QDateTime>
@@ -304,14 +305,28 @@ QJsonArray DiskExplorer::declarations() const {
                    parameter("number", QStringLiteral("Only files of at least this many megabytes."))},
                   {QStringLiteral("older_than_days"),
                    parameter("integer", QStringLiteral("Only files not changed in this many days."))}},
-                 {QStringLiteral("path")})};
+                 {QStringLiteral("path")}),
+        function("find_duplicates",
+                 QStringLiteral("Finds identical files anywhere inside a folder (same content, whatever their "
+                                "names), in groups, with the space the extra copies take."),
+                 {{QStringLiteral("path"), path},
+                  {QStringLiteral("min_size_mb"),
+                   parameter("number", QStringLiteral("Only files of at least this many megabytes. 1 if not given."))}},
+                 {QStringLiteral("path")}),
+        function("cleanup_candidates",
+                 QStringLiteral("Measures the usual places where removable things pile up: temporary files, browser "
+                                "and tool caches, crash dumps, installers in Downloads, the recycle bin. Says who "
+                                "can remove each."),
+                 {}, {})};
 }
 
 QString DiskExplorer::instructions() const {
     return QStringLiteral(
         "You can look at this computer's disk: disk_overview (the drives, their free space and the usual "
         "folders), folder_sizes (what takes up space inside a folder) and find_files (files by name, size or "
-        "age). They only read names, sizes and dates: they never open, change or delete anything. When you do "
+        "age), find_duplicates (identical files inside a folder) and cleanup_candidates (how much the usual "
+        "removable things take: temporary files, caches, old installers, the recycle bin). They only read: "
+        "they never change or delete anything. When you do "
         "not know the paths, start with disk_overview. To find what fills a drive, call folder_sizes on the "
         "root of the drive itself (for example C:\\): it measures everything on it, which can take a few "
         "minutes, and also lists the folders at any depth that hold the largest files. The usual folders are "
@@ -319,7 +334,8 @@ QString DiskExplorer::instructions() const {
         "into whatever is largest. Before answering, add up what you found and compare it with the space used "
         "on the drive: if it explains only a small part, keep looking, and never present a small folder as a "
         "cause. Use only paths that the tools gave you or the person wrote, and report the sizes as the tools "
-        "give them. When you report several folders or files, put them in a Markdown table (what it is, "
+        "give them. Of a group of identical files one copy always stays: which one is the person's choice, so "
+        "ask, and say when a group was not compared whole. When you report several folders or files, put them in a Markdown table (what it is, "
         "size, full path), largest first, and keep the text around it short.\n");
 }
 
@@ -333,6 +349,10 @@ ToolActivity DiskExplorer::running(const ToolCall& call) const {
         return {tr("Measuring %1…").arg(path), QStringLiteral("disk")};
     if (call.name == QLatin1String("find_files") && !path.isEmpty())
         return {tr("Searching in %1…").arg(path), QStringLiteral("disk")};
+    if (call.name == QLatin1String("find_duplicates") && !path.isEmpty())
+        return {tr("Looking for identical files in %1…").arg(path), QStringLiteral("disk")};
+    if (call.name == QLatin1String("cleanup_candidates"))
+        return {tr("Measuring what could be cleaned…"), QStringLiteral("disk")};
     return writing();
 }
 
@@ -354,7 +374,9 @@ void DiskExplorer::run(const ToolCall& call, const ToolContext& context) {
     // Mientras recorre, dice cuántos ficheros lleva: un disco entero son minutos.
     const QString where = native(call.arguments.value(QLatin1String("path")).toString().trimmed());
     budget.tick = [this, run, where](qint64 seen) {
-        const ToolActivity going{tr("Looking in %1… %L2 files").arg(where).arg(seen), QStringLiteral("disk")};
+        const ToolActivity going{where.isEmpty() ? tr("Measuring… %L1 files").arg(seen)
+                                                 : tr("Looking in %1… %L2 files").arg(where).arg(seen),
+                                 QStringLiteral("disk")};
         QMetaObject::invokeMethod(this, [this, run, going] {
             if (run == m_run)
                 emit activity(going);
@@ -366,14 +388,17 @@ void DiskExplorer::run(const ToolCall& call, const ToolContext& context) {
         QString why;
         if (call.name == QLatin1String("disk_overview")) {
             result.text = overview();
+        } else if (call.name == QLatin1String("cleanup_candidates")) {
+            result.text = cleanupCandidates(budget);
         } else {
             const QString folder = folderFrom(call.arguments, &why);
             if (folder.isEmpty()) {
                 result.text = why;
                 result.failed = true;
             } else {
-                result.text = call.name == QLatin1String("find_files") ? findFiles(folder, call.arguments, budget)
-                                                                       : folderSizes(folder, budget);
+                result.text = call.name == QLatin1String("find_files")        ? findFiles(folder, call.arguments, budget)
+                              : call.name == QLatin1String("find_duplicates") ? findDuplicates(folder, call.arguments, budget)
+                                                                              : folderSizes(folder, budget);
             }
         }
         // Lo que no quepa en la conversación se corta por filas enteras.

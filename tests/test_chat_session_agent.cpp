@@ -6,6 +6,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
+#include <filesystem>
 #include <QRegularExpression>
 #include <QStandardPaths>
 
@@ -47,7 +48,7 @@ ToolResult runTool(DiskExplorer& tool, const QString& name, const QJsonObject& a
     call.name = name;
     call.arguments = arguments;
     tool.run(call, {});
-    [&] { QTRY_VERIFY_WITH_TIMEOUT(done, 10000); }();
+    [&] { QTRY_VERIFY_WITH_TIMEOUT(done, 120000); }();
     QObject::disconnect(link);
     return got;
 }
@@ -129,9 +130,9 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
         const QString prompt = textAt(chat, 1);
         QVERIFY2(prompt.startsWith(QStringLiteral(
-                     "pre: <bos>(tools)disk_overview;folder_sizes;find_files;</tools><system>You are an assistant")),
+                     "pre: <bos>(tools)disk_overview;folder_sizes;find_files;find_duplicates;cleanup_candidates;</tools><system>You are an assistant")),
                  qPrintable(prompt.left(200)));
-        QVERIFY(prompt.contains(QStringLiteral("They only read names, sizes and dates")));
+        QVERIFY(prompt.contains(QStringLiteral("They only read: they never change or delete anything.")));
         QVERIFY(!prompt.contains(QStringLiteral("create_document")));
         // La carpeta, medida: lo grande arriba, y la subcarpeta con todo lo suyo.
         QVERIFY2(prompt.contains(QStringLiteral("Folder %1: 3.0 MB in 3 files.\n").arg(native)), qPrintable(prompt));
@@ -499,12 +500,76 @@ private slots:
     }
 
     // A mano: cuánto tarda en medir una carpeta de verdad (HEXCORE_DISK_BENCH).
+    // Los ficheros repetidos: mismo contenido, se llamen como se llamen. Los
+    // que solo miden igual no lo son, ni dos nombres del mismo fichero.
+    void encuentraLosFicherosRepetidos() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath(QStringLiteral("a/b")));
+        QByteArray video(2 * 1024 * 1024, 'v');
+        video[1024 * 1024] = 'X';
+        QByteArray other = video;
+        other[1500 * 1024] = 'Y';   // mismo tamaño y mismas puntas y medio, otro contenido
+        QVERIFY(!file(dir, QStringLiteral("video.mp4"), video).isEmpty());
+        QVERIFY(!file(dir, QStringLiteral("a/copia de video.mp4"), video).isEmpty());
+        QVERIFY(!file(dir, QStringLiteral("a/b/otra.bin"), video).isEmpty());
+        QVERIFY(!file(dir, QStringLiteral("a/parecido.mp4"), other).isEmpty());
+        QVERIFY(!file(dir, QStringLiteral("nota.txt"), QByteArray(4000, 'n')).isEmpty());
+        QVERIFY(!file(dir, QStringLiteral("a/nota igual.txt"), QByteArray(4000, 'n')).isEmpty());
+        QVERIFY(QFile::link(dir.filePath("video.mp4"), dir.filePath("atajo.lnk")) || true);
+        std::error_code error;
+        std::filesystem::create_hard_link(std::filesystem::path(dir.filePath("video.mp4").toStdU16String()),
+                                          std::filesystem::path(dir.filePath("mismo fichero.mp4").toStdU16String()), error);
+        QVERIFY2(!error, error.message().c_str());
+        DiskExplorer tool;
+        const QString big = runTool(tool, "find_duplicates", {{"path", dir.path()}}).text;
+        QVERIFY2(big.startsWith(QStringLiteral("1 groups of identical files of at least 1.0 MB under %1. The extra "
+                                               "copies take 4.0 MB").arg(QDir::toNativeSeparators(dir.path()))),
+                 qPrintable(big));
+        QVERIFY2(big.contains(QStringLiteral("Group 1: 3 copies of 2.0 MB each, 4.0 MB extra\n")), qPrintable(big));
+        QVERIFY(big.contains(QDir::toNativeSeparators(dir.filePath("a/b/otra.bin")) + QStringLiteral(" | last changed 20")));
+        QVERIFY(!big.contains(QStringLiteral("parecido.mp4")));
+        // De los dos nombres del mismo fichero sale uno solo.
+        QCOMPARE(big.count(QStringLiteral("video.mp4 |")) + big.count(QStringLiteral("mismo fichero.mp4 |")), 2);
+        QVERIFY(!big.contains(QStringLiteral("nota")));
+        // Bajando el tamaño salen también los pequeños.
+        const QString all = runTool(tool, "find_duplicates", {{"path", dir.path()}, {"min_size_mb", 0.001}}).text;
+        QVERIFY2(all.startsWith(QStringLiteral("2 groups of identical files")), qPrintable(all));
+        QVERIFY(all.contains(QStringLiteral("Group 2: 2 copies of 3.9 KB each, 3.9 KB extra")));
+        const QString none = runTool(tool, "find_duplicates", {{"path", dir.filePath("a/b")}}).text;
+        QCOMPARE(none, QStringLiteral("No identical files of at least 1.0 MB under %1.")
+                           .arg(QDir::toNativeSeparators(dir.filePath("a/b"))));
+        QVERIFY(runTool(tool, "find_duplicates", {}).failed);
+    }
+
+    // Lo que ocupan los sitios de siempre, con quién puede quitar cada cosa.
+    void mideLoQueSePodriaLimpiar() {
+        // Algo en los temporales, para que salgan seguro.
+        QTemporaryDir dir;
+        QVERIFY(!file(dir, QStringLiteral("resto.tmp"), QByteArray(11 * 1024 * 1024, 't')).isEmpty());
+        DiskExplorer tool;
+        // Con tope corto, que cada equipo tiene lo suyo: lo que no dé tiempo
+        // a medir entero sale como «at least».
+        if (!qEnvironmentVariableIsSet("HEXCORE_DISK_BENCH"))
+            tool.setBudgetMs(3000);
+        const ToolResult got = runTool(tool, "cleanup_candidates", {});
+        QVERIFY(!got.failed);
+        QVERIFY2(got.text.startsWith(QStringLiteral("The usual places where removable things pile up take ")),
+                 qPrintable(got.text));
+        QVERIFY(got.text.contains(QStringLiteral("\nWhat | Size | Path | Who can remove it\n")));
+        QVERIFY2(QRegularExpression(QStringLiteral("\\nTemporary files \\| (at least )?[0-9.]+ [KMGT]?B \\| [^|]+ \\| you, with the person's permission"))
+                     .match(got.text).hasMatch(), qPrintable(got.text));
+        if (qEnvironmentVariableIsSet("HEXCORE_DISK_BENCH"))
+            qInfo().noquote() << got.text;
+    }
+
     void cuantoTardaUnaCarpetaDeVerdad() {
         const QString path = qEnvironmentVariable("HEXCORE_DISK_BENCH");
         if (path.isEmpty())
             QSKIP("sin HEXCORE_DISK_BENCH");
         DiskExplorer tool;
-        tool.setBudgetMs(600000);
+        // Con otra herramienta, el tope de verdad: se mide lo que da tiempo.
+        if (!qEnvironmentVariableIsSet("HEXCORE_DISK_BENCH_TOOL"))
+            tool.setBudgetMs(600000);
         QElapsedTimer clock;
         clock.start();
         ToolResult got;
@@ -512,7 +577,8 @@ private slots:
         connect(&tool, &DiskExplorer::finished, this, [&](const ToolResult& result) { got = result; done = true; });
         ToolCall call;
         call.id = QStringLiteral("b");
-        call.name = QStringLiteral("folder_sizes");
+        // Qué se mide: folder_sizes, o lo que diga HEXCORE_DISK_BENCH_TOOL.
+        call.name = qEnvironmentVariable("HEXCORE_DISK_BENCH_TOOL", QStringLiteral("folder_sizes"));
         call.arguments = {{"path", path}};
         tool.run(call, {});
         QTRY_VERIFY_WITH_TIMEOUT(done, 600000);

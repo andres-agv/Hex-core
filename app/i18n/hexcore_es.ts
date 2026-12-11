@@ -1651,51 +1651,61 @@
     </message>
     <message>
         <location filename="../MessageItem.qml" line="49"/>
+        <source>Identical files</source>
+        <translation>Ficheros repetidos</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="50"/>
+        <source>What could be cleaned</source>
+        <translation>Lo que se podría limpiar</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="51"/>
         <source>Sent to the recycle bin</source>
         <translation>Mandado a la papelera</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="50"/>
+        <location filename="../MessageItem.qml" line="52"/>
         <source>Deleted for good</source>
         <translation>Borrado del todo</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="59"/>
+        <location filename="../MessageItem.qml" line="61"/>
         <source>failed</source>
         <translation>falló</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="59"/>
+        <location filename="../MessageItem.qml" line="61"/>
         <source>%1 failed</source>
         <translation>%1 fallaron</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="73"/>
+        <location filename="../MessageItem.qml" line="75"/>
         <source>Stopped.</source>
         <translation>Detenido.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="74"/>
+        <location filename="../MessageItem.qml" line="76"/>
         <source>Cut off: it reached the answer length limit.</source>
         <translation>Cortado: llegó al límite de longitud de la respuesta.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="75"/>
+        <location filename="../MessageItem.qml" line="77"/>
         <source>Cut off: the context is full.</source>
         <translation>Cortado: el contexto está lleno.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="77"/>
+        <location filename="../MessageItem.qml" line="79"/>
         <source>Error: %1</source>
         <translation>Error: %1</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="357"/>
+        <location filename="../MessageItem.qml" line="359"/>
         <source>Copied</source>
         <translation>Copiado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="357"/>
+        <location filename="../MessageItem.qml" line="359"/>
         <source>Copy the answer</source>
         <translation>Copiar la respuesta</translation>
     </message>
@@ -2550,7 +2560,7 @@
         <translation>%1 de %2 permisos activos</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="311"/>
+        <location filename="../Sidebar.qml" line="324"/>
         <source>None turned on.</source>
         <translation>Ninguna encendida.</translation>
     </message>
@@ -2559,47 +2569,47 @@
         <translation type="vanished">%1 Pregunta antes de cambiar nada.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="321"/>
+        <location filename="../Sidebar.qml" line="334"/>
         <source>Search conversations</source>
         <translation>Buscar conversaciones</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="332"/>
+        <location filename="../Sidebar.qml" line="345"/>
         <source>Nothing found.</source>
         <translation>No se encontró nada.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="332"/>
+        <location filename="../Sidebar.qml" line="345"/>
         <source>No saved conversations yet.</source>
         <translation>Todavía no hay conversaciones guardadas.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="409"/>
+        <location filename="../Sidebar.qml" line="422"/>
         <source>Hex and engine updates</source>
         <translation>Actualizaciones de Hex y del motor</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="410"/>
+        <location filename="../Sidebar.qml" line="423"/>
         <source>Hex %1 is available</source>
         <translation>Hex %1 disponible</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="411"/>
+        <location filename="../Sidebar.qml" line="424"/>
         <source>Engine %1 is available</source>
         <translation>Motor %1 disponible</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="427"/>
+        <location filename="../Sidebar.qml" line="440"/>
         <source>Settings</source>
         <translation>Configuración</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="453"/>
+        <location filename="../Sidebar.qml" line="466"/>
         <source>Back to the conversation</source>
         <translation>Volver a la conversación</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="547"/>
+        <location filename="../Sidebar.qml" line="560"/>
         <source>Soon</source>
         <translation>Pronto</translation>
     </message>
@@ -3561,37 +3571,52 @@
         <translation type="vanished">Explorar el disco</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="280"/>
+        <location filename="../../core/src/disk_tools.cpp" line="281"/>
         <source>Disk</source>
         <translation>Disco</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="281"/>
+        <location filename="../../core/src/disk_tools.cpp" line="282"/>
         <source>Sees the drives, what takes up space in a folder and finds files by name, size or age. It only reads names and sizes.</source>
         <translation>Ve los discos, qué ocupa sitio en una carpeta y busca ficheros por nombre, tamaño o antigüedad. Solo lee nombres y tamaños.</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="327"/>
+        <location filename="../../core/src/disk_tools.cpp" line="343"/>
         <source>Looking at the disk…</source>
         <translation>Mirando el disco…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="333"/>
+        <location filename="../../core/src/disk_tools.cpp" line="349"/>
         <source>Measuring %1…</source>
         <translation>Midiendo %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="335"/>
+        <location filename="../../core/src/disk_tools.cpp" line="351"/>
         <source>Searching in %1…</source>
         <translation>Buscando en %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="340"/>
+        <location filename="../../core/src/disk_tools.cpp" line="353"/>
+        <source>Looking for identical files in %1…</source>
+        <translation>Buscando ficheros repetidos en %1…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/disk_tools.cpp" line="355"/>
+        <source>Measuring what could be cleaned…</source>
+        <translation>Midiendo lo que se podría limpiar…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/disk_tools.cpp" line="360"/>
         <source>Reading what was found…</source>
         <translation>Leyendo lo encontrado…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="357"/>
+        <location filename="../../core/src/disk_tools.cpp" line="377"/>
+        <source>Measuring… %L1 files</source>
+        <translation>Midiendo… %L1 ficheros</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/disk_tools.cpp" line="378"/>
         <source>Looking in %1… %L2 files</source>
         <translation>Mirando en %1… %L2 ficheros</translation>
     </message>
