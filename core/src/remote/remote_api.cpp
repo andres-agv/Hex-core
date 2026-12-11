@@ -177,6 +177,15 @@ QJsonObject RemoteServer::messageJson(int row) const {
             file.insert(QStringLiteral("document"), true);
         files.append(file);
     }
+    // Las herramientas que usó la respuesta, como las cuenta la ventana.
+    QJsonArray tools;
+    for (const QVariant& t : value(MessageModel::ToolsUsedRole).toList()) {
+        const QVariantMap m = t.toMap();
+        tools.append(QJsonObject{{QStringLiteral("name"), m.value(QStringLiteral("name")).toString()},
+                                 {QStringLiteral("count"), m.value(QStringLiteral("count")).toInt()},
+                                 {QStringLiteral("failed"), m.value(QStringLiteral("failed")).toInt()},
+                                 {QStringLiteral("ms"), m.value(QStringLiteral("ms")).toDouble()}});
+    }
     // De las imágenes creadas, cuántas hay ya hechas y si se está haciendo otra;
     // y cuánto texto había al pedir la primera (va encima de ella, como en la ventana).
     int generated = 0;
@@ -200,7 +209,8 @@ QJsonObject RemoteServer::messageJson(int row) const {
             {QStringLiteral("said"), said},
             {QStringLiteral("documents"), documents},
             {QStringLiteral("sources"), sources},
-            {QStringLiteral("files"), files}};
+            {QStringLiteral("files"), files},
+            {QStringLiteral("tools"), tools}};
 }
 
 QJsonArray RemoteServer::messagesJson() const {

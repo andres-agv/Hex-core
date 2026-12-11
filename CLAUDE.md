@@ -758,7 +758,13 @@ clave pegados, y un móvil ya emparejado pide una clave nueva desde su menú
 (`POST /api/paircode`, que sustituye a la del QR). Los archivos ofrecidos
 salen como en la ventana, con Ver y Descargar: el de la red lleva su dirección
 y lo baja el móvil de su página; el documento creado por el modelo se pide por
-su posición (`/api/file?row=&i=`).
+su posición (`/api/file?row=&i=`). Cada respuesta lleva también las
+herramientas que usó (`tools`), con la misma línea que la ventana.
+
+El servidor no escucha los eventos de `ChatSession` por su cuenta: sigue la
+lista de mensajes, como la ventana, y esa lista ya la rellenan los eventos
+(`MessageModel::apply`). Reenviarlos tal cual obligaría a la página a rehacer
+esa lista por su lado.
 
 Las conversaciones guardadas se renombran desde la barra (el lápiz o doble
 clic; renombrar no la sube en la lista), se anclan con la chincheta (columna

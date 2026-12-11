@@ -436,11 +436,14 @@ private slots:
         QVERIFY(note->read().contains("mundo"));
         QCOMPARE(std::unique_ptr<Peer>(ask(port, "GET", "/api/file?row=1&i=1", key.toUtf8()))->status(), 404);
         QCOMPARE(std::unique_ptr<Peer>(ask(port, "GET", "/api/file?row=1&i=0"))->status(), 401);
+        chat.messages()->setToolsUsed(1, {QVariantMap{{"name", "web_search"}, {"count", 2}, {"failed", 0}, {"ms", 1500}}});
         Peer listed(port);
         QVERIFY(listed.send("GET", "/api/events", key.toUtf8()));
-        const QByteArray all = listed.read("\"conversations\"");
+        const QByteArray all = listed.read("\n\n");   // el evento entero
         const QByteArray webFile = "\"url\":\"https://example.org/manual.pdf\"";
         QVERIFY(all.contains(webFile));
+        const QByteArray usedTool = "\"name\":\"web_search\"";
+        QVERIFY(all.contains(usedTool));
         QVERIFY(!all.contains("document:abc123"));
         QVERIFY(!all.contains("hola **mundo**"));
 

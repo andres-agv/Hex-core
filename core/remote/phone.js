@@ -22,7 +22,9 @@ const TEXT = {
     thinking: "Reasoning", sources: "Pages visited", cancelled: "Stopped.", maxTokens: "The answer was cut short.",
     contextFull: "The conversation no longer fits.", onPc: "%1 created image(s): see them on the computer.",
     fileOnPc: "On the computer", fileByModel: "Written by the model", fileView: "View", fileSave: "Download", fileFailed: "Could not download the file.", sendFailed: "Could not send: Hex is busy.",
-    tooBig: "The photo is too large.", generatingImage: "Creating the image…", unsecured: ""
+    tooBig: "The photo is too large.", generatingImage: "Creating the image…",
+    tool_web_search: "Web search", tool_web_read: "Page read", tool_web_download: "File offered",
+    tool_create_document: "Document created", tool_create_image: "Image created", toolFailed: "failed", unsecured: ""
   },
   es: {
     pairTitle: "Hex en tu móvil",
@@ -44,7 +46,9 @@ const TEXT = {
     thinking: "Razonamiento", sources: "Páginas visitadas", cancelled: "Parada.", maxTokens: "La respuesta se cortó.",
     contextFull: "La conversación ya no cabe.", onPc: "%1 imagen(es) creada(s): míralas en el ordenador.",
     fileOnPc: "En el ordenador", fileByModel: "Escrito por el modelo", fileView: "Ver", fileSave: "Descargar", fileFailed: "No se pudo descargar el archivo.", sendFailed: "No se pudo enviar: Hex está ocupado.",
-    tooBig: "La foto es demasiado grande.", generatingImage: "Creando la imagen…", unsecured: ""
+    tooBig: "La foto es demasiado grande.", generatingImage: "Creando la imagen…",
+    tool_web_search: "Búsqueda web", tool_web_read: "Página leída", tool_web_download: "Archivo ofrecido",
+    tool_create_document: "Documento creado", tool_create_image: "Imagen creada", toolFailed: "falló", unsecured: ""
   }
 };
 let lang = (navigator.language || "en").slice(0, 2) === "es" ? "es" : "en";
@@ -273,6 +277,8 @@ function renderMessage(i) {
       a.appendChild(el("span", "spinner"));
       a.appendChild(el("span", "", m.activity));
       fresh.appendChild(a);
+    } else if (m.tools && m.tools.length) {
+      fresh.appendChild(el("div", "sources", toolsText(m.tools)));
     }
     if (m.thinking) {
       const d = el("details", "thinking");
@@ -403,6 +409,22 @@ function stepPace(now) {
     if (stick) scrollDown();
   }
   pace.frame = requestAnimationFrame(stepPace);
+}
+
+// «Búsqueda web ×2 · Página leída · 14 s», como en la ventana.
+function toolsText(tools) {
+  const parts = [];
+  let ms = 0;
+  for (const tool of tools) {
+    let part = t("tool_" + tool.name);
+    if (part === "tool_" + tool.name) part = tool.name;
+    if (tool.count > 1) part += " ×" + tool.count;
+    if (tool.failed > 0) part += " (" + (tool.failed === tool.count ? t("toolFailed") : tool.failed + " " + t("toolFailed")) + ")";
+    parts.push(part);
+    ms += tool.ms || 0;
+  }
+  if (ms >= 100) parts.push(ms < 10000 ? (ms / 1000).toFixed(1) + " s" : Math.round(ms / 1000) + " s");
+  return parts.join(" · ");
 }
 
 function noteText(note) {
