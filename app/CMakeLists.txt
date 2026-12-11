@@ -9,7 +9,7 @@ qt_add_qml_module(hexui
     QML_FILES Main.qml SettingsView.qml HxButton.qml HxField.qml HxIcon.qml Theme.qml
               SettingsPage.qml SettingsGroup.qml SettingRow.qml SegmentBar.qml Segment.qml
               SettingsButton.qml SettingsField.qml SettingsNote.qml SettingsCombo.qml SettingsSpin.qml HxDialog.qml HomeIntro.qml RoundAction.qml EngineCard.qml ContextRing.qml
-              PersonalityPage.qml MemoryPage.qml RemotePage.qml PermissionDialog.qml AgentToolGroup.qml
+              PersonalityPage.qml MemoryPage.qml RemotePage.qml PermissionDialog.qml AgentToolsDialog.qml HxSwitch.qml
               Helpers.qml EnginePage.qml EngineGroup.qml EngineHero.qml ModelsPage.qml ModelTile.qml AbilityIcon.qml
               CopyablePath.qml DownloadProgress.qml ConversationSettingsPage.qml WebPage.qml
               InterfacePage.qml DataPage.qml UpdatesPage.qml

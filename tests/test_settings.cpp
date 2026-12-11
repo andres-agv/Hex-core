@@ -60,6 +60,9 @@ private slots:
             // La web, permitida de entrada.
             QVERIFY(settings.webAllowed());
             settings.setWebAllowed(false);
+            // Las herramientas del agente: sin elegir hasta que se toca.
+            QVERIFY(!settings.agentToolsChosen());
+            settings.setAgentTools({"disk_explore", "trash"});
             QCOMPARE(settings.setSearchCredential("brave", "  BSAclave-de-prueba "), QString());
             settings.setSearchEngine("brave");
         }
@@ -71,6 +74,15 @@ private slots:
         QCOMPARE(again.contextTokens(), 8192);
         QCOMPARE(again.searchEngine(), QStringLiteral("brave"));
         QVERIFY(!again.webAllowed());
+        QVERIFY(again.agentToolsChosen());
+        QCOMPARE(again.agentTools(), (QStringList{"disk_explore", "trash"}));
+        // Apagarlas todas también es una elección, y se recuerda.
+        again.setAgentTools({});
+        {
+            Settings empty;
+            empty.open(file);
+            QVERIFY(empty.agentToolsChosen() && empty.agentTools().isEmpty());
+        }
         QCOMPARE(again.searchCredential("brave"), QStringLiteral("BSAclave-de-prueba"));
         // La clave no está en el fichero de ajustes, sino en el suyo.
         QFile ini(file);

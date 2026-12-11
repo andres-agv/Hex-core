@@ -85,6 +85,10 @@ Rectangle {
     PermissionDialog {
         chat: sidebar.chat
     }
+    AgentToolsDialog {
+        id: agentToolsDialog
+        chat: sidebar.chat
+    }
 
     objectName: "sidebar"
     // Con los ajustes abiertos es su menú: entonces siempre está.
@@ -197,31 +201,113 @@ Rectangle {
             }
         }
 
-        // En modo agente, las herramientas que carga la conversación en
-        // pantalla: se ponen y se quitan aquí y se guardan con ella.
+        // En modo agente, las herramientas encendidas: se eligen en su
+        // diálogo (el +, o cualquiera de ellas) y valen para todas las
+        // conversaciones.
         ColumnLayout {
             objectName: "agentTools"
             visible: sidebar.chat.mode === "agent"
             Layout.fillWidth: true
             Layout.topMargin: 8
             spacing: 2
-            Label {
-                text: qsTr("Tools").toLocaleUpperCase()
-                font.pixelSize: Theme.fontSmall - 1
-                font.weight: Font.DemiBold
-                font.letterSpacing: 1.4
-                color: Theme.textDim
-                leftPadding: 10
-                bottomPadding: 4
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Tools").toLocaleUpperCase()
+                    font.pixelSize: Theme.fontSmall - 1
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: 1.4
+                    color: Theme.textDim
+                    leftPadding: 10
+                }
+                AbstractButton {
+                    id: chooseTools
+                    objectName: "agentToolsChoose"
+                    text: qsTr("Choose tools")
+                    implicitWidth: 26
+                    implicitHeight: 26
+                    Accessible.name: text
+                    ToolTip.text: text
+                    ToolTip.visible: hovered
+                    ToolTip.delay: 600
+                    onClicked: agentToolsDialog.open()
+                    background: Rectangle {
+                        radius: 8
+                        color: chooseTools.hovered ? Theme.surfaceHover : "transparent"
+                    }
+                    contentItem: Item {
+                        HxIcon {
+                            anchors.centerIn: parent
+                            name: "plus"
+                            size: 15
+                            tone: Theme.textSoft
+                        }
+                    }
+                }
             }
             Repeater {
-                model: sidebar.chat.agentCatalog.filter(tool => tool.within === "")
-                AgentToolGroup {
+                // Los temas encendidos, cada uno con lo suyo que esté encendido.
+                model: sidebar.chat.agentCatalog.filter(tool => tool.within === "" && sidebar.chat.agentTools.indexOf(tool.id) >= 0)
+                AbstractButton {
+                    id: activeTool
                     required property var modelData
+                    readonly property string extras: sidebar.chat.agentCatalog
+                        .filter(tool => tool.within === modelData.id && sidebar.chat.agentTools.indexOf(tool.id) >= 0)
+                        .map(tool => tool.title).join(" · ")
+                    objectName: "agentTool"
                     Layout.fillWidth: true
-                    chat: sidebar.chat
-                    head: modelData
+                    implicitHeight: activeRow.implicitHeight + 12
+                    text: modelData.title
+                    Accessible.name: text
+                    onClicked: agentToolsDialog.open()
+                    background: Rectangle {
+                        radius: 8
+                        color: activeTool.hovered ? Theme.surfaceHover : "transparent"
+                    }
+                    contentItem: Item {
+                        RowLayout {
+                            id: activeRow
+                            anchors.fill: parent
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
+                            spacing: 10
+                            HxIcon {
+                                name: activeTool.modelData.icon
+                                size: 16
+                                tone: Theme.accent
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 1
+                                Label {
+                                    text: activeTool.text
+                                    font.pixelSize: Theme.fontSize
+                                    color: Theme.text
+                                }
+                                Label {
+                                    objectName: "agentToolExtras"
+                                    Layout.fillWidth: true
+                                    visible: text !== ""
+                                    text: activeTool.extras
+                                    font.pixelSize: Theme.fontSmall
+                                    color: Theme.textDim
+                                    wrapMode: Text.Wrap
+                                }
+                            }
+                        }
+                    }
                 }
+            }
+            Label {
+                objectName: "agentToolsNone"
+                visible: sidebar.chat.agentTools.length === 0
+                Layout.fillWidth: true
+                leftPadding: 10
+                text: qsTr("None turned on.")
+                font.pixelSize: Theme.fontSmall
+                color: Theme.textDim
             }
         }
 

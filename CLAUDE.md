@@ -75,12 +75,16 @@ que portar.
     rojo de que no se recupera) y mismas negativas. Borra con su propio
     recorrido (`removeTree`): de un enlace o una unión a otra carpeta quita el
     enlace, nunca lo de detrás, y hay prueba de ello.
-  - **Un tema, una entrada.** En la barra no sale una fila por herramienta:
-    `ToolInfo::within` dice de cuál cuelga cada una. La que no cuelga de nadie
-    es el tema («Disco», con su marca) y las que cuelgan de ella salen debajo
-    como casillas, solo con el tema puesto (`AgentToolGroup.qml`); sin su tema
-    no se cargan (`setAgentTools`). Por dentro siguen siendo herramientas
-    aparte, y la que no está marcada ni se le declara al modelo.
+  - **Un tema, una entrada, y se elige una vez.** `ToolInfo::within` dice de
+    cuál cuelga cada herramienta: la que no cuelga de nadie es el tema
+    («Disco») y las demás solo se cargan con él (`setAgentTools`). Se eligen
+    en `AgentToolsDialog.qml` (el + de «Herramientas» en la barra): el
+    catálogo entero, cada cosa con su icono (`ToolInfo::icon`), lo que hace y
+    su interruptor. Lo elegido **no es de cada conversación**: vale para todas
+    y se guarda en los ajustes (`agent/tools`; la aplicación lo lleva y lo
+    trae en `backend.cpp`). La columna `tools` de la conversación solo apunta
+    lo que había al crearla; no se restaura. Por dentro siguen siendo
+    herramientas aparte, y la apagada ni se le declara al modelo.
   - Pendiente: herramientas de larga duración (un observador); un modelo
     pequeño para encadenar las llamadas.
 - **Plugins por MCP.** Las herramientas de una infraestructura concreta (NAS,

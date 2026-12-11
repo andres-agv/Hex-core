@@ -280,7 +280,7 @@ ToolInfo DiskExplorer::info() const {
     return {QStringLiteral("disk_explore"), tr("Disk"),
             tr("Sees the drives, what takes up space in a folder and finds files by name, size or age. "
                "It only reads names and sizes."),
-            false, {}};
+            false, {}, QStringLiteral("hard-drive")};
 }
 
 QJsonArray DiskExplorer::declarations() const {

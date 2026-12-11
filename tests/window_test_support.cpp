@@ -88,6 +88,7 @@ void WindowTestBase::resetSettings() {
     m_settings.setTailscaleAccess(false);
     m_settings.setLanguage(QString());
     m_settings.setWebAllowed(true);
+    m_settings.forgetAgentTools();
     m_settings.setTheme(QStringLiteral("graphite"));
     m_settings.setAccent(QStringLiteral("mint"));
     m_settings.setModelsFolder(QString());

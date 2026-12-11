@@ -96,11 +96,10 @@ class ChatSession : public QObject {
     // la pantalla sin conversación; no se puede a media respuesta.
     Q_PROPERTY(QString mode READ mode WRITE setMode NOTIFY modeChanged)
     // El catálogo del modo agente: de cada herramienta, `id`, `title`,
-    // `summary` y `changes` (puede cambiar algo en el equipo).
-    // De cada una: `id`, `title`, `summary`, `changes` y `within` (ver ToolInfo).
+    // `summary`, `changes`, `within` e `icon` (ver ToolInfo).
     Q_PROPERTY(QVariantList agentCatalog READ agentCatalog CONSTANT)
-    // Las que carga la conversación de agente en pantalla (sus `id`). Se
-    // guardan con ella.
+    // Las que la persona tiene encendidas (sus `id`): valen para todas las
+    // conversaciones de agente, y la aplicación las guarda en los ajustes.
     Q_PROPERTY(QStringList agentTools READ agentTools WRITE setAgentTools NOTIFY agentToolsChanged)
     // Una herramienta va a cambiar algo y espera el permiso de la persona:
     // `tool` (su id), `title`, `items` (de cada cosa `path`, `size`, `folder`

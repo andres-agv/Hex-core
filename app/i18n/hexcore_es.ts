@@ -4,9 +4,26 @@
 <context>
     <name>AgentToolGroup</name>
     <message>
-        <location filename="../AgentToolGroup.qml" line="96"/>
         <source>It asks you before changing anything.</source>
-        <translation>Te pregunta antes de cambiar nada.</translation>
+        <translation type="vanished">Te pregunta antes de cambiar nada.</translation>
+    </message>
+</context>
+<context>
+    <name>AgentToolsDialog</name>
+    <message>
+        <location filename="../AgentToolsDialog.qml" line="19"/>
+        <source>Agent tools</source>
+        <translation>Herramientas del agente</translation>
+    </message>
+    <message>
+        <location filename="../AgentToolsDialog.qml" line="83"/>
+        <source>What the agent can use. It stays like this for every agent conversation. Anything that changes something on this computer asks you first, every time.</source>
+        <translation>Lo que el agente puede usar. Se queda así para todas las conversaciones de agente. Lo que cambie algo en este equipo te pregunta antes, cada vez.</translation>
+    </message>
+    <message>
+        <location filename="../AgentToolsDialog.qml" line="117"/>
+        <source>Close</source>
+        <translation>Cerrar</translation>
     </message>
 </context>
 <context>
@@ -2464,12 +2481,12 @@
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="108"/>
+        <location filename="../Sidebar.qml" line="112"/>
         <source>Hide the sidebar</source>
         <translation>Ocultar la barra lateral</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="185"/>
+        <location filename="../Sidebar.qml" line="189"/>
         <source>New conversation</source>
         <translation>Conversación nueva</translation>
     </message>
@@ -2508,66 +2525,76 @@
         <translation>Anteriores</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="156"/>
+        <location filename="../Sidebar.qml" line="160"/>
         <source>Talk with the model: the web, documents and images.</source>
         <translation>Hablar con el modelo: la web, documentos e imágenes.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="167"/>
+        <location filename="../Sidebar.qml" line="171"/>
         <source>The model works on this computer with the tools you give it.</source>
         <translation>El modelo trabaja en este equipo con las herramientas que le des.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="209"/>
+        <location filename="../Sidebar.qml" line="218"/>
         <source>Tools</source>
         <translation>Herramientas</translation>
+    </message>
+    <message>
+        <location filename="../Sidebar.qml" line="228"/>
+        <source>Choose tools</source>
+        <translation>Elegir herramientas</translation>
+    </message>
+    <message>
+        <location filename="../Sidebar.qml" line="308"/>
+        <source>None turned on.</source>
+        <translation>Ninguna encendida.</translation>
     </message>
     <message>
         <source>%1 Asks before changing anything.</source>
         <translation type="vanished">%1 Pregunta antes de cambiar nada.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="232"/>
+        <location filename="../Sidebar.qml" line="318"/>
         <source>Search conversations</source>
         <translation>Buscar conversaciones</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="243"/>
+        <location filename="../Sidebar.qml" line="329"/>
         <source>Nothing found.</source>
         <translation>No se encontró nada.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="243"/>
+        <location filename="../Sidebar.qml" line="329"/>
         <source>No saved conversations yet.</source>
         <translation>Todavía no hay conversaciones guardadas.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="320"/>
+        <location filename="../Sidebar.qml" line="406"/>
         <source>Hex and engine updates</source>
         <translation>Actualizaciones de Hex y del motor</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="321"/>
+        <location filename="../Sidebar.qml" line="407"/>
         <source>Hex %1 is available</source>
         <translation>Hex %1 disponible</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="322"/>
+        <location filename="../Sidebar.qml" line="408"/>
         <source>Engine %1 is available</source>
         <translation>Motor %1 disponible</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="338"/>
+        <location filename="../Sidebar.qml" line="424"/>
         <source>Settings</source>
         <translation>Configuración</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="364"/>
+        <location filename="../Sidebar.qml" line="450"/>
         <source>Back to the conversation</source>
         <translation>Volver a la conversación</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="458"/>
+        <location filename="../Sidebar.qml" line="544"/>
         <source>Soon</source>
         <translation>Pronto</translation>
     </message>
@@ -3844,27 +3871,27 @@
 <context>
     <name>hexcore::Settings</name>
     <message>
-        <location filename="../../core/src/settings.cpp" line="371"/>
+        <location filename="../../core/src/settings.cpp" line="390"/>
         <source>Unknown search engine.</source>
         <translation>Buscador desconocido.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="380"/>
+        <location filename="../../core/src/settings.cpp" line="399"/>
         <source>That is not a server address: it should look like https://searx.example.org or http://192.168.1.20:8888.</source>
         <translation>Eso no es la dirección de un servidor: tiene que ser como https://searx.example.org o http://192.168.1.20:8888.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="388"/>
+        <location filename="../../core/src/settings.cpp" line="407"/>
         <source>That does not look like a key: between 8 and 512 characters, without spaces.</source>
         <translation>Eso no parece una clave: entre 8 y 512 caracteres, sin espacios.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="391"/>
+        <location filename="../../core/src/settings.cpp" line="410"/>
         <source>That does not look like a %1 key: theirs start with “%2”. It was not saved.</source>
         <translation>Eso no parece una clave de %1: las suyas empiezan por «%2». No se ha guardado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="409"/>
+        <location filename="../../core/src/settings.cpp" line="428"/>
         <source>There is nothing saved for it yet.</source>
         <translation>Todavía no hay nada guardado para él.</translation>
     </message>

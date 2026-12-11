@@ -47,7 +47,7 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
             emit permissionChanged();
         });
     }
-    // De entrada, una conversación de agente carga las que solo leen.
+    // De entrada, mientras la persona no elija, las que solo leen.
     for (const ChatTool* tool : std::as_const(m_agentCatalog))
         if (!tool->info().changes)
             m_agentTools.append(tool->info().id);

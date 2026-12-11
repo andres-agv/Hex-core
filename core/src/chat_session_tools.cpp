@@ -106,7 +106,8 @@ QVariantList ChatSession::agentCatalog() const {
                                    {QStringLiteral("title"), info.title},
                                    {QStringLiteral("summary"), info.summary},
                                    {QStringLiteral("changes"), info.changes},
-                                   {QStringLiteral("within"), info.within}});
+                                   {QStringLiteral("within"), info.within},
+                                   {QStringLiteral("icon"), info.icon}});
     }
     return catalog;
 }
@@ -125,8 +126,6 @@ void ChatSession::setAgentTools(const QStringList& tools) {
     if (chosen == m_agentTools)
         return;
     m_agentTools = chosen;
-    if (persistent() && agent() && m_conversation != 0)
-        m_store->setConversationTools(m_conversation, m_agentTools);
     emit agentToolsChanged();
 }
 

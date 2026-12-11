@@ -236,6 +236,12 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
         QObject::connect(&settings, &hexcore::Settings::memoryEnabledChanged, memory,
                          [memory, &settings] { memory->setEnabled(settings.memoryEnabled()); });
     }
+    // Las herramientas del agente que la persona tiene encendidas: se
+    // recuperan al abrir y se guardan cada vez que cambia alguna.
+    if (settings.agentToolsChosen())
+        chat.setAgentTools(settings.agentTools());
+    QObject::connect(&chat, &hexcore::ChatSession::agentToolsChanged, &settings,
+                     [&chat, &settings] { settings.setAgentTools(chat.agentTools()); });
     qmlRegisterUncreatableType<hexcore::RemoteServer>("HexCore.Backend", 1, 0, "RemoteServer",
                                                       QStringLiteral("lo crea la aplicación"));
     if (remote) {

@@ -172,9 +172,10 @@ private slots:
         QCOMPARE(chat.conversations()->rowCount(), 1);
     }
 
-    // Lo elegido es de cada conversación: sin la herramienta, no se le declara;
-    // cambiarlo se guarda, y abrir otra conversación trae lo suyo.
-    void lasHerramientasSeEligenPorConversacion() {
+    // Lo elegido vale para todas las conversaciones: sin la herramienta, no
+    // se le declara; ponerla vale desde el mensaje siguiente, y abrir otra
+    // conversación no lo cambia.
+    void lasHerramientasElegidasValenParaTodas() {
         ConversationStore store;
         QVERIFY(store.open(":memory:"));
         ChatSession chat;
@@ -189,10 +190,8 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QVERIFY2(!textAt(chat, 1).contains(QStringLiteral("(tools)")), qPrintable(textAt(chat, 1).left(120)));
         const qint64 without = chat.currentConversation();
-        QVERIFY(store.conversation(without).tools.isEmpty());
         // Se le pone a media conversación: vale desde el mensaje siguiente.
         chat.setAgentTools({"disk_explore"});
-        QCOMPARE(store.conversation(without).tools, QStringList{"disk_explore"});
         chat.send(QStringLiteral("ahora si"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
         QVERIFY2(textAt(chat, 3).contains(QStringLiteral("(tool_response)Drives:\n")), qPrintable(textAt(chat, 3)));
@@ -200,14 +199,14 @@ private slots:
         // De cada disco, lo ocupado: es con lo que comparar lo que encuentre.
         QVERIFY(QRegularExpression(QStringLiteral("B total, [0-9.]+ [KMGT]?B used, [0-9.]+ [KMGT]?B free \\(\\d+% free\\)"))
                     .match(textAt(chat, 3)).hasMatch());
-        // Otra conversación, sin ella; al volver a la primera, la tiene.
+        // Otra conversación, y volver a la primera: sigue lo que está encendido.
         chat.newConversation();
-        chat.setAgentTools({});
+        chat.setAgentTools({"disk_explore", "trash"});
         chat.send(QStringLiteral("otra"));
-        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
         QVERIFY(chat.currentConversation() != without);
         chat.openConversation(without);
-        QCOMPARE(chat.agentTools(), QStringList{"disk_explore"});
+        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "trash"}));
     }
 
     // El agente no lee la memoria entre conversaciones ni le deja nada.

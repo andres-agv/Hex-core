@@ -46,16 +46,13 @@ void ChatSession::openConversation(qint64 conversation) {
     if (stored.isEmpty())
         return;
     clearConversation();
-    // La conversación trae su modo y, si es de agente, sus herramientas.
+    // La conversación trae su modo. Las herramientas no: son las que la
+    // persona tiene encendidas ahora, para todas.
     const ConversationSummary kind = m_store->conversation(conversation);
     if (kind.mode != m_mode) {
         m_mode = kind.mode;
         reloadConversations();
         emit modeChanged();
-    }
-    if (agent() && kind.tools != m_agentTools) {
-        m_agentTools = kind.tools;
-        emit agentToolsChanged();
     }
     QVariantList sources;
     for (const StoredMessage& m : stored) {

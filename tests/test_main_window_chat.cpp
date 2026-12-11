@@ -213,12 +213,6 @@ private slots:
         QTRY_VERIFY(window->findChild<QQuickItem*>("agentTools")->isVisible());
         QQuickItem* tool = paintedWith(window->contentItem(), QStringLiteral("agentTool"), QStringLiteral("Disco"));
         QVERIFY(tool);
-        QVERIFY(tool->property("chosen").toBool());
-        // Quitarla y volver a ponerla.
-        QVERIFY(QMetaObject::invokeMethod(tool, "clicked"));
-        QVERIFY(chat.agentTools().isEmpty());
-        QTRY_VERIFY(!tool->property("chosen").toBool());
-        QVERIFY(QMetaObject::invokeMethod(tool, "clicked"));
         QCOMPARE(chat.agentTools(), QStringList{"disk_explore"});
 
         // Trabaja con ella, y su conversación queda en la lista del agente.
@@ -285,24 +279,10 @@ private slots:
         chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
                    {"--bos", "<bos>", "--ctx", "30000", "--tools", "--calls", calls});
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
-        // En la barra, la de la papelera avisa de que pregunta.
-        // En la barra, bajo «Disco», las casillas de lo que cambia cosas; al
-        // quitar el disco desaparecen y se quitan con él.
+        // En la barra, el tema encendido con lo suyo que esté encendido.
         QQuickItem* side = window->contentItem();
-        QTRY_VERIFY(paintedWith(side, QStringLiteral("agentOption"), QStringLiteral("Mandar a la papelera")));
-        QQuickItem* forGood = paintedWith(side, QStringLiteral("agentOption"), QStringLiteral("Borrar del todo"));
-        QVERIFY(forGood);
-        QVERIFY(paintedWith(side, QStringLiteral("agentOption"), QStringLiteral("Mandar a la papelera"))->property("chosen").toBool());
-        QVERIFY(!forGood->property("chosen").toBool());
-        QVERIFY(QMetaObject::invokeMethod(forGood, "clicked"));
-        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "trash", "delete"}));
-        QQuickItem* disk = paintedWith(side, QStringLiteral("agentTool"), QStringLiteral("Disco"));
-        QVERIFY(QMetaObject::invokeMethod(disk, "clicked"));
-        QVERIFY(chat.agentTools().isEmpty());
-        QTRY_VERIFY(!paintedWith(side, QStringLiteral("agentOption"), QStringLiteral("Borrar del todo")));
-        QVERIFY(QMetaObject::invokeMethod(disk, "clicked"));
-        QCOMPARE(chat.agentTools(), QStringList{"disk_explore"});
-        chat.setAgentTools({"disk_explore", "trash", "delete"});
+        QTRY_VERIFY(paintedWith(side, QStringLiteral("agentToolExtras"), QStringLiteral("Mandar a la papelera")));
+        QVERIFY(!paints(side, QStringLiteral("Borrar del todo")));
 
         QObject* dialog = window->findChild<QObject*>("permissionDialog");
         QVERIFY(dialog);
@@ -335,6 +315,64 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
         QCOMPARE(moved.size(), 2);
         QTRY_VERIFY(!dialog->property("visible").toBool());
+    }
+
+    // Las herramientas del agente se eligen en su diálogo, con interruptores,
+    // y lo elegido se guarda en los ajustes para todas las conversaciones.
+    void lasHerramientasDelAgenteSeEligenEnSuDialogo() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.setMode(QStringLiteral("agent"));
+        QVERIFY(!m_settings.agentToolsChosen());
+        QCOMPARE(chat.agentTools(), QStringList{"disk_explore"});
+        QObject* dialog = window->findChild<QObject*>("agentToolsDialog");
+        QVERIFY(dialog && !dialog->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("agentToolsChoose"), "clicked"));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        auto* content = qobject_cast<QQuickItem*>(dialog->property("contentItem").value<QObject*>());
+        // El catálogo entero: el tema y lo que cuelga de él, cada cosa con su interruptor.
+        for (const char* title : {"Disco", "Mandar a la papelera", "Borrar del todo"})
+            QVERIFY2(paintedWith(content, QStringLiteral("agentToolTitle"), QString::fromUtf8(title)), title);
+        const auto toggle = [&](const QString& title) { return paintedWith(content, QStringLiteral("agentToolSwitch"), title); };
+        QQuickItem* disk = toggle(QStringLiteral("Disco"));
+        QQuickItem* bin = toggle(QStringLiteral("Mandar a la papelera"));
+        QQuickItem* forGood = toggle(QStringLiteral("Borrar del todo"));
+        QVERIFY(disk && bin && forGood);
+        QVERIFY(disk->property("on").toBool());
+        QVERIFY(!bin->property("on").toBool() && bin->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(bin, "clicked"));
+        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "trash"}));
+        QTRY_VERIFY(bin->property("on").toBool());
+        // Guardado, y a la vista en la barra.
+        QVERIFY(m_settings.agentToolsChosen());
+        QCOMPARE(m_settings.agentTools(), (QStringList{"disk_explore", "trash"}));
+        QTRY_VERIFY(paintedWith(window->contentItem(), QStringLiteral("agentToolExtras"), QStringLiteral("Mandar a la papelera")));
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            window->resize(1280, 800);
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(400);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_agente_herramientas.png")));
+        }
+        // Apagar el tema apaga lo suyo, que ya no se puede encender.
+        QVERIFY(QMetaObject::invokeMethod(disk, "clicked"));
+        QVERIFY(chat.agentTools().isEmpty());
+        QTRY_VERIFY(!bin->isEnabled() && !bin->property("on").toBool());
+        QVERIFY(m_settings.agentToolsChosen() && m_settings.agentTools().isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("agentToolsClose"), "clicked"));
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QTRY_VERIFY(window->findChild<QQuickItem*>("agentToolsNone")->isVisible());
+
+        // Otra sesión de la aplicación, con esos ajustes: vuelve como se dejó.
+        m_settings.setAgentTools({"disk_explore", "delete"});
+        ChatSession later;
+        QQmlApplicationEngine second;
+        hexui::loadMainWindow(second, later, m_settings);
+        QCOMPARE(later.agentTools(), (QStringList{"disk_explore", "delete"}));
     }
 
     // Guardar, reabrir y borrar desde la ventana, con un almacén en memoria.

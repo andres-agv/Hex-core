@@ -111,6 +111,15 @@ public:
     bool webAllowed() const { return m_webAllowed; }
     void setWebAllowed(bool allowed);
 
+    // Las herramientas del modo agente que la persona tiene encendidas (sus
+    // ids): valen para todas las conversaciones de agente. `agentToolsChosen`
+    // es false mientras no haya tocado nada: entonces van las de entrada.
+    bool agentToolsChosen() const { return m_agentToolsChosen; }
+    QStringList agentTools() const { return m_agentTools; }
+    void setAgentTools(const QStringList& tools);
+    // Como si no se hubiera elegido nunca: vuelven a ir las de entrada.
+    void forgetAgentTools();
+
     // La memoria entre conversaciones (Configuración › Memoria). Encendida de entrada.
     bool memoryEnabled() const { return m_memoryEnabled; }
     void setMemoryEnabled(bool enabled);
@@ -230,6 +239,8 @@ private:
     void storeCredentials();
 
     bool m_webAllowed = true;
+    bool m_agentToolsChosen = false;
+    QStringList m_agentTools;
     bool m_memoryEnabled = true;
     bool m_lanAccess = false;
     bool m_tailscaleAccess = false;

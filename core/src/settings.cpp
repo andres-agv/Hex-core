@@ -27,6 +27,7 @@ const QLatin1String kAccent("interface/accent");
 const QStringList kAccents = {QStringLiteral("mint"), QStringLiteral("blue"), QStringLiteral("violet"),
                               QStringLiteral("amber"), QStringLiteral("rose"), QStringLiteral("neutral")};
 const QLatin1String kWebAllowed("web/allowed");
+const QLatin1String kAgentTools("agent/tools");
 const QLatin1String kMemoryEnabled("memory/enabled");
 const QLatin1String kLanAccess("remote/lan");
 const QLatin1String kTailscaleAccess("remote/tailscale");
@@ -95,6 +96,9 @@ void Settings::open(const QString& file) {
                 m_credentials.insert(engine, value);
     }
     m_webAllowed = m_file->value(kWebAllowed, true).toBool();
+    m_agentToolsChosen = m_file->contains(kAgentTools);
+    // Como texto: una lista vacía también es una elección.
+    m_agentTools = m_file->value(kAgentTools).toString().split(QLatin1Char(','), Qt::SkipEmptyParts);
     m_memoryEnabled = m_file->value(kMemoryEnabled, true).toBool();
     m_lanAccess = m_file->value(kLanAccess, false).toBool();
     m_tailscaleAccess = m_file->value(kTailscaleAccess, false).toBool();
@@ -268,6 +272,21 @@ void Settings::setAccent(const QString& accent) {
     m_accent = accent;
     store(kAccent, accent);
     emit accentChanged();
+}
+
+void Settings::setAgentTools(const QStringList& tools) {
+    if (m_agentToolsChosen && tools == m_agentTools)
+        return;
+    m_agentToolsChosen = true;
+    m_agentTools = tools;
+    store(kAgentTools, tools.join(QLatin1Char(',')));
+}
+
+void Settings::forgetAgentTools() {
+    m_agentToolsChosen = false;
+    m_agentTools.clear();
+    if (m_file)
+        m_file->remove(kAgentTools);
 }
 
 void Settings::setWebAllowed(bool allowed) {

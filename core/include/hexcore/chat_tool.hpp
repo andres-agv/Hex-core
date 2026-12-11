@@ -64,6 +64,8 @@ struct ToolInfo {
     QString summary;
     bool changes = false;
     QString within;
+    // El nombre de su icono en la ventana (los de HxIcon).
+    QString icon;
 };
 
 // Lo que una herramienta que cambia cosas le enseña a la persona antes de
