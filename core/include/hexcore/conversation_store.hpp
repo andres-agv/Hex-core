@@ -20,6 +20,10 @@ struct ConversationSummary {
     // En una búsqueda, el trozo de lo que se dijo donde sale lo buscado; vacío
     // si sale en el título.
     QString snippet;
+    // De qué modo es: "chat" o "agent". Una conversación no cambia de modo.
+    QString mode = QStringLiteral("chat");
+    // Las herramientas que se le eligieron, si es de agente (sus ids).
+    QStringList tools;
 };
 
 // Un documento adjunto a un mensaje: el texto que se le sacó, tal como se le dio
@@ -70,13 +74,19 @@ public:
     bool isOpen() const;
 
     // `model` es la arquitectura con la que se empezó la conversación.
-    qint64 createConversation(const QString& title, const QString& model);
-    // De la más reciente a la más antigua.
-    QList<ConversationSummary> conversations() const;
+    // `mode`: "chat" (lo de siempre) o "agent", con sus herramientas.
+    qint64 createConversation(const QString& title, const QString& model,
+                              const QString& mode = QStringLiteral("chat"), const QStringList& tools = {});
+    // De la más reciente a la más antigua. Con `mode`, solo las de ese modo.
+    QList<ConversationSummary> conversations(const QString& mode = {}) const;
+    // Una, por su id; con id 0 si no existe.
+    ConversationSummary conversation(qint64 id) const;
+    // Cambia las herramientas de una conversación de agente. false si no existe.
+    bool setConversationTools(qint64 conversation, const QStringList& tools);
     // Las que tienen todas las palabras de `filter` entre el título y lo que se
     // dijo, sin distinguir mayúsculas ni acentos; en el mismo orden. Un filtro
-    // vacío las da todas.
-    QList<ConversationSummary> search(const QString& filter) const;
+    // vacío las da todas. Con `mode`, solo entre las de ese modo.
+    QList<ConversationSummary> search(const QString& filter, const QString& mode = {}) const;
     QList<StoredMessage> messages(qint64 conversation) const;
     void removeConversation(qint64 conversation);
     // Le cambia el título. No la mueve en la lista: renombrarla no es usarla.

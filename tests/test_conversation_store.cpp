@@ -310,6 +310,8 @@ private slots:
             QSqlQuery query(db);
             QVERIFY(query.exec("ALTER TABLE messages DROP COLUMN tools"));
             QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN pinned"));
+            QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN mode"));
+            QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN tools"));
             QVERIFY(query.exec("PRAGMA user_version = 3"));
             db.close();
         }
@@ -327,6 +329,35 @@ private slots:
         // Y de paso la de anclar, de la versión 5.
         QVERIFY(store.pinConversation(1, true));
         QVERIFY(store.conversations().first().pinned);
+        // Y el modo, de la 6: las de antes son de chat.
+        QCOMPARE(store.conversations().first().mode, QStringLiteral("chat"));
+        QCOMPARE(store.conversations(QStringLiteral("agent")).size(), 0);
+    }
+
+    // Una conversación es de chat o de agente, y cada lista enseña las suyas.
+    void cadaModoTieneSusConversaciones() {
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        const qint64 chat = store.createConversation("charla", "m");
+        const qint64 agent = store.createConversation("disco lleno", "m", "agent", {"disk_usage", "find_files"});
+        store.appendMessage(chat, "user", "hola disco");
+        store.appendMessage(agent, "user", "mira el disco");
+        QCOMPARE(store.conversations().size(), 2);
+        QCOMPARE(store.conversations("chat").size(), 1);
+        QCOMPARE(store.conversations("chat").first().id, chat);
+        QCOMPARE(store.conversations("agent").first().id, agent);
+        QCOMPARE(store.conversation(agent).mode, QStringLiteral("agent"));
+        QCOMPARE(store.conversation(agent).tools, QStringList({"disk_usage", "find_files"}));
+        QVERIFY(store.conversation(chat).tools.isEmpty());
+        QCOMPARE(store.conversation(99).id, 0);
+        // Buscar tampoco mezcla.
+        QCOMPARE(store.search("disco").size(), 2);
+        QCOMPARE(store.search("disco", "agent").size(), 1);
+        QCOMPARE(store.search("disco", "agent").first().id, agent);
+        // Las herramientas se pueden cambiar.
+        QVERIFY(store.setConversationTools(agent, {"list_folder"}));
+        QCOMPARE(store.conversation(agent).tools, QStringList({"list_folder"}));
+        QVERIFY(!store.setConversationTools(99, {}));
     }
 
     // Los documentos de un mensaje: su texto se guarda entero, en su orden, y
