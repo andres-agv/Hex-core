@@ -105,7 +105,8 @@ QVariantList ChatSession::agentCatalog() const {
         catalog.append(QVariantMap{{QStringLiteral("id"), info.id},
                                    {QStringLiteral("title"), info.title},
                                    {QStringLiteral("summary"), info.summary},
-                                   {QStringLiteral("changes"), info.changes}});
+                                   {QStringLiteral("changes"), info.changes},
+                                   {QStringLiteral("within"), info.within}});
     }
     return catalog;
 }
@@ -113,11 +114,14 @@ QVariantList ChatSession::agentCatalog() const {
 void ChatSession::setAgentTools(const QStringList& tools) {
     if (m_state == State::Generating)
         return;
-    // En el orden del catálogo, y solo las que existen.
+    // En el orden del catálogo, solo las que existen y, de las que cuelgan de
+    // otra, solo con esa puesta.
     QStringList chosen;
-    for (const ChatTool* tool : std::as_const(m_agentCatalog))
-        if (tools.contains(tool->info().id))
-            chosen.append(tool->info().id);
+    for (const ChatTool* tool : std::as_const(m_agentCatalog)) {
+        const ToolInfo info = tool->info();
+        if (tools.contains(info.id) && (info.within.isEmpty() || tools.contains(info.within)))
+            chosen.append(info.id);
+    }
     if (chosen == m_agentTools)
         return;
     m_agentTools = chosen;

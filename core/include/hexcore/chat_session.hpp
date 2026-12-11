@@ -97,6 +97,7 @@ class ChatSession : public QObject {
     Q_PROPERTY(QString mode READ mode WRITE setMode NOTIFY modeChanged)
     // El catálogo del modo agente: de cada herramienta, `id`, `title`,
     // `summary` y `changes` (puede cambiar algo en el equipo).
+    // De cada una: `id`, `title`, `summary`, `changes` y `within` (ver ToolInfo).
     Q_PROPERTY(QVariantList agentCatalog READ agentCatalog CONSTANT)
     // Las que carga la conversación de agente en pantalla (sus `id`). Se
     // guardan con ella.

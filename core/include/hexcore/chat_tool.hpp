@@ -53,12 +53,17 @@ struct ToolActivity {
 // Cómo sale una herramienta en el catálogo del modo agente, donde la persona
 // elige cuáles carga cada conversación. `id` vacío: no está en el catálogo
 // (las del chat, que son fijas). `changes`: puede cambiar algo en el equipo;
-// false, solo lee.
+// false, solo lee. `within`: el id de la herramienta de la que cuelga. La
+// persona ve una entrada por tema (la que no cuelga de nadie, con su
+// interruptor) y debajo, como casillas, las que cuelgan de ella; estas solo
+// se pueden cargar con la suya puesta. Por dentro cada una es una
+// herramienta aparte.
 struct ToolInfo {
     QString id;
     QString title;
     QString summary;
     bool changes = false;
+    QString within;
 };
 
 // Lo que una herramienta que cambia cosas le enseña a la persona antes de

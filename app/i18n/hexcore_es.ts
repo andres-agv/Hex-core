@@ -2,6 +2,14 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="es" sourcelanguage="en">
 <context>
+    <name>AgentToolGroup</name>
+    <message>
+        <location filename="../AgentToolGroup.qml" line="96"/>
+        <source>It asks you before changing anything.</source>
+        <translation>Te pregunta antes de cambiar nada.</translation>
+    </message>
+</context>
+<context>
     <name>CodeBlock</name>
     <message>
         <location filename="../CodeBlock.qml" line="79"/>
@@ -2515,52 +2523,51 @@
         <translation>Herramientas</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="225"/>
         <source>%1 Asks before changing anything.</source>
-        <translation>%1 Pregunta antes de cambiar nada.</translation>
+        <translation type="vanished">%1 Pregunta antes de cambiar nada.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="243"/>
+        <location filename="../Sidebar.qml" line="232"/>
         <source>Search conversations</source>
         <translation>Buscar conversaciones</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="254"/>
+        <location filename="../Sidebar.qml" line="243"/>
         <source>Nothing found.</source>
         <translation>No se encontró nada.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="254"/>
+        <location filename="../Sidebar.qml" line="243"/>
         <source>No saved conversations yet.</source>
         <translation>Todavía no hay conversaciones guardadas.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="331"/>
+        <location filename="../Sidebar.qml" line="320"/>
         <source>Hex and engine updates</source>
         <translation>Actualizaciones de Hex y del motor</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="332"/>
+        <location filename="../Sidebar.qml" line="321"/>
         <source>Hex %1 is available</source>
         <translation>Hex %1 disponible</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="333"/>
+        <location filename="../Sidebar.qml" line="322"/>
         <source>Engine %1 is available</source>
         <translation>Motor %1 disponible</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="349"/>
+        <location filename="../Sidebar.qml" line="338"/>
         <source>Settings</source>
         <translation>Configuración</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="375"/>
+        <location filename="../Sidebar.qml" line="364"/>
         <source>Back to the conversation</source>
         <translation>Volver a la conversación</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="469"/>
+        <location filename="../Sidebar.qml" line="458"/>
         <source>Soon</source>
         <translation>Pronto</translation>
     </message>
@@ -3518,9 +3525,13 @@
 <context>
     <name>hexcore::DiskExplorer</name>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="280"/>
         <source>Explore the disk</source>
-        <translation>Explorar el disco</translation>
+        <translation type="vanished">Explorar el disco</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/disk_tools.cpp" line="280"/>
+        <source>Disk</source>
+        <translation>Disco</translation>
     </message>
     <message>
         <location filename="../../core/src/disk_tools.cpp" line="281"/>

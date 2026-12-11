@@ -211,7 +211,7 @@ private slots:
         QCOMPARE(saved->property("count").toInt(), 0);
         QVERIFY(paints(window->contentItem(), QStringLiteral("¿Qué miro en este equipo?")));
         QTRY_VERIFY(window->findChild<QQuickItem*>("agentTools")->isVisible());
-        QQuickItem* tool = paintedWith(window->contentItem(), QStringLiteral("agentTool"), QStringLiteral("Explorar el disco"));
+        QQuickItem* tool = paintedWith(window->contentItem(), QStringLiteral("agentTool"), QStringLiteral("Disco"));
         QVERIFY(tool);
         QVERIFY(tool->property("chosen").toBool());
         // Quitarla y volver a ponerla.
@@ -286,9 +286,23 @@ private slots:
                    {"--bos", "<bos>", "--ctx", "30000", "--tools", "--calls", calls});
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         // En la barra, la de la papelera avisa de que pregunta.
-        QTRY_VERIFY(paintedWith(window->contentItem(), QStringLiteral("agentTool"), QStringLiteral("Mandar a la papelera")));
-        QVERIFY(paintedWith(window->contentItem(), QStringLiteral("agentTool"), QStringLiteral("Mandar a la papelera"))
-                    ->property("detail").toString().endsWith(QStringLiteral("Pregunta antes de cambiar nada.")));
+        // En la barra, bajo «Disco», las casillas de lo que cambia cosas; al
+        // quitar el disco desaparecen y se quitan con él.
+        QQuickItem* side = window->contentItem();
+        QTRY_VERIFY(paintedWith(side, QStringLiteral("agentOption"), QStringLiteral("Mandar a la papelera")));
+        QQuickItem* forGood = paintedWith(side, QStringLiteral("agentOption"), QStringLiteral("Borrar del todo"));
+        QVERIFY(forGood);
+        QVERIFY(paintedWith(side, QStringLiteral("agentOption"), QStringLiteral("Mandar a la papelera"))->property("chosen").toBool());
+        QVERIFY(!forGood->property("chosen").toBool());
+        QVERIFY(QMetaObject::invokeMethod(forGood, "clicked"));
+        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "trash", "delete"}));
+        QQuickItem* disk = paintedWith(side, QStringLiteral("agentTool"), QStringLiteral("Disco"));
+        QVERIFY(QMetaObject::invokeMethod(disk, "clicked"));
+        QVERIFY(chat.agentTools().isEmpty());
+        QTRY_VERIFY(!paintedWith(side, QStringLiteral("agentOption"), QStringLiteral("Borrar del todo")));
+        QVERIFY(QMetaObject::invokeMethod(disk, "clicked"));
+        QCOMPARE(chat.agentTools(), QStringList{"disk_explore"});
+        chat.setAgentTools({"disk_explore", "trash", "delete"});
 
         QObject* dialog = window->findChild<QObject*>("permissionDialog");
         QVERIFY(dialog);

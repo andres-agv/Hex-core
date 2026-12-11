@@ -215,23 +215,12 @@ Rectangle {
                 bottomPadding: 4
             }
             Repeater {
-                model: sidebar.chat.agentCatalog
-                ChoiceRow {
+                model: sidebar.chat.agentCatalog.filter(tool => tool.within === "")
+                AgentToolGroup {
                     required property var modelData
-                    objectName: "agentTool"
                     Layout.fillWidth: true
-                    implicitWidth: 0
-                    text: modelData.title
-                    detail: modelData.changes ? qsTr("%1 Asks before changing anything.").arg(modelData.summary)
-                                              : modelData.summary
-                    chosen: sidebar.chat.agentTools.indexOf(modelData.id) >= 0
-                    enabled: sidebar.chat.state !== ChatSession.Generating
-                    onClicked: {
-                        const tools = sidebar.chat.agentTools.filter(id => id !== modelData.id)
-                        if (!chosen)
-                            tools.push(modelData.id)
-                        sidebar.chat.agentTools = tools
-                    }
+                    chat: sidebar.chat
+                    head: modelData
                 }
             }
         }

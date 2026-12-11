@@ -112,6 +112,14 @@ private slots:
         QCOMPARE(chat.agentCatalog().last().toMap().value("id").toString(), QStringLiteral("delete"));
         QVERIFY(chat.agentCatalog().last().toMap().value("changes").toBool());
         QCOMPARE(chat.agentTools(), QStringList{"disk_explore"});
+        // Cuelgan de la del disco: sin ella no se cargan, y al quitarla se van.
+        QCOMPARE(chat.agentCatalog().first().toMap().value("within").toString(), QString());
+        QCOMPARE(chat.agentCatalog().last().toMap().value("within").toString(), QStringLiteral("disk_explore"));
+        chat.setAgentTools({"trash", "delete"});
+        QVERIFY(chat.agentTools().isEmpty());
+        chat.setAgentTools({"delete", "disk_explore"});
+        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "delete"}));
+        chat.setAgentTools({"disk_explore"});
 
         QVERIFY(startReady(chat, withTools(callsJson({
             {"folder_sizes", {{"path", dir.path()}}},
@@ -384,7 +392,7 @@ private slots:
         // Lo que no se debe tocar, tampoco aquí.
         ChatSession second;
         second.setMode(QStringLiteral("agent"));
-        second.setAgentTools({"delete"});
+        second.setAgentTools({"disk_explore", "delete"});
         QVERIFY(startReady(second, withTools(callsJson({{"delete_permanently", {{"paths", QJsonArray{QDir::homePath()}}}}}))));
         QSignalSpy asked(&second, &ChatSession::permissionChanged);
         second.send(QStringLiteral("borra eso del todo"));

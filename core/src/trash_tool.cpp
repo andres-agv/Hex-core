@@ -193,11 +193,11 @@ ToolInfo TrashTool::info() const {
         return {QStringLiteral("delete"), tr("Delete for good"),
                 tr("Deletes the files and folders you approve, without the recycle bin: they cannot be restored. "
                    "It shows you the list first and does nothing until you accept."),
-                true};
+                true, QStringLiteral("disk_explore")};
     return {QStringLiteral("trash"), tr("Move to the recycle bin"),
             tr("Sends the files and folders you approve to the recycle bin. It shows you the list first and "
                "does nothing until you accept."),
-            true};
+            true, QStringLiteral("disk_explore")};
 }
 
 QJsonArray TrashTool::declarations() const {
