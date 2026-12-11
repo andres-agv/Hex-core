@@ -13,6 +13,23 @@ para reabrirlas, en una ventana aún sin diseño.
 - Las herramientas del agente llegan como plugins por MCP, programas aparte que
   se instalan o se quitan sin tocar la aplicación.
 
+## Windows: ejecutables sin firmar
+
+El instalador, `hex-core.exe` y el motor (`helios_runtime.exe`) todavía no están
+firmados, y Windows puede ponerse en medio:
+
+- Al abrir el instalador, SmartScreen avisa con «Windows protegió su PC»: pulsa
+  **Más información** y luego **Ejecutar de todas formas**.
+- Microsoft Defender puede bloquear o poner en cuarentena Hex o el motor, sobre
+  todo al instalar o actualizar el motor desde Ajustes. Si la instalación falla o
+  el motor no arranca, permítelo en Seguridad de Windows › Protección contra
+  virus y amenazas › Historial de protección, o añade la carpeta de Hex a las
+  exclusiones.
+- Con el Control inteligente de aplicaciones activado, Windows no deja ejecutar
+  nada sin firmar y hay que apagarlo (Seguridad de Windows › Control de
+  aplicaciones y navegador). En algunas versiones de Windows no se puede volver a
+  encender sin reinstalar.
+
 ## Estructura
 
 - `core/`: el núcleo. Biblioteca en C++ con Qt, sin ningún módulo de ventana.
