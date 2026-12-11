@@ -5,6 +5,8 @@
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QString>
+#include <QStringList>
+#include <QThreadPool>
 #include <QUrl>
 #include <QVariantMap>
 
@@ -53,6 +55,11 @@ EngineRelease parseEngineManifest(const QByteArray& json, const QUrl& base, cons
 // se escribe `engine.json` con la versión. Sin ese fichero la carpeta no cuenta
 // como instalada, así que una instalación a medias nunca se usa. Instalar lo
 // pide siempre la persona; sin Internet, el motor instalado sigue igual.
+//
+// Las versiones viejas no se quedan para siempre (cada una son cientos de
+// megas): `removeOldVersions` quita las instaladas que no son la más nueva ni
+// la que se está usando. Solo carpetas con su `engine.json`: la carpeta de los
+// motores la elige la persona y puede tener otras cosas.
 class EngineManager : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString folder READ folder NOTIFY changed)
@@ -100,6 +107,15 @@ public:
     // Mira qué hay instalado en la carpeta.
     Q_INVOKABLE void refreshInstalled();
 
+    // Las carpetas de las versiones instaladas que sobran: todas menos la más
+    // nueva y las de los ejecutables de `keep` (el motor en uso).
+    QStringList oldVersionFolders(const QStringList& keep) const;
+    // Las quita, en segundo plano. Lo que no se deje borrar (un motor aún en
+    // marcha) conserva su marca y se vuelve a intentar la próxima vez.
+    void removeOldVersions(const QStringList& keep);
+    // Espera a que acabe de quitarlas (las pruebas, y al cerrar).
+    void waitForRemovals();
+
     // Solo para las pruebas: cada cuánto, como poco, se avisa del progreso.
     void setProgressInterval(int ms) { m_progressMs = ms; }
 
@@ -131,6 +147,7 @@ private:
     qint64 m_lastNotify = 0;
     int m_progressMs = 200;
     bool m_notifyPending = false;
+    QThreadPool m_removals;
 };
 
 }

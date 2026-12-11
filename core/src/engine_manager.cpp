@@ -15,6 +15,8 @@
 #include <QTimer>
 #include <QVersionNumber>
 
+#include <algorithm>
+
 #include "hexcore/file_download.hpp"
 #include "hexcore/version.hpp"
 
@@ -128,6 +130,7 @@ EngineRelease parseEngineManifest(const QByteArray& json, const QUrl& base, cons
 EngineManager::EngineManager(QObject* parent) : QObject(parent) {}
 
 EngineManager::~EngineManager() {
+    m_removals.waitForDone();
     stopDownload();
 }
 
@@ -153,6 +156,61 @@ void EngineManager::setManifestUrl(const QUrl& url) {
 
 QString EngineManager::versionFolder(const QString& version) const {
     return QDir(m_folder).filePath(version);
+}
+
+QStringList EngineManager::oldVersionFolders(const QStringList& keep) const {
+    QStringList old;
+    if (m_folder.isEmpty())
+        return old;
+    const auto same = [](const QString& a, const QString& b) {
+        return QDir::cleanPath(QDir::fromNativeSeparators(a)).compare(QDir::cleanPath(QDir::fromNativeSeparators(b)),
+                                                                      Qt::CaseInsensitive) == 0;
+    };
+    for (const QFileInfo& dir : QDir(m_folder).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks)) {
+        // Solo lo que instaló Hex: su marca, con la versión que dice la carpeta.
+        QFile marker(QDir(dir.absoluteFilePath()).filePath(kMarker));
+        if (!marker.open(QIODevice::ReadOnly))
+            continue;
+        const QString version = QJsonDocument::fromJson(marker.readAll()).object().value(QLatin1String("version")).toString();
+        if (version != dir.fileName() || version == m_installedVersion)
+            continue;
+        const bool used = std::any_of(keep.cbegin(), keep.cend(), [&](const QString& runtime) {
+            return !runtime.isEmpty() && same(QFileInfo(runtime).absolutePath(), dir.absoluteFilePath());
+        });
+        if (!used)
+            old.append(dir.absoluteFilePath());
+    }
+    return old;
+}
+
+void EngineManager::removeOldVersions(const QStringList& keep) {
+    // Sin una más nueva instalada no hay «viejas»: no se toca nada.
+    if (m_installedVersion.isEmpty())
+        return;
+    const QStringList old = oldVersionFolders(keep);
+    if (old.isEmpty())
+        return;
+    m_removals.start([old] {
+        for (const QString& folder : old) {
+            // La marca, la última: si algo no se deja borrar, la carpeta
+            // sigue siendo reconocible y se vuelve a intentar otro día.
+            bool all = true;
+            QDir dir(folder);
+            for (const QFileInfo& entry : dir.entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot)) {
+                if (entry.fileName() == kMarker)
+                    continue;
+                const bool gone = entry.isDir() && !entry.isSymLink() ? QDir(entry.absoluteFilePath()).removeRecursively()
+                                                                      : QFile::remove(entry.absoluteFilePath());
+                all = all && gone;
+            }
+            if (all && QFile::remove(dir.filePath(kMarker)))
+                QDir().rmdir(folder);
+        }
+    });
+}
+
+void EngineManager::waitForRemovals() {
+    m_removals.waitForDone();
 }
 
 void EngineManager::refreshInstalled() {

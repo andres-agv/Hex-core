@@ -151,6 +151,34 @@ private slots:
         engines->install();
         QTRY_COMPARE(engines->installedVersion(), QStringLiteral("2026.12.20"));
         QVERIFY(QFile::exists(QDir(dir).filePath(QStringLiteral("engine.json"))));
+
+        // La vieja sobra, salvo que sea la que se está usando. Lo que no
+        // instaló Hex (otra carpeta, una instalación a medias) no cuenta.
+        const QString newDir = QDir(engines->folder()).filePath(QStringLiteral("2026.12.20"));
+        QVERIFY(QDir(engines->folder()).mkpath(QStringLiteral("mis-cosas")));
+        QVERIFY(QDir(engines->folder()).mkpath(QStringLiteral("2026.12.01")));
+        for (const char* other : {"mis-cosas/nota.txt", "2026.12.01/cublas64_13.dll.part"}) {
+            QFile file(QDir(engines->folder()).filePath(QString::fromLatin1(other)));
+            QVERIFY(file.open(QIODevice::WriteOnly) && file.write("x") == 1);
+        }
+        QCOMPARE(engines->oldVersionFolders({}), QStringList{dir});
+        const QString oldExe = QDir::toNativeSeparators(QDir(dir).filePath(QStringLiteral("helios_runtime.exe")));
+        QVERIFY(engines->oldVersionFolders({oldExe}).isEmpty());
+        engines->removeOldVersions({oldExe});
+        engines->waitForRemovals();
+        QVERIFY(QFile::exists(QDir(dir).filePath(QStringLiteral("engine.json"))));
+        // (la prueba tenía abierto el ejecutable viejo: en Windows, como un
+        // motor en marcha, no se deja borrar y la carpeta conserva su marca.)
+        exe.close();
+        engines->removeOldVersions({QDir(newDir).filePath(QStringLiteral("helios_runtime.exe"))});
+        engines->waitForRemovals();
+        QVERIFY(!QFileInfo::exists(dir));
+        QVERIFY(QFile::exists(QDir(newDir).filePath(QStringLiteral("helios_runtime.exe"))));
+        QVERIFY(QFile::exists(QDir(newDir).filePath(QStringLiteral("engine.json"))));
+        QVERIFY(QFile::exists(QDir(engines->folder()).filePath(QStringLiteral("mis-cosas/nota.txt"))));
+        QVERIFY(QFile::exists(QDir(engines->folder()).filePath(QStringLiteral("2026.12.01/cublas64_13.dll.part"))));
+        QCOMPARE(engines->installedVersion(), QStringLiteral("2026.12.20"));
+        QVERIFY(engines->oldVersionFolders({}).isEmpty());
     }
 
     void sigueDondeSeQuedo() {

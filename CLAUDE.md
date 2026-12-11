@@ -471,7 +471,11 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   SHA-256 que los modelos) a `<datos>/engine/<versión>/`. `engine.json` se
   escribe el último: sin él la carpeta no cuenta como instalada. Al acabar, el
   motor nuevo se pone solo si el de ahora está vacío o ya era uno instalado
-  así; si no, la tarjeta ofrece «Usar este motor». El manifiesto:
+  así; si no, la tarjeta ofrece «Usar este motor». Los instalados viejos se
+  quitan (`removeOldVersions`, al abrir Hex y al acabar de instalar uno):
+  todos menos el más nuevo y el que está puesto en los ajustes, y solo
+  carpetas con su `engine.json`, que la carpeta de los motores la elige la
+  persona. Antes no se quitaban nunca y se juntaban gigas (2026-12-11). El manifiesto:
   `{"format": "hex-engine", "version": 1, "engine": {"version", "commit",
   "platform", "runtime", "min_driver", "notes": {"en", "es"}, "files": [{"name",
   "size", "sha256", "url"}]}}`; `runtime` es uno de `files`, los nombres van

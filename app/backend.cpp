@@ -150,8 +150,15 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
         if (current.isEmpty() || current.startsWith(managed, Qt::CaseInsensitive))
             settings.setEngine(runtime, settings.modelPath(), settings.contextTokens());
     };
+    // Y los instalados que ya no sirven se quitan: todos menos el más nuevo y
+    // el que está puesto. Al acabar de instalar uno se guarda también el que
+    // había, que aún puede estar en marcha; ese se va al abrir Hex otra vez.
     QObject::connect(engines, &hexcore::EngineManager::installed, &settings,
-                     [useEngine](const QString&, const QString& runtime) { useEngine(runtime); });
+                     [useEngine, engines, &settings](const QString&, const QString& runtime) {
+        const QString before = settings.runtimePath();
+        useEngine(runtime);
+        engines->removeOldVersions({before, settings.runtimePath()});
+    });
     // El primer modelo de texto que se baja pasa a ser el de chat si aún no hay
     // ninguno (la bienvenida baja uno mientras se sigue con los pasos, y la
     // descarga puede acabar con la bienvenida ya cerrada o en otra ejecución).
@@ -167,6 +174,7 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
         engines->refreshInstalled();
         useEngine(engines->installedRuntime());
     }
+    engines->removeOldVersions({settings.runtimePath()});
     // Hex: si hay una versión más nueva publicada. Se mira una vez al abrir,
     // sin molestar; bajarla e instalarla lo pide la persona en Ajustes ›
     // Actualizaciones. HEXCORE_UPDATE_MANIFEST cambia de dónde se lee («off»: no se mira).
