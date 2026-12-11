@@ -5,6 +5,7 @@
 
 #include "hexcore/chat_session.hpp"
 #include "hexcore/memory/memory_service.hpp"
+#include "hexcore/remote/remote_server.hpp"
 #include "hexcore/settings.hpp"
 #include "hexcore/web_client.hpp"
 
@@ -24,8 +25,11 @@ void connectWebSettings(hexcore::WebClient& web, hexcore::Settings& settings);
 
 // `memory`: la memoria entre conversaciones, si la hay; sigue a los ajustes
 // (encendida o no) y sale en Configuración › Memoria. La personalidad de los
-// ajustes pasa a la sesión aquí también.
+// ajustes pasa a la sesión aquí también. `remote`: el acceso desde el móvil,
+// si lo hay; sigue a los ajustes (sus interruptores, la web, el idioma) y sale
+// en Configuración › Acceso externo.
 void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, hexcore::Settings& settings,
-                    const QString& storageError = {}, hexcore::memory::MemoryService* memory = nullptr);
+                    const QString& storageError = {}, hexcore::memory::MemoryService* memory = nullptr,
+                    hexcore::RemoteServer* remote = nullptr);
 
 }

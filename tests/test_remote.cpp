@@ -1,0 +1,455 @@
+// Acceso desde el móvil: HTTP mínimo, emparejamiento, red local y el servidor
+// de punta a punta sobre una ChatSession con el motor de mentira.
+#include <QBuffer>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTcpSocket>
+
+#include "chat_session_fixture.hpp"
+#include "hexcore/remote/http_message.hpp"
+#include "hexcore/remote/remote_devices.hpp"
+#include "hexcore/remote/remote_network.hpp"
+#include "hexcore/remote/remote_server.hpp"
+
+using namespace hexcore;
+
+namespace {
+
+// Una conexión que manda una petición entera y va leyendo lo que vuelve.
+class Peer {
+public:
+    explicit Peer(int port) { m_socket.connectToHost(QHostAddress::LocalHost, quint16(port)); }
+    bool send(const QByteArray& method, const QByteArray& path, const QByteArray& key = {},
+              const QByteArray& body = {}, const QByteArray& host = "127.0.0.1") {
+        if (!m_socket.waitForConnected(3000))
+            return false;
+        QByteArray head = method + ' ' + path + " HTTP/1.1\r\nHost: " + host + "\r\n";
+        if (!key.isEmpty())
+            head += "Authorization: Bearer " + key + "\r\n";
+        if (!body.isEmpty() || method == "POST")
+            head += "Content-Type: application/json\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n";
+        m_socket.write(head + "\r\n" + body);
+        return m_socket.waitForBytesWritten(3000);
+    }
+    // Lee hasta que la conexión se cierra o aparece `until`.
+    QByteArray read(const QByteArray& until = {}, int ms = 5000) {
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < ms) {
+            if (!until.isEmpty() && m_got.contains(until))
+                break;
+            if (m_socket.state() != QAbstractSocket::ConnectedState && m_socket.bytesAvailable() == 0)
+                break;
+            if (m_socket.bytesAvailable() > 0 || m_socket.waitForReadyRead(50))
+                m_got += m_socket.readAll();
+            QCoreApplication::processEvents();
+        }
+        return m_got;
+    }
+    // Lo que ha llegado hasta ahora, sin esperar al cierre (para los eventos).
+    QByteArray drain() { return read("never", 100); }
+    bool closed() const { return m_socket.state() == QAbstractSocket::UnconnectedState; }
+    int status() const { return m_got.mid(9, 3).toInt(); }
+    QJsonObject json() const {
+        return QJsonDocument::fromJson(m_got.mid(m_got.indexOf("\r\n\r\n") + 4)).object();
+    }
+
+private:
+    QTcpSocket m_socket;
+    QByteArray m_got;
+};
+
+// Hace la petición y espera la respuesta entera.
+Peer* ask(int port, const QByteArray& method, const QByteArray& path, const QByteArray& key = {},
+          const QByteArray& body = {}, const QByteArray& host = "127.0.0.1") {
+    auto* peer = new Peer(port);
+    peer->send(method, path, key, body, host);
+    peer->read();
+    return peer;
+}
+
+// El JSON del último evento `name` de un flujo.
+QJsonObject lastEvent(const QByteArray& stream, const QByteArray& name) {
+    const qsizetype at = stream.lastIndexOf("event: " + name + "\n");
+    if (at < 0)
+        return {};
+    const qsizetype data = stream.indexOf("data: ", at);
+    const qsizetype end = stream.indexOf('\n', data);
+    return QJsonDocument::fromJson(stream.mid(data + 6, end - data - 6)).object();
+}
+
+}
+
+class RemoteTest : public QObject {
+    Q_OBJECT
+private slots:
+    void leePeticionesHttp() {
+        QByteArray buffer = "POST /api/open?x=1&y=a%20b HTTP/1.1\r\nHost: 10.0.0.2:47860\r\n"
+                            "Content-Length: 5\r\n\r\nhel";
+        HttpRequest r;
+        QCOMPARE(parseHttpRequest(buffer, &r, 100), HttpParse::NeedMore);
+        buffer += "lo";
+        QCOMPARE(parseHttpRequest(buffer, &r, 100), HttpParse::Done);
+        QCOMPARE(r.method, QByteArray("POST"));
+        QCOMPARE(r.path, QStringLiteral("/api/open"));
+        QCOMPARE(r.query.queryItemValue(QStringLiteral("y")), QStringLiteral("a b"));
+        QCOMPARE(r.header("HOST"), QByteArray("10.0.0.2:47860"));
+        QCOMPARE(r.body, QByteArray("hello"));
+        QVERIFY(buffer.isEmpty());
+
+        QByteArray big = "POST / HTTP/1.1\r\nContent-Length: 101\r\n\r\n";
+        QCOMPARE(parseHttpRequest(big, &r, 100), HttpParse::TooLarge);
+        QByteArray chunked = "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n";
+        QCOMPARE(parseHttpRequest(chunked, &r, 100), HttpParse::Bad);
+        QByteArray nonsense = "hola\r\n\r\n";
+        QCOMPARE(parseHttpRequest(nonsense, &r, 100), HttpParse::Bad);
+        QByteArray endless(20000, 'a');
+        QCOMPARE(parseHttpRequest(endless, &r, 100), HttpParse::TooLarge);
+
+        const QByteArray out = httpResponse(404, "text/plain", "no");
+        QVERIFY(out.startsWith("HTTP/1.1 404 Not Found\r\n"));
+        QVERIFY(out.contains("Content-Length: 2\r\n"));
+        QVERIFY(out.contains("Cache-Control: no-store"));
+        QVERIFY(out.endsWith("\r\n\r\nno"));
+        QCOMPARE(httpEvent("state", "{\"a\":1}"), QByteArray("event: state\ndata: {\"a\":1}\n\n"));
+    }
+
+    void soloLaRedDeCasa() {
+        QVERIFY(isLanPeer(QHostAddress(QStringLiteral("192.168.1.20"))));
+        QVERIFY(isLanPeer(QHostAddress(QStringLiteral("10.1.2.3"))));
+        QVERIFY(isLanPeer(QHostAddress(QStringLiteral("172.20.0.5"))));
+        QVERIFY(isLanPeer(QHostAddress(QStringLiteral("127.0.0.1"))));
+        QVERIFY(isLanPeer(QHostAddress(QStringLiteral("::ffff:192.168.0.7"))));
+        QVERIFY(isLanPeer(QHostAddress(QStringLiteral("fe80::1"))));
+        QVERIFY(!isLanPeer(QHostAddress(QStringLiteral("100.101.102.103"))));   // Tailscale
+        // Las de Tailscale son de su propio interruptor: 100.64/10 y su IPv6.
+        QVERIFY(isTailscalePeer(QHostAddress(QStringLiteral("100.101.102.103"))));
+        QVERIFY(isTailscalePeer(QHostAddress(QStringLiteral("100.64.0.1"))));
+        QVERIFY(isTailscalePeer(QHostAddress(QStringLiteral("100.127.255.254"))));
+        QVERIFY(isTailscalePeer(QHostAddress(QStringLiteral("::ffff:100.93.1.2"))));
+        QVERIFY(isTailscalePeer(QHostAddress(QStringLiteral("fd7a:115c:a1e0::1"))));
+        QVERIFY(!isTailscalePeer(QHostAddress(QStringLiteral("100.63.255.255"))));
+        QVERIFY(!isTailscalePeer(QHostAddress(QStringLiteral("100.128.0.1"))));
+        QVERIFY(!isTailscalePeer(QHostAddress(QStringLiteral("192.168.1.20"))));
+        QVERIFY(!isTailscalePeer(QHostAddress(QStringLiteral("127.0.0.1"))));
+        QVERIFY(!isTailscalePeer(QHostAddress(QStringLiteral("fd7a:115c:a1e1::1"))));
+        for (const QString& address : tailscaleAddresses())
+            QVERIFY(isTailscalePeer(QHostAddress(address)));
+        QVERIFY(!isLanPeer(QHostAddress(QStringLiteral("172.32.0.1"))));
+        QVERIFY(!isLanPeer(QHostAddress(QStringLiteral("8.8.8.8"))));
+        QVERIFY(!isLanPeer(QHostAddress(QStringLiteral("2001:4860::8888"))));
+
+        QVERIFY(isAddressHost("192.168.1.20:47860"));
+        QVERIFY(isAddressHost("[fe80::1]:47860"));
+        QVERIFY(isAddressHost("10.0.0.1"));
+        QVERIFY(!isAddressHost("evil.example:47860"));
+        QVERIFY(!isAddressHost(""));
+
+        const QrImage qr = makeQr(QStringLiteral("http://192.168.1.20:47860/#pair=abcdefghijklmnop"));
+        QVERIFY(qr.size >= 21);
+        QVERIFY(qr.path.startsWith(QLatin1Char('M')));
+    }
+
+    void emparejaUnaVezYGuardaSoloLaHuella() {
+        QTemporaryDir dir;
+        const QString file = dir.filePath(QStringLiteral("remote-devices.json"));
+        RemoteDevices devices;
+        devices.open(file);
+        QString why;
+        QVERIFY(devices.pair(QStringLiteral("x"), QStringLiteral("Pixel"), &why).isEmpty());
+        QCOMPARE(why, QStringLiteral("expired"));
+
+        const QString code = devices.newPairingCode();
+        QVERIFY(devices.pair(QStringLiteral("mala"), QStringLiteral("Pixel"), &why).isEmpty());
+        QCOMPARE(why, QStringLiteral("wrong"));
+        const QString key = devices.pair(code, QStringLiteral("  Pixel 8  "));
+        QVERIFY(!key.isEmpty());
+        // De un solo uso.
+        QVERIFY(devices.pair(code, QStringLiteral("Otro")).isEmpty());
+        QCOMPARE(devices.devices().size(), 1);
+        QCOMPARE(devices.devices().first().name, QStringLiteral("Pixel 8"));
+        const QString id = devices.check(key);
+        QCOMPARE(id, devices.devices().first().id);
+        QVERIFY(devices.check(QStringLiteral("otra")).isEmpty());
+
+        // En el fichero no está la clave, solo su huella; y se vuelve a leer.
+        QFile saved(file);
+        QVERIFY(saved.open(QIODevice::ReadOnly));
+        QVERIFY(!saved.readAll().contains(key.toUtf8()));
+        RemoteDevices again;
+        again.open(file);
+        QCOMPARE(again.check(key), id);
+
+        QSignalSpy removed(&again, &RemoteDevices::removed);
+        QVERIFY(again.remove(id));
+        QCOMPARE(removed.count(), 1);
+        QVERIFY(again.check(key).isEmpty());
+    }
+
+    void variosIntentosMalosRetiranElCodigo() {
+        RemoteDevices devices;
+        const QString code = devices.newPairingCode();
+        for (int i = 0; i < 5; ++i)
+            devices.pair(QStringLiteral("mala"), QStringLiteral("x"));
+        QVERIFY(devices.pairingCode().isEmpty());
+        QVERIFY(devices.pair(code, QStringLiteral("x")).isEmpty());
+        // Y caduca.
+        devices.newPairingCode(-1);
+        QVERIFY(devices.pairingCode().isEmpty());
+    }
+
+    // Cada forma de llegar con su interruptor: con solo Tailscale encendido se
+    // escucha, pero a quien llega por la red de casa (aquí, este equipo) no se
+    // le atiende; al encender la red local, sí, y al apagarla se le corta.
+    void cadaFormaDeLlegarTieneSuInterruptor() {
+        ChatSession chat;
+        RemoteServer server(&chat, nullptr);
+        server.setPreferredPort(0);
+        server.setTailscaleEnabled(true);
+        QVERIFY(server.listening());
+        QVERIFY(server.tailscaleEnabled());
+        QVERIFY(!server.lanEnabled());
+        // La dirección y el QR de la red local no se dan con ella apagada.
+        QVERIFY(server.baseUrl().isEmpty());
+        QVERIFY(server.pairingUrl().isEmpty());
+        QVERIFY(server.qrPath().isEmpty());
+        // Los de Tailscale, si este equipo está en Tailscale.
+        QCOMPARE(server.tailscaleUrl().isEmpty(), server.tailscaleAddress().isEmpty());
+        QCOMPARE(server.tailscaleQrPath().isEmpty(), server.tailscaleAddress().isEmpty());
+        if (!server.tailscaleAddress().isEmpty())
+            QVERIFY(server.tailscalePairingUrl().startsWith(
+                QStringLiteral("http://%1:%2/#pair=").arg(server.tailscaleAddress()).arg(server.port())));
+        const int port = server.port();
+        {
+            Peer local(port);
+            local.send("GET", "/");
+            QVERIFY(!local.read({}, 1500).startsWith("HTTP/1.1 200"));
+        }
+        server.setLanEnabled(true);
+        QCOMPARE(server.port(), port);   // sigue siendo el mismo servidor
+        const QString key = server.pairedDevices().pair(server.pairedDevices().pairingCode(), QStringLiteral("Móvil"));
+        Peer page(port);
+        QVERIFY(page.send("GET", "/"));
+        QVERIFY(page.read().startsWith("HTTP/1.1 200"));
+        Peer events(port);
+        QVERIFY(events.send("GET", "/api/events", key.toLatin1()));
+        QVERIFY(events.read("event: snapshot").contains("event: snapshot"));
+        // Apagar la red local corta a quien entró por ella; Tailscale sigue.
+        server.setLanEnabled(false);
+        QVERIFY(server.listening());
+        QTRY_VERIFY_WITH_TIMEOUT((events.drain(), events.closed()), 3000);
+        server.setTailscaleEnabled(false);
+        QVERIFY(!server.listening());
+    }
+
+    void apagadoNoEscucha() {
+        ChatSession chat;
+        RemoteServer server(&chat, nullptr);
+        QVERIFY(!server.listening());
+        server.setPreferredPort(0);
+        server.setLanEnabled(true);
+        QVERIFY(server.listening());
+        QVERIFY(server.port() > 0);
+        QVERIFY(!server.pairedDevices().pairingCode().isEmpty());
+        server.setLanEnabled(false);
+        QVERIFY(!server.listening());
+        QVERIFY(server.pairedDevices().pairingCode().isEmpty());
+    }
+
+    void deMovilAPCYAlReves() {
+        ConversationStore store;
+        QVERIFY(store.open(QStringLiteral(":memory:")));
+        ChatSession chat;
+        chat.setStore(&store);
+        QVERIFY(startReady(chat));
+        RemoteServer server(&chat, &store);
+        server.setPreferredPort(0);
+        server.setAnyPeerForTests(true);
+        server.setLanEnabled(true);
+        const int port = server.port();
+
+        // La página se sirve a cualquiera; la API, no.
+        std::unique_ptr<Peer> page(ask(port, "GET", "/"));
+        QCOMPARE(page->status(), 200);
+        QVERIFY(page->read().contains("Content-Security-Policy"));
+        QVERIFY(page->read().contains("<title>Hex</title>"));
+        // La página trae sus estilos y sus scripts de Hex, sin nada en línea.
+        QVERIFY(page->read().contains("script-src 'self'"));
+        for (const QByteArray part : {"/phone.css", "/phone.js", "/phone-markdown.js"}) {
+            QVERIFY(page->read().contains(part));
+            std::unique_ptr<Peer> piece(ask(port, "GET", part));
+            QCOMPARE(piece->status(), 200);
+            QVERIFY(piece->read().size() > 500);
+        }
+        std::unique_ptr<Peer> denied(ask(port, "GET", "/api/events"));
+        QCOMPARE(denied->status(), 401);
+        // Por nombre, no: solo por la dirección.
+        std::unique_ptr<Peer> named(ask(port, "GET", "/", {}, {}, "hex.example:47860"));
+        QCOMPARE(named->status(), 403);
+
+        // Emparejar con el código del QR.
+        const QByteArray code = server.pairedDevices().pairingCode().toUtf8();
+        std::unique_ptr<Peer> wrong(ask(port, "POST", "/api/pair", {}, R"({"code":"nope","name":"Pixel"})"));
+        QCOMPARE(wrong->status(), 403);
+        std::unique_ptr<Peer> paired(ask(port, "POST", "/api/pair", {}, R"({"code":")" + code + R"(","name":"Pixel"})"));
+        QCOMPARE(paired->status(), 200);
+        const QByteArray key = paired->json().value(QLatin1String("key")).toString().toUtf8();
+        QVERIFY(!key.isEmpty());
+        QCOMPARE(server.devices().size(), 1);
+        QVERIFY(server.pairingUrl().isEmpty());   // usado
+
+        // Ya emparejado, pide un código para emparejar otro sitio suyo (la app
+        // de la pantalla de inicio); sin clave, no se le da.
+        std::unique_ptr<Peer> noCode(ask(port, "POST", "/api/paircode"));
+        QCOMPARE(noCode->status(), 401);
+        std::unique_ptr<Peer> handoff(ask(port, "POST", "/api/paircode", key));
+        QCOMPARE(handoff->status(), 200);
+        const QByteArray second = handoff->json().value(QLatin1String("code")).toString().toUtf8();
+        QVERIFY(!second.isEmpty());
+        QCOMPARE(second, server.pairedDevices().pairingCode().toUtf8());
+        std::unique_ptr<Peer> app(ask(port, "POST", "/api/pair", {}, R"({"code":")" + second + R"(","name":"Pixel app"})"));
+        QCOMPARE(app->status(), 200);
+        QCOMPARE(server.devices().size(), 2);
+        server.removeDevice(server.pairedDevices().devices().last().id);
+        QCOMPARE(server.devices().size(), 1);
+
+        // Los eventos empiezan con todo lo que hay.
+        Peer events(port);
+        QVERIFY(events.send("GET", "/api/events", key));
+        QVERIFY(events.read("event: snapshot").contains("text/event-stream"));
+        QTRY_VERIFY(events.read("\n\n", 100).contains("\"state\":\"ready\""));
+        QVERIFY(server.devices().first().toMap().value(QStringLiteral("online")).toBool());
+
+        // Lo que manda el móvil sale en el PC, y la respuesta llega al móvil.
+        std::unique_ptr<Peer> sent(ask(port, "POST", "/api/send", key, R"({"text":"hola desde el movil"})"));
+        QCOMPARE(sent->status(), 200);
+        QCOMPARE(textAt(chat, 0), QStringLiteral("hola desde el movil"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(events.read("eco: hola desde el movil", 200).contains("eco: hola desde el movil"), 5000);
+        QCOMPARE(lastEvent(events.drain(), "message").value(QLatin1String("index")).toInt(), 1);
+        // Con el modelo escribiendo sin parar (un cambio cada 20 ms), lo
+        // escrito llega mientras escribe, no al acabar.
+        {
+            MessageModel* model = chat.messages();
+            events.drain();
+            QElapsedTimer clock;
+            clock.start();
+            bool arrived = false;
+            while (clock.elapsed() < 600 && !arrived) {
+                emit model->dataChanged(model->index(1), model->index(1));
+                QTest::qWait(20);
+                arrived = events.read("event: message", 1).contains("event: message");
+            }
+            QVERIFY(arrived);
+            QVERIFY(clock.elapsed() < 300);
+        }
+
+        // Y lo que se hace en el PC llega al móvil: conversación nueva.
+        chat.newConversation();
+        QTRY_VERIFY_WITH_TIMEOUT(events.read("event: messages", 200).contains("event: messages"), 3000);
+        QVERIFY(lastEvent(events.drain(), "messages").value(QLatin1String("messages")).toArray().isEmpty());
+        // La conversación guardada se puede abrir desde el móvil.
+        QTRY_VERIFY(!lastEvent(events.read("event: conversations", 200), "conversations")
+                         .value(QLatin1String("list")).toArray().isEmpty());
+        const qint64 id = store.conversations().first().id;
+        std::unique_ptr<Peer> opened(ask(port, "POST", "/api/open", key, QByteArray(R"({"id":)") + QByteArray::number(id) + "}"));
+        QCOMPARE(opened->json().value(QLatin1String("ok")).toBool(), true);
+        QCOMPARE(chat.currentConversation(), id);
+        QCOMPARE(chat.messages()->rowCount(), 2);
+
+        // Quitar el aparato le corta los eventos y le retira la clave.
+        server.removeDevice(server.devices().first().toMap().value(QStringLiteral("id")).toString());
+        QTRY_VERIFY((events.drain(), events.closed()));
+        std::unique_ptr<Peer> gone(ask(port, "POST", "/api/new", key));
+        QCOMPARE(gone->status(), 401);
+    }
+
+    // Para mirar la página del móvil en un navegador sin Hex ni modelo: con
+    // HEXCORE_REMOTE_DEMO=<segundos> deja un servidor en 127.0.0.1:47999 sobre el
+    // motor de mentira, con un aparato emparejado cuya clave se escribe en
+    // `hex-remote-demo-key.txt` de la carpeta temporal (se pone en
+    // `localStorage.hexKey` de la página).
+    void paginaParaMirar() {
+        const int seconds = qEnvironmentVariableIntValue("HEXCORE_REMOTE_DEMO");
+        if (seconds <= 0)
+            QSKIP("solo con HEXCORE_REMOTE_DEMO");
+        ConversationStore store;
+        QVERIFY(store.open(QStringLiteral(":memory:")));
+        ChatSession chat;
+        chat.setStore(&store);
+        QVERIFY(startReady(chat));
+        RemoteServer server(&chat, &store);
+        server.setPreferredPort(47999);
+        server.setLanEnabled(true);
+        const QString key = server.pairedDevices().pair(server.pairedDevices().pairingCode(), QStringLiteral("demo"));
+        QFile keyFile(QDir::temp().filePath(QStringLiteral("hex-remote-demo-key.txt")));
+        QVERIFY(keyFile.open(QIODevice::WriteOnly));
+        keyFile.write(key.toUtf8());
+        keyFile.close();
+        chat.send(QStringLiteral("Hola, ¿qué tal?"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QTest::qWait(seconds * 1000);
+    }
+
+    void fotosDelMovil() {
+        ConversationStore store;
+        QVERIFY(store.open(QStringLiteral(":memory:")));
+        ChatSession chat;
+        chat.setStore(&store);
+        QVERIFY(startReady(chat));
+        RemoteServer server(&chat, &store);
+        server.setPreferredPort(0);
+        server.setAnyPeerForTests(true);
+        server.setLanEnabled(true);
+        const int port = server.port();
+        const QString key = server.pairedDevices().pair(server.pairedDevices().pairingCode(), QStringLiteral("x"));
+
+        QImage image(4, 4, QImage::Format_RGB888);
+        image.fill(Qt::red);
+        QByteArray png;
+        QBuffer buffer(&png);
+        buffer.open(QIODevice::WriteOnly);
+        image.save(&buffer, "PNG");
+        const QByteArray body = QJsonDocument(QJsonObject{{"text", "mira"}, {"images", QJsonArray{QString::fromLatin1(png.toBase64())}}})
+                                    .toJson(QJsonDocument::Compact);
+        std::unique_ptr<Peer> sent(ask(port, "POST", "/api/send", key.toUtf8(), body));
+        QCOMPARE(sent->status(), 200);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(chat.messages()->index(0).data(MessageModel::ImagesRole).toStringList().size(), 1);
+        // Se puede ver desde el móvil, por su posición en la conversación.
+        std::unique_ptr<Peer> picture(ask(port, "GET", "/api/image?row=0&i=0", key.toUtf8()));
+        QCOMPARE(picture->status(), 200);
+        QVERIFY(picture->read().contains("Content-Type: image/"));
+        std::unique_ptr<Peer> none(ask(port, "GET", "/api/image?row=1&i=0", key.toUtf8()));
+        QCOMPARE(none->status(), 404);
+
+        // Un documento creado por el modelo se baja desde el móvil; un archivo
+        // de la red no pasa por Hex: el móvil recibe su dirección.
+        chat.messages()->setFiles(1, {QVariantMap{{"name", "nota.md"}, {"url", "document:abc123"}, {"document", true},
+                                                  {"format", "md"}, {"title", "Nota"}, {"content", "hola **mundo**"}},
+                                      QVariantMap{{"name", "manual.pdf"}, {"url", "https://example.org/manual.pdf"}}});
+        std::unique_ptr<Peer> note(ask(port, "GET", "/api/file?row=1&i=0", key.toUtf8()));
+        QCOMPARE(note->status(), 200);
+        const QByteArray asFile = "attachment; filename*=UTF-8\x27\x27nota.md";
+        QVERIFY(note->read().contains(asFile));
+        QVERIFY(note->read().contains("mundo"));
+        QCOMPARE(std::unique_ptr<Peer>(ask(port, "GET", "/api/file?row=1&i=1", key.toUtf8()))->status(), 404);
+        QCOMPARE(std::unique_ptr<Peer>(ask(port, "GET", "/api/file?row=1&i=0"))->status(), 401);
+        Peer listed(port);
+        QVERIFY(listed.send("GET", "/api/events", key.toUtf8()));
+        const QByteArray all = listed.read("\"conversations\"");
+        const QByteArray webFile = "\"url\":\"https://example.org/manual.pdf\"";
+        QVERIFY(all.contains(webFile));
+        QVERIFY(!all.contains("document:abc123"));
+        QVERIFY(!all.contains("hola **mundo**"));
+
+        // Algo que no es una imagen se rechaza.
+        const QByteArray junk = R"({"text":"x","images":["aG9sYQ=="]})";
+        std::unique_ptr<Peer> bad(ask(port, "POST", "/api/send", key.toUtf8(), junk));
+        QCOMPARE(bad->status(), 400);
+    }
+};
+
+QTEST_MAIN(RemoteTest)
+#include "test_remote.moc"

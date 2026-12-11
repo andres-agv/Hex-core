@@ -28,6 +28,8 @@ const QStringList kAccents = {QStringLiteral("mint"), QStringLiteral("blue"), QS
                               QStringLiteral("amber"), QStringLiteral("rose"), QStringLiteral("neutral")};
 const QLatin1String kWebAllowed("web/allowed");
 const QLatin1String kMemoryEnabled("memory/enabled");
+const QLatin1String kLanAccess("remote/lan");
+const QLatin1String kTailscaleAccess("remote/tailscale");
 const QLatin1String kAssistantName("assistant/name");
 const QLatin1String kUserName("assistant/user_name");
 const QLatin1String kAssistantTone("assistant/tone");
@@ -94,6 +96,8 @@ void Settings::open(const QString& file) {
     }
     m_webAllowed = m_file->value(kWebAllowed, true).toBool();
     m_memoryEnabled = m_file->value(kMemoryEnabled, true).toBool();
+    m_lanAccess = m_file->value(kLanAccess, false).toBool();
+    m_tailscaleAccess = m_file->value(kTailscaleAccess, false).toBool();
     m_personality.name = m_file->value(kAssistantName).toString().simplified().left(kMaxPersonalityName);
     m_personality.userName = m_file->value(kUserName).toString().simplified().left(kMaxPersonalityName);
     m_personality.tone = m_file->value(kAssistantTone, QStringLiteral("neutral")).toString();
@@ -132,6 +136,8 @@ void Settings::open(const QString& file) {
     emit accentChanged();
     emit webAllowedChanged();
     emit memoryEnabledChanged();
+    emit lanAccessChanged();
+    emit tailscaleAccessChanged();
     emit personalityChanged();
     emit searchChanged();
     emit dataFolderChanged();
@@ -270,6 +276,22 @@ void Settings::setWebAllowed(bool allowed) {
     m_webAllowed = allowed;
     store(kWebAllowed, allowed);
     emit webAllowedChanged();
+}
+
+void Settings::setTailscaleAccess(bool enabled) {
+    if (enabled == m_tailscaleAccess)
+        return;
+    m_tailscaleAccess = enabled;
+    store(kTailscaleAccess, enabled);
+    emit tailscaleAccessChanged();
+}
+
+void Settings::setLanAccess(bool enabled) {
+    if (enabled == m_lanAccess)
+        return;
+    m_lanAccess = enabled;
+    store(kLanAccess, enabled);
+    emit lanAccessChanged();
 }
 
 void Settings::setSetupDone(bool done) {

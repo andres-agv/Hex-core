@@ -35,6 +35,8 @@ class Settings : public QObject {
     Q_PROPERTY(QString accent READ accent WRITE setAccent NOTIFY accentChanged)
     Q_PROPERTY(bool webAllowed READ webAllowed WRITE setWebAllowed NOTIFY webAllowedChanged)
     Q_PROPERTY(bool memoryEnabled READ memoryEnabled WRITE setMemoryEnabled NOTIFY memoryEnabledChanged)
+    Q_PROPERTY(bool lanAccess READ lanAccess WRITE setLanAccess NOTIFY lanAccessChanged)
+    Q_PROPERTY(bool tailscaleAccess READ tailscaleAccess WRITE setTailscaleAccess NOTIFY tailscaleAccessChanged)
     Q_PROPERTY(QString assistantName READ assistantName WRITE setAssistantName NOTIFY personalityChanged)
     Q_PROPERTY(QString userName READ userName WRITE setUserName NOTIFY personalityChanged)
     Q_PROPERTY(QString assistantTone READ assistantTone WRITE setAssistantTone NOTIFY personalityChanged)
@@ -112,6 +114,14 @@ public:
     // La memoria entre conversaciones (Configuración › Memoria). Encendida de entrada.
     bool memoryEnabled() const { return m_memoryEnabled; }
     void setMemoryEnabled(bool enabled);
+
+    // Acceso externo › Red local: usar Hex desde el móvil en la red de casa.
+    // Apagado de entrada; mientras lo está, Hex no escucha nada.
+    bool lanAccess() const { return m_lanAccess; }
+    void setLanAccess(bool enabled);
+    // El acceso desde el móvil por Tailscale; apagado de entrada.
+    bool tailscaleAccess() const { return m_tailscaleAccess; }
+    void setTailscaleAccess(bool enabled);
 
     // Configuración › Personalidad. El tono: "neutral", "warm", "formal" o
     // "direct". Las instrucciones se cortan a `kMaxInstructions`.
@@ -192,6 +202,8 @@ signals:
     void accentChanged();
     void webAllowedChanged();
     void memoryEnabledChanged();
+    void lanAccessChanged();
+    void tailscaleAccessChanged();
     void personalityChanged();
     void searchChanged();
     void searchTestRequested(const QString& engine, const QString& credential);
@@ -219,6 +231,8 @@ private:
 
     bool m_webAllowed = true;
     bool m_memoryEnabled = true;
+    bool m_lanAccess = false;
+    bool m_tailscaleAccess = false;
     Personality m_personality;
     QString m_searchEngine = QStringLiteral("duckduckgo");
     QHash<QString, QString> m_credentials;

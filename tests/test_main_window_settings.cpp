@@ -274,6 +274,78 @@ private slots:
         QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("settingsMemoryEmpty")));
     }
 
+    // Ajustes › Acceso externo: encender la red local saca el QR; un móvil
+    // emparejado sale en la lista y se puede quitar; apagarla deja de escuchar.
+    void accesoDesdeElMovil() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        hexcore::RemoteServer remote(&chat, nullptr);
+        remote.setPreferredPort(0);
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings, {}, nullptr, &remote);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(1100, 900);
+        window->setProperty("showSettings", true);
+        window->setProperty("settingsSection", 8);
+        QQuickItem* on = nullptr;
+        QTRY_VERIFY((on = shown(window->contentItem(), QStringLiteral("remoteLanOn"))));
+        QVERIFY(shown(window->contentItem(), QStringLiteral("remoteNoDevices")));
+        QVERIFY(!remote.listening());
+
+        QVERIFY(QMetaObject::invokeMethod(on, "clicked"));
+        QVERIFY(m_settings.lanAccess());
+        QVERIFY(remote.listening());
+        QVERIFY(shown(window->contentItem(), QStringLiteral("remoteUnencrypted")));
+        // Sin red de casa (un equipo de pruebas) lo dice; con ella, el QR.
+        if (remote.address().isEmpty()) {
+            QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteNoNetwork")));
+        } else {
+            QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteQr")));
+            QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteQrState"))->property("text").toString().contains(QStringLiteral("caduca en")));
+        }
+        const QString key = remote.pairedDevices().pair(remote.pairedDevices().pairingCode(), QStringLiteral("Pixel 8"));
+        QVERIFY(!key.isEmpty());
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteDevice_") + remote.pairedDevices().devices().first().id));
+        if (!remote.address().isEmpty())
+            QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteQrState"))->property("text").toString().contains(QStringLiteral("ya se usó")));
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("remoteNewCode")), "clicked"));
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath(QStringLiteral("hex-core_acceso_externo.png"))));
+        }
+        QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("remoteRemoveDevice")), "clicked"));
+        QVERIFY(remote.pairedDevices().check(key).isEmpty());
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteNoDevices")));
+
+        QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("remoteLanOff")), "clicked"));
+        QVERIFY(!remote.listening());
+
+        // Tailscale, con su propio interruptor: si este equipo está en
+        // Tailscale sale su QR; si no, lo dice y ofrece conseguirlo.
+        QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("remoteTailscaleOn")), "clicked"));
+        QVERIFY(m_settings.tailscaleAccess());
+        QVERIFY(remote.listening());
+        QVERIFY(!remote.lanEnabled());
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteTailscaleNote")));
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("remoteUnencrypted")));
+        if (remote.tailscaleAddress().isEmpty()) {
+            QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteNoTailscale")));
+            QVERIFY(shown(window->contentItem(), QStringLiteral("remoteGetTailscale")));
+        } else {
+            QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteTailscaleQr")));
+            QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteTailscaleQrState"))->property("text").toString().contains(QStringLiteral("caduca en")));
+        }
+        if (!folder.isEmpty()) {
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath(QStringLiteral("hex-core_acceso_tailscale.png"))));
+        }
+        QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("remoteTailscaleOff")), "clicked"));
+        QVERIFY(!remote.listening());
+    }
+
     // Soltar el modelo: se elige en Ajustes › Motor y modelo, y arriba se dice
     // cuándo está soltado.
     void soltarElModeloDesdeAjustes() {

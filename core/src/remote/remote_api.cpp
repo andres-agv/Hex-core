@@ -1,0 +1,323 @@
+// RemoteServer: lo que se le cuenta al móvil de la conversación y lo que pide.
+#include "hexcore/remote/remote_server.hpp"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QImage>
+#include <QJsonDocument>
+#include <QLocale>
+#include <QMimeDatabase>
+#include <QTcpSocket>
+#include <QTemporaryDir>
+#include <QUrl>
+#include <QUuid>
+
+#include "hexcore/chat_session.hpp"
+#include "hexcore/conversation_store.hpp"
+#include "hexcore/message_model.hpp"
+
+namespace hexcore {
+
+namespace {
+
+// Lo más que se aceptan de fotos en un mensaje.
+constexpr int kMaxImages = 6;
+constexpr int kMaxConversations = 200;
+
+QString stateName(ChatSession::State state) {
+    switch (state) {
+    case ChatSession::State::Idle: return QStringLiteral("idle");
+    case ChatSession::State::Loading: return QStringLiteral("loading");
+    case ChatSession::State::Ready: return QStringLiteral("ready");
+    case ChatSession::State::Generating: return QStringLiteral("generating");
+    case ChatSession::State::Failed: return QStringLiteral("failed");
+    }
+    return {};
+}
+
+QByteArray imageType(const QString& path) {
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    if (suffix == QLatin1String("png"))
+        return "image/png";
+    if (suffix == QLatin1String("jpg") || suffix == QLatin1String("jpeg"))
+        return "image/jpeg";
+    if (suffix == QLatin1String("gif"))
+        return "image/gif";
+    if (suffix == QLatin1String("bmp"))
+        return "image/bmp";
+    if (suffix == QLatin1String("webp"))
+        return "image/webp";
+    return {};
+}
+
+}
+
+void RemoteServer::watchChat() {
+    MessageModel* model = m_chat->messages();
+    const auto dirtyRow = [this](int first, int last) {
+        for (int row = first; row <= last; ++row)
+            m_dirtyRows.insert(row);
+        if (!m_flush.isActive())   // sin reiniciarlo: con el modelo escribiendo, no vencería nunca
+            m_flush.start();
+    };
+    const auto dirtyAll = [this] {
+        m_dirtyAll = true;
+        if (!m_flush.isActive())   // sin reiniciarlo: con el modelo escribiendo, no vencería nunca
+            m_flush.start();
+    };
+    connect(model, &QAbstractItemModel::dataChanged, this,
+            [dirtyRow](const QModelIndex& a, const QModelIndex& b) { dirtyRow(a.row(), b.row()); });
+    connect(model, &QAbstractItemModel::rowsInserted, this,
+            [dirtyRow](const QModelIndex&, int first, int last) { dirtyRow(first, last); });
+    connect(model, &QAbstractItemModel::rowsRemoved, this, dirtyAll);
+    connect(model, &QAbstractItemModel::modelReset, this, dirtyAll);
+    const auto dirtyState = [this] {
+        m_dirtyState = true;
+        if (!m_flush.isActive())   // sin reiniciarlo: con el modelo escribiendo, no vencería nunca
+            m_flush.start();
+    };
+    connect(m_chat, &ChatSession::stateChanged, this, dirtyState);
+    connect(m_chat, &ChatSession::modelChanged, this, dirtyState);
+    connect(m_chat, &ChatSession::asleepChanged, this, dirtyState);
+    connect(m_chat, &ChatSession::imageWorkingChanged, this, dirtyState);
+    connect(m_chat, &ChatSession::statsChanged, this, dirtyState);
+    const auto dirtyConversations = [this] {
+        m_dirtyConversations = true;
+        if (!m_flush.isActive())   // sin reiniciarlo: con el modelo escribiendo, no vencería nunca
+            m_flush.start();
+    };
+    connect(m_chat, &ChatSession::conversationChanged, this, dirtyConversations);
+    connect(m_chat->conversations(), &QAbstractItemModel::modelReset, this, dirtyConversations);
+}
+
+void RemoteServer::flush() {
+    bool anyStream = false;
+    for (const Client& c : std::as_const(m_clients))
+        anyStream = anyStream || c.stream;
+    if (anyStream) {
+        if (m_dirtyState)
+            broadcast("state", stateJson());
+        if (m_dirtyConversations)
+            broadcast("conversations", conversationsJson());
+        if (m_dirtyAll) {
+            broadcast("messages", {{QStringLiteral("messages"), messagesJson()}});
+        } else {
+            QList<int> rows(m_dirtyRows.cbegin(), m_dirtyRows.cend());
+            std::sort(rows.begin(), rows.end());
+            for (int row : rows)
+                if (row < m_chat->messages()->rowCount())
+                    broadcast("message", {{QStringLiteral("index"), row}, {QStringLiteral("message"), messageJson(row)}});
+        }
+    }
+    m_dirtyRows.clear();
+    m_dirtyAll = m_dirtyState = m_dirtyConversations = false;
+}
+
+void RemoteServer::broadcast(const QByteArray& name, const QJsonObject& data) {
+    const QByteArray event = httpEvent(name, QJsonDocument(data).toJson(QJsonDocument::Compact));
+    for (auto it = m_clients.cbegin(); it != m_clients.cend(); ++it)
+        if (it->stream)
+            it.key()->write(event);
+}
+
+void RemoteServer::openStream(QTcpSocket* socket) {
+    m_clients[socket].stream = true;
+    // Cada evento sale en el acto, sin esperar a juntarse con otros.
+    socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
+    socket->write(httpEventStreamHead());
+    QJsonObject snapshot = stateJson();
+    snapshot.insert(QStringLiteral("messages"), messagesJson());
+    snapshot.insert(QStringLiteral("conversations"), conversationsJson());
+    socket->write(httpEvent("snapshot", QJsonDocument(snapshot).toJson(QJsonDocument::Compact)));
+    emit devicesChanged();
+}
+
+QJsonObject RemoteServer::stateJson() const {
+    QString language = m_language;
+    if (language.isEmpty())
+        language = QLocale().name().left(2);
+    return {{QStringLiteral("state"), stateName(m_chat->state())},
+            {QStringLiteral("error"), m_chat->error()},
+            {QStringLiteral("asleep"), m_chat->asleep()},
+            {QStringLiteral("model"), QFileInfo(m_chat->modelPath()).completeBaseName()},
+            {QStringLiteral("vision"), m_chat->vision()},
+            {QStringLiteral("imageWorking"), m_chat->imageWorking()},
+            {QStringLiteral("contextUsed"), m_chat->contextUsed()},
+            {QStringLiteral("contextLength"), m_chat->contextLength()},
+            {QStringLiteral("lang"), language}};
+}
+
+QJsonObject RemoteServer::messageJson(int row) const {
+    const QModelIndex index = m_chat->messages()->index(row);
+    const auto value = [&index](int role) { return index.data(role); };
+    QJsonArray documents;
+    for (const QVariant& d : value(MessageModel::DocumentsRole).toList())
+        documents.append(d.toMap().value(QStringLiteral("name")).toString());
+    QJsonArray sources;
+    for (const QVariant& s : value(MessageModel::SourcesRole).toList()) {
+        const QVariantMap m = s.toMap();
+        sources.append(QJsonObject{{QStringLiteral("title"), m.value(QStringLiteral("title")).toString()},
+                                   {QStringLiteral("url"), m.value(QStringLiteral("url")).toString()},
+                                   {QStringLiteral("host"), m.value(QStringLiteral("host")).toString()}});
+    }
+    // Un archivo de la red lleva su dirección: el móvil lo baja él mismo. Un
+    // documento creado por el modelo no la tiene: se pide a `/api/file`.
+    QJsonArray files;
+    for (const QVariant& f : value(MessageModel::FilesRole).toList()) {
+        const QVariantMap m = f.toMap();
+        QJsonObject file{{QStringLiteral("name"), m.value(QStringLiteral("name")).toString()}};
+        const QUrl url(m.value(QStringLiteral("url")).toString());
+        if (url.scheme() == QLatin1String("http") || url.scheme() == QLatin1String("https")) {
+            file.insert(QStringLiteral("url"), url.toString());
+            file.insert(QStringLiteral("host"), url.host());
+            file.insert(QStringLiteral("size"), m.value(QStringLiteral("size"), -1.0).toDouble());
+        }
+        if (m.value(QStringLiteral("document")).toBool())
+            file.insert(QStringLiteral("document"), true);
+        files.append(file);
+    }
+    // De las imágenes creadas, cuántas hay ya hechas y si se está haciendo otra;
+    // y cuánto texto había al pedir la primera (va encima de ella, como en la ventana).
+    int generated = 0;
+    bool pending = false;
+    const QVariantList all = value(MessageModel::GeneratedRole).toList();
+    const int said = all.isEmpty() ? 0 : all.first().toMap().value(QStringLiteral("said")).toInt();
+    for (const QVariant& g : all) {
+        if (g.toMap().value(QStringLiteral("pending")).toBool())
+            pending = true;
+        else
+            ++generated;
+    }
+    return {{QStringLiteral("role"), value(MessageModel::RoleRole).toString()},
+            {QStringLiteral("text"), value(MessageModel::TextRole).toString()},
+            {QStringLiteral("thinking"), value(MessageModel::ThinkingRole).toString()},
+            {QStringLiteral("note"), value(MessageModel::NoteRole).toString()},
+            {QStringLiteral("activity"), value(MessageModel::ActivityRole).toString()},
+            {QStringLiteral("images"), int(value(MessageModel::ImagesRole).toStringList().size())},
+            {QStringLiteral("generated"), generated},
+            {QStringLiteral("generating"), pending},
+            {QStringLiteral("said"), said},
+            {QStringLiteral("documents"), documents},
+            {QStringLiteral("sources"), sources},
+            {QStringLiteral("files"), files}};
+}
+
+QJsonArray RemoteServer::messagesJson() const {
+    QJsonArray out;
+    for (int row = 0; row < m_chat->messages()->rowCount(); ++row)
+        out.append(messageJson(row));
+    return out;
+}
+
+QJsonObject RemoteServer::conversationsJson() const {
+    QJsonArray list;
+    if (m_store && m_store->isOpen()) {
+        const QList<ConversationSummary> all = m_store->conversations();
+        for (qsizetype i = 0; i < all.size() && i < kMaxConversations; ++i)
+            list.append(QJsonObject{{QStringLiteral("id"), double(all.at(i).id)},
+                                    {QStringLiteral("title"), all.at(i).title},
+                                    {QStringLiteral("updated"), all.at(i).updatedAt.toUTC().toString(Qt::ISODate)},
+                                    {QStringLiteral("pinned"), all.at(i).pinned}});
+    }
+    return {{QStringLiteral("current"), double(m_chat->currentConversation())}, {QStringLiteral("list"), list}};
+}
+
+void RemoteServer::handlePair(QTcpSocket* socket, const HttpRequest& request) {
+    const QJsonObject o = QJsonDocument::fromJson(request.body).object();
+    QString why;
+    const QString key = m_devices.pair(o.value(QLatin1String("code")).toString(),
+                                       o.value(QLatin1String("name")).toString(), &why);
+    if (key.isEmpty()) {
+        replyJson(socket, 403, {{QStringLiteral("error"), why}});
+        return;
+    }
+    replyJson(socket, 200, {{QStringLiteral("key"), key}});
+}
+
+void RemoteServer::handleSend(QTcpSocket* socket, const HttpRequest& request) {
+    if (m_chat->state() != ChatSession::State::Ready) {
+        replyJson(socket, 409, {{QStringLiteral("error"), QStringLiteral("busy")}});
+        return;
+    }
+    const QJsonObject o = QJsonDocument::fromJson(request.body).object();
+    const QString text = o.value(QLatin1String("text")).toString();
+    const QJsonArray images = o.value(QLatin1String("images")).toArray();
+    if (images.size() > kMaxImages || (!images.isEmpty() && !m_chat->vision())) {
+        replyJson(socket, 400, {{QStringLiteral("error"), QStringLiteral("images")}});
+        return;
+    }
+    // Cada foto se comprueba (que sea una imagen) y se deja en un fichero: la
+    // sesión la copia al almacén al enviarla, como un adjunto de la ventana.
+    if (!m_uploads)
+        m_uploads = std::make_unique<QTemporaryDir>(QDir::tempPath() + QStringLiteral("/Hex-core-remote-XXXXXX"));
+    QStringList paths;
+    for (const QJsonValue& value : images) {
+        const QByteArray data = QByteArray::fromBase64(value.toString().toLatin1());
+        QImage image;
+        if (!image.loadFromData(data)) {
+            replyJson(socket, 400, {{QStringLiteral("error"), QStringLiteral("image")}});
+            return;
+        }
+        const QString path = m_uploads->filePath(QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral(".jpg"));
+        if (!image.save(path, "JPEG", 90)) {
+            replyJson(socket, 500, {{QStringLiteral("error"), QStringLiteral("image")}});
+            return;
+        }
+        paths.append(path);
+    }
+    if (text.trimmed().isEmpty() && paths.isEmpty()) {
+        replyJson(socket, 400, {{QStringLiteral("error"), QStringLiteral("empty")}});
+        return;
+    }
+    // Los ficheros se quedan hasta que se cierra Hex (`m_uploads` es temporal):
+    // si el almacén no pudo copiar una, el mensaje sigue apuntando a ella.
+    m_chat->send(text, paths, {}, m_webAllowed && m_chat->webAvailable());
+    replyJson(socket, 200, {{QStringLiteral("ok"), m_chat->state() != ChatSession::State::Ready}});
+}
+
+void RemoteServer::handleImage(QTcpSocket* socket, const HttpRequest& request) {
+    // Solo las imágenes de los mensajes en pantalla, por su posición: nunca un
+    // fichero que diga la petición.
+    const int row = request.query.queryItemValue(QStringLiteral("row")).toInt();
+    const QModelIndex index = m_chat->messages()->index(row);
+    QString path;
+    if (index.isValid() && request.query.hasQueryItem(QStringLiteral("gen"))) {
+        const int i = request.query.queryItemValue(QStringLiteral("gen")).toInt();
+        QVariantList done;
+        for (const QVariant& g : index.data(MessageModel::GeneratedRole).toList())
+            if (!g.toMap().value(QStringLiteral("pending")).toBool())
+                done.append(g);
+        path = done.value(i).toMap().value(QStringLiteral("path")).toString();
+    } else if (index.isValid()) {
+        const int i = request.query.queryItemValue(QStringLiteral("i")).toInt();
+        path = QUrl(index.data(MessageModel::ImagesRole).toStringList().value(i)).toLocalFile();
+    }
+    QFile file(path);
+    const QByteArray type = imageType(path);
+    if (path.isEmpty() || type.isEmpty() || !file.open(QIODevice::ReadOnly)) {
+        reply(socket, 404, "text/plain", "not found");
+        return;
+    }
+    reply(socket, 200, type, file.readAll());
+}
+
+void RemoteServer::handleFile(QTcpSocket* socket, const HttpRequest& request) {
+    // Solo un documento creado por el modelo en un mensaje en pantalla, por su
+    // posición: nunca un fichero que diga la petición.
+    const QModelIndex index = m_chat->messages()->index(request.query.queryItemValue(QStringLiteral("row")).toInt());
+    const QVariantList files = index.isValid() ? index.data(MessageModel::FilesRole).toList() : QVariantList();
+    const QVariantMap entry = files.value(request.query.queryItemValue(QStringLiteral("i")).toInt()).toMap();
+    const QString path = entry.value(QStringLiteral("document")).toBool() ? m_chat->previewDocument(entry) : QString();
+    QFile file(path);
+    if (path.isEmpty() || !file.open(QIODevice::ReadOnly)) {
+        reply(socket, 404, "text/plain", "not found");
+        return;
+    }
+    const QByteArray name = QUrl::toPercentEncoding(QFileInfo(path).fileName());
+    socket->write(httpResponse(200, QMimeDatabase().mimeTypeForFile(path).name().toLatin1(), file.readAll(),
+                               {{"Content-Disposition", "attachment; filename*=UTF-8''" + name}}));
+    socket->disconnectFromHost();
+}
+
+}

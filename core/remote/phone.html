@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#111214">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon.png">
+<title>Hex</title>
+<!-- La página de Hex para el móvil. Va dentro de Hex y no pide nada a Internet:
+     ni fuentes, ni scripts, ni imágenes de fuera. Habla con la misma
+     conversación que la ventana del PC (ver remote_server.hpp). -->
+<link rel="stylesheet" href="/phone.css">
+</head>
+<body>
+
+<section id="pair" class="pair hidden">
+  <img src="/icon.png" alt="">
+  <h1 data-t="pairTitle"></h1>
+  <p id="pairText"></p>
+  <p id="pairError" class="err"></p>
+  <!-- Sin cámara de por medio: la app de la pantalla de inicio no comparte
+       lo guardado con el navegador, así que se empareja aparte, pegando el
+       enlace de un código nuevo. -->
+  <div class="paste">
+    <input id="pairLink" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button id="pairGo" data-t="pairGo"></button>
+  </div>
+  <p class="hint" data-t="pairPasteHow"></p>
+</section>
+
+<div id="app" class="hidden">
+  <header>
+    <button class="icon-btn" id="menuBtn" aria-label="menu">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div class="head-mid">
+      <div class="head-title" id="title">Hex</div>
+      <div class="head-state"><span class="dot" id="dot"></span><span id="stateText"></span></div>
+    </div>
+    <button class="icon-btn" id="newBtn" aria-label="new">
+      <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+    </button>
+  </header>
+  <div id="banner" class="banner hidden"></div>
+  <main id="list"></main>
+  <footer>
+    <div class="composer">
+      <div class="attach-row hidden" id="attachRow"></div>
+      <div class="composer-row">
+        <button class="icon-btn" id="photoBtn" aria-label="photo">
+          <svg viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg>
+        </button>
+        <textarea id="input" rows="1"></textarea>
+        <button class="send" id="sendBtn" aria-label="send">
+          <svg viewBox="0 0 24 24" id="sendIcon"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </div>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" multiple class="hidden">
+  </footer>
+</div>
+
+<div id="shade" class="drawer-shade hidden"></div>
+<nav id="drawer" class="drawer">
+  <div class="drawer-head"><b>Hex</b>
+    <button class="icon-btn" id="closeDrawer" aria-label="close">
+      <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <button class="new-btn" id="drawerNew">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span data-t="newChat"></span>
+  </button>
+  <div class="conv-list" id="convList"></div>
+  <!-- La app de la pantalla de inicio no comparte lo guardado con el
+       navegador: desde aquí, ya emparejado, se le saca su propio código. -->
+  <div class="handoff">
+    <button class="new-btn" id="handoffBtn"><span data-t="handoff"></span></button>
+    <div id="handoffBox" class="hidden">
+      <input id="handoffCode" type="text" readonly>
+      <p data-t="handoffHow"></p>
+    </div>
+  </div>
+</nav>
+
+<script src="/phone-markdown.js"></script>
+<script src="/phone.js"></script>
+</body>
+</html>

@@ -27,6 +27,7 @@
 #include "hexcore/engine_manager.hpp"
 #include "hexcore/memory/memory_service.hpp"
 #include "hexcore/memory/memory_store.hpp"
+#include "hexcore/remote/remote_server.hpp"
 
 using hexcore::ChatSession;
 

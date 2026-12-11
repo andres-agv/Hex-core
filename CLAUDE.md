@@ -13,8 +13,8 @@ que portar.
 - **El núcleo va separado de la ventana.** `core/` es una biblioteca en C++ con
   Qt que no enlaza módulos de ventana; `app/` solo pinta y la llama. Motivo: más
   adelante habrá acceso externo (móvil por Tailscale, configurado desde Ajustes) y
-  ese cliente tiene que poder hablar con el mismo núcleo sin la ventana. El acceso
-  externo no se implementa todavía.
+  ese cliente tiene que poder hablar con el mismo núcleo sin la ventana. Hecho
+  por la red local y por Tailscale (ver «Acceso desde el móvil»).
 - **Con el motor se habla por `helios_runtime`** y su contrato
   (`tools/RUNTIME_PROTOCOL.md` del motor). La plantilla de chat se pide al runtime
   (`chat_template`); no se guarda ningún `.jinja` suelto. El motor no formatea ni
@@ -277,8 +277,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
 - **Ajustes** (`hexcore/settings.hpp`, `SettingsView.qml`): ocupan el sitio de
   la conversación (`showSettings` de la ventana) y la barra lateral pasa a ser
   su menú de secciones: Motor y modelo, Modelos, Conversación, Web, Interfaz,
-  Datos, y apagadas las que aún no existen (Actualizaciones, Herramientas,
-  Acceso externo). Motor, modelo
+  Datos, y apagadas las que aún no existen (Herramientas). Motor, modelo
   y contexto (automático o fijo) se editan en borrador y se aplican con
   «Guardar y recargar»; temperatura (por defecto la del motor) e idioma se
   aplican al cambiarlos. Se guardan en `settings.ini`, junto a `conversations.db`. Cambiar
@@ -410,7 +409,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   puestos, entonces sí quedan guardados.
 - En Ajustes no va nada que describa al modelo (eso lo anuncia el motor). Faltan
   ahí, para cuando toque: tamaño de respuesta, cambiar la carpeta
-  de datos (hoy solo se enseña) y el acceso externo.
+  de datos (hoy solo se enseña).
 
 - **Pensamiento**. Lo decide el anuncio del motor, no la familia del modelo:
   si `ready.model` trae `"thinking": {"open": "...", "close": "..."}` (las
@@ -702,6 +701,64 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   (`RuntimeClient::noRoomOnCard`; las cifras del motor quedan en el registro)
   y la cabecera ofrece «Reintentar». Los textos de los pasos 2 a 4,
   provisionales.
+
+**Acceso desde el móvil, red local** (2026-12-10; diseño en la documentación
+privada, `acceso-externo`). `RemoteServer` (`hexcore/remote/`, en el núcleo:
+habla con la misma `ChatSession` y el mismo `ConversationStore` que la ventana,
+así que lo del móvil se ve en el PC y al revés) sirve por HTTP sobre
+`QTcpServer`, sin módulos de Qt nuevos: `http_message` lee una petición por
+conexión (Content-Length, sin `chunked`, cabeceras de 16 KiB, cuerpo de 40 MB)
+y la respuesta en curso va por eventos (`text/event-stream`: `snapshot` al
+conectar y luego `state`, `message` con la fila cambiada, `messages` si la
+lista se rehace y `conversations`; los cambios se juntan 50 ms, sin reiniciar la espera con cada token, y la página suelta la respuesta letra a letra entre un evento y otro; lo dicho antes de pedir una imagen va encima de ella, por su `said`, como en la ventana). La página
+(`core/remote/phone.html`, con sus estilos `phone.css`, sus scripts `phone.js`
+y `phone-markdown.js`, su manifiesto y el icono de la app, en recursos) no
+lleva nada en línea ni nada de Internet (la política de contenido solo deja
+cargar lo de Hex), con su Markdown que lo escapa todo antes de dar formato y los textos en los dos
+idiomas (el de Hex, que llega en `state.lang`). Interruptor en Ajustes ›
+Acceso externo (`RemotePage`, `remote/lan` en `settings.ini`, apagado de
+entrada): apagado, no escucha nada; encendido, escucha en `kDefaultPort`
+(47860, o los nueve siguientes) y solo atiende a la red de casa
+(`isLanPeer`: privadas, enlace local y este equipo; las 100.64/10 de
+Tailscale no) y a peticiones cuyo `Host` es una dirección, no un nombre. El
+QR (`makeQr`, con `qrcodegen` de Nayuki en `third_party/`, pintado con un
+Shape) lleva la dirección elegida (`lanAddresses`, sin las de máquinas
+virtuales, WSL ni Tailscale) y `#pair=<clave>`, de un solo uso, que caduca a
+los 10 minutos y se retira tras cinco intentos malos (`RemoteDevices`). El
+móvil la cambia en `POST /api/pair` por su propia clave (guarda
+`localStorage.hexKey` y la manda como `Authorization: Bearer`); de ella
+`remote-devices.json` guarda solo la huella. Quitar un aparato le corta los
+eventos al momento; apagar el interruptor corta todo pero no olvida los
+aparatos. Las fotos llegan reducidas por el móvil (1600 px, JPEG), se
+comprueban con `QImage` y se mandan como un adjunto de la ventana; las
+imágenes de un mensaje se piden por su posición (`/api/image?row=&i=` o
+`&gen=`), nunca por ruta. Va sin cifrar, y la página de ajustes lo dice.
+`RemoteTest` lo prueba sin red de verdad (con `setAnyPeerForTests`), y con
+`HEXCORE_REMOTE_DEMO=<segundos>` deja la página en `127.0.0.1:47999` sobre el
+motor de mentira, con la clave en `hex-remote-demo-key.txt` de la carpeta
+temporal, para mirarla en un navegador.
+
+**Acceso desde el móvil, Tailscale** (2026-12-11). El mismo `RemoteServer` y
+la misma página, con su propio interruptor (`remote/tailscale` en
+`settings.ini`, apagado de entrada; `setTailscaleEnabled`). Con cualquiera de
+los dos encendido se escucha (en todas las direcciones, un solo servidor y un
+solo puerto) y `accept` decide por de dónde llega cada uno: las direcciones de
+Tailscale (`isTailscalePeer`: 100.64/10 y fd7a:115c:a1e0::/48) solo con su
+interruptor, las de casa solo con el suyo; apagar uno corta al momento a los
+que entraron por ahí y no toca a los otros. Hex no instala ni conecta
+Tailscale: mira si este equipo tiene una dirección suya (`tailscaleAddresses`)
+y, si no, lo dice y ofrece la página de descarga y «Volver a mirar». Su QR
+lleva esa dirección y la misma clave de un solo uso que el de la red local.
+Sin hacer de lo que decía el diseño: bajar el instalador desde Hex y escuchar
+solo en la dirección de Tailscale.
+
+La app de la pantalla de inicio del iPhone no comparte lo guardado con Safari,
+así que se empareja aparte: la pantalla de emparejar admite el enlace o la
+clave pegados, y un móvil ya emparejado pide una clave nueva desde su menú
+(`POST /api/paircode`, que sustituye a la del QR). Los archivos ofrecidos
+salen como en la ventana, con Ver y Descargar: el de la red lleva su dirección
+y lo baja el móvil de su página; el documento creado por el modelo se pide por
+su posición (`/api/file?row=&i=`).
 
 Las conversaciones guardadas se renombran desde la barra (el lápiz o doble
 clic; renombrar no la sube en la lista), se anclan con la chincheta (columna

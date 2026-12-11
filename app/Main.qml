@@ -43,6 +43,8 @@ ApplicationWindow {
     required property AppUpdater updater
     // La memoria entre conversaciones; null si no se pudo abrir memory.db.
     property MemoryService memory: null
+    // El acceso desde el móvil; null si no lo hay (pruebas).
+    property RemoteServer remote: null
     // Por qué no se guardan las conversaciones, si no se pudo abrir el fichero.
     required property string storageError
     // Las imágenes que acompañarán al mensaje siguiente (URL), en su orden.
@@ -73,7 +75,7 @@ ApplicationWindow {
         { group: qsTr("Application"), name: qsTr("Interface"), about: qsTr("How Hex looks: the window colours, the accent and the language. Everything applies at once."), icon: "palette", page: 4, ready: true },
         { group: qsTr("Application"), name: qsTr("Data"), about: qsTr("Where your conversations, models and settings are kept on this computer."), icon: "database", page: 5, ready: true },
         { group: qsTr("Application"), name: qsTr("Updates"), about: qsTr("New versions of Hex and of the Héctor engine. Nothing is installed without asking you."), icon: "refresh-cw", page: 6, ready: true },
-        { group: qsTr("Devices"), name: qsTr("External access"), icon: "smartphone", page: 8, ready: false }
+        { group: qsTr("Devices"), name: qsTr("External access"), about: qsTr("Use Hex from your phone. Nothing is reachable from outside until you turn it on."), icon: "smartphone", page: 8, ready: true }
     ]
     readonly property var settingsEntry: sections.find(s => s.page === settingsSection)
     readonly property string settingsTitle: settingsEntry ? settingsEntry.name : ""
@@ -296,6 +298,7 @@ ApplicationWindow {
                             engineManager: window.engines
                             updater: window.updater
                             memory: window.memory
+                            remote: window.remote
                             section: window.settingsSection
                             onSectionRequested: page => window.settingsSection = page
                             onWelcomeRequested: welcome.open(true)

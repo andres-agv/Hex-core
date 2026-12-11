@@ -1243,149 +1243,154 @@
 <context>
     <name>Main</name>
     <message>
-        <location filename="../Main.qml" line="377"/>
+        <location filename="../Main.qml" line="380"/>
         <source>New conversation</source>
         <translation>Conversación nueva</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="66"/>
+        <location filename="../Main.qml" line="68"/>
         <source>Engine and model</source>
         <translation>Motor y modelo</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="67"/>
+        <location filename="../Main.qml" line="69"/>
         <source>Models</source>
         <translation>Modelos</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="68"/>
+        <location filename="../Main.qml" line="70"/>
         <source>Conversation</source>
         <translation>Conversación</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="73"/>
+        <location filename="../Main.qml" line="75"/>
         <source>Interface</source>
         <translation>Interfaz</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="74"/>
+        <location filename="../Main.qml" line="76"/>
         <source>Data</source>
         <translation>Datos</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="75"/>
+        <location filename="../Main.qml" line="77"/>
         <source>Updates</source>
         <translation>Actualizaciones</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="72"/>
+        <location filename="../Main.qml" line="74"/>
         <source>Tools</source>
         <translation>Herramientas</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="66"/>
-        <location filename="../Main.qml" line="67"/>
+        <location filename="../Main.qml" line="68"/>
+        <location filename="../Main.qml" line="69"/>
         <source>Model</source>
         <translation>Modelo</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="66"/>
+        <location filename="../Main.qml" line="68"/>
         <source>What is loaded, how much context it has and when it is released to free the graphics card.</source>
         <translation>Qué modelo está cargado, cuánto contexto tiene y cuándo se suelta para liberar la tarjeta gráfica.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="67"/>
+        <location filename="../Main.qml" line="69"/>
         <source>Hex&apos;s catalog. Models are downloaded only when you ask; once downloaded, choose them in Engine and model. Without Internet, the ones you have keep working.</source>
         <translation>El catálogo de Hex. Los modelos se bajan solo cuando los pides; una vez bajados, se eligen en Motor y modelo. Sin Internet, los que ya tienes siguen funcionando.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="68"/>
-        <location filename="../Main.qml" line="69"/>
         <location filename="../Main.qml" line="70"/>
         <location filename="../Main.qml" line="71"/>
         <location filename="../Main.qml" line="72"/>
+        <location filename="../Main.qml" line="73"/>
+        <location filename="../Main.qml" line="74"/>
         <source>Assistant</source>
         <translation>Asistente</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="68"/>
+        <location filename="../Main.qml" line="70"/>
         <source>How the model answers: how freely it chooses its words.</source>
         <translation>Cómo responde el modelo: con cuánta libertad elige sus palabras.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="69"/>
+        <location filename="../Main.qml" line="71"/>
         <source>Personality</source>
         <translation>Personalidad</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="69"/>
+        <location filename="../Main.qml" line="71"/>
         <source>Who the assistant is: its name, what it calls you, its tone and your standing instructions. From the next conversation.</source>
         <translation>Quién es el asistente: su nombre, cómo te llama, su tono y tus instrucciones fijas. Desde la conversación siguiente.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="70"/>
+        <location filename="../Main.qml" line="72"/>
         <source>Memory</source>
         <translation>Memoria</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="70"/>
+        <location filename="../Main.qml" line="72"/>
         <source>What Hex remembers between conversations. Only what you ask it to remember, and you can see and forget all of it.</source>
         <translation>Lo que Hex recuerda entre conversaciones. Solo lo que le pides que recuerde, y puedes verlo y olvidarlo todo.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="71"/>
+        <location filename="../Main.qml" line="73"/>
         <source>Whether the model may search the web and read pages, and which search engine it uses.</source>
         <translation>Si el modelo puede buscar en la web y leer páginas, y con qué buscador.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="73"/>
-        <location filename="../Main.qml" line="74"/>
         <location filename="../Main.qml" line="75"/>
+        <location filename="../Main.qml" line="76"/>
+        <location filename="../Main.qml" line="77"/>
         <source>Application</source>
         <translation>Aplicación</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="73"/>
+        <location filename="../Main.qml" line="75"/>
         <source>How Hex looks: the window colours, the accent and the language. Everything applies at once.</source>
         <translation>Cómo se ve Hex: los colores de la ventana, el acento y el idioma. Todo se aplica al momento.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="74"/>
+        <location filename="../Main.qml" line="76"/>
         <source>Where your conversations, models and settings are kept on this computer.</source>
         <translation>Dónde se guardan en este equipo tus conversaciones, modelos y ajustes.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="75"/>
+        <location filename="../Main.qml" line="77"/>
         <source>New versions of Hex and of the Héctor engine. Nothing is installed without asking you.</source>
         <translation>Versiones nuevas de Hex y del motor Héctor. Nada se instala sin preguntarte.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="76"/>
+        <location filename="../Main.qml" line="78"/>
         <source>External access</source>
         <translation>Acceso externo</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="76"/>
+        <location filename="../Main.qml" line="78"/>
         <source>Devices</source>
         <translation>Dispositivos</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="147"/>
+        <location filename="../Main.qml" line="78"/>
+        <source>Use Hex from your phone. Nothing is reachable from outside until you turn it on.</source>
+        <translation>Usa Hex desde el móvil. Nada se puede alcanzar desde fuera hasta que lo enciendes.</translation>
+    </message>
+    <message>
+        <location filename="../Main.qml" line="149"/>
         <source>Downloading the Héctor engine… %1 %</source>
         <translation>Bajando el motor Héctor… %1 %</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="156"/>
+        <location filename="../Main.qml" line="158"/>
         <source>Downloading %1… %2 %</source>
         <translation>Bajando %1… %2 %</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="159"/>
+        <location filename="../Main.qml" line="161"/>
         <source>%1 could not be downloaded: %2</source>
         <translation>No se pudo bajar %1: %2</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="161"/>
+        <location filename="../Main.qml" line="163"/>
         <source>%1 is paused at %2 %. It continues in Settings › Models.</source>
         <translation>%1 está en pausa al %2 %. Se sigue en Configuración › Modelos.</translation>
     </message>
@@ -1426,7 +1431,7 @@
         <translation type="vanished">Búsqueda web encendida. Pulsa para apagarla.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="71"/>
+        <location filename="../Main.qml" line="73"/>
         <source>Web</source>
         <translation>Web</translation>
     </message>
@@ -1435,7 +1440,7 @@
         <translation type="vanished">Buscar en la web antes de contestar. Lo que se busca se envía al buscador.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="363"/>
+        <location filename="../Main.qml" line="366"/>
         <source>Show the sidebar</source>
         <translation>Mostrar la barra lateral</translation>
     </message>
@@ -2061,6 +2066,173 @@
         <location filename="../../core/src/app_updater.cpp" line="123"/>
         <source>The update list has an installer that is not valid.</source>
         <translation>La lista de actualizaciones trae un instalador que no vale.</translation>
+    </message>
+</context>
+<context>
+    <name>RemotePage</name>
+    <message>
+        <location filename="../RemotePage.qml" line="34"/>
+        <source>From your phone: your conversations, writing, the answer as it comes and photos from the camera. The model keeps running on this computer, so Hex has to be open here.</source>
+        <translation>Desde el móvil: tus conversaciones, escribir, la respuesta según sale y fotos de la cámara. El modelo sigue funcionando en este ordenador, así que Hex tiene que estar abierto aquí.</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="38"/>
+        <location filename="../RemotePage.qml" line="40"/>
+        <source>Local network</source>
+        <translation>Red local</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="42"/>
+        <source>Not available in this window.</source>
+        <translation>No está disponible en esta ventana.</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="43"/>
+        <source>At home, on the same Wi-Fi, without installing anything. Hex listens to nothing while it is off.</source>
+        <translation>En casa, en la misma wifi, sin instalar nada. Mientras está apagada, Hex no escucha nada.</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="44"/>
+        <source>Listening at %1</source>
+        <translation>Escuchando en %1</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="44"/>
+        <source>(no local network address)</source>
+        <translation>(sin dirección en la red local)</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="45"/>
+        <source>It could not listen: %1</source>
+        <translation>No pudo escuchar: %1</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="52"/>
+        <source>On</source>
+        <translation>Encendida</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="58"/>
+        <source>Turned off</source>
+        <translation>Apagada</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="66"/>
+        <source>Network</source>
+        <translation>Red</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="67"/>
+        <source>This computer is on more than one network. Choose the one your phone is on.</source>
+        <translation>Este ordenador está en más de una red. Elige en la que está el móvil.</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="78"/>
+        <source>This computer does not seem to be connected to a local network.</source>
+        <translation>Este ordenador no parece estar conectado a una red local.</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="81"/>
+        <source>Look again</source>
+        <translation>Volver a mirar</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="87"/>
+        <source>Pair a phone</source>
+        <translation>Emparejar un móvil</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="127"/>
+        <source>1. Connect the phone to the same Wi-Fi as this computer.
+2. Scan the code with the phone&apos;s camera.
+3. Hex opens in the phone&apos;s browser. From its menu you can add it to the home screen.</source>
+        <translation>1. Conecta el móvil a la misma wifi que este ordenador.
+2. Escanea el código con la cámara del móvil.
+3. Hex se abre en el navegador del móvil. Desde su menú puedes añadirlo a la pantalla de inicio.</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="136"/>
+        <source>The code works once and expires in %1 min.</source>
+        <translation>El código vale una vez y caduca en %1 min.</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="137"/>
+        <source>This code has been used or has expired. Make a new one to pair another phone.</source>
+        <translation>Este código ya se usó o ha caducado. Genera otro para emparejar otro móvil.</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="141"/>
+        <source>New code</source>
+        <translation>Código nuevo</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="151"/>
+        <source>On the local network the connection is not encrypted: someone on the same network could read what is sent. Use it at home, not on a shared or public Wi-Fi. The first time, Windows may ask whether Hex can use the network: allow it on private networks.</source>
+        <translation>En la red local la conexión no va cifrada: alguien en la misma red podría leer lo que se manda. Úsalo en casa, no en una wifi compartida o pública. La primera vez, Windows puede preguntar si Hex puede usar la red: permítelo en redes privadas.</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="156"/>
+        <location filename="../RemotePage.qml" line="158"/>
+        <source>Tailscale</source>
+        <translation>Tailscale</translation>
+    </message>
+    <message>
+        <source>From anywhere, encrypted, with the Tailscale app on this computer and on the phone, both signed in to the same account.</source>
+        <translation>Desde cualquier sitio, cifrado, con la app de Tailscale en este ordenador y en el móvil, los dos con la misma cuenta.</translation>
+    </message>
+    <message>
+        <source>Tailscale is not connected on this computer.</source>
+        <translation>Tailscale no está conectado en este ordenador.</translation>
+    </message>
+    <message>
+        <source>Install Tailscale on this computer, or open it and connect, and look again.</source>
+        <translation>Instala Tailscale en este ordenador, o ábrelo y conéctalo, y vuelve a mirar.</translation>
+    </message>
+    <message>
+        <source>Get Tailscale</source>
+        <translation>Conseguir Tailscale</translation>
+    </message>
+    <message>
+        <source>1. Install Tailscale on the phone and sign in with the same account as on this computer.
+2. With Tailscale connected on the phone, scan the code with its camera.
+3. Hex opens in the phone&apos;s browser. From its menu you can add it to the home screen.</source>
+        <translation>1. Instala Tailscale en el móvil e inicia sesión con la misma cuenta que en este ordenador.
+2. Con Tailscale conectado en el móvil, escanea el código con su cámara.
+3. Hex se abre en el navegador del móvil. Desde su menú puedes añadirlo a la pantalla de inicio.</translation>
+    </message>
+    <message>
+        <source>Tailscale encrypts the connection, so it also works away from home. Only the devices of your Tailscale account can reach this computer, and they still need the code to pair.</source>
+        <translation>Tailscale cifra la conexión, así que también funciona fuera de casa. Solo los aparatos de tu cuenta de Tailscale llegan a este ordenador, y aun así necesitan el código para emparejarse.</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="169"/>
+        <source>Paired devices</source>
+        <translation>Aparatos emparejados</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="173"/>
+        <source>None yet.</source>
+        <translation>Ninguno todavía.</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="183"/>
+        <source>Paired on %1 · connected now</source>
+        <translation>Emparejado el %1 · conectado ahora</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="184"/>
+        <source>Paired on %1 · last seen %2</source>
+        <translation>Emparejado el %1 · visto por última vez el %2</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="190"/>
+        <source>Remove</source>
+        <translation>Quitar</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="197"/>
+        <source>A removed phone stops working at once and needs a new code to come back. Turning off the network does not remove them.</source>
+        <translation>Un móvil quitado deja de funcionar al momento y necesita un código nuevo para volver. Apagar la red no los quita.</translation>
     </message>
 </context>
 <context>
@@ -3499,27 +3671,27 @@
 <context>
     <name>hexcore::Settings</name>
     <message>
-        <location filename="../../core/src/settings.cpp" line="349"/>
+        <location filename="../../core/src/settings.cpp" line="360"/>
         <source>Unknown search engine.</source>
         <translation>Buscador desconocido.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="358"/>
+        <location filename="../../core/src/settings.cpp" line="369"/>
         <source>That is not a server address: it should look like https://searx.example.org or http://192.168.1.20:8888.</source>
         <translation>Eso no es la dirección de un servidor: tiene que ser como https://searx.example.org o http://192.168.1.20:8888.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="366"/>
+        <location filename="../../core/src/settings.cpp" line="377"/>
         <source>That does not look like a key: between 8 and 512 characters, without spaces.</source>
         <translation>Eso no parece una clave: entre 8 y 512 caracteres, sin espacios.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="369"/>
+        <location filename="../../core/src/settings.cpp" line="380"/>
         <source>That does not look like a %1 key: theirs start with “%2”. It was not saved.</source>
         <translation>Eso no parece una clave de %1: las suyas empiezan por «%2». No se ha guardado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="387"/>
+        <location filename="../../core/src/settings.cpp" line="398"/>
         <source>There is nothing saved for it yet.</source>
         <translation>Todavía no hay nada guardado para él.</translation>
     </message>

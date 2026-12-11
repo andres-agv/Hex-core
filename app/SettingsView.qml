@@ -22,6 +22,7 @@ Item {
     required property AppUpdater updater
     // La memoria entre conversaciones; null si no se pudo abrir memory.db.
     property MemoryService memory: null
+    property RemoteServer remote: null
     // El nombre del modelo cargado, como lo enseña la cabecera del chat.
     property string loadedModelName: ""
     // Y el de imagen elegido.
@@ -157,9 +158,13 @@ Item {
             updater: view.updater
             onWelcomeRequested: view.welcomeRequested()
         }
-        // 7 y 8: Herramientas y Acceso externo, aún sin página.
+        // 7: Herramientas, aún sin página.
         Item {}
-        Item {}
+        // 8
+        RemotePage {
+            settings: view.settings
+            remote: view.remote
+        }
         // 9 y 10
         PersonalityPage {
             settings: view.settings

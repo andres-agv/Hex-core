@@ -1,0 +1,194 @@
+#pragma once
+
+#include <QDateTime>
+#include <QHash>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QObject>
+#include <QSet>
+#include <QStringList>
+#include <QTimer>
+#include <QVariantList>
+
+#include <memory>
+
+#include "hexcore/remote/http_message.hpp"
+#include "hexcore/remote/remote_devices.hpp"
+
+class QTcpServer;
+class QTcpSocket;
+class QTemporaryDir;
+
+namespace hexcore {
+
+class ChatSession;
+class ConversationStore;
+
+// Usar Hex desde el móvil, por la red de casa o por Tailscale: cada forma de
+// llegar tiene su interruptor (`setLanEnabled`, `setTailscaleEnabled`). Con
+// alguno encendido, escucha en el puerto `port` y sirve una página (dentro de
+// Hex, sin nada de Internet) que habla con la misma `ChatSession` que la
+// ventana: lo que se haga en el móvil se ve en el PC y al revés. Con los dos
+// apagados no escucha nada.
+//
+// Solo atiende a quien llega por una forma encendida: direcciones de la red de
+// casa (`isLanPeer`) o de Tailscale (`isTailscalePeer`); apagar una corta al
+// momento a los que entraron por ella. Y, salvo la página
+// y el emparejamiento, solo a aparatos emparejados (`RemoteDevices`): el QR
+// lleva la dirección y una clave de un solo uso, y el aparato recibe a cambio
+// la suya. Apagar los interruptores no olvida los aparatos. Cada forma de
+// llegar tiene su QR, con su dirección y la misma clave de un solo uso.
+//
+// La API, toda en JSON y con `Authorization: Bearer <clave>`:
+//   POST /api/pair {code, name}         → {key}
+//   GET  /api/events                    eventos: snapshot, state, message,
+//                                       messages, conversations
+//   POST /api/send {text, images:[b64]} POST /api/stop  POST /api/new
+//   GET  /api/file?row=&i=              → un documento creado por el modelo
+//   POST /api/paircode                  → {code}: para emparejar otro sitio
+//   POST /api/open {id}                 GET  /api/image?row=&i= (o &gen=)
+// Va sin cifrar: en la red de casa lo puede leer quien esté en ella. Por
+// Tailscale lo cifra Tailscale.
+class RemoteServer : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool lanEnabled READ lanEnabled NOTIFY listeningChanged)
+    Q_PROPERTY(bool listening READ listening NOTIFY listeningChanged)
+    Q_PROPERTY(int port READ port NOTIFY listeningChanged)
+    Q_PROPERTY(QString error READ error NOTIFY listeningChanged)
+    Q_PROPERTY(QStringList addresses READ addresses NOTIFY addressesChanged)
+    Q_PROPERTY(QString address READ address NOTIFY addressesChanged)
+    // La dirección de la página, y la misma con la clave de emparejar (vacía
+    // si no hay una vigente: usada o caducada).
+    Q_PROPERTY(QString baseUrl READ baseUrl NOTIFY pairingChanged)
+    Q_PROPERTY(QString pairingUrl READ pairingUrl NOTIFY pairingChanged)
+    Q_PROPERTY(QString qrPath READ qrPath NOTIFY pairingChanged)
+    Q_PROPERTY(int qrSize READ qrSize NOTIFY pairingChanged)
+    Q_PROPERTY(QDateTime pairingExpires READ pairingExpires NOTIFY pairingChanged)
+    // Lo mismo por Tailscale: la dirección de este equipo allí (vacía si no
+    // está conectado) y su QR.
+    Q_PROPERTY(bool tailscaleEnabled READ tailscaleEnabled NOTIFY listeningChanged)
+    Q_PROPERTY(QString tailscaleAddress READ tailscaleAddress NOTIFY addressesChanged)
+    Q_PROPERTY(QString tailscaleUrl READ tailscaleUrl NOTIFY pairingChanged)
+    Q_PROPERTY(QString tailscaleQrPath READ tailscaleQrPath NOTIFY pairingChanged)
+    Q_PROPERTY(int tailscaleQrSize READ tailscaleQrSize NOTIFY pairingChanged)
+    Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)
+public:
+    static constexpr int kDefaultPort = 47860;
+
+    RemoteServer(ChatSession* chat, ConversationStore* store, QObject* parent = nullptr);
+    ~RemoteServer() override;
+
+    // Dónde se guardan los aparatos emparejados; vacío, solo en memoria.
+    void openDevices(const QString& file);
+    RemoteDevices& pairedDevices() { return m_devices; }
+
+    // El interruptor de la red local. Encenderlo escucha y genera un QR;
+    // apagarlo cierra todo lo que haya abierto por ahí.
+    void setLanEnabled(bool enabled);
+    bool lanEnabled() const { return m_lanEnabled; }
+    // El interruptor de Tailscale: atiende a los aparatos de su red.
+    void setTailscaleEnabled(bool enabled);
+    bool tailscaleEnabled() const { return m_tailscaleEnabled; }
+    // El puerto que se intenta primero; si está ocupado, los nueve siguientes.
+    void setPreferredPort(int port) { m_preferredPort = port; }
+    // Con lo que se le pide al modelo desde el móvil: la web (si la persona la
+    // tiene puesta en Ajustes) y el idioma de la página.
+    void setWebAllowed(bool allowed) { m_webAllowed = allowed; }
+    void setLanguage(const QString& language) { m_language = language; }
+    // Solo para pruebas: atender también a quien no es de la red de casa.
+    void setAnyPeerForTests(bool any) { m_anyPeer = any; }
+
+    bool listening() const;
+    int port() const;
+    QString error() const { return m_error; }
+    QStringList addresses() const { return m_addresses; }
+    QString address() const { return m_address; }
+    QString baseUrl() const;
+    QString pairingUrl() const;
+    QString tailscaleAddress() const { return m_tailscaleAddress; }
+    QString tailscaleUrl() const;
+    QString tailscalePairingUrl() const;
+    QString tailscaleQrPath() const { return m_tailscaleQrPath; }
+    int tailscaleQrSize() const { return m_tailscaleQrSize; }
+    QString qrPath() const { return m_qrPath; }
+    int qrSize() const { return m_qrSize; }
+    QDateTime pairingExpires() const { return m_devices.pairingExpires(); }
+    QVariantList devices() const;
+
+    // Un QR nuevo (el anterior deja de valer).
+    Q_INVOKABLE void newPairing();
+    Q_INVOKABLE void setAddress(const QString& address);
+    Q_INVOKABLE void refreshAddresses();
+    Q_INVOKABLE void removeDevice(const QString& id);
+
+signals:
+    void listeningChanged();
+    void addressesChanged();
+    void pairingChanged();
+    void devicesChanged();
+
+private:
+    struct Client {
+        QByteArray buffer;
+        QString device;     // con qué aparato se identificó
+        bool stream = false;
+        bool tailscale = false;   // llegó por Tailscale, no por la red de casa
+    };
+
+    // remote_server.cpp: escuchar, las conexiones y a quién se atiende.
+    void applySwitches();
+    void listen();
+    void close();
+    void accept();
+    void readFrom(QTcpSocket* socket);
+    void route(QTcpSocket* socket, const HttpRequest& request);
+    void reply(QTcpSocket* socket, int status, const QByteArray& type, const QByteArray& body);
+    void replyJson(QTcpSocket* socket, int status, const QJsonObject& body);
+    void dropDevice(const QString& id);
+    void updateQr();
+    // remote_api.cpp: lo que se le cuenta al móvil y lo que pide.
+    void watchChat();
+    void openStream(QTcpSocket* socket);
+    void broadcast(const QByteArray& name, const QJsonObject& data);
+    void flush();
+    QJsonObject stateJson() const;
+    QJsonObject messageJson(int row) const;
+    QJsonArray messagesJson() const;
+    QJsonObject conversationsJson() const;
+    void handlePair(QTcpSocket* socket, const HttpRequest& request);
+    void handleSend(QTcpSocket* socket, const HttpRequest& request);
+    void handleImage(QTcpSocket* socket, const HttpRequest& request);
+    void handleFile(QTcpSocket* socket, const HttpRequest& request);
+
+    ChatSession* m_chat;
+    ConversationStore* m_store;
+    RemoteDevices m_devices;
+    std::unique_ptr<QTcpServer> m_server;
+    QHash<QTcpSocket*, Client> m_clients;
+    bool m_lanEnabled = false;
+    bool m_tailscaleEnabled = false;
+    QString m_tailscaleAddress;
+    QString m_tailscaleQrPath;
+    int m_tailscaleQrSize = 0;
+    bool m_anyPeer = false;
+    bool m_webAllowed = false;
+    QString m_language;
+    int m_preferredPort = kDefaultPort;
+    QString m_error;
+    QStringList m_addresses;
+    QString m_address;
+    QString m_qrPath;
+    int m_qrSize = 0;
+    // Lo que ha cambiado en la conversación y aún no se ha mandado: se junta
+    // un momento para no mandar un evento por token.
+    QTimer m_flush;
+    QTimer m_heartbeat;
+    QSet<int> m_dirtyRows;
+    bool m_dirtyAll = false;
+    bool m_dirtyState = false;
+    bool m_dirtyConversations = false;
+    // Donde se dejan las fotos que llegan del móvil hasta que el almacén las copia.
+    std::unique_ptr<QTemporaryDir> m_uploads;
+};
+
+}

@@ -74,7 +74,8 @@ void connectWebSettings(hexcore::WebClient& web, hexcore::Settings& settings) {
 }
 
 void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, hexcore::Settings& settings,
-                    const QString& storageError, hexcore::memory::MemoryService* memory) {
+                    const QString& storageError, hexcore::memory::MemoryService* memory,
+                    hexcore::RemoteServer* remote) {
     // Un estilo fijo, el mismo en Windows y en Linux, que sigue entero el tema
     // claro u oscuro del sistema. El que Qt elige por defecto en Windows mezclaba
     // fondo oscuro con texto negro. Solo se puede elegir antes de cargar QML.
@@ -235,6 +236,21 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
         QObject::connect(&settings, &hexcore::Settings::memoryEnabledChanged, memory,
                          [memory, &settings] { memory->setEnabled(settings.memoryEnabled()); });
     }
+    qmlRegisterUncreatableType<hexcore::RemoteServer>("HexCore.Backend", 1, 0, "RemoteServer",
+                                                      QStringLiteral("lo crea la aplicación"));
+    if (remote) {
+        const auto followRemote = [remote, &settings] {
+            remote->setWebAllowed(settings.webAllowed());
+            remote->setLanguage(settings.language());
+            remote->setLanEnabled(settings.lanAccess());
+            remote->setTailscaleEnabled(settings.tailscaleAccess());
+        };
+        followRemote();
+        QObject::connect(&settings, &hexcore::Settings::lanAccessChanged, remote, followRemote);
+        QObject::connect(&settings, &hexcore::Settings::tailscaleAccessChanged, remote, followRemote);
+        QObject::connect(&settings, &hexcore::Settings::webAllowedChanged, remote, followRemote);
+        QObject::connect(&settings, &hexcore::Settings::languageChanged, remote, followRemote);
+    }
     QObject::connect(&settings, &hexcore::Settings::languageChanged, &engine, [&engine, &settings] {
         installTranslation(settings.language().isEmpty() ? QLocale() : QLocale(settings.language()));
         engine.retranslate();
@@ -247,6 +263,7 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
                                  {QStringLiteral("engines"), QVariant::fromValue(engines)},
                                  {QStringLiteral("updater"), QVariant::fromValue(updater)},
                                  {QStringLiteral("memory"), QVariant::fromValue(memory)},
+                                 {QStringLiteral("remote"), QVariant::fromValue(remote)},
                                  {QStringLiteral("storageError"), storageError}});
     engine.loadFromModule("HexCore", "Main");
 }

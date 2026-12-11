@@ -1,0 +1,9 @@
+{
+  "name": "Hex",
+  "short_name": "Hex",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#111214",
+  "theme_color": "#111214",
+  "icons": [{ "src": "/icon.png", "sizes": "256x256", "type": "image/png" }]
+}

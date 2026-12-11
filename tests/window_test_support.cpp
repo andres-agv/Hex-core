@@ -84,6 +84,8 @@ void WindowTestBase::resetSettings() {
     m_settings.setTemperature(-1);
     m_settings.setThinking(0);
     m_settings.setUnloadMinutes(hexcore::Settings::kDefaultUnloadMinutes);
+    m_settings.setLanAccess(false);
+    m_settings.setTailscaleAccess(false);
     m_settings.setLanguage(QString());
     m_settings.setWebAllowed(true);
     m_settings.setTheme(QStringLiteral("graphite"));

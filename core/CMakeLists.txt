@@ -86,6 +86,24 @@ qt_add_library(hexcore STATIC
     include/hexcore/memory_wiring.hpp
     include/hexcore/personality.hpp
     src/personality.cpp
+    # El acceso desde el móvil: servidor HTTP propio sobre QTcpServer y su página.
+    include/hexcore/remote/http_message.hpp
+    src/remote/http_message.cpp
+    include/hexcore/remote/remote_devices.hpp
+    src/remote/remote_devices.cpp
+    include/hexcore/remote/remote_network.hpp
+    src/remote/remote_network.cpp
+    include/hexcore/remote/remote_server.hpp
+    src/remote/remote_server.cpp
+    src/remote/remote_api.cpp
+    ${PROJECT_SOURCE_DIR}/third_party/qrcodegen/qrcodegen.cpp
+)
+# La página del móvil va dentro de Hex: nada de Internet. El icono es el de la app.
+set_source_files_properties(${PROJECT_SOURCE_DIR}/app/assets/hex.png PROPERTIES QT_RESOURCE_ALIAS icon.png)
+qt_add_resources(hexcore "remote_page"
+    PREFIX "/hexcore/remote"
+    BASE remote
+    FILES remote/phone.html remote/phone.css remote/phone.js remote/phone-markdown.js remote/manifest.webmanifest ${PROJECT_SOURCE_DIR}/app/assets/hex.png
 )
 target_include_directories(hexcore PUBLIC include)
 # minja y nlohmann/json solo se ven desde dentro: las cabeceras públicas usan tipos de Qt.

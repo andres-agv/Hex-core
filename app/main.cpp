@@ -14,6 +14,7 @@
 #include "hexcore/memory/memory_service.hpp"
 #include "hexcore/memory/memory_store.hpp"
 #include "hexcore/memory_wiring.hpp"
+#include "hexcore/remote/remote_server.hpp"
 #include "hexcore/settings.hpp"
 #include "hexcore/version.hpp"
 
@@ -110,10 +111,14 @@ int main(int argc, char* argv[]) {
                      [&chat](const QModelIndex&, int first) {
         qInfo().noquote() << "mensaje" << first << chat.messages()->index(first).data(hexcore::MessageModel::RoleRole).toString();
     });
+    // El acceso desde el móvil: no escucha nada hasta que se enciende en Ajustes.
+    hexcore::RemoteServer remote(&chat, &store);
+    if (data.exists())
+        remote.openDevices(data.filePath(QStringLiteral("remote-devices.json")));
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-    hexui::loadMainWindow(engine, chat, settings, storageError, memoryStore.isOpen() ? &memory : nullptr);
+    hexui::loadMainWindow(engine, chat, settings, storageError, memoryStore.isOpen() ? &memory : nullptr, &remote);
     if (settings.configured())
         chat.start(settings.runtimePath(), settings.modelPath(), settings.engineArguments());
     return app.exec();
