@@ -10,6 +10,7 @@
 
 #include "builtin_tools.hpp"
 #include "hexcore/disk_tools.hpp"
+#include "hexcore/disk_change_tools.hpp"
 #include "hexcore/trash_tool.hpp"
 #include "hexcore/thinking.hpp"
 
@@ -23,7 +24,7 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     m_imageTool = new detail::ImageTool([this](const ToolCall& call) { return beginImage(call); }, this);
     // Detrás, las del catálogo del modo agente.
     m_agentCatalog = {new DiskExplorer(this), new TrashTool(this),
-                      new TrashTool(this, TrashTool::Mode::ForGood)};
+                      new TrashTool(this, TrashTool::Mode::ForGood), new BinEmptier(this), new ItemMover(this)};
     for (ChatTool* tool : QList<ChatTool*>{&m_webTools, m_documentTool, m_imageTool} + m_agentCatalog) {
         m_toolBox.add(tool);
         connect(tool, &ChatTool::finished, this, &ChatSession::toolFinished);
@@ -39,7 +40,10 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
             }
             m_permissionTool = tool;
             m_permission = {{QStringLiteral("tool"), tool->info().id},
-                            {QStringLiteral("title"), tool->info().title},
+                            {QStringLiteral("title"), asked.title.isEmpty() ? tool->info().title : asked.title},
+                            {QStringLiteral("text"), asked.text},
+                            {QStringLiteral("accept"), asked.accept},
+                            {QStringLiteral("decline"), asked.decline},
                             {QStringLiteral("items"), asked.items},
                             {QStringLiteral("total"), asked.total},
                             {QStringLiteral("permanent"), asked.permanent}};

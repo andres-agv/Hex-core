@@ -102,7 +102,8 @@ class ChatSession : public QObject {
     // conversaciones de agente, y la aplicación las guarda en los ajustes.
     Q_PROPERTY(QStringList agentTools READ agentTools WRITE setAgentTools NOTIFY agentToolsChanged)
     // Una herramienta va a cambiar algo y espera el permiso de la persona:
-    // `tool` (su id), `title`, `items` (de cada cosa `path`, `size`, `folder`
+    // `tool` (su id), `title` (la pregunta), `text`, `accept` y `decline` (los
+    // botones), `items` (de cada cosa `path`, `size`, `folder`
     // y `files`), `total` y `permanent` (no tiene vuelta atrás). Vacío si no
     // se espera nada. Se contesta con
     // `answerPermission`; parar la respuesta es no permitirlo.

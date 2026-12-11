@@ -21,7 +21,7 @@ HxDialog {
     closePolicy: Popup.CloseOnEscape
     // Sin papelera: lo que se acepte no se puede recuperar.
     readonly property bool permanent: asked.permanent === true
-    title: permanent ? qsTr("Delete for good?") : qsTr("Move to the recycle bin?")
+    title: asked.title || ""
 
     onAskedChanged: {
         if (asked.tool !== undefined && !visible) {
@@ -41,9 +41,7 @@ HxDialog {
         Label {
             Layout.fillWidth: true
             objectName: "permissionWarning"
-            text: dialog.permanent
-                  ? qsTr("The agent wants to delete this for good. It does not go to the recycle bin and cannot be restored.")
-                  : qsTr("The agent wants to send this to the recycle bin. You can restore it from there.")
+            text: dialog.asked.text || ""
             wrapMode: Text.Wrap
             color: dialog.permanent ? Theme.danger : Theme.textSoft
         }
@@ -75,8 +73,8 @@ HxDialog {
                     color: Theme.text
                 }
                 Label {
-                    text: modelData.folder ? qsTr("%1 · %L2 files").arg(modelData.size).arg(modelData.files)
-                                           : modelData.size
+                    text: modelData.folder && modelData.size !== "" ? qsTr("%1 · %L2 files").arg(modelData.size).arg(modelData.files)
+                                                                    : modelData.size
                     font.pixelSize: Theme.fontSmall + 1
                     color: Theme.textSoft
                 }
@@ -84,6 +82,7 @@ HxDialog {
         }
         Label {
             objectName: "permissionTotal"
+            visible: (dialog.asked.total || "") !== ""
             Layout.fillWidth: true
             text: qsTr("In total: %1").arg(dialog.asked.total || "")
             font.weight: Font.DemiBold
@@ -94,7 +93,7 @@ HxDialog {
     footer: DialogButtonBox {
         HxButton {
             objectName: "permissionAllow"
-            text: dialog.permanent ? qsTr("Delete for good") : qsTr("Move to the recycle bin")
+            text: dialog.asked.accept || ""
             DialogButtonBox.buttonRole: DialogButtonBox.DestructiveRole
             onClicked: {
                 dialog.answered = true
@@ -104,7 +103,7 @@ HxDialog {
         }
         HxButton {
             objectName: "permissionDeny"
-            text: dialog.permanent ? qsTr("Do not delete anything") : qsTr("Do not move anything")
+            text: dialog.asked.decline || ""
             DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
             onClicked: dialog.close()
         }

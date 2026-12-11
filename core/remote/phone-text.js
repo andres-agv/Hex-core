@@ -31,6 +31,9 @@ const TEXT = {
     tool_cleanup_candidates: "What could be cleaned",
     tool_move_to_trash: "Sent to the recycle bin",
     tool_delete_permanently: "Deleted for good",
+    tool_empty_recycle_bin: "Recycle bin emptied",
+    tool_move_items: "Moved",
+    tool_create_folder: "Folder created",
     toolFailed: "failed", unsecured: ""
   },
   es: {
@@ -61,6 +64,9 @@ const TEXT = {
     tool_cleanup_candidates: "Lo que se podría limpiar",
     tool_move_to_trash: "Mandado a la papelera",
     tool_delete_permanently: "Borrado del todo",
+    tool_empty_recycle_bin: "Papelera vaciada",
+    tool_move_items: "Movido",
+    tool_create_folder: "Carpeta creada",
     toolFailed: "falló", unsecured: ""
   }
 };

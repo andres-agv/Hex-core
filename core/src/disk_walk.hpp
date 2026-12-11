@@ -96,4 +96,27 @@ inline qint64 sizeOf(const fs::directory_entry& file) {
     return ignored ? 0 : qint64(size);
 }
 
+// Borra `path` con todo lo que tenga dentro y sigue aunque algo no se deje:
+// cuenta en `left` lo que queda y apunta lo primero. De un enlace o una unión
+// a otra carpeta se quita el enlace, nunca lo que hay detrás.
+inline void removeTree(const fs::path& path, int* left, QString* first) {
+    std::error_code error;
+    const fs::file_status status = fs::symlink_status(path, error);
+    if (!error && fs::is_directory(status)) {
+        std::vector<fs::path> inside;
+        for (fs::directory_iterator it(path, error), end; !error && it != end; it.increment(error))
+            inside.push_back(it->path());
+        for (const fs::path& child : inside)
+            removeTree(child, left, first);
+        error.clear();
+    }
+    if (!error)
+        fs::remove(path, error);
+    if (error) {
+        if (*left == 0)
+            *first = fromFs(path);
+        ++*left;
+    }
+}
+
 }

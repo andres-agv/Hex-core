@@ -49,7 +49,10 @@ Item {
             "find_duplicates": qsTr("Identical files"),
             "cleanup_candidates": qsTr("What could be cleaned"),
             "move_to_trash": qsTr("Sent to the recycle bin"),
-            "delete_permanently": qsTr("Deleted for good")
+            "delete_permanently": qsTr("Deleted for good"),
+            "empty_recycle_bin": qsTr("Recycle bin emptied"),
+            "move_items": qsTr("Moved"),
+            "create_folder": qsTr("Folder created")
         }
         let parts = []
         let ms = 0

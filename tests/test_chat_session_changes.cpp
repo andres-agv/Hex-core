@@ -1,0 +1,259 @@
+// Las herramientas del agente que cambian cosas en el disco además de la
+// papelera: vaciarla, mover y crear carpetas. Todas preguntan antes.
+#include "chat_session_fixture.hpp"
+
+#include <QDir>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QStorageInfo>
+
+#include "hexcore/disk_change_tools.hpp"
+
+using hexcore::BinEmptier;
+
+namespace {
+
+QString callsJson(const QString& name, const QJsonObject& arguments) {
+    return QString::fromUtf8(QJsonDocument(QJsonArray{QJsonObject{{"name", name}, {"arguments", arguments}}})
+                                 .toJson(QJsonDocument::Compact));
+}
+
+bool write(const QString& path, const QByteArray& content) {
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile out(path);
+    return out.open(QIODevice::WriteOnly) && out.write(content) == content.size();
+}
+
+QByteArray read(const QString& path) {
+    QFile in(path);
+    return in.open(QIODevice::ReadOnly) ? in.readAll() : QByteArray("(no se pudo leer)");
+}
+
+// Una sesión de agente con esas herramientas y esa única llamada preparada.
+bool agent(ChatSession& chat, const QStringList& tools, const QString& name, const QJsonObject& arguments) {
+    chat.setMode(QStringLiteral("agent"));
+    chat.setAgentTools(tools);
+    return startReady(chat, withTools(callsJson(name, arguments)));
+}
+
+// Manda el mensaje y espera a que la herramienta pregunte.
+bool asks(ChatSession& chat) {
+    chat.send(QStringLiteral("hazlo"));
+    return QTest::qWaitFor([&] { return !chat.permission().isEmpty(); }, 10000);
+}
+
+bool ends(ChatSession& chat) {
+    return QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 20000);
+}
+
+}
+
+class ChatSessionChangesTest : public QObject {
+    Q_OBJECT
+private slots:
+    // Mover a una carpeta que aún no existe: se pregunta con la lista y, con
+    // el sí, cambia de sitio con todo lo de dentro.
+    void mueveConPermiso() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("video.mp4"), QByteArray(2 * 1024 * 1024, 'v')));
+        QVERIFY(write(dir.filePath("fotos/una.jpg"), "foto uno"));
+        QVERIFY(write(dir.filePath("fotos/2024/otra.jpg"), "foto dos"));
+        const QString to = dir.filePath("ordenado/medios");
+        ChatSession chat;
+        QVERIFY(agent(chat, {"disk_explore", "move"}, "move_items",
+                      {{"paths", QJsonArray{dir.filePath("video.mp4"), dir.filePath("fotos")}}, {"to", to}}));
+        QVERIFY(asks(chat));
+        const QVariantMap asked = chat.permission();
+        QCOMPARE(asked.value("tool").toString(), QStringLiteral("move"));
+        QCOMPARE(asked.value("title").toString(), QStringLiteral("Move this?"));
+        QCOMPARE(asked.value("text").toString(),
+                 QStringLiteral("The agent wants to move this to %1, a folder that will be created.").arg(QDir::toNativeSeparators(to)));
+        QCOMPARE(asked.value("accept").toString(), QStringLiteral("Move"));
+        QVERIFY(!asked.value("permanent").toBool());
+        QCOMPARE(asked.value("items").toList().size(), 2);
+        QCOMPARE(asked.value("items").toList().at(1).toMap().value("files").toInt(), 2);
+        QCOMPARE(asked.value("total").toString(), QStringLiteral("2.0 MB"));
+        // Sin el sí no se ha tocado nada, ni creado la carpeta.
+        QVERIFY(QFile::exists(dir.filePath("video.mp4")) && !QFileInfo::exists(to));
+        chat.answerPermission(true);
+        QVERIFY(ends(chat));
+        QVERIFY(!QFileInfo::exists(dir.filePath("video.mp4")) && !QFileInfo::exists(dir.filePath("fotos")));
+        QCOMPARE(QFileInfo(to + "/video.mp4").size(), 2 * 1024 * 1024);
+        QCOMPARE(read(to + "/fotos/2024/otra.jpg"), QByteArray("foto dos"));
+        const QString prompt = textAt(chat, 1);
+        QVERIFY2(prompt.contains(QStringLiteral("(tool_response)Moved (2), now at:\n%1\n%2")
+                                     .arg(QDir::toNativeSeparators(to + "/video.mp4"), QDir::toNativeSeparators(to + "/fotos"))),
+                 qPrintable(prompt));
+        QVERIFY(prompt.contains(QStringLiteral("Nothing is ever overwritten.")));
+    }
+
+    // Con el no, nada cambia.
+    void sinPermisoNoMueve() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("a.txt"), "a") && QDir(dir.path()).mkpath("destino"));
+        ChatSession chat;
+        QVERIFY(agent(chat, {"disk_explore", "move"}, "move_items",
+                      {{"paths", QJsonArray{dir.filePath("a.txt")}}, {"to", dir.filePath("destino")}}));
+        QVERIFY(asks(chat));
+        // La carpeta ya existe: lo que se dice es que no se pisa nada.
+        QVERIFY(chat.permission().value("text").toString().endsWith(QStringLiteral("Nothing there is overwritten.")));
+        chat.answerPermission(false);
+        QVERIFY(ends(chat));
+        QVERIFY(QFile::exists(dir.filePath("a.txt")) && !QFile::exists(dir.filePath("destino/a.txt")));
+        QVERIFY2(textAt(chat, 1).contains(QStringLiteral("Nothing was changed: the person did not allow it")),
+                 qPrintable(textAt(chat, 1)));
+    }
+
+    // Lo que no se puede mover se dice sin preguntar, y entonces no se mueve
+    // nada de esa llamada: pisar algo, meter una carpeta en sí misma, lo que
+    // ya está ahí, lo que no se debe tocar y las carpetas del sistema.
+    void loQueNoSePuedeMoverNiSePregunta_data() {
+        QTest::addColumn<QString>("what");
+        QTest::addColumn<QString>("to");
+        QTest::addColumn<QString>("why");
+        QTest::newRow("pisaria") << "a.txt" << "destino" << "the destination already has something called a.txt";
+        QTest::newRow("dentro de si") << "carpeta" << "carpeta/dentro" << "the destination is inside it";
+        QTest::newRow("ya esta") << "destino/a.txt" << "destino" << "it is already in that folder";
+        QTest::newRow("no existe") << "nada.txt" << "destino" << "it does not exist";
+        QTest::newRow("la carpeta personal") << "~" << "destino" << "nothing was moved";
+        QTest::newRow("al sistema") << "a.txt" << "!sistema" << "inside the operating system's folders";
+    }
+    void loQueNoSePuedeMoverNiSePregunta() {
+        QFETCH(QString, what);
+        QFETCH(QString, to);
+        QFETCH(QString, why);
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("a.txt"), "nuevo") && write(dir.filePath("destino/a.txt"), "el de antes"));
+        QVERIFY(write(dir.filePath("otro.txt"), "otro") && QDir(dir.path()).mkpath("carpeta"));
+#ifdef Q_OS_WIN
+        const QString system = qEnvironmentVariable("SystemRoot") + "/Temp/hexcore";
+#else
+        const QString system = QStringLiteral("/usr/hexcore");
+#endif
+        ChatSession chat;
+        QVERIFY(agent(chat, {"disk_explore", "move"}, "move_items",
+                      {{"paths", QJsonArray{dir.filePath("otro.txt"), what == "~" ? QDir::homePath() : dir.filePath(what)}},
+                       {"to", to == "!sistema" ? system : dir.filePath(to)}}));
+        QSignalSpy asked(&chat, &ChatSession::permissionChanged);
+        chat.send(QStringLiteral("hazlo"));
+        QVERIFY(ends(chat));
+        QCOMPARE(asked.count(), 0);
+        QVERIFY2(textAt(chat, 1).contains(why), qPrintable(textAt(chat, 1)));
+        QVERIFY(textAt(chat, 1).contains(QStringLiteral("(tool_response)Error: ")));
+        // Ni lo que sí valía: todo sigue donde estaba, y lo de antes, intacto.
+        QVERIFY(QFile::exists(dir.filePath("otro.txt")));
+        QCOMPARE(read(dir.filePath("destino/a.txt")), QByteArray("el de antes"));
+        QCOMPARE(read(dir.filePath("a.txt")), QByteArray("nuevo"));
+    }
+
+    // A otro disco se copia y, con la copia entera, se quita el original.
+    void aOtroDiscoCopiaYQuita() {
+        QTemporaryDir dir;
+        const QString here = QStorageInfo(dir.path()).rootPath();
+        std::unique_ptr<QTemporaryDir> other;
+        for (const QStorageInfo& volume : QStorageInfo::mountedVolumes()) {
+            if (!volume.isValid() || !volume.isReady() || volume.isReadOnly() || volume.rootPath() == here ||
+                volume.bytesAvailable() < 64 * 1024 * 1024)
+                continue;
+            auto candidate = std::make_unique<QTemporaryDir>(QDir(volume.rootPath()).filePath("hexcore-prueba-XXXXXX"));
+            if (candidate->isValid()) {
+                other = std::move(candidate);
+                break;
+            }
+        }
+        if (!other)
+            QSKIP("no hay otro disco donde escribir");
+        QVERIFY(write(dir.filePath("lote/grande.bin"), QByteArray(20 * 1024 * 1024, 'g')));
+        QVERIFY(write(dir.filePath("lote/sub/nota.txt"), "una nota"));
+        ChatSession chat;
+        QVERIFY(agent(chat, {"disk_explore", "move"}, "move_items",
+                      {{"paths", QJsonArray{dir.filePath("lote")}}, {"to", other->path()}}));
+        QVERIFY(asks(chat));
+        QVERIFY(chat.permission().value("text").toString().contains(QStringLiteral("It goes to another drive")));
+        chat.answerPermission(true);
+        QVERIFY(ends(chat));
+        QVERIFY2(textAt(chat, 1).contains(QStringLiteral("(tool_response)Moved (1), now at:")), qPrintable(textAt(chat, 1)));
+        QVERIFY(!QFileInfo::exists(dir.filePath("lote")));
+        QCOMPARE(QFileInfo(other->filePath("lote/grande.bin")).size(), 20 * 1024 * 1024);
+        QCOMPARE(read(other->filePath("lote/sub/nota.txt")), QByteArray("una nota"));
+    }
+
+    void creaUnaCarpetaConPermiso() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("nueva/dentro");
+        ChatSession chat;
+        QVERIFY(agent(chat, {"disk_explore", "move"}, "create_folder", {{"path", path}}));
+        QVERIFY(asks(chat));
+        QCOMPARE(chat.permission().value("title").toString(), QStringLiteral("Create this folder?"));
+        QCOMPARE(chat.permission().value("total").toString(), QString());
+        QVERIFY(!QFileInfo::exists(path));
+        chat.answerPermission(true);
+        QVERIFY(ends(chat));
+        QVERIFY(QFileInfo(path).isDir());
+        QVERIFY2(textAt(chat, 1).contains(QStringLiteral("(tool_response)Created the folder %1.").arg(QDir::toNativeSeparators(path))),
+                 qPrintable(textAt(chat, 1)));
+    }
+
+    // Vaciar la papelera: se pregunta con lo que ocupa cada una y avisando de
+    // que no tiene vuelta atrás. (Con papeleras de mentira.)
+    void vaciaLaPapeleraConPermiso() {
+        ChatSession chat;
+        auto* tool = qobject_cast<BinEmptier*>(chat.agentTool(QStringLiteral("empty_bin")));
+        QVERIFY(tool);
+        QStringList emptied;
+        tool->setBins([] { return QList<BinEmptier::Bin>{{"C:/", 3LL << 30}, {"D:/", 1LL << 30}}; });
+        tool->setEmptier([&](const QString& root, QString* why) {
+            if (root == "D:/") {
+                *why = QStringLiteral("in use");
+                return false;
+            }
+            emptied.append(root);
+            return true;
+        });
+        QVERIFY(agent(chat, {"disk_explore", "empty_bin"}, "empty_recycle_bin", {}));
+        QVERIFY(asks(chat));
+        QCOMPARE(chat.permission().value("title").toString(), QStringLiteral("Empty the recycle bin?"));
+        QVERIFY(chat.permission().value("permanent").toBool());
+        QCOMPARE(chat.permission().value("total").toString(), QStringLiteral("4.0 GB"));
+        QCOMPARE(chat.permission().value("items").toList().size(), 2);
+        QVERIFY(emptied.isEmpty());
+        chat.answerPermission(true);
+        QVERIFY(ends(chat));
+        QCOMPARE(emptied, QStringList{"C:/"});
+        const QString prompt = textAt(chat, 1);
+        QVERIFY2(prompt.contains(QStringLiteral("(tool_response)Emptied the recycle bin of %1: 3.0 GB freed.\n"
+                                                "The recycle bin of %2 could not be emptied: in use.")
+                                     .arg(QDir::toNativeSeparators("C:/"), QDir::toNativeSeparators("D:/"))),
+                 qPrintable(prompt));
+    }
+
+    // Solo la de un disco; y vacía, no hay nada que preguntar.
+    void vaciaSoloLaDeUnDiscoYNoPreguntaSiEstaVacia() {
+        {
+            ChatSession chat;
+            auto* tool = qobject_cast<BinEmptier*>(chat.agentTool(QStringLiteral("empty_bin")));
+            QStringList emptied;
+            tool->setBins([] { return QList<BinEmptier::Bin>{{"C:/", 3LL << 30}, {"D:/", 1LL << 30}}; });
+            tool->setEmptier([&](const QString& root, QString*) { emptied.append(root); return true; });
+            QVERIFY(agent(chat, {"disk_explore", "empty_bin"}, "empty_recycle_bin", {{"drive", "d:"}}));
+            QVERIFY(asks(chat));
+            QCOMPARE(chat.permission().value("items").toList().size(), 1);
+            chat.answerPermission(true);
+            QVERIFY(ends(chat));
+            QCOMPARE(emptied, QStringList{"D:/"});
+        }
+        ChatSession chat;
+        auto* tool = qobject_cast<BinEmptier*>(chat.agentTool(QStringLiteral("empty_bin")));
+        tool->setBins([] { return QList<BinEmptier::Bin>{}; });
+        tool->setEmptier([](const QString&, QString*) { return true; });
+        QVERIFY(agent(chat, {"disk_explore", "empty_bin"}, "empty_recycle_bin", {}));
+        QSignalSpy asked(&chat, &ChatSession::permissionChanged);
+        chat.send(QStringLiteral("hazlo"));
+        QVERIFY(ends(chat));
+        QCOMPARE(asked.count(), 0);
+        QVERIFY2(textAt(chat, 1).contains(QStringLiteral("The recycle bin is already empty")), qPrintable(textAt(chat, 1)));
+    }
+};
+
+QTEST_MAIN(ChatSessionChangesTest)
+#include "test_chat_session_changes.moc"

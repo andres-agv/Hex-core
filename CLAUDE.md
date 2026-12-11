@@ -82,6 +82,17 @@ que portar.
     rojo de que no se recupera) y mismas negativas. Borra con su propio
     recorrido (`removeTree`): de un enlace o una unión a otra carpeta quita el
     enlace, nunca lo de detrás, y hay prueba de ello.
+  - `ConfirmedTool`: la base de las que preguntan. Lleva el vaivén (preparar
+    en un hilo, preguntar, hacer en un hilo, cancelar); quien hereda dice qué
+    se pregunta (`prepare`, con los textos del diálogo: `ToolPermission::title`,
+    `text`, `accept`, `decline`) y qué se hace (`perform`). `TrashTool` es
+    anterior y lleva el suyo.
+  - Cuarta y quinta, en `disk_change_tools.cpp`: `empty_bin` (`BinEmptier`,
+    `empty_recycle_bin`: vacía la papelera, que es lo que libera el sitio;
+    hoy solo Windows) y `move` (`ItemMover`: `move_items` y `create_folder`).
+    Mover nunca pisa nada; en el mismo disco cambia de sitio y a otro copia
+    a trozos y solo con la copia entera quita el original (parado a medias,
+    deshace la copia); comprueba antes que cabe.
   - **Un tema, una entrada, y se elige una vez.** `ToolInfo::within` dice de
     cuál cuelga cada herramienta: la que no cuelga de nadie es el tema
     («Disco») y las demás solo se cargan con él (`setAgentTools`). Se eligen

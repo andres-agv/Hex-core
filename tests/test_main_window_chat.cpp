@@ -281,7 +281,7 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         // En la barra, el tema encendido con lo suyo que esté encendido.
         QQuickItem* side = window->contentItem();
-        QTRY_VERIFY(paintedWith(side, QStringLiteral("agentToolExtras"), QStringLiteral("1/2")));
+        QTRY_VERIFY(paintedWith(side, QStringLiteral("agentToolExtras"), QStringLiteral("1/4")));
 
         QObject* dialog = window->findChild<QObject*>("permissionDialog");
         QVERIFY(dialog);
@@ -334,7 +334,8 @@ private slots:
         QTRY_VERIFY(dialog->property("opened").toBool());
         auto* content = qobject_cast<QQuickItem*>(dialog->property("contentItem").value<QObject*>());
         // El catálogo entero: el tema y lo que cuelga de él, cada cosa con su interruptor.
-        for (const char* title : {"Disco", "Mandar a la papelera", "Borrar del todo"})
+        for (const char* title : {"Disco", "Mandar a la papelera", "Borrar del todo", "Vaciar la papelera",
+                                  "Mover y crear carpetas"})
             QVERIFY2(paintedWith(content, QStringLiteral("agentToolTitle"), QString::fromUtf8(title)), title);
         const auto toggle = [&](const QString& title) { return paintedWith(content, QStringLiteral("agentToolSwitch"), title); };
         QQuickItem* disk = toggle(QStringLiteral("Disco"));
@@ -350,8 +351,8 @@ private slots:
         QVERIFY(m_settings.agentToolsChosen());
         QCOMPARE(m_settings.agentTools(), (QStringList{"disk_explore", "trash"}));
         QTRY_COMPARE(paintedWith(window->contentItem(), QStringLiteral("agentTool"), QStringLiteral("Disco"))
-                         ->property("extras").toString(), QStringLiteral("1 de 2 permisos activos"));
-        QTRY_VERIFY(paintedWith(window->contentItem(), QStringLiteral("agentToolExtras"), QStringLiteral("1/2")));
+                         ->property("extras").toString(), QStringLiteral("1 de 4 permisos activos"));
+        QTRY_VERIFY(paintedWith(window->contentItem(), QStringLiteral("agentToolExtras"), QStringLiteral("1/4")));
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
         if (!folder.isEmpty()) {
             window->resize(1280, 800);

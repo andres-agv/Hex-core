@@ -66,6 +66,8 @@ public:
     static Bin systemBin(const QString& path);
     // Por qué no se puede mandar esa ruta a la papelera; vacío si se puede.
     static QString refusal(const QString& path);
+    // La ruta está dentro de una carpeta del sistema operativo.
+    static bool insideSystem(const QString& path);
 
 private:
     const Mode m_mode;

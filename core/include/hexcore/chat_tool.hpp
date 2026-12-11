@@ -76,6 +76,12 @@ struct ToolPermission {
     QString total;
     // Lo que haría no tiene vuelta atrás.
     bool permanent = false;
+    // Lo que lee la persona, ya en su idioma: la pregunta (el título), qué
+    // va a pasar, y los dos botones.
+    QString title;
+    QString text;
+    QString accept;
+    QString decline;
 };
 
 // Lo que una herramienta puede saber del turno al ejecutarse.

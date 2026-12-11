@@ -48,29 +48,6 @@ bool within(const QString& path, const QString& folder) {
     return same(path, folder) || same(path.left(base.size()), base);
 }
 
-// Borra `path` con todo lo que tenga dentro y sigue aunque algo no se deje:
-// cuenta en `left` lo que queda y apunta lo primero. De un enlace o una unión
-// a otra carpeta se quita el enlace, nunca lo que hay detrás.
-void removeTree(const fs::path& path, int* left, QString* first) {
-    std::error_code error;
-    const fs::file_status status = fs::symlink_status(path, error);
-    if (!error && fs::is_directory(status)) {
-        std::vector<fs::path> inside;
-        for (fs::directory_iterator it(path, error), end; !error && it != end; it.increment(error))
-            inside.push_back(it->path());
-        for (const fs::path& child : inside)
-            removeTree(child, left, first);
-        error.clear();
-    }
-    if (!error)
-        fs::remove(path, error);
-    if (error) {
-        if (*left == 0)
-            *first = fromFs(path);
-        ++*left;
-    }
-}
-
 QString env(const char* name) {
     const QString value = qEnvironmentVariable(name);
     return value.isEmpty() ? QString() : clean(value);
@@ -140,6 +117,17 @@ TrashTool::~TrashTool() {
     m_pool.waitForDone();
 }
 
+bool TrashTool::insideSystem(const QString& given) {
+    const QString path = clean(given);
+    QStringList system{env("SystemRoot")};
+#ifndef Q_OS_WIN
+    system += {QStringLiteral("/usr"), QStringLiteral("/etc"), QStringLiteral("/bin"), QStringLiteral("/sbin"),
+               QStringLiteral("/lib"), QStringLiteral("/lib64"), QStringLiteral("/boot"), QStringLiteral("/proc"),
+               QStringLiteral("/sys"), QStringLiteral("/dev"), QStringLiteral("/System"), QStringLiteral("/Library")};
+#endif
+    return std::any_of(system.cbegin(), system.cend(), [&](const QString& folder) { return within(path, folder); });
+}
+
 QString TrashTool::refusal(const QString& given) {
     const QString path = clean(given);
     const QFileInfo info(path);
@@ -154,15 +142,8 @@ QString TrashTool::refusal(const QString& given) {
         if (same(path, clean(volume.rootPath())))
             return QStringLiteral("it is a whole drive");
     // El sistema: la carpeta y todo lo de dentro.
-    QStringList system{env("SystemRoot")};
-#ifndef Q_OS_WIN
-    system += {QStringLiteral("/usr"), QStringLiteral("/etc"), QStringLiteral("/bin"), QStringLiteral("/sbin"),
-               QStringLiteral("/lib"), QStringLiteral("/lib64"), QStringLiteral("/boot"), QStringLiteral("/proc"),
-               QStringLiteral("/sys"), QStringLiteral("/dev"), QStringLiteral("/System"), QStringLiteral("/Library")};
-#endif
-    for (const QString& folder : std::as_const(system))
-        if (within(path, folder))
-            return QStringLiteral("it is part of the operating system");
+    if (insideSystem(path))
+        return QStringLiteral("it is part of the operating system");
     // Carpetas que son de todos los programas o de la persona: la carpeta
     // entera no, lo de dentro sí.
     const QString home = clean(QDir::homePath());
@@ -319,6 +300,12 @@ void TrashTool::run(const ToolCall& call, const ToolContext&) {
         budget.clock.start();
         ToolPermission ask;
         ask.permanent = permanent;
+        ask.title = permanent ? tr("Delete for good?") : tr("Move to the recycle bin?");
+        ask.text = permanent ? tr("The agent wants to delete this for good. It does not go to the recycle bin and "
+                                  "cannot be restored.")
+                             : tr("The agent wants to send this to the recycle bin. You can restore it from there.");
+        ask.accept = permanent ? tr("Delete for good") : tr("Move to the recycle bin");
+        ask.decline = permanent ? tr("Do not delete anything") : tr("Do not move anything");
         qint64 total = 0;
         bool complete = true;
         // Por disco: lo que se mandaría, para ver si cabe en su papelera.
