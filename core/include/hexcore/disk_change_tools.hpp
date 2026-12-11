@@ -66,11 +66,16 @@ public:
     ToolActivity afterwards() const override;
     QString unavailable() const override;
 
+    // Solo para las pruebas: mueve siempre copiando, como a otro disco, para
+    // probar ese camino en un equipo con un disco solo.
+    void setAlwaysCopy(bool always) { m_alwaysCopy = always; }
+
 protected:
     bool prepare(const ToolCall& call, const Work& work, ToolPermission* ask, QString* error) override;
     QString perform(const ToolCall& call, const Work& work, bool* failed) override;
 
 private:
+    bool m_alwaysCopy = false;
     // Lo comprobado al preguntar: qué se mueve, adónde y cuánto es.
     QStringList m_paths;
     QString m_to;

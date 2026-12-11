@@ -418,7 +418,7 @@ bool ItemMover::prepare(const ToolCall& call, const Work& work, ToolPermission* 
         const qint64 bytes = measure(path, budget, &files);
         const bool folder = QFileInfo(path).isDir() && !QFileInfo(path).isSymLink();
         total += bytes;
-        if (!same(volumeOf(path), volume))
+        if (m_alwaysCopy || !same(volumeOf(path), volume))
             across += bytes;
         ask->items.append(QVariantMap{{QStringLiteral("path"), native(path)}, {QStringLiteral("size"), sizeText(bytes)},
                                       {QStringLiteral("folder"), folder}, {QStringLiteral("files"), files}});
@@ -474,8 +474,12 @@ QString ItemMover::perform(const ToolCall& call, const Work& work, bool* failed)
         } else {
             // En el mismo disco es cambiar de sitio; a otro, copiar y, solo
             // con la copia entera, quitar el original.
-            fs::rename(from, to, error);
-            if (error && !same(volumeOf(path), volumeOf(m_to))) {
+            const bool across = m_alwaysCopy || !same(volumeOf(path), volumeOf(m_to));
+            if (m_alwaysCopy)
+                error = std::make_error_code(std::errc::cross_device_link);
+            else
+                fs::rename(from, to, error);
+            if (error && across) {
                 if (copyTree(from, to, copying, &why)) {
                     int left = 0;
                     QString first;

@@ -10,6 +10,7 @@
 #include "hexcore/disk_change_tools.hpp"
 
 using hexcore::BinEmptier;
+using hexcore::ItemMover;
 
 namespace {
 
@@ -176,6 +177,58 @@ private slots:
         QVERIFY(!QFileInfo::exists(dir.filePath("lote")));
         QCOMPARE(QFileInfo(other->filePath("lote/grande.bin")).size(), 20 * 1024 * 1024);
         QCOMPARE(read(other->filePath("lote/sub/nota.txt")), QByteArray("una nota"));
+    }
+
+    // El mismo camino, forzado, para probarlo también con un disco solo:
+    // copia con sus fechas y lo de dentro, y quita el original.
+    void copiandoLlegaEnteroYSeQuitaElOriginal() {
+        QTemporaryDir dir;
+        QByteArray big(20 * 1024 * 1024, 'g');
+        big[9 * 1024 * 1024] = 'X';
+        QVERIFY(write(dir.filePath("lote/grande.bin"), big));
+        QVERIFY(write(dir.filePath("lote/sub/nota.txt"), "una nota"));
+        QVERIFY(QDir(dir.path()).mkpath("lote/vacia"));
+        QVERIFY(write(dir.filePath("suelto.txt"), "suelto"));
+        const QDateTime old = QDateTime::currentDateTime().addDays(-400);
+        {
+            QFile note(dir.filePath("lote/sub/nota.txt"));
+            QVERIFY(note.open(QIODevice::ReadWrite) && note.setFileTime(old, QFileDevice::FileModificationTime));
+        }
+        ChatSession chat;
+        qobject_cast<ItemMover*>(chat.agentTool(QStringLiteral("move")))->setAlwaysCopy(true);
+        QVERIFY(agent(chat, {"disk_explore", "move"}, "move_items",
+                      {{"paths", QJsonArray{dir.filePath("lote"), dir.filePath("suelto.txt")}}, {"to", dir.filePath("otro")}}));
+        QVERIFY(asks(chat));
+        QVERIFY(chat.permission().value("text").toString().contains(QStringLiteral("It goes to another drive")));
+        chat.answerPermission(true);
+        QVERIFY(ends(chat));
+        QVERIFY2(textAt(chat, 1).contains(QStringLiteral("(tool_response)Moved (2), now at:")), qPrintable(textAt(chat, 1)));
+        QVERIFY(!QFileInfo::exists(dir.filePath("lote")) && !QFileInfo::exists(dir.filePath("suelto.txt")));
+        QCOMPARE(read(dir.filePath("otro/lote/grande.bin")), big);
+        QCOMPARE(read(dir.filePath("otro/lote/sub/nota.txt")), QByteArray("una nota"));
+        QCOMPARE(read(dir.filePath("otro/suelto.txt")), QByteArray("suelto"));
+        QVERIFY(QFileInfo(dir.filePath("otro/lote/vacia")).isDir());
+        QVERIFY(qAbs(QFileInfo(dir.filePath("otro/lote/sub/nota.txt")).lastModified().secsTo(old)) < 5);
+    }
+
+    // Parado a media copia, lo copiado se deshace y el original sigue entero.
+    void paradoAMediaCopiaElOriginalSigue() {
+        QTemporaryDir dir;
+        for (int i = 0; i < 6; ++i)
+            QVERIFY(write(dir.filePath(QStringLiteral("lote/trozo%1.bin").arg(i)), QByteArray(48 * 1024 * 1024, char('a' + i))));
+        ChatSession chat;
+        qobject_cast<ItemMover*>(chat.agentTool(QStringLiteral("move")))->setAlwaysCopy(true);
+        QVERIFY(agent(chat, {"disk_explore", "move"}, "move_items",
+                      {{"paths", QJsonArray{dir.filePath("lote")}}, {"to", dir.filePath("otro")}}));
+        QVERIFY(asks(chat));
+        chat.answerPermission(true);
+        // En cuanto empieza a haber algo en el destino, se para.
+        QVERIFY(QTest::qWaitFor([&] { return QFileInfo::exists(dir.filePath("otro/lote")); }, 10000));
+        chat.stop();
+        QVERIFY(ends(chat));
+        for (int i = 0; i < 6; ++i)
+            QCOMPARE(QFileInfo(dir.filePath(QStringLiteral("lote/trozo%1.bin").arg(i))).size(), 48 * 1024 * 1024);
+        QVERIFY(QTest::qWaitFor([&] { return !QFileInfo::exists(dir.filePath("otro/lote")); }, 20000));
     }
 
     void creaUnaCarpetaConPermiso() {
