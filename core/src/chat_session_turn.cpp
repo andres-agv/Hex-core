@@ -75,8 +75,14 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
     m_turn = {};
     m_turn.phase = TurnState::Phase::Preparing;
     m_turn.user = chatMessage(QStringLiteral("user"), trimmed, pictures, papers);
-    const int userRow = m_messages.append(QStringLiteral("user"), trimmed, {}, pictures, documentLabels(papers));
-    m_turn.answerRow = m_messages.append(QStringLiteral("assistant"), {});
+    {
+        ChatEvent started;
+        started.type = ChatEvent::Type::TurnStarted;
+        started.text = trimmed;
+        started.images = pictures;
+        started.documents = documentLabels(papers);
+        tell(started);
+    }
     m_turn.level = canThink() ? m_thinkingLevel : 0;
     resetTools();
     chooseTools(web);
@@ -92,14 +98,17 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
         }
         m_turn.userMessage = m_store->appendMessage(m_conversation, QStringLiteral("user"), trimmed, stored,
                                                storedPapers);
-        m_messages.setStoredId(userRow, m_turn.userMessage);
+        ChatEvent saved;
+        saved.type = ChatEvent::Type::UserStored;
+        saved.id = m_turn.userMessage;
+        tell(saved);
         m_turn.answerMessage = m_store->appendMessage(m_conversation, QStringLiteral("assistant"), {});
         reloadConversations();
     }
     // Un documento que no se pudo leer: el mensaje se queda en pantalla con el
     // porqué y no se le envía al modelo.
     if (!unreadable.isEmpty()) {
-        m_messages.setNote(m_turn.answerRow, unreadable);
+        tellFinished(unreadable);
         saveTurn({}, unreadable, false);
         m_turn = {};
         return;
@@ -115,8 +124,8 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
 void ChatSession::abandonTurn(const QString& why) {
     dropAttachments();
     resetTools();
-    m_messages.setActivity(m_turn.answerRow, {});
-    m_messages.setNote(m_turn.answerRow, why);
+    showActivity({});
+    tellFinished(why);
     saveTurn({}, why, false);
     m_turn = {};
     if (m_state == State::Generating)
@@ -197,16 +206,16 @@ void ChatSession::showAnswer(const QString& raw, bool final) {
         // la primera del mensaje.
         if (scan.open) {
             const ToolActivity activity = m_toolBox.writing(parts.answer);
-            m_messages.setActivity(m_turn.answerRow, activity.text, activity.kind);
+            showActivity(activity.text, activity.kind);
         }
         else if (!answer.trimmed().isEmpty() || !parts.thinking.isEmpty())
-            m_messages.setActivity(m_turn.answerRow, {});
+            showActivity({});
     } else if (!raw.isEmpty()) {
-        m_messages.setActivity(m_turn.answerRow, {});
+        showActivity({});
     }
-    m_messages.setThinking(m_turn.answerRow, thinking);
+    showThinking(thinking);
     // Detrás de lo que dijo antes de llamar a herramientas, si dijo algo.
-    m_messages.setText(m_turn.answerRow, withSaid(answer));
+    showText(withSaid(answer));
 }
 
 void ChatSession::dispatchTurn() {
@@ -417,7 +426,7 @@ void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool
     for (ChatTool* tool : m_toolBox.all())
         tool->cancel();
     m_turn.phase = TurnState::Phase::Preparing;
-    m_messages.setActivity(m_turn.answerRow, {});
+    showActivity({});
     const QString raw = std::exchange(m_turn.answerPrefix, {}) + lastBlock;
     const ModelInfo& model = m_runtime.model();
     QString answer = splitThinking(raw, model.thinkOpen, model.thinkClose, m_turn.startsOpen, true).answer;
@@ -434,8 +443,7 @@ void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool
     }
     if (!raw.isEmpty())
         showAnswer(raw, true);
-    if (!why.isEmpty())
-        m_messages.setNote(m_turn.answerRow, why);
+    tellFinished(why);
     // Si el motor no llegó a procesar nada, ese mensaje no forma parte de la
     // conversación que tiene en el KV. Una respuesta cortada sí: la conserva,
     // y también las vueltas de herramientas que terminaron.
@@ -453,7 +461,7 @@ void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool
     if (!m_engine.usesTemplate())
         m_synced = !failed;
     const qint64 userMessage = m_turn.userMessage;
-    saveTurn(accepted ? answer : m_messages.text(m_turn.answerRow), why, accepted);
+    saveTurn(accepted ? answer : m_turn.shownText, why, accepted);
     // La memoria se entera del turno ya guardado; solo encola.
     if (m_memory && accepted && persistent() && userMessage != 0)
         m_memory->turnSaved(m_conversation, userMessage);

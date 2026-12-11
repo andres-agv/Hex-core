@@ -15,6 +15,7 @@
 #include "hexcore/background_turns.hpp"
 #include "hexcore/chat_template.hpp"
 #include "hexcore/chat_tool.hpp"
+#include "hexcore/chat_event.hpp"
 #include "hexcore/conversation_store.hpp"
 #include "hexcore/engine_host.hpp"
 #include "hexcore/image_maker.hpp"
@@ -245,6 +246,10 @@ signals:
     void imageChatChanged();
     void imageWorkingChanged();
     void statsChanged();
+    // Lo que va pasando en la conversación (ver ChatEvent). La lista de
+    // `messages()` es uno de los que lo escuchan: se entera por aquí y por
+    // ningún otro sitio.
+    void chatEvent(const hexcore::ChatEvent& event);
     void storeChanged();
     void conversationChanged();
     void conversationFilterChanged();
@@ -287,6 +292,15 @@ private:
     void toolFinished(const ToolResult& result);
     QJsonArray closeRound();
     void resetTools();
+    // Contar lo que pasa: `tell` siempre; `tellTurn` y los `show…` solo con un
+    // turno en curso, y los `show…` de texto solo si cambia lo que se ve.
+    void tell(const ChatEvent& event);
+    void tellTurn(const ChatEvent& event);
+    void showText(const QString& text);
+    void showThinking(const QString& thinking);
+    void showActivity(const QString& activity, const QString& kind = QStringLiteral("web"));
+    void showList(ChatEvent::Type type, const QVariantList& items);
+    void tellFinished(const QString& note);
     // Las herramientas que se le ofrecen en este mensaje (con `web`, la web si se puede).
     void chooseTools(bool web);
     // Si en este mensaje tiene herramientas, la web o las imágenes.

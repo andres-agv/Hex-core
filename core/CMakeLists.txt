@@ -52,6 +52,7 @@ qt_add_library(hexcore STATIC
     src/system_prompt.cpp
     include/hexcore/turn_prompt.hpp
     src/turn_prompt.cpp
+    include/hexcore/chat_event.hpp
     include/hexcore/message_model.hpp
     src/message_model.cpp
     # ChatSession, repartida por asunto; chat_messages y chat_tools son ayudantes internos.

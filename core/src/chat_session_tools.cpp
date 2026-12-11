@@ -113,9 +113,9 @@ bool ChatSession::takeToolCalls(const QString& reason, const QString& visible) {
     // la respuesta final va detrás.
     if (!parts.thinking.isEmpty())
         m_turn.thinking += (m_turn.thinking.isEmpty() ? QString() : QStringLiteral("\n\n")) + parts.thinking;
-    m_messages.setThinking(m_turn.answerRow, m_turn.thinking);
+    showThinking(m_turn.thinking);
     m_turn.said = withSaid(scan.text.trimmed());
-    m_messages.setText(m_turn.answerRow, m_turn.said);
+    showText(m_turn.said);
     m_turn.answerPrefix.clear();
     m_turn.rawBlock.clear();
     m_turn.blocks = 1;
@@ -147,7 +147,7 @@ bool ChatSession::nudgeForAnswer(const QString& reason, const QString& visible) 
         return false;
     if (!parts.thinking.isEmpty()) {
         m_turn.thinking += (m_turn.thinking.isEmpty() ? QString() : QStringLiteral("\n\n")) + parts.thinking;
-        m_messages.setThinking(m_turn.answerRow, m_turn.thinking);
+        showThinking(m_turn.thinking);
     }
     m_turn.answerNudged = true;
     m_turn.appNote = QStringLiteral(
@@ -157,7 +157,7 @@ bool ChatSession::nudgeForAnswer(const QString& reason, const QString& visible) 
     m_turn.answerPrefix.clear();
     m_turn.rawBlock.clear();
     m_turn.blocks = 1;
-    m_messages.setText(m_turn.answerRow, m_turn.said);
+    showText(m_turn.said);
     m_engineImages = imagesIn(m_history) + imagesIn({m_turn.user});
     dispatchTurn();
     return true;
@@ -198,7 +198,12 @@ void ChatSession::runNextTool() {
             return;
         }
         const ToolActivity activity = tool->running(call);
-        m_messages.setActivity(m_turn.answerRow, activity.text, activity.kind);
+        showActivity(activity.text, activity.kind);
+        ChatEvent started;
+        started.type = ChatEvent::Type::ToolStarted;
+        started.name = call.name;
+        started.arguments = call.arguments;
+        tellTurn(started);
         ToolContext context;
         context.userText = m_turn.user.value(QLatin1String("content")).toString();
         context.room = pageRoom();
@@ -212,7 +217,7 @@ void ChatSession::runNextTool() {
                                            : m_toolBox.find(round.last()[QLatin1String("name")].toString());
     const ToolActivity activity = last && m_toolBox.isActive(last) ? last->afterwards()
                                                                    : m_documentTool->afterwards();
-    m_messages.setActivity(m_turn.answerRow, activity.text, activity.kind);
+    showActivity(activity.text, activity.kind);
     qsizetype added = 0;
     for (const QJsonValue& call : round)
         added += call[QLatin1String("result")].toString().size();
@@ -253,7 +258,7 @@ QJsonArray ChatSession::closeRound() {
     }
     m_turn.toolMessages = {};
     m_turn.toolRounds.append(round);
-    m_messages.setToolsUsed(m_turn.answerRow, roundUsage(m_turn.toolRounds));
+    showList(ChatEvent::Type::ToolsUsed, roundUsage(m_turn.toolRounds));
     for (const QJsonValue& message : roundMessages(m_turn.toolRounds))
         m_turn.toolMessages.append(message);
     m_turn.calls.clear();
@@ -271,9 +276,17 @@ void ChatSession::toolFinished(const ToolResult& result) {
     if (m_turn.results.last().ms <= 0 && m_turn.toolClock.isValid())
         m_turn.results.last().ms = qMax<qint64>(1, m_turn.toolClock.elapsed());
     m_turn.toolClock.start();
+    {
+        ChatEvent finished;
+        finished.type = ChatEvent::Type::ToolFinished;
+        finished.name = m_turn.calls.at(m_turn.results.size() - 1).name;
+        finished.ms = m_turn.results.last().ms;
+        finished.failed = result.failed;
+        tellTurn(finished);
+    }
     if (!result.url.isEmpty()) {
         m_turn.sources.append(sourceLabel(result.title, result.url));
-        m_messages.setSources(m_turn.answerRow, m_turn.sources);
+        showList(ChatEvent::Type::Sources, m_turn.sources);
     }
     if (!result.document.isEmpty()) {
         const QVariantMap label = documentLabel(result.document);
@@ -282,7 +295,7 @@ void ChatSession::toolFinished(const ToolResult& result) {
         });
         if (!repeated) {
             m_turn.files.append(label);
-            m_messages.setFiles(m_turn.answerRow, m_turn.files);
+            showList(ChatEvent::Type::Files, m_turn.files);
         }
     }
     if (result.offered) {
@@ -295,7 +308,7 @@ void ChatSession::toolFinished(const ToolResult& result) {
         });
         if (!repeated) {
             m_turn.files.append(label);
-            m_messages.setFiles(m_turn.answerRow, m_turn.files);
+            showList(ChatEvent::Type::Files, m_turn.files);
         }
     }
     runNextTool();

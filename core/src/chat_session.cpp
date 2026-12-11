@@ -237,4 +237,64 @@ void ChatSession::engineReady() {
         dispatchTurn();
 }
 
+// ---- Lo que pasa en la conversación, contado a quien escuche ----
+
+void ChatSession::tell(const ChatEvent& event) {
+    m_messages.apply(event);
+    emit chatEvent(event);
+}
+
+// Los del turno: sin turno en curso no hay nada que contar.
+void ChatSession::tellTurn(const ChatEvent& event) {
+    if (m_turn.phase != TurnState::Phase::None)
+        tell(event);
+}
+
+void ChatSession::showText(const QString& text) {
+    if (m_turn.phase == TurnState::Phase::None || text == m_turn.shownText)
+        return;
+    m_turn.shownText = text;
+    ChatEvent event;
+    event.type = ChatEvent::Type::Text;
+    event.text = text;
+    tell(event);
+}
+
+void ChatSession::showThinking(const QString& thinking) {
+    if (m_turn.phase == TurnState::Phase::None || thinking == m_turn.shownThinking)
+        return;
+    m_turn.shownThinking = thinking;
+    ChatEvent event;
+    event.type = ChatEvent::Type::Thinking;
+    event.text = thinking;
+    tell(event);
+}
+
+void ChatSession::showActivity(const QString& activity, const QString& kind) {
+    if (m_turn.phase == TurnState::Phase::None ||
+        (activity == m_turn.shownActivity && kind == m_turn.shownActivityKind))
+        return;
+    m_turn.shownActivity = activity;
+    m_turn.shownActivityKind = kind;
+    ChatEvent event;
+    event.type = ChatEvent::Type::Activity;
+    event.text = activity;
+    event.kind = kind;
+    tell(event);
+}
+
+void ChatSession::showList(ChatEvent::Type type, const QVariantList& items) {
+    ChatEvent event;
+    event.type = type;
+    event.items = items;
+    tellTurn(event);
+}
+
+void ChatSession::tellFinished(const QString& note) {
+    ChatEvent event;
+    event.type = ChatEvent::Type::TurnFinished;
+    event.note = note;
+    tellTurn(event);
+}
+
 }

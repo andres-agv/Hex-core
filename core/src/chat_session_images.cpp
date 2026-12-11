@@ -23,7 +23,7 @@ using namespace detail;
 // Lo que se escucha de ImageMaker; lo llama el constructor.
 void ChatSession::connectImages() {
     connect(&m_images, &ImageMaker::activity, this, [this](const QString& text) {
-        m_messages.setActivity(m_turn.answerRow, text, QStringLiteral("image"));
+        showActivity(text, QStringLiteral("image"));
     });
     connect(&m_images, &ImageMaker::busyChanged, this, &ChatSession::imageWorkingChanged);
     connect(&m_images, &ImageMaker::pendingChanged, this, &ChatSession::showGenerated);
@@ -64,7 +64,7 @@ void ChatSession::showGenerated() {
     const QVariantMap pending = m_images.pending();
     if (!pending.isEmpty())
         shown.append(pending);
-    m_messages.setGenerated(m_turn.answerRow, shown);
+    showList(ChatEvent::Type::Pictures, shown);
 }
 
 // La imagen terminó (o no). Si se cerró el modelo de texto para hacerla, se
@@ -76,7 +76,7 @@ void ChatSession::imageFinished(const ToolResult& result, bool textClosed) {
         return;
     }
     m_restoringText = true;
-    m_messages.setActivity(m_turn.answerRow, tr("Loading the chat model again…"), QStringLiteral("image"));
+    showActivity(tr("Loading the chat model again…"), QStringLiteral("image"));
     m_engine.relaunch();
 }
 
@@ -158,8 +158,8 @@ bool ChatSession::nudgeForImage(const QString& reason, const QString& visible) {
     m_turn.answerPrefix.clear();
     m_turn.rawBlock.clear();
     m_turn.blocks = 1;
-    m_messages.setText(m_turn.answerRow, m_turn.said);
-    m_messages.setActivity(m_turn.answerRow, tr("Preparing the image…"), QStringLiteral("image"));
+    showText(m_turn.said);
+    showActivity(tr("Preparing the image…"), QStringLiteral("image"));
     m_engineImages = imagesIn(m_history) + imagesIn({m_turn.user});
     dispatchTurn();
     return true;
