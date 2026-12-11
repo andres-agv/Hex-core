@@ -30,6 +30,8 @@ struct TurnPromptParts {
     QString answerPrefix;
     // 0: que no piense. 1 a 3: cuánto puede razonar.
     int thinkingLevel = 0;
+    // Lo que ya ha razonado este turno en vueltas anteriores, en tokens.
+    int thinkingSpent = 0;
     // Tokens visibles que se piden de una vez.
     int blockTokens = 1024;
     // Negativa: la del motor.
@@ -49,7 +51,11 @@ struct TurnPrompt {
 // Las opciones de generación comunes a cualquier turno, formatee quien formatee:
 // el tope de razonamiento según el nivel (sin comerse más de un tercio del
 // contexto; con nivel 0, cero), los tokens visibles del tramo y la temperatura.
-QJsonObject turnGeneration(int thinkingLevel, int contextLength, int blockTokens, double temperature);
+// El tope es del turno, no de cada petición: lo ya razonado antes de llamar a
+// herramientas (`thinkingSpent`) se descuenta, sin bajar de un octavo del tope
+// para que aún pueda ordenar lo que ha encontrado.
+QJsonObject turnGeneration(int thinkingLevel, int contextLength, int blockTokens, double temperature,
+                           int thinkingSpent = 0);
 
 // Formatea el turno con la plantilla del modelo. No toca nada: de las mismas
 // partes sale siempre el mismo prompt. Devuelve false, con el motivo, si la

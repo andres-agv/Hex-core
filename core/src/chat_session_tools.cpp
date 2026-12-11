@@ -113,6 +113,7 @@ bool ChatSession::takeToolCalls(const QString& reason, const QString& visible) {
     // la respuesta final va detrás.
     if (!parts.thinking.isEmpty())
         m_turn.thinking += (m_turn.thinking.isEmpty() ? QString() : QStringLiteral("\n\n")) + parts.thinking;
+    m_turn.thinkingSpent += int((parts.thinking.size() + 2) / 3);
     showThinking(m_turn.thinking);
     m_turn.said = withSaid(scan.text.trimmed());
     showText(m_turn.said);
@@ -147,6 +148,7 @@ bool ChatSession::nudgeForAnswer(const QString& reason, const QString& visible) 
         return false;
     if (!parts.thinking.isEmpty()) {
         m_turn.thinking += (m_turn.thinking.isEmpty() ? QString() : QStringLiteral("\n\n")) + parts.thinking;
+        m_turn.thinkingSpent += int((parts.thinking.size() + 2) / 3);
         showThinking(m_turn.thinking);
     }
     m_turn.answerNudged = true;

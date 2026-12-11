@@ -14,10 +14,12 @@ const char* const kEffort[] = {"", "low", "medium", "high"};
 int clampLevel(int level) { return qBound(0, level, 3); }
 }
 
-QJsonObject turnGeneration(int thinkingLevel, int contextLength, int blockTokens, double temperature) {
+QJsonObject turnGeneration(int thinkingLevel, int contextLength, int blockTokens, double temperature,
+                           int thinkingSpent) {
     const int level = clampLevel(thinkingLevel);
+    const int whole = level > 0 ? qMin(kBudget[level], contextLength / 3) : 0;
     QJsonObject generation{{QStringLiteral("max_thinking_tokens"),
-                            level > 0 ? qMin(kBudget[level], contextLength / 3) : 0},
+                            qMax(whole / 8, whole - qMax(0, thinkingSpent))},
                            {QStringLiteral("max_visible_tokens"), blockTokens}};
     if (temperature >= 0)
         generation.insert(QStringLiteral("temperature"), temperature);
@@ -56,7 +58,8 @@ bool buildTurnPrompt(const ChatTemplate& chatTemplate, const ModelInfo& model, c
     if (!chatTemplate.render(inputs, &text, error))
         return false;
 
-    QJsonObject generation = turnGeneration(level, model.maxSeqLen, parts.blockTokens, parts.temperature);
+    QJsonObject generation = turnGeneration(level, model.maxSeqLen, parts.blockTokens, parts.temperature,
+                                            parts.thinkingSpent);
     // Si la plantilla acaba con la marca que abre el razonamiento, lo que se
     // genere empieza dentro de él; el motor tiene que saberlo para contarlo,
     // salvo que al seguir una respuesta cortada ya lo hubiera cerrado.

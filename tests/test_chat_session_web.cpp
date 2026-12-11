@@ -436,8 +436,8 @@ private slots:
         QVERIFY(textAt(chat, 5).contains(QStringLiteral("<user>(img)mira\n")));
     }
 
-    // Pensando: lo que razona antes de cada llamada se va viendo junto, y la
-    // vuelta siguiente sigue con el mismo tope.
+    // Pensando: lo que razona antes de cada llamada se va viendo junto, y el
+    // tope es del turno: a la vuelta siguiente le queda lo que no se ha gastado.
     void conWebYPensando() {
         CannedWeb web;
         web.results = {{"Precios", "https://example.org/precios", "resumen"}};
@@ -449,7 +449,10 @@ private slots:
         chat.send(QStringLiteral("busca"), {}, {}, true);
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QCOMPARE(web.asked, QStringList{"precio cafe"});
-        QVERIFY(textAt(chat, 1, MessageModel::ThinkingRole).contains(QStringLiteral("cavilo{tope=512")));
+        const QString thought = textAt(chat, 1, MessageModel::ThinkingRole);
+        QVERIFY2(thought.contains(QStringLiteral("cavilo{tope=512}")), qPrintable(thought));
+        // «cavilo{tope=512}» son 16 letras: unos 6 tokens menos para la respuesta.
+        QVERIFY2(thought.contains(QStringLiteral("cavilo{tope=506 ")), qPrintable(thought));
         QVERIFY(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)")));
         QVERIFY(!textAt(chat, 1).contains(QStringLiteral("</think>")));
     }

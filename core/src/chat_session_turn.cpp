@@ -229,7 +229,8 @@ void ChatSession::dispatchTurn() {
     }
     m_turn.rawBlock.clear();
     m_turn.startsOpen = false;
-    QJsonObject generation = turnGeneration(m_turn.level, contextLength(), m_blockTokens, m_temperature);
+    QJsonObject generation = turnGeneration(m_turn.level, contextLength(), m_blockTokens, m_temperature,
+                                            m_turn.thinkingSpent);
     const auto reject = [this](const QString& why) {
         dropAttachments();
         if (!m_turn.answerPrefix.isEmpty()) {
@@ -312,6 +313,7 @@ void ChatSession::dispatchTurn() {
         parts.toolMessages = m_turn.toolMessages;
         parts.answerPrefix = m_turn.answerPrefix;
         parts.thinkingLevel = m_turn.level;
+        parts.thinkingSpent = m_turn.thinkingSpent;
         parts.blockTokens = m_blockTokens;
         parts.temperature = m_temperature;
         TurnPrompt prompt;

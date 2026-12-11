@@ -588,7 +588,13 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   `resolution`: `low` (~0,5 MP), `standard` (lo de siempre, ~1 MP), `high` (~2 MP) o `max` (los
   píxeles máximos del modelo, 4 MP), con la misma forma; las instrucciones le
   dicen al modelo esos límites (4K no se puede) y cómo ampliar la última
-  imagen (`edit` + misma semilla + `max`). **Una imagen nueva no pasa de lo
+  imagen (`edit` + misma semilla + `max`). **El tope de razonamiento es del turno, no de cada petición**
+  (`TurnState::thinkingSpent`, `turnGeneration`): con herramientas un turno son
+  varias peticiones y cada una gastaba el tope entero (con «ligero», 512 por
+  vuelta: un turno de cinco búsquedas razonó 1.275 tokens). Lo razonado antes
+  de cada llamada se descuenta de las siguientes, contado a ojo por letras
+  (el motor no le dice a Hex cuánto razonó), sin bajar de un octavo del tope.
+  **Una imagen nueva no pasa de lo
   que el modelo pinta de una vez** (`freshImagePixels`: `native_pixels` de
   `ready.model.image` o, si el motor no lo dice, ~2 MP), pida lo que pida:
   más grande repite el motivo (el Qwen-Image 2512 a 2704×1536 sacaba dos

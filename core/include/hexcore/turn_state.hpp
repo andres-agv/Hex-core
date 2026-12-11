@@ -83,6 +83,9 @@ struct TurnState {
     // anteriores, lo que dijo antes de llamar a herramientas, las páginas
     // leídas, los archivos ofrecidos o creados y las imágenes creadas.
     QString thinking;
+    // Lo razonado en las vueltas ya cerradas, en tokens (a ojo, por letras):
+    // se descuenta del tope de razonamiento de las siguientes.
+    int thinkingSpent = 0;
     QString said;
     QVariantList sources;
     QVariantList files;
