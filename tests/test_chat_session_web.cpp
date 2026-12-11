@@ -203,8 +203,26 @@ private slots:
         QVERIFY(startReady(chat, withTools(calls + QStringLiteral("]"))));
         chat.send(QStringLiteral("busca mucho"), {}, {}, true);
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
-        QCOMPARE(web.asked.size(), 8);
+        // De las diez, tres búsquedas se hacen; a las cinco siguientes se les
+        // dice que ya ha buscado bastante, y a las dos últimas, que ya ha
+        // llamado bastante.
+        QCOMPARE(web.asked.size(), 3);
+        QCOMPARE(textAt(chat, 1).count(QStringLiteral("the limit of 3 web searches")), 5);
         QCOMPARE(textAt(chat, 1).count(QStringLiteral("the limit of 8 tool calls")), 2);
+    }
+
+    // La misma búsqueda dos veces en un mensaje no se repite.
+    void laMismaBusquedaNoSeRepite() {
+        CannedWeb web;
+        ChatSession chat;
+        chat.setWeb(&web);
+        QVERIFY(startReady(chat, withTools(QStringLiteral(
+            "[{\"name\":\"web_search\",\"arguments\":{\"query\":\"precio cafe\"}},"
+            "{\"name\":\"web_search\",\"arguments\":{\"query\":\"  Precio  CAFE \"}}]"))));
+        chat.send(QStringLiteral("busca"), {}, {}, true);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(web.asked, QStringList{"precio cafe"});
+        QVERIFY(textAt(chat, 1).contains(QStringLiteral("you already searched for that")));
     }
 
     // Una llamada que no se entiende no se ejecuta, y si no queda respuesta se

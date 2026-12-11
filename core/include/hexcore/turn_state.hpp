@@ -5,6 +5,7 @@
 #include <QJsonObject>
 #include <QList>
 #include <QString>
+#include <QStringList>
 #include <QVariantList>
 
 #include "hexcore/chat_tool.hpp"
@@ -76,6 +77,8 @@ struct TurnState {
     QList<ToolCall> calls;
     QList<ToolResult> results;
     int toolCallsMade = 0;
+    // Las búsquedas en la web ya hechas en este mensaje, para no repetirlas.
+    QStringList searches;
     // Desde que empezó la herramienta en curso.
     QElapsedTimer toolClock;
 

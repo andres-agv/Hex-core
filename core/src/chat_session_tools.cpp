@@ -24,6 +24,9 @@ using namespace detail;
 namespace {
 // Llamadas a herramientas que se le atienden al modelo en un mismo mensaje.
 const int kMaxToolCalls = 8;
+// Cuántas búsquedas en la web por mensaje: de la cuarta en adelante suelen ser
+// la misma con otras palabras, y cada una es otra vuelta entera del modelo.
+const int kMaxSearches = 3;
 
 // «a, b y c», en inglés: para decirle al modelo qué herramientas tiene.
 QString listed(const QStringList& names) {
@@ -188,6 +191,22 @@ void ChatSession::runNextTool() {
             refuse(QStringLiteral("Error: the limit of %1 tool calls for this message has been reached. "
                                   "Answer now with what you have.").arg(kMaxToolCalls));
             return;
+        }
+        if (call.name == QLatin1String("web_search")) {
+            // La misma búsqueda otra vez no trae nada nuevo.
+            const QString query = call.arguments.value(QLatin1String("query")).toString().simplified().toLower();
+            if (m_turn.searches.contains(query)) {
+                refuse(QStringLiteral("Error: you already searched for that in this message. Read one of the "
+                                      "results with web_read, or answer with what you have."));
+                return;
+            }
+            if (m_turn.searches.size() >= kMaxSearches) {
+                refuse(QStringLiteral("Error: the limit of %1 web searches for this message has been reached. "
+                                      "Read one of the results you already have with web_read, or answer now "
+                                      "with what you have.").arg(kMaxSearches));
+                return;
+            }
+            m_turn.searches.append(query);
         }
         ChatTool* tool = m_toolBox.find(call.name);
         if (!tool) {
