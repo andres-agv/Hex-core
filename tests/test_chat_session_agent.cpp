@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 
 #include "hexcore/disk_tools.hpp"
 
@@ -90,6 +91,11 @@ private slots:
         // La carpeta, medida: lo grande arriba, y la subcarpeta con todo lo suyo.
         QVERIFY2(prompt.contains(QStringLiteral("Folder %1: 3.0 MB in 3 files.\n").arg(native)), qPrintable(prompt));
         QVERIFY(prompt.contains(QStringLiteral("\n3.0 MB | 1 | grande.bin\n2.0 KB | 2 | sub/")));
+        // Y las carpetas de más abajo donde están los ficheros, sin bajar una a una.
+        QVERIFY2(prompt.contains(QStringLiteral("Folders at any depth whose own files take the most")), qPrintable(prompt));
+        QVERIFY(prompt.contains(QStringLiteral("\n2.0 KB | %1\n10 B | %2")
+                                    .arg(QDir::toNativeSeparators(dir.filePath("sub/dentro")),
+                                         QDir::toNativeSeparators(dir.filePath("sub")))));
         // Y la búsqueda, con su ruta entera.
         QVERIFY2(prompt.contains(QStringLiteral("1 files (2.0 KB) under %1 with name \"*.log\".\n").arg(native)),
                  qPrintable(prompt));
@@ -146,6 +152,9 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
         QVERIFY2(textAt(chat, 3).contains(QStringLiteral("(tool_response)Drives:\n")), qPrintable(textAt(chat, 3)));
         QVERIFY(textAt(chat, 3).contains(QStringLiteral("\nHome: ")));
+        // De cada disco, lo ocupado: es con lo que comparar lo que encuentre.
+        QVERIFY(QRegularExpression(QStringLiteral("B total, [0-9.]+ [KMGT]?B used, [0-9.]+ [KMGT]?B free \\(\\d+% free\\)"))
+                    .match(textAt(chat, 3)).hasMatch());
         // Otra conversación, sin ella; al volver a la primera, la tiene.
         chat.newConversation();
         chat.setAgentTools({});
@@ -237,6 +246,27 @@ private slots:
         result = runTool(tool, "find_files", {{"path", dir.path()}, {"older_than_days", 30}});
         QVERIFY2(result.text.startsWith(QStringLiteral("0 files (0 B) under ")), qPrintable(result.text));
         QVERIFY(!result.text.contains(QStringLiteral("Size |")));
+    }
+
+    // A mano: cuánto tarda en medir una carpeta de verdad (HEXCORE_DISK_BENCH).
+    void cuantoTardaUnaCarpetaDeVerdad() {
+        const QString path = qEnvironmentVariable("HEXCORE_DISK_BENCH");
+        if (path.isEmpty())
+            QSKIP("sin HEXCORE_DISK_BENCH");
+        DiskExplorer tool;
+        tool.setBudgetMs(600000);
+        QElapsedTimer clock;
+        clock.start();
+        ToolResult got;
+        bool done = false;
+        connect(&tool, &DiskExplorer::finished, this, [&](const ToolResult& result) { got = result; done = true; });
+        ToolCall call;
+        call.id = QStringLiteral("b");
+        call.name = QStringLiteral("folder_sizes");
+        call.arguments = {{"path", path}};
+        tool.run(call, {});
+        QTRY_VERIFY_WITH_TIMEOUT(done, 600000);
+        qInfo().noquote() << clock.elapsed() << "ms\n" << got.text;
     }
 
     // Un recorrido que tarda demasiado devuelve lo que lleva y lo dice.

@@ -113,6 +113,8 @@ public:
 
 signals:
     void finished(const hexcore::ToolResult& result);
+    // A media llamada, si es larga: lo que se le enseña a la persona ahora.
+    void activity(const hexcore::ToolActivity& activity);
 
 protected:
     // Un resultado vacío para esa llamada, con su id y su nombre.

@@ -15,8 +15,10 @@ namespace hexcore {
 // tamaño o antigüedad). Solo leen nombres, tamaños y fechas: no abren, cambian
 // ni borran nada.
 //
-// Un recorrido puede ser largo (un disco entero): se hace en otro hilo, con un
-// tope de tiempo. Pasado el tope devuelve lo que lleva y dice que está a medias.
+// Un recorrido puede ser largo (un disco entero son minutos): se hace en otro
+// hilo, diciendo por `activity` cuántos ficheros lleva, con un tope de tiempo.
+// Pasado el tope devuelve lo que lleva y dice que está a medias. Medir una
+// carpeta da también las carpetas de más abajo donde están los ficheros gordos.
 // No sigue enlaces ni uniones de carpetas: contarían dos veces o darían vueltas.
 class DiskExplorer : public ChatTool {
     Q_OBJECT
@@ -44,7 +46,7 @@ private:
     // para que su hilo deje de recorrer.
     quint64 m_run = 0;
     std::shared_ptr<std::atomic_bool> m_stop;
-    int m_budgetMs = 20000;
+    int m_budgetMs = 240000;
 };
 
 }

@@ -3334,8 +3334,8 @@
 <context>
     <name>hexcore::ChatSession</name>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="56"/>
-        <location filename="../../core/src/chat_session.cpp" line="64"/>
+        <location filename="../../core/src/chat_session.cpp" line="60"/>
+        <location filename="../../core/src/chat_session.cpp" line="68"/>
         <source>The engine stopped.</source>
         <translation>El motor se ha detenido.</translation>
     </message>
@@ -3450,34 +3450,39 @@
 <context>
     <name>hexcore::DiskExplorer</name>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="286"/>
+        <location filename="../../core/src/disk_tools.cpp" line="355"/>
         <source>Explore the disk</source>
         <translation>Explorar el disco</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="287"/>
+        <location filename="../../core/src/disk_tools.cpp" line="356"/>
         <source>Sees the drives, what takes up space in a folder and finds files by name, size or age. It only reads names and sizes.</source>
         <translation>Ve los discos, qué ocupa sitio en una carpeta y busca ficheros por nombre, tamaño o antigüedad. Solo lee nombres y tamaños.</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="327"/>
+        <location filename="../../core/src/disk_tools.cpp" line="401"/>
         <source>Looking at the disk…</source>
         <translation>Mirando el disco…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="333"/>
+        <location filename="../../core/src/disk_tools.cpp" line="407"/>
         <source>Measuring %1…</source>
         <translation>Midiendo %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="335"/>
+        <location filename="../../core/src/disk_tools.cpp" line="409"/>
         <source>Searching in %1…</source>
         <translation>Buscando en %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="340"/>
+        <location filename="../../core/src/disk_tools.cpp" line="414"/>
         <source>Reading what was found…</source>
         <translation>Leyendo lo encontrado…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/disk_tools.cpp" line="431"/>
+        <source>Looking in %1… %L2 files</source>
+        <translation>Mirando en %1… %L2 ficheros</translation>
     </message>
 </context>
 <context>

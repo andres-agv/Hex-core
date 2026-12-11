@@ -25,6 +25,10 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     for (ChatTool* tool : QList<ChatTool*>{&m_webTools, m_documentTool, m_imageTool} + m_agentCatalog) {
         m_toolBox.add(tool);
         connect(tool, &ChatTool::finished, this, &ChatSession::toolFinished);
+        connect(tool, &ChatTool::activity, this, [this](const ToolActivity& activity) {
+            if (m_turn.phase == TurnState::Phase::RunningTools)
+                showActivity(activity.text, activity.kind);
+        });
     }
     // De entrada, una conversación de agente carga las que solo leen.
     for (const ChatTool* tool : std::as_const(m_agentCatalog))

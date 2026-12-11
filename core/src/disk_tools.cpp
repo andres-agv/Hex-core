@@ -2,7 +2,6 @@
 
 #include <QDateTime>
 #include <QDir>
-#include <QDirIterator>
 #include <QElapsedTimer>
 #include <QFileInfo>
 #include <QJsonObject>
@@ -11,6 +10,11 @@
 #include <QStorageInfo>
 
 #include <algorithm>
+#include <chrono>
+#include <filesystem>
+#include <functional>
+#include <unordered_map>
+#include <vector>
 
 namespace hexcore {
 
@@ -20,6 +24,7 @@ namespace {
 // para un modelo pequeño y se come el contexto.
 const int kMaxFolderRows = 25;
 const int kMaxFileRows = 40;
+const int kMaxDeepRows = 15;
 
 QString native(const QString& path) {
     return QDir::toNativeSeparators(path);
@@ -38,35 +43,68 @@ QString sizeText(qint64 bytes) {
                      : QStringLiteral("%1 %2").arg(QString::number(value, 'f', 1), QLatin1String(units[unit]));
 }
 
-// Un recorrido con su tope: se para si se cancela o se pasa de tiempo.
+namespace fs = std::filesystem;
+
+fs::path toFs(const QString& path) {
+    return fs::path(path.toStdU16String());
+}
+
+QString fromFs(const fs::path& path) {
+    return QString::fromStdU16String(path.generic_u16string());
+}
+
+// Un recorrido con su tope: se para si se cancela o se pasa de tiempo. De vez
+// en cuando dice por `tick` cuántos ficheros lleva vistos.
 struct Budget {
     std::shared_ptr<std::atomic_bool> stop;
     QElapsedTimer clock;
     int ms = 0;
+    std::function<void(qint64)> tick;
+    qint64 seen = 0;
+    qint64 lastTick = 0;
     bool spent() const { return stop->load() || clock.elapsed() > ms; }
 };
 
+// Cada cuánto se dice por dónde va.
+const int kTickMs = 1500;
+
 // Pasa por todos los ficheros de `root`, carpetas dentro de carpetas, sin
-// seguir enlaces ni uniones. false si se quedó a medias.
+// seguir enlaces ni uniones (ni son carpeta ni fichero corriente para
+// `symlink_status`). `visit` recibe la carpeta y el fichero. false si se quedó
+// a medias. Con std::filesystem y no con QDirIterator: el tamaño y la fecha
+// vienen ya con el listado de la carpeta, sin otra consulta por fichero.
 template <typename Visit>
-bool walk(const QString& root, const Budget& budget, Visit&& visit) {
-    QStringList pending{root};
-    while (!pending.isEmpty()) {
+bool walk(const fs::path& root, Budget& budget, Visit&& visit) {
+    std::vector<fs::path> pending{root};
+    while (!pending.empty()) {
         if (budget.spent())
             return false;
-        QDirIterator entries(pending.takeLast(),
-                             QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
-        while (entries.hasNext()) {
-            const QFileInfo entry = entries.nextFileInfo();
-            if (entry.isSymbolicLink() || entry.isJunction())
-                continue;
-            if (entry.isDir())
-                pending.append(entry.filePath());
-            else
-                visit(entry);
+        if (budget.tick && budget.clock.elapsed() - budget.lastTick > kTickMs) {
+            budget.lastTick = budget.clock.elapsed();
+            budget.tick(budget.seen);
+        }
+        const fs::path folder = std::move(pending.back());
+        pending.pop_back();
+        std::error_code error;
+        fs::directory_iterator entries(folder, fs::directory_options::skip_permission_denied, error);
+        for (; !error && entries != fs::directory_iterator(); entries.increment(error)) {
+            std::error_code ignored;
+            const fs::file_status status = entries->symlink_status(ignored);
+            if (fs::is_directory(status)) {
+                pending.push_back(entries->path());
+            } else if (fs::is_regular_file(status)) {
+                ++budget.seen;
+                visit(folder, *entries);
+            }
         }
     }
     return true;
+}
+
+qint64 sizeOf(const fs::directory_entry& file) {
+    std::error_code ignored;
+    const auto size = file.file_size(ignored);
+    return ignored ? 0 : qint64(size);
 }
 
 // La carpeta que nombra el modelo, ya comprobada; vacío y `why` si no vale.
@@ -107,8 +145,9 @@ QString overview() {
             pseudo.contains(QString::fromLatin1(volume.fileSystemType())))
             continue;
         const int free = int(volume.bytesAvailable() * 100 / volume.bytesTotal());
-        text += QStringLiteral("%1  %2 total, %3 free (%4%)%5\n")
-                    .arg(native(volume.rootPath()), sizeText(volume.bytesTotal()), sizeText(volume.bytesAvailable()))
+        text += QStringLiteral("%1  %2 total, %3 used, %4 free (%5% free)%6\n")
+                    .arg(native(volume.rootPath()), sizeText(volume.bytesTotal()),
+                         sizeText(volume.bytesTotal() - volume.bytesAvailable()), sizeText(volume.bytesAvailable()))
                     .arg(free)
                     .arg(volume.name().isEmpty() ? QString() : QStringLiteral("  [%1]").arg(volume.name()));
     }
@@ -128,7 +167,7 @@ QString overview() {
     return text.trimmed();
 }
 
-QString folderSizes(const QString& folder, const Budget& budget) {
+QString folderSizes(const QString& folder, Budget& budget) {
     struct Row {
         QString name;
         qint64 bytes = 0;
@@ -137,24 +176,33 @@ QString folderSizes(const QString& folder, const Budget& budget) {
         bool partial = false;
     };
     QList<Row> rows;
+    // Lo que pesan los ficheros que cada carpeta tiene directamente, a
+    // cualquier profundidad: dice dónde están de verdad los datos.
+    std::unordered_map<fs::path::string_type, qint64> own;
     bool complete = true;
-    QDirIterator entries(folder, QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
-    while (entries.hasNext()) {
-        const QFileInfo entry = entries.nextFileInfo();
-        if (entry.isSymbolicLink() || entry.isJunction())
-            continue;
+    const fs::path root = toFs(folder);
+    std::error_code error;
+    fs::directory_iterator entries(root, fs::directory_options::skip_permission_denied, error);
+    for (; !error && entries != fs::directory_iterator(); entries.increment(error)) {
+        std::error_code ignored;
+        const fs::file_status status = entries->symlink_status(ignored);
         Row row;
-        row.name = entry.fileName();
-        if (entry.isDir()) {
+        row.name = fromFs(entries->path().filename());
+        if (fs::is_directory(status)) {
             row.folder = true;
-            row.partial = !walk(entry.filePath(), budget, [&](const QFileInfo& file) {
-                row.bytes += file.size();
+            row.partial = !walk(entries->path(), budget, [&](const fs::path& where, const fs::directory_entry& file) {
+                const qint64 size = sizeOf(file);
+                row.bytes += size;
                 ++row.files;
+                own[where.native()] += size;
             });
             complete = complete && !row.partial;
-        } else {
-            row.bytes = entry.size();
+        } else if (fs::is_regular_file(status)) {
+            row.bytes = sizeOf(*entries);
             row.files = 1;
+            own[root.native()] += row.bytes;
+        } else {
+            continue;
         }
         rows.append(row);
     }
@@ -185,13 +233,30 @@ QString folderSizes(const QString& folder, const Budget& budget) {
     if (rows.size() > kMaxFolderRows)
         text += QStringLiteral("(the %1 largest of %2; the rest add up to %3)\n")
                     .arg(kMaxFolderRows).arg(rows.size()).arg(sizeText(restBytes));
+    // Las carpetas de más abajo donde están los ficheros gordos: con esto no
+    // hace falta bajar una a una. Solo si hay más de un nivel que enseñar.
+    std::vector<std::pair<qint64, const fs::path::string_type*>> heavy;
+    for (const auto& [path, size] : own)
+        if (path != root.native() && size > 0)
+            heavy.emplace_back(size, &path);
+    const size_t shown = std::min<size_t>(heavy.size(), kMaxDeepRows);
+    std::partial_sort(heavy.begin(), heavy.begin() + shown, heavy.end(),
+                      [](const auto& a, const auto& b) { return a.first > b.first; });
+    // Si todas son hijas directas, ya están en la tabla de arriba.
+    const auto folders = std::count_if(rows.cbegin(), rows.cend(), [](const Row& row) { return row.folder; });
+    if (heavy.size() > size_t(folders)) {
+        text += QStringLiteral("Folders at any depth whose own files take the most (not counting their subfolders):\n"
+                               "Size | Path\n");
+        for (size_t i = 0; i < shown; ++i)
+            text += QStringLiteral("%1 | %2\n").arg(sizeText(heavy[i].first), native(fromFs(fs::path(*heavy[i].second))));
+    }
     if (!complete)
         text += QStringLiteral("(it took too long and was stopped: the sizes marked \"at least\" are not "
                                "complete. Call folder_sizes on one of those folders to measure it alone.)\n");
     return text.trimmed();
 }
 
-QString findFiles(const QString& folder, const QJsonObject& arguments, const Budget& budget) {
+QString findFiles(const QString& folder, const QJsonObject& arguments, Budget& budget) {
     const QString name = arguments.value(QLatin1String("name")).toString().trimmed();
     const double minMb = arguments.value(QLatin1String("min_size_mb")).toVariant().toDouble();
     const int days = arguments.value(QLatin1String("older_than_days")).toVariant().toInt();
@@ -202,27 +267,33 @@ QString findFiles(const QString& folder, const QJsonObject& arguments, const Bud
         name, Qt::CaseInsensitive, QRegularExpression::NonPathWildcardConversion);
 
     struct Found {
-        QString path;
+        fs::path path;
         qint64 bytes = 0;
         QDateTime modified;
     };
-    QList<Found> found;
+    std::vector<Found> found;
     const auto bySize = [](const Found& a, const Found& b) { return a.bytes > b.bytes; };
     qint64 count = 0, bytes = 0;
-    const bool complete = walk(folder, budget, [&](const QFileInfo& file) {
-        if (file.size() < minBytes)
+    const bool complete = walk(toFs(folder), budget, [&](const fs::path&, const fs::directory_entry& file) {
+        const qint64 size = sizeOf(file);
+        if (size < minBytes)
             return;
-        if (!name.isEmpty() && !(wildcard ? pattern.match(file.fileName()).hasMatch()
-                                          : file.fileName().contains(name, Qt::CaseInsensitive)))
-            return;
-        const QDateTime modified = file.lastModified();
+        if (!name.isEmpty()) {
+            const QString fileName = fromFs(file.path().filename());
+            if (!(wildcard ? pattern.match(fileName).hasMatch() : fileName.contains(name, Qt::CaseInsensitive)))
+                return;
+        }
+        std::error_code ignored;
+        const auto system = std::chrono::clock_cast<std::chrono::system_clock>(file.last_write_time(ignored));
+        const QDateTime modified = QDateTime::fromMSecsSinceEpoch(
+            std::chrono::duration_cast<std::chrono::milliseconds>(system.time_since_epoch()).count());
         if (before.isValid() && modified >= before)
             return;
         ++count;
-        bytes += file.size();
-        found.append({file.filePath(), file.size(), modified});
+        bytes += size;
+        found.push_back({file.path(), size, modified});
         // De los que van saliendo solo hacen falta los mayores.
-        if (found.size() > kMaxFileRows * 20) {
+        if (found.size() > size_t(kMaxFileRows) * 20) {
             std::sort(found.begin(), found.end(), bySize);
             found.resize(kMaxFileRows);
         }
@@ -244,10 +315,10 @@ QString findFiles(const QString& folder, const QJsonObject& arguments, const Bud
         if (count > kMaxFileRows)
             text += QStringLiteral("The %1 largest:\n").arg(kMaxFileRows);
         text += QStringLiteral("Size | Last changed | Path\n");
-        for (qsizetype i = 0; i < found.size() && i < kMaxFileRows; ++i)
+        for (size_t i = 0; i < found.size() && i < size_t(kMaxFileRows); ++i)
             text += QStringLiteral("%1 | %2 | %3\n")
-                        .arg(sizeText(found.at(i).bytes), found.at(i).modified.toString(QStringLiteral("yyyy-MM-dd")),
-                             native(found.at(i).path));
+                        .arg(sizeText(found[i].bytes), found[i].modified.toString(QStringLiteral("yyyy-MM-dd")),
+                             native(fromFs(found[i].path)));
     }
     if (!complete)
         text += QStringLiteral("(it took too long and was stopped before looking everywhere: search a smaller "
@@ -318,9 +389,14 @@ QString DiskExplorer::instructions() const {
         "You can look at this computer's disk: disk_overview (the drives, their free space and the usual "
         "folders), folder_sizes (what takes up space inside a folder) and find_files (files by name, size or "
         "age). They only read names, sizes and dates: they never open, change or delete anything. When you do "
-        "not know the paths, start with disk_overview; then go down with folder_sizes, following the largest "
-        "folders, until you see what takes up the space. Use only paths that the tools gave you or the person "
-        "wrote, and report the sizes as the tools give them.\n");
+        "not know the paths, start with disk_overview. To find what fills a drive, call folder_sizes on the "
+        "root of the drive itself (for example C:\\): it measures everything on it, which can take a few "
+        "minutes, and also lists the folders at any depth that hold the largest files. The usual folders are "
+        "only a small part of a drive, so do not stop at them. Then go down with folder_sizes or find_files "
+        "into whatever is largest. Before answering, add up what you found and compare it with the space used "
+        "on the drive: if it explains only a small part, keep looking, and never present a small folder as a "
+        "cause. Use only paths that the tools gave you or the person wrote, and report the sizes as the tools "
+        "give them.\n");
 }
 
 ToolActivity DiskExplorer::writing() const {
@@ -351,6 +427,15 @@ void DiskExplorer::run(const ToolCall& call, const ToolContext& context) {
     budget.stop = m_stop = std::make_shared<std::atomic_bool>(false);
     budget.ms = m_budgetMs;
     const int room = context.room;
+    // Mientras recorre, dice cuántos ficheros lleva: un disco entero son minutos.
+    const QString where = native(call.arguments.value(QLatin1String("path")).toString().trimmed());
+    budget.tick = [this, run, where](qint64 seen) {
+        const ToolActivity going{tr("Looking in %1… %L2 files").arg(where).arg(seen), QStringLiteral("disk")};
+        QMetaObject::invokeMethod(this, [this, run, going] {
+            if (run == m_run)
+                emit activity(going);
+        }, Qt::QueuedConnection);
+    };
     m_pool.start([this, run, call, budget, room]() mutable {
         budget.clock.start();
         ToolResult result = resultFor(call);

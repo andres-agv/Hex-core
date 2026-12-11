@@ -40,8 +40,15 @@ que portar.
   - El tope de llamadas por mensaje es 24 en vez de 8.
   - Primera entrada, `disk_explore` (`DiskExplorer`, `disk_tools`):
     `disk_overview`, `folder_sizes` y `find_files`. Solo leen nombres, tamaños
-    y fechas; recorren en otro hilo con tope de 20 s (pasado, devuelven lo que
-    llevan y lo dicen) y no siguen enlaces ni uniones.
+    y fechas; recorren en otro hilo con tope de 4 min (pasado, devuelven lo que
+    llevan y lo dicen), diciendo mientras tanto cuántos ficheros llevan
+    (`ChatTool::activity`), y no siguen enlaces ni uniones. El recorrido es
+    con `std::filesystem` (el tamaño viene con el listado: C: entero, 2
+    millones de ficheros, medio minuto). `folder_sizes` da además las carpetas
+    de cualquier profundidad cuyos ficheros pesan más: medir la raíz del disco
+    ya dice dónde está lo gordo. Se le dice al modelo que empiece por la raíz y
+    que compare lo que encuentre con lo ocupado (`disk_overview` lo da): el 9B,
+    sin eso, miraba solo las carpetas de siempre y daba 50 MB como causa.
   - Pendiente: una herramienta que cambie cosas (mandar a la papelera) con
     permiso de la persona en cada llamada; herramientas de larga duración (un
     observador); un modelo pequeño para encadenar las llamadas.
