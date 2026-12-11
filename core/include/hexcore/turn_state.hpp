@@ -35,8 +35,10 @@ struct TurnState {
     QJsonObject user;
     // El id de la petición en curso en el motor.
     QString id;
-    // La fila de la respuesta en el modelo de mensajes; -1: no hay turno.
-    int answerRow = -1;
+    // Lo último que se contó de la respuesta (ver ChatEvent), para no
+    // repetirlo si no ha cambiado.
+    QString shownText, shownThinking, shownActivity;
+    QString shownActivityKind = QStringLiteral("web");
     // Las filas del turno en el almacén; 0: no se guarda (o ya se cerró).
     qint64 userMessage = 0;
     qint64 answerMessage = 0;

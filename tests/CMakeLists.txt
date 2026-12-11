@@ -12,6 +12,12 @@ target_compile_definitions(test_runtime_client PRIVATE FAKE_RUNTIME="$<TARGET_FI
 add_dependencies(test_runtime_client fake_runtime)
 add_test(NAME RuntimeClientTest COMMAND test_runtime_client)
 
+qt_add_executable(test_engine_host test_engine_host.cpp)
+target_link_libraries(test_engine_host PRIVATE Qt6::Test hexcore)
+target_compile_definitions(test_engine_host PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
+add_dependencies(test_engine_host fake_runtime)
+add_test(NAME EngineHostTest COMMAND test_engine_host)
+
 qt_add_executable(test_chat_template test_chat_template.cpp)
 target_link_libraries(test_chat_template PRIVATE Qt6::Test hexcore)
 add_test(NAME ChatTemplateTest COMMAND test_chat_template)
@@ -58,7 +64,7 @@ add_test(NAME SettingsTest COMMAND test_settings)
 
 # ChatSession sobre el runtime de mentira, un ejecutable por tema; lo común,
 # en chat_session_fixture.hpp.
-foreach(topic Turn Conversations Engine Images ImageSizes Documents Web Memory)
+foreach(topic Turn Events Conversations Engine Images ImageSizes Documents Web Memory)
     string(TOLOWER ${topic} name)
     qt_add_executable(test_chat_session_${name} test_chat_session_${name}.cpp chat_session_fixture.hpp)
     target_link_libraries(test_chat_session_${name} PRIVATE Qt6::Test Qt6::Gui hexcore)

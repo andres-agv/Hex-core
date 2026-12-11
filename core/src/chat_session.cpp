@@ -1,5 +1,6 @@
-// ChatSession: el constructor (lo que escucha del motor de texto), el ciclo de
-// vida del motor (arrancar, reiniciar, soltar) y los turnos de fondo. El turno
+// ChatSession: el constructor (lo que escucha del motor de texto), lo que le
+// toca a la conversación del ciclo de vida del motor (que lleva EngineHost:
+// arrancar, reiniciar, soltar) y los turnos de fondo. El turno
 // de la persona, las herramientas, las imágenes y las conversaciones guardadas
 // van en chat_session_turn.cpp, _tools.cpp, _images.cpp y _store.cpp.
 #include "hexcore/chat_session.hpp"
@@ -24,31 +25,14 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     }
     // Si se puede ofrecer la web depende también del modelo cargado.
     connect(this, &ChatSession::modelChanged, this, &ChatSession::webChanged);
-    connect(&m_runtime, &RuntimeClient::ready, this, [this] {
-        if (m_runtime.model().chatTemplateBytes == 0) {
-            becomeReady(false, QStringLiteral("el HNF no trae plantilla"));
-        } else if (!m_runtime.model().announcesTokens) {
-            becomeReady(false, QStringLiteral("el motor no anuncia los tokens de la plantilla (es anterior a ese cambio)"));
-        } else {
-            // Aún no está listo para conversar: falta la plantilla.
-            m_templateRequest = m_runtime.requestChatTemplate();
-            emit modelChanged();
-        }
-    });
-    connect(&m_runtime, &RuntimeClient::chatTemplateReceived, this,
-            [this](const QString& id, const QString& source) {
-        if (id != m_templateRequest)
-            return;
-        m_templateRequest.clear();
-        QString error;
-        const bool ok = m_template.load(source, &error);
-        becomeReady(ok, ok ? QString() : QStringLiteral("la plantilla del HNF no se pudo interpretar: ") + error);
-    });
-    connect(&m_runtime, &RuntimeClient::failed, this, [this](const QString& reason) {
-        // El motor que se está cerrando para lanzar otro, o para soltar la
-        // memoria, no cuenta como fallo.
-        if (m_restarting || m_unloading || m_images.waitingForRoom())
-            return;
+    // El motor: lo lleva EngineHost; aquí, lo que le toca a la conversación.
+    connect(&m_engine, &EngineHost::modelChanged, this, &ChatSession::modelChanged);
+    connect(&m_engine, &EngineHost::asleepChanged, this, &ChatSession::asleepChanged);
+    connect(&m_engine, &EngineHost::launching, this, &ChatSession::engineLaunching);
+    connect(&m_engine, &EngineHost::ready, this, &ChatSession::engineReady);
+    // Cerrado para hacerle sitio al modelo de imagen.
+    connect(&m_engine, &EngineHost::released, &m_images, &ImageMaker::roomMade);
+    connect(&m_engine, &EngineHost::failed, this, [this](const QString& reason) {
         setState(State::Failed, reason);
         // No volvió a cargar tras una imagen: el turno se cierra con el porqué.
         if (std::exchange(m_restoringText, false)) {
@@ -59,30 +43,11 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
         if (std::exchange(m_wakeTurn, false))
             finishTurn(reason, {}, true);
     });
-    connect(&m_runtime, &RuntimeClient::stopped, this, [this] {
-        // Cerrado para hacerle sitio al modelo de imagen.
-        if (m_images.waitingForRoom()) {
-            m_images.roomMade();
-            return;
-        }
+    connect(&m_engine, &EngineHost::stopped, this, [this] {
         if (m_restoringText && m_state != State::Failed) {
             m_restoringText = false;
             setState(State::Failed, tr("The engine stopped."));
             finishTurn(m_error, {}, true);
-            return;
-        }
-        if (std::exchange(m_unloading, false) && !m_restarting) {
-            // Si mientras se cerraba llegó un mensaje, se vuelve a cargar ya.
-            if (m_wakeTurn)
-                launch(m_runtimePath, m_modelPath, m_arguments);
-            else
-                setAsleep(true);
-            return;
-        }
-        if (m_restarting) {
-            m_restarting = false;
-            setState(State::Idle);
-            start(m_nextRuntime, m_nextModel, m_nextArguments);
             return;
         }
         // Si el motor muere a media respuesta, que no se quede «generando» para siempre.
@@ -130,14 +95,11 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     });
     connect(&m_runtime, &RuntimeClient::requestFailed, this,
             [this](const QString& id, const QString& code, const QString& message, const QJsonObject& event) {
-        if (id == m_templateRequest) {
-            m_templateRequest.clear();
-            becomeReady(false, message.isEmpty() ? code : message);
-        } else if (id == m_turn.id) {
+        if (!id.isEmpty() && id == m_turn.id) {
             dropAttachments();
             // La cuenta de imágenes que el motor tiene no era la buena: se vacía y
             // se le dan todas otra vez. Una sola vez por mensaje.
-            if (code == QLatin1String("image_marker_mismatch") && m_useTemplate && !m_turn.stopRequested &&
+            if (code == QLatin1String("image_marker_mismatch") && m_engine.usesTemplate() && !m_turn.stopRequested &&
                 !m_turn.imagesRetried) {
                 m_turn.imagesRetried = true;
                 resetEngine();
@@ -160,25 +122,18 @@ void ChatSession::start(const QString& runtimePath, const QString& modelPath,
                         const QStringList& extraArguments) {
     if (m_state != State::Idle && m_state != State::Failed)
         return;
-    launch(runtimePath, modelPath, extraArguments);
+    m_engine.launch(runtimePath, modelPath, extraArguments);
 }
 
-void ChatSession::launch(const QString& runtimePath, const QString& modelPath,
-                         const QStringList& extraArguments) {
-    m_runtimePath = runtimePath;
-    m_modelPath = modelPath;
-    m_arguments = extraArguments;
+// Se va a lanzar un motor (el primero, otro, o el mismo tras soltarlo o tras
+// una imagen). Lo que haya en pantalla se conserva: el motor nuevo empieza
+// vacío y el primer turno le lleva la conversación entera.
+void ChatSession::engineLaunching() {
     m_background.engineStarted();
-    setAsleep(false);
-    m_useTemplate = false;
-    m_templateNote.clear();
-    // Lo que haya en pantalla se conserva: el motor nuevo empieza vacío y el
-    // primer turno le lleva la conversación entera.
     m_synced = m_history.isEmpty();
     m_engineImages = 0;
     m_contextUsed = 0;
     setState(State::Loading);
-    m_runtime.start(runtimePath, QStringList{QStringLiteral("--model"), modelPath} + extraArguments);
 }
 
 void ChatSession::restart(const QString& runtimePath, const QString& modelPath,
@@ -188,19 +143,9 @@ void ChatSession::restart(const QString& runtimePath, const QString& modelPath,
     m_background.drop(true);
     m_wakeTurn = false;
     m_images.close();
-    if (!m_runtime.running()) {
-        m_unloading = false;
-        setState(State::Idle);
-        start(runtimePath, modelPath, extraArguments);
-        return;
-    }
-    // El nuevo se lanza cuando el anterior haya soltado la memoria.
-    m_restarting = true;
-    m_nextRuntime = runtimePath;
-    m_nextModel = modelPath;
-    m_nextArguments = extraArguments;
-    setState(State::Loading);
-    m_runtime.shutdown();
+    // Con uno en marcha, el nuevo se lanza cuando el anterior haya soltado la memoria.
+    setState(m_engine.running() ? State::Loading : State::Idle);
+    m_engine.restart(runtimePath, modelPath, extraArguments);
 }
 
 void ChatSession::setThinkingLevel(int level) {
@@ -212,7 +157,7 @@ void ChatSession::setThinkingLevel(int level) {
 }
 
 void ChatSession::resetEngine() {
-    if (m_asleep || m_unloading)
+    if (m_engine.asleep() || m_engine.unloading())
         return;   // el motor que se cargue empezará vacío
     m_runtime.send({{QStringLiteral("type"), QStringLiteral("reset")},
                     {QStringLiteral("session"), QStringLiteral("0")}});
@@ -224,7 +169,7 @@ void ChatSession::setState(State state, const QString& error) {
     m_state = state;
     m_error = error;
     // El reloj de soltar el modelo corre solo mientras espera listo.
-    if (m_state == State::Ready && !m_asleep && m_unloadMs > 0)
+    if (m_state == State::Ready && !m_engine.asleep() && m_unloadMs > 0)
         m_idleTimer.start(int(qMin<qint64>(m_unloadMs, std::numeric_limits<int>::max())));
     else
         m_idleTimer.stop();
@@ -235,17 +180,10 @@ void ChatSession::setState(State state, const QString& error) {
 
 void ChatSession::setUnloadAfterMs(qint64 ms) {
     m_unloadMs = qMax<qint64>(0, ms);
-    if (m_state == State::Ready && !m_asleep && m_unloadMs > 0)
+    if (m_state == State::Ready && !m_engine.asleep() && m_unloadMs > 0)
         m_idleTimer.start(int(qMin<qint64>(m_unloadMs, std::numeric_limits<int>::max())));
     else
         m_idleTimer.stop();
-}
-
-void ChatSession::setAsleep(bool asleep) {
-    if (asleep == m_asleep)
-        return;
-    m_asleep = asleep;
-    emit asleepChanged();
 }
 
 // Cierra el motor para soltar la memoria. La sesión sigue en Ready, con la
@@ -253,15 +191,14 @@ void ChatSession::setAsleep(bool asleep) {
 void ChatSession::unload() {
     if (m_state == State::Ready && !imageBusy())
         m_images.close();
-    if (m_state != State::Ready || m_asleep || m_unloading || !m_runtime.running())
+    if (m_state != State::Ready || !m_engine.canUnload())
         return;
     m_background.drop(true);
-    m_unloading = true;
-    m_runtime.shutdown();
+    m_engine.unload();
 }
 
 bool ChatSession::backgroundReady() const {
-    return m_state == State::Ready && !m_asleep && !m_unloading && m_useTemplate && m_background.idle() &&
+    return m_state == State::Ready && !m_engine.asleep() && !m_engine.unloading() && m_engine.usesTemplate() && m_background.idle() &&
            !imageBusy() && m_runtime.state() == RuntimeClient::State::Ready &&
            contextLength() > 0;
 }
@@ -280,16 +217,14 @@ QString ChatSession::runBackground(const QJsonArray& messages, int maxTokens, in
     if (think)
         inputs.extra.insert(QStringLiteral("reasoning_effort"), QStringLiteral("low"));
     QString prompt, renderError;
-    if (!m_template.render(inputs, &prompt, &renderError))
+    if (!m_engine.chatTemplate().render(inputs, &prompt, &renderError))
         return {};
     const bool startsOpen = think && promptOpensThinking(prompt, model.thinkOpen, model.thinkClose);
     return m_background.run(prompt, maxTokens, think ? thinkingTokens : 0, startsOpen, qMin(4096, contextLength()));
 }
 
-void ChatSession::becomeReady(bool useTemplate, const QString& note) {
-    m_useTemplate = useTemplate;
-    m_templateNote = note;
-    emit modelChanged();
+// El modelo está cargado y la plantilla decidida.
+void ChatSession::engineReady() {
     // Ha vuelto tras una imagen: el turno sigue donde estaba.
     if (std::exchange(m_restoringText, false)) {
         setState(State::Generating);
@@ -300,6 +235,66 @@ void ChatSession::becomeReady(bool useTemplate, const QString& note) {
     // Se volvió a cargar para un mensaje: sale ahora.
     if (std::exchange(m_wakeTurn, false))
         dispatchTurn();
+}
+
+// ---- Lo que pasa en la conversación, contado a quien escuche ----
+
+void ChatSession::tell(const ChatEvent& event) {
+    m_messages.apply(event);
+    emit chatEvent(event);
+}
+
+// Los del turno: sin turno en curso no hay nada que contar.
+void ChatSession::tellTurn(const ChatEvent& event) {
+    if (m_turn.phase != TurnState::Phase::None)
+        tell(event);
+}
+
+void ChatSession::showText(const QString& text) {
+    if (m_turn.phase == TurnState::Phase::None || text == m_turn.shownText)
+        return;
+    m_turn.shownText = text;
+    ChatEvent event;
+    event.type = ChatEvent::Type::Text;
+    event.text = text;
+    tell(event);
+}
+
+void ChatSession::showThinking(const QString& thinking) {
+    if (m_turn.phase == TurnState::Phase::None || thinking == m_turn.shownThinking)
+        return;
+    m_turn.shownThinking = thinking;
+    ChatEvent event;
+    event.type = ChatEvent::Type::Thinking;
+    event.text = thinking;
+    tell(event);
+}
+
+void ChatSession::showActivity(const QString& activity, const QString& kind) {
+    if (m_turn.phase == TurnState::Phase::None ||
+        (activity == m_turn.shownActivity && kind == m_turn.shownActivityKind))
+        return;
+    m_turn.shownActivity = activity;
+    m_turn.shownActivityKind = kind;
+    ChatEvent event;
+    event.type = ChatEvent::Type::Activity;
+    event.text = activity;
+    event.kind = kind;
+    tell(event);
+}
+
+void ChatSession::showList(ChatEvent::Type type, const QVariantList& items) {
+    ChatEvent event;
+    event.type = type;
+    event.items = items;
+    tellTurn(event);
+}
+
+void ChatSession::tellFinished(const QString& note) {
+    ChatEvent event;
+    event.type = ChatEvent::Type::TurnFinished;
+    event.note = note;
+    tellTurn(event);
 }
 
 }

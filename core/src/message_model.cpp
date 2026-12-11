@@ -129,6 +129,55 @@ void MessageModel::setRemembered(const QSet<qint64>& storedIds) {
     }
 }
 
+void MessageModel::apply(const ChatEvent& event) {
+    // Los eventos del turno hablan de la respuesta en curso: la última fila.
+    const int answer = int(m_messages.size()) - 1;
+    switch (event.type) {
+    case ChatEvent::Type::Cleared:
+        clear();
+        break;
+    case ChatEvent::Type::MessageRestored:
+        setStoredId(append(event.role, event.text, event.note, event.images, event.documents), event.id);
+        break;
+    case ChatEvent::Type::TurnStarted:
+        append(QStringLiteral("user"), event.text, {}, event.images, event.documents);
+        append(QStringLiteral("assistant"), {});
+        break;
+    case ChatEvent::Type::UserStored:
+        setStoredId(answer - 1, event.id);
+        break;
+    case ChatEvent::Type::Text:
+        setText(answer, event.text);
+        break;
+    case ChatEvent::Type::Thinking:
+        setThinking(answer, event.text);
+        break;
+    case ChatEvent::Type::Activity:
+        setActivity(answer, event.text, event.kind);
+        break;
+    case ChatEvent::Type::Sources:
+        setSources(answer, event.items);
+        break;
+    case ChatEvent::Type::Files:
+        setFiles(answer, event.items);
+        break;
+    case ChatEvent::Type::Pictures:
+        setGenerated(answer, event.items);
+        break;
+    case ChatEvent::Type::ToolsUsed:
+        setToolsUsed(answer, event.items);
+        break;
+    case ChatEvent::Type::TurnFinished:
+        if (!event.note.isEmpty())
+            setNote(answer, event.note);
+        break;
+    case ChatEvent::Type::ToolStarted:
+    case ChatEvent::Type::ToolFinished:
+        // No se pintan: la lista enseña la actividad y el resumen de herramientas.
+        break;
+    }
+}
+
 void MessageModel::clear() {
     beginResetModel();
     m_messages.clear();

@@ -8,6 +8,7 @@
 #include <QStringList>
 #include <QVariantList>
 
+#include "hexcore/chat_event.hpp"
 #include "hexcore/conversation_store.hpp"
 
 namespace hexcore {
@@ -23,6 +24,10 @@ public:
     int rowCount(const QModelIndex& parent = {}) const override;
     QVariant data(const QModelIndex& index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
+
+    // Pone en la lista lo que cuenta la sesión. Es como se llena en la
+    // aplicación; los `set…` de abajo son sus piezas.
+    void apply(const ChatEvent& event);
 
     // `images`: rutas de los ficheros de las imágenes adjuntas. `documents`: los
     // documentos adjuntos, cada uno con su nombre (`name`) y si se recortó (`truncated`).

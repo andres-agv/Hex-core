@@ -23,7 +23,7 @@ using namespace detail;
 // Lo que se escucha de ImageMaker; lo llama el constructor.
 void ChatSession::connectImages() {
     connect(&m_images, &ImageMaker::activity, this, [this](const QString& text) {
-        m_messages.setActivity(m_turn.answerRow, text, QStringLiteral("image"));
+        showActivity(text, QStringLiteral("image"));
     });
     connect(&m_images, &ImageMaker::busyChanged, this, &ChatSession::imageWorkingChanged);
     connect(&m_images, &ImageMaker::pendingChanged, this, &ChatSession::showGenerated);
@@ -33,10 +33,7 @@ void ChatSession::connectImages() {
     });
     // Los dos modelos no caben: se cierra el de texto (al pararse, `roomMade`).
     connect(&m_images, &ImageMaker::roomNeeded, this, [this] {
-        if (m_runtime.running())
-            m_runtime.shutdown();
-        else
-            m_images.roomMade();
+        m_engine.release();
     });
     connect(&m_images, &ImageMaker::finished, this, &ChatSession::imageFinished);
 }
@@ -46,8 +43,8 @@ void ChatSession::connectImages() {
 QString ChatSession::beginImage(const ToolCall& call) {
     ImageMaker::Request request;
     request.call = call;
-    request.runtimePath = m_runtimePath;
-    request.textModelPath = m_modelPath;
+    request.runtimePath = m_engine.runtimePath();
+    request.textModelPath = m_engine.modelPath();
     request.vramGb = m_vramGb;
     request.textRunning = m_runtime.running();
     request.userText = m_turn.user.value(QStringLiteral("content")).toString();
@@ -67,11 +64,11 @@ void ChatSession::showGenerated() {
     const QVariantMap pending = m_images.pending();
     if (!pending.isEmpty())
         shown.append(pending);
-    m_messages.setGenerated(m_turn.answerRow, shown);
+    showList(ChatEvent::Type::Pictures, shown);
 }
 
 // La imagen terminó (o no). Si se cerró el modelo de texto para hacerla, se
-// vuelve a cargar y el resultado se le da cuando esté listo (`becomeReady`).
+// vuelve a cargar y el resultado se le da cuando esté listo (`engineReady`).
 void ChatSession::imageFinished(const ToolResult& result, bool textClosed) {
     m_imageResult = result;
     if (!textClosed) {
@@ -79,8 +76,8 @@ void ChatSession::imageFinished(const ToolResult& result, bool textClosed) {
         return;
     }
     m_restoringText = true;
-    m_messages.setActivity(m_turn.answerRow, tr("Loading the chat model again…"), QStringLiteral("image"));
-    launch(m_runtimePath, m_modelPath, m_arguments);
+    showActivity(tr("Loading the chat model again…"), QStringLiteral("image"));
+    m_engine.relaunch();
 }
 
 // El resultado de la imagen, al modelo, que sigue con su respuesta. Si la
@@ -139,7 +136,7 @@ bool claimsImage(const QString& answer, const QString& request, bool editing) {
 // tiene que llamar a la herramienta. Es una heurística: pide una frase de ese
 // tipo y que se hable de una imagen.
 bool ChatSession::nudgeForImage(const QString& reason, const QString& visible) {
-    if (!turnImages() || m_turn.imageNudged || !m_useTemplate || m_turn.stopRequested ||
+    if (!turnImages() || m_turn.imageNudged || !m_engine.usesTemplate() || m_turn.stopRequested ||
         (reason != QLatin1String("eos") && reason != QLatin1String("stop")))
         return false;
     // Si en este turno ya creó una, lo que diga de ella es verdad.
@@ -161,8 +158,8 @@ bool ChatSession::nudgeForImage(const QString& reason, const QString& visible) {
     m_turn.answerPrefix.clear();
     m_turn.rawBlock.clear();
     m_turn.blocks = 1;
-    m_messages.setText(m_turn.answerRow, m_turn.said);
-    m_messages.setActivity(m_turn.answerRow, tr("Preparing the image…"), QStringLiteral("image"));
+    showText(m_turn.said);
+    showActivity(tr("Preparing the image…"), QStringLiteral("image"));
     m_engineImages = imagesIn(m_history) + imagesIn({m_turn.user});
     dispatchTurn();
     return true;

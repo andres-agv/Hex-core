@@ -15,7 +15,9 @@
 #include "hexcore/background_turns.hpp"
 #include "hexcore/chat_template.hpp"
 #include "hexcore/chat_tool.hpp"
+#include "hexcore/chat_event.hpp"
 #include "hexcore/conversation_store.hpp"
+#include "hexcore/engine_host.hpp"
 #include "hexcore/image_maker.hpp"
 #include "hexcore/memory/memory_hooks.hpp"
 #include "hexcore/message_model.hpp"
@@ -101,13 +103,13 @@ public:
     State state() const { return m_state; }
     QString error() const { return m_error; }
     QString architecture() const { return m_runtime.model().architecture; }
-    QString modelPath() const { return m_modelPath; }
+    QString modelPath() const { return m_engine.modelPath(); }
     int contextLength() const { return m_runtime.model().maxSeqLen; }
     bool vision() const { return m_runtime.model().multimodal; }
     // true: formatea este cliente con la plantilla del HNF. false: formatea el motor.
-    bool usesModelTemplate() const { return m_useTemplate; }
+    bool usesModelTemplate() const { return m_engine.usesTemplate(); }
     // Por qué no se usa la plantilla del modelo, si no se usa. Para diagnóstico.
-    QString templateNote() const { return m_templateNote; }
+    QString templateNote() const { return m_engine.templateNote(); }
     int contextUsed() const { return m_contextUsed; }
     double tokensPerSecond() const { return m_tokensPerSecond; }
     // Mensajes antiguos que siguen en pantalla pero ya no se envían al modelo:
@@ -135,7 +137,7 @@ public:
     // Se le puede dejar usar la web al modelo: hay fuente web y el modelo cargado
     // llama a herramientas con una sintaxis que este cliente sabe leer.
     bool webAvailable() const { return m_web != nullptr && canUseTools(); }
-    bool canUseTools() const { return m_useTemplate && m_runtime.model().tools.usable(); }
+    bool canUseTools() const { return m_engine.usesTemplate() && m_runtime.model().tools.usable(); }
     // La conversación guardada que hay en pantalla; 0 si aún no se ha guardado.
     qint64 currentConversation() const { return m_conversation; }
 
@@ -169,7 +171,7 @@ public:
     // 0: no se sabe, y se cambia de uno a otro.
     void setVramGb(double gb) { m_vramGb = gb; }
     // Si hay que cerrar el modelo de texto para crear una imagen.
-    bool imageNeedsSwap() const { return m_images.needsSwap(m_modelPath, m_vramGb); }
+    bool imageNeedsSwap() const { return m_images.needsSwap(m_engine.modelPath(), m_vramGb); }
     RuntimeClient& imageRuntime() { return m_images.runtime(); }
 
     // Lanza `runtimePath --model modelPath` más los argumentos extra.
@@ -187,10 +189,10 @@ public:
     void setUnloadAfter(int minutes) { setUnloadAfterMs(qint64(qMax(0, minutes)) * 60000); }
     // Lo mismo en milisegundos, para las pruebas.
     void setUnloadAfterMs(qint64 ms);
-    bool asleep() const { return m_asleep; }
+    bool asleep() const { return m_engine.asleep(); }
     // El modelo cargado piensa antes de contestar si se le pide: lo anuncia el
     // motor, con las marcas que separan el razonamiento de la respuesta.
-    bool canThink() const { return m_useTemplate && m_runtime.model().thinks(); }
+    bool canThink() const { return m_engine.usesTemplate() && m_runtime.model().thinks(); }
     // Cuánto se le deja pensar en los turnos siguientes: 0 nada, 1 poco, 2 medio,
     // 3 mucho. Es un tope de tokens de razonamiento y el esfuerzo que se le pasa a
     // la plantilla.
@@ -244,6 +246,10 @@ signals:
     void imageChatChanged();
     void imageWorkingChanged();
     void statsChanged();
+    // Lo que va pasando en la conversación (ver ChatEvent). La lista de
+    // `messages()` es uno de los que lo escuchan: se entera por aquí y por
+    // ningún otro sitio.
+    void chatEvent(const hexcore::ChatEvent& event);
     void storeChanged();
     void conversationChanged();
     void conversationFilterChanged();
@@ -261,10 +267,11 @@ signals:
 private:
     // chat_session.cpp: el motor de texto y su estado.
     void setState(State state, const QString& error = {});
-    void launch(const QString& runtimePath, const QString& modelPath, const QStringList& extraArguments);
+    // Lo que le toca a la conversación cuando EngineHost lanza un motor y
+    // cuando ese motor está listo.
+    void engineLaunching();
+    void engineReady();
     void unload();
-    void setAsleep(bool asleep);
-    void becomeReady(bool useTemplate, const QString& note);
     void resetEngine();
     // chat_session_turn.cpp: el turno de la persona.
     void dispatchTurn();
@@ -285,6 +292,15 @@ private:
     void toolFinished(const ToolResult& result);
     QJsonArray closeRound();
     void resetTools();
+    // Contar lo que pasa: `tell` siempre; `tellTurn` y los `show…` solo con un
+    // turno en curso, y los `show…` de texto solo si cambia lo que se ve.
+    void tell(const ChatEvent& event);
+    void tellTurn(const ChatEvent& event);
+    void showText(const QString& text);
+    void showThinking(const QString& thinking);
+    void showActivity(const QString& activity, const QString& kind = QStringLiteral("web"));
+    void showList(ChatEvent::Type type, const QVariantList& items);
+    void tellFinished(const QString& note);
     // Las herramientas que se le ofrecen en este mensaje (con `web`, la web si se puede).
     void chooseTools(bool web);
     // Si en este mensaje tiene herramientas, la web o las imágenes.
@@ -313,16 +329,15 @@ private:
     void saveTurn(const QString& answer, const QString& note, bool accepted);
 
 
-    RuntimeClient m_runtime;
+    // El motor de texto y su ciclo de vida; `m_runtime` es su cliente, por
+    // donde van los turnos.
+    EngineHost m_engine;
+    RuntimeClient& m_runtime = m_engine.client();
     BackgroundTurns m_background{m_runtime};
     MessageModel m_messages;
     State m_state = State::Idle;
     QString m_error;
 
-    ChatTemplate m_template;
-    bool m_useTemplate = false;
-    QString m_templateNote;
-    QString m_templateRequest;
     // Lo que se envía al modelo: los turnos terminados que aún caben.
     QJsonArray m_history;
     // Cuando formatea el motor: si su KV contiene exactamente `m_history`. Si no,
@@ -339,19 +354,10 @@ private:
     int m_blockTokens = 1024;
     double m_temperature = -1;
     int m_thinkingLevel = 0;
-    // Con qué arrancar cuando termine de cerrarse el motor anterior (`restart`).
-    bool m_restarting = false;
-    QString m_nextRuntime, m_nextModel;
-    QStringList m_nextArguments;
-    // Con qué se lanzó el motor de ahora, para volver a cargarlo tras soltarlo.
-    QString m_runtimePath, m_modelPath;
-    QStringList m_arguments;
-    // Soltar el modelo sin uso: el reloj, si se está cerrando por eso, si ya
-    // está cerrado y si hay un turno esperando a que vuelva a cargarse.
+    // Soltar el modelo sin uso: el reloj y si hay un turno esperando a que
+    // vuelva a cargarse (cerrarlo y volver a cargarlo lo hace EngineHost).
     QTimer m_idleTimer;
     qint64 m_unloadMs = 0;
-    bool m_unloading = false;
-    bool m_asleep = false;
     bool m_wakeTurn = false;
     QStringList m_attachments;   // ids de los adjuntos subidos para el turno en curso
     int m_contextUsed = 0;

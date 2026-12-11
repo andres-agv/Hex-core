@@ -43,17 +43,30 @@ void ChatSession::openConversation(qint64 conversation) {
         QJsonArray papers;
         for (const StoredDocument& document : m.documents)
             papers.append(documentEntry(document.name, document.text, document.truncated, document.url));
-        const int row = m_messages.append(m.role, m.text, m.note, pictures, documentLabels(papers));
-        m_messages.setStoredId(row, m.id);
+        ChatEvent restored;
+        restored.type = ChatEvent::Type::MessageRestored;
+        restored.role = m.role;
+        restored.text = m.text;
+        restored.note = m.note;
+        restored.images = pictures;
+        restored.documents = documentLabels(papers);
+        restored.id = m.id;
+        tell(restored);
+        const auto tellList = [this](ChatEvent::Type type, const QVariantList& items) {
+            ChatEvent list;
+            list.type = type;
+            list.items = items;
+            tell(list);
+        };
         // Las fuentes de la web se enseñan con la respuesta a ese mensaje: las
         // páginas que leyó con las herramientas o, en una conversación de antes
         // de ellas, las que iban con la pregunta.
         const QJsonArray rounds = parseRounds(m.tools);
         if (m.role == QLatin1String("assistant")) {
-            m_messages.setSources(row, std::exchange(sources, {}) + roundSources(rounds));
-            m_messages.setFiles(row, roundFiles(rounds));
-            m_messages.setGenerated(row, roundImages(rounds));
-            m_messages.setToolsUsed(row, roundUsage(rounds));
+            tellList(ChatEvent::Type::Sources, std::exchange(sources, {}) + roundSources(rounds));
+            tellList(ChatEvent::Type::Files, roundFiles(rounds));
+            tellList(ChatEvent::Type::Pictures, roundImages(rounds));
+            tellList(ChatEvent::Type::ToolsUsed, roundUsage(rounds));
             for (const QJsonValue& round : rounds)
                 for (const QJsonValue& call : round.toArray())
                     if (!call[QLatin1String("image")].toObject().isEmpty())
@@ -120,7 +133,7 @@ void ChatSession::reloadConversations() {
 void ChatSession::clearConversation() {
     if (m_state == State::Ready)
         resetEngine();
-    m_messages.clear();
+    tell({});   // por defecto, `Cleared`
     m_history = {};
     m_images.forgetLastImage();
     m_turn.user = {};
