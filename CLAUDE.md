@@ -48,7 +48,9 @@ que portar.
     de cualquier profundidad cuyos ficheros pesan más: medir la raíz del disco
     ya dice dónde está lo gordo. Se le dice al modelo que empiece por la raíz y
     que compare lo que encuentre con lo ocupado (`disk_overview` lo da): el 9B,
-    sin eso, miraba solo las carpetas de siempre y daba 50 MB como causa.
+    sin eso, miraba solo las carpetas de siempre y daba 50 MB como causa. Y
+    que dé varias carpetas o ficheros en una tabla de Markdown: en el PC las
+    tablas llevan rejilla (`Markdown::toHtml`) y en el móvil ya se pintaban.
   - Pendiente: una herramienta que cambie cosas (mandar a la papelera) con
     permiso de la persona en cada llamada; herramientas de larga duración (un
     observador); un modelo pequeño para encadenar las llamadas.

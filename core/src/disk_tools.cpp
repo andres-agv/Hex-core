@@ -396,7 +396,8 @@ QString DiskExplorer::instructions() const {
         "into whatever is largest. Before answering, add up what you found and compare it with the space used "
         "on the drive: if it explains only a small part, keep looking, and never present a small folder as a "
         "cause. Use only paths that the tools gave you or the person wrote, and report the sizes as the tools "
-        "give them.\n");
+        "give them. When you report several folders or files, put them in a Markdown table (what it is, "
+        "size, full path), largest first, and keep the text around it short.\n");
 }
 
 ToolActivity DiskExplorer::writing() const {

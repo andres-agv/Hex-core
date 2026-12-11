@@ -237,6 +237,17 @@ private slots:
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_agente_modo.png")));
             modeMenu->setProperty("visible", false);
         }
+        // Una respuesta con una tabla se ve como tabla.
+        if (!folder.isEmpty()) {
+            QVERIFY(say(QStringLiteral("Lo que mas ocupa en C:\n\n| Que es | Tamaño | Ruta |\n|---|---|---|\n"
+                                       "| Modelos | 105.8 GB | C:\\Users\\asus\\modelos\\Qwen4-35B-A3B |\n"
+                                       "| Fallout 76 | 97.0 GB | C:\\Program Files (x86)\\Steam\\steamapps\\common\\Fallout76\\Data |\n"
+                                       "| World of Warcraft | 74.5 GB | C:\\Program Files (x86)\\World of Warcraft\\Data\\data |\n\n"
+                                       "En total explican 277 GB.")));
+            QMetaObject::invokeMethod(window->findChild<QObject*>("messages"), "positionViewAtEnd");
+            QTest::qWait(500);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_agente_tabla.png")));
+        }
         // De vuelta al chat: la suya.
         chat.setMode(QStringLiteral("chat"));
         QTRY_COMPARE(textOf(window, "modeTitle"), QStringLiteral("HexChat"));
