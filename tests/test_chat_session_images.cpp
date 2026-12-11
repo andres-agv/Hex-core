@@ -392,6 +392,22 @@ private slots:
         QCOMPARE(textAt(chat, 1), QStringLiteral("Aquí tienes: la capital de Francia es París."));
     }
 
+    // «Versión» sin ninguna imagen en la conversación es otra cosa (un manual,
+    // un programa): la respuesta no se borra ni se le pide una imagen.
+    void unaVersionDeOtraCosaNoEsUnaImagen() {
+        QTemporaryDir dir;
+        ChatSession chat;
+        chat.setImageModel(imageModel(dir));
+        chat.setVramGb(100);
+        QStringList args = withTools("[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a red fox\"}}]");
+        args << "--lie" << "Aquí tienes la versión de 1979 del manual.";
+        QVERIFY(startReady(chat, args));
+        chat.send(QStringLiteral("búscame el manual del apple 2"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QCOMPARE(generatedAt(chat, 1).size(), 0);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("Aquí tienes la versión de 1979 del manual."));
+    }
+
     // Y mientras se crea se ve; si la persona para, es lo que queda.
     void loDichoAntesSeVeMientrasSeCrea() {
         QTemporaryDir dir;

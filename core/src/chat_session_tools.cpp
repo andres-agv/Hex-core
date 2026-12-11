@@ -153,7 +153,7 @@ bool ChatSession::nudgeForAnswer(const QString& reason, const QString& visible) 
     m_turn.appNote = QStringLiteral(
         "(Note from the app, not from the person: after using the tools you stopped without answering. Answer "
         "the person now with what you have. If a tool failed, say so briefly and offer what you can, or try "
-        "another way with the tools.)");
+        "another way with the tools. Keep answering in the person's language.)");
     m_turn.answerPrefix.clear();
     m_turn.rawBlock.clear();
     m_turn.blocks = 1;

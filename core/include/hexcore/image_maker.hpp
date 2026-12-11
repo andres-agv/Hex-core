@@ -74,6 +74,8 @@ public:
     // La última imagen de la conversación, la que se cambia con `edit`.
     void setLastImage(const QJsonObject& image);
     void forgetLastImage();
+    // En la conversación ya hay una imagen creada.
+    bool hasLastImage() const { return !m_lastPath.isEmpty(); }
 
 signals:
     // Empezó o acabó de trabajar (`busy`).

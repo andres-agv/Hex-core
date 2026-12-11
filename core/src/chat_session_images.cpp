@@ -109,7 +109,9 @@ namespace {
 
 // La respuesta dice que hay (o habrá ya) una imagen: una frase de entregar o de
 // ponerse a ello, y que se hable de una imagen, aquí o en lo que pidió la persona.
-bool claimsImage(const QString& answer, const QString& request) {
+// «Versión» y «edición» solo cuentan si en la conversación ya hay una imagen
+// (`editing`): sin ella, «aquí tienes la versión de 1979» es un manual, no una imagen.
+bool claimsImage(const QString& answer, const QString& request, bool editing) {
     static const QRegularExpression claim(
         QStringLiteral("aqu[ií] (la )?tienes|aqu[ií] est[aá]|he (editado|creado|hecho|generado|a[nñ]adido|"
                        "cambiado|modificado|dibujado|retocado)|nueva (versi[oó]n|edici[oó]n|imagen)|"
@@ -118,10 +120,15 @@ bool claimsImage(const QString& answer, const QString& request) {
                        "new version|i(['’]ll| will) (edit|create|make|generate|draw)"),
         QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
     static const QRegularExpression picture(
-        QStringLiteral("imagen|foto|dibujo|ilustraci[oó]n|versi[oó]n|edici[oó]n|image|picture|photo|drawing|"
-                       "version|edit"),
+        QStringLiteral("imagen|foto|dibujo|ilustraci[oó]n|image|picture|photo|drawing"),
         QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
-    return answer.contains(claim) && (answer.contains(picture) || request.contains(picture));
+    static const QRegularExpression change(
+        QStringLiteral("versi[oó]n|edici[oó]n|version|edit"),
+        QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
+    if (!answer.contains(claim))
+        return false;
+    return answer.contains(picture) || request.contains(picture) ||
+           (editing && (answer.contains(change) || request.contains(change)));
 }
 
 }  // namespace
@@ -143,13 +150,14 @@ bool ChatSession::nudgeForImage(const QString& reason, const QString& visible) {
     const ModelInfo& model = m_runtime.model();
     const QString answer = splitThinking(m_turn.answerPrefix + visible, model.thinkOpen, model.thinkClose,
                                          m_turn.startsOpen, true).answer;
-    if (!claimsImage(answer, m_turn.user.value(QStringLiteral("content")).toString()))
+    if (!claimsImage(answer, m_turn.user.value(QStringLiteral("content")).toString(), m_images.hasLastImage()))
         return false;
     m_turn.imageNudged = true;
     m_turn.appNote = QStringLiteral(
         "(Note from the app, not from the person: in your last reply you said the image was made or that you "
         "were making it, but you did not call create_image, so no image was created. Call create_image now, in "
-        "this answer, with the whole prompt; then say in one short sentence that it is ready.)");
+        "this answer, with the whole prompt; then say in one short sentence that it is ready. Keep answering in "
+        "the person's language.)");
     m_turn.answerPrefix.clear();
     m_turn.rawBlock.clear();
     m_turn.blocks = 1;
