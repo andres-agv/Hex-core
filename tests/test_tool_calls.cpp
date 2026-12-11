@@ -261,7 +261,9 @@ private slots:
         QCOMPARE(result.callId, QStringLiteral("c1"));
         QVERIFY(!result.failed);
         QVERIFY(result.text.contains(QStringLiteral("\nTiempo en Madrid\nhttps://t.es/madrid\nSol y 11 grados\n")));
-        QVERIFY(!result.text.contains(QStringLiteral("1.")));
+        // Los resultados no van numerados. Al principio de línea: la fecha de hoy
+        // que encabeza el texto también puede acabar en «1.».
+        QVERIFY(!result.text.contains(QStringLiteral("\n1.")));
         QVERIFY(result.text.contains(QStringLiteral("https://t.es/madrid")));
         QVERIFY(result.text.contains(QStringLiteral("Sol y 11 grados")));
         QVERIFY(result.url.isEmpty());
