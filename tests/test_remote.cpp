@@ -277,7 +277,7 @@ private slots:
         QVERIFY(page->read().contains("<title>Hex</title>"));
         // La página trae sus estilos y sus scripts de Hex, sin nada en línea.
         QVERIFY(page->read().contains("script-src 'self'"));
-        for (const QByteArray part : {"/phone.css", "/phone.js", "/phone-markdown.js"}) {
+        for (const QByteArray part : {"/phone.css", "/phone.js", "/phone-markdown.js", "/phone-text.js"}) {
             QVERIFY(page->read().contains(part));
             std::unique_ptr<Peer> piece(ask(port, "GET", part));
             QCOMPARE(piece->status(), 200);
