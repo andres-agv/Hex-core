@@ -1,0 +1,59 @@
+#pragma once
+
+#include <QThreadPool>
+
+#include <atomic>
+#include <functional>
+#include <memory>
+
+#include "hexcore/chat_tool.hpp"
+
+namespace hexcore {
+
+// Mandar ficheros y carpetas a la papelera, para el modo agente:
+// `move_to_trash`. Cambia cosas en el equipo, así que nunca lo hace sola: mide
+// lo que se le pide, se lo enseña a la persona (`permissionNeeded`) y espera su
+// respuesta (`permit`). Va a la papelera del sistema, no es un borrado
+// definitivo. Se niega, sin preguntar siquiera, con lo que no se debe tocar: la
+// raíz de un disco, las carpetas del sistema, la de la persona entera y sus
+// carpetas de siempre (lo de dentro sí), y con rutas que no existen o no son
+// completas.
+class TrashTool : public ChatTool {
+    Q_OBJECT
+public:
+    // Manda una ruta a la papelera; false y el porqué si no pudo.
+    using Mover = std::function<bool(const QString& path, QString* why)>;
+
+    explicit TrashTool(QObject* parent = nullptr);
+    ~TrashTool() override;
+
+    ToolInfo info() const override;
+    QJsonArray declarations() const override;
+    QString instructions() const override;
+    ToolActivity writing() const override;
+    ToolActivity running(const ToolCall& call) const override;
+    ToolActivity afterwards() const override;
+    QString unavailable() const override;
+
+    void run(const ToolCall& call, const ToolContext& context) override;
+    void permit(bool allowed) override;
+    void cancel() override;
+
+    // Con qué se manda a la papelera: lo de entrada, la del sistema. Las
+    // pruebas ponen otro para no llenar la de verdad.
+    void setMover(Mover mover) { m_mover = std::move(mover); }
+    // Por qué no se puede mandar esa ruta a la papelera; vacío si se puede.
+    static QString refusal(const QString& path);
+
+private:
+    QThreadPool m_pool;
+    quint64 m_run = 0;
+    std::shared_ptr<std::atomic_bool> m_stop;
+    Mover m_mover;
+    // La llamada que espera el permiso y sus rutas, ya comprobadas.
+    ToolCall m_call;
+    QStringList m_paths;
+    bool m_waiting = false;
+};
+
+}

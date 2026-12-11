@@ -51,9 +51,22 @@ que portar.
     sin eso, miraba solo las carpetas de siempre y daba 50 MB como causa. Y
     que dé varias carpetas o ficheros en una tabla de Markdown: en el PC las
     tablas llevan rejilla (`Markdown::toHtml`) y en el móvil ya se pintaban.
-  - Pendiente: una herramienta que cambie cosas (mandar a la papelera) con
-    permiso de la persona en cada llamada; herramientas de larga duración (un
-    observador); un modelo pequeño para encadenar las llamadas.
+  - **Permiso de la persona.** Una herramienta que cambia cosas
+    (`info().changes`) no va puesta de entrada y nunca actúa sola: a media
+    llamada emite `ChatTool::permissionNeeded` con lo que tocaría y no sigue
+    hasta `permit`. `ChatSession` lo publica en `permission` y la ventana lo
+    enseña en `PermissionDialog`; se contesta con `answerPermission`. Cerrar
+    el diálogo o parar la respuesta es que no. Desde el móvil no se puede
+    contestar: se ve «Esperando tu permiso…» y se contesta en el PC.
+  - Segunda entrada, `trash` (`TrashTool`): `move_to_trash`, a la papelera
+    del sistema (`QFile::moveToTrash`), nunca borrado definitivo. Sin
+    preguntar siquiera rechaza (`TrashTool::refusal`) la raíz de un disco, el
+    sistema (`%SystemRoot%`, `/usr`…) y lo de dentro, y enteras la carpeta de
+    la persona, las suyas de siempre, `Program Files`, `ProgramData` y
+    `AppData` (lo de dentro sí). Si una ruta de la llamada no vale, no se
+    mueve ninguna. Las pruebas ponen otra papelera con `setMover`.
+  - Pendiente: herramientas de larga duración (un observador); un modelo
+    pequeño para encadenar las llamadas.
 - **Plugins por MCP.** Las herramientas de una infraestructura concreta (NAS,
   equipos, multimedia) no entran en el núcleo. Lo genérico que sí se queda en el
   núcleo: pedir credenciales por la interfaz y no repetir una acción cuyo efecto

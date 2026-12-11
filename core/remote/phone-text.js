@@ -27,6 +27,7 @@ const TEXT = {
     tool_web_search: "Web search", tool_web_read: "Page read", tool_web_download: "File offered",
     tool_create_document: "Document created", tool_create_image: "Image created",
     tool_disk_overview: "Drives seen", tool_folder_sizes: "Folder measured", tool_find_files: "File search",
+    tool_move_to_trash: "Sent to the recycle bin",
     toolFailed: "failed", unsecured: ""
   },
   es: {
@@ -53,6 +54,7 @@ const TEXT = {
     tool_web_search: "Búsqueda web", tool_web_read: "Página leída", tool_web_download: "Archivo ofrecido",
     tool_create_document: "Documento creado", tool_create_image: "Imagen creada",
     tool_disk_overview: "Discos vistos", tool_folder_sizes: "Carpeta medida", tool_find_files: "Búsqueda de ficheros",
+    tool_move_to_trash: "Mandado a la papelera",
     toolFailed: "falló", unsecured: ""
   }
 };

@@ -10,6 +10,7 @@
 
 #include "builtin_tools.hpp"
 #include "hexcore/disk_tools.hpp"
+#include "hexcore/trash_tool.hpp"
 #include "hexcore/thinking.hpp"
 
 namespace hexcore {
@@ -21,13 +22,27 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     m_documentTool = new detail::DocumentTool(this);
     m_imageTool = new detail::ImageTool([this](const ToolCall& call) { return beginImage(call); }, this);
     // Detrás, las del catálogo del modo agente.
-    m_agentCatalog = {new DiskExplorer(this)};
+    m_agentCatalog = {new DiskExplorer(this), new TrashTool(this)};
     for (ChatTool* tool : QList<ChatTool*>{&m_webTools, m_documentTool, m_imageTool} + m_agentCatalog) {
         m_toolBox.add(tool);
         connect(tool, &ChatTool::finished, this, &ChatSession::toolFinished);
         connect(tool, &ChatTool::activity, this, [this](const ToolActivity& activity) {
             if (m_turn.phase == TurnState::Phase::RunningTools)
                 showActivity(activity.text, activity.kind);
+        });
+        // Va a cambiar algo: se le enseña a la persona y se espera su respuesta.
+        connect(tool, &ChatTool::permissionNeeded, this, [this, tool](const ToolPermission& asked) {
+            if (m_turn.phase != TurnState::Phase::RunningTools) {
+                tool->permit(false);
+                return;
+            }
+            m_permissionTool = tool;
+            m_permission = {{QStringLiteral("tool"), tool->info().id},
+                            {QStringLiteral("title"), tool->info().title},
+                            {QStringLiteral("items"), asked.items},
+                            {QStringLiteral("total"), asked.total}};
+            showActivity(tr("Waiting for your permission…"), QStringLiteral("disk"));
+            emit permissionChanged();
         });
     }
     // De entrada, una conversación de agente carga las que solo leen.

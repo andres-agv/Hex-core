@@ -1,0 +1,99 @@
+#pragma once
+
+// Recorrer carpetas del disco, para las herramientas del modo agente: el
+// recorrido con su tope y lo que comparten al decir rutas y tamaños. Interno.
+
+#include <QDir>
+#include <QElapsedTimer>
+#include <QString>
+
+#include <atomic>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <vector>
+
+namespace hexcore::detail {
+
+inline QString native(const QString& path) {
+    return QDir::toNativeSeparators(path);
+}
+
+// «1.4 GB», siempre con punto: lo lee el modelo, no la persona.
+inline QString sizeText(qint64 bytes) {
+    static const char* units[] = {"B", "KB", "MB", "GB", "TB"};
+    double value = double(bytes);
+    int unit = 0;
+    while (value >= 1024 && unit < 4) {
+        value /= 1024;
+        ++unit;
+    }
+    return unit == 0 ? QStringLiteral("%1 B").arg(bytes)
+                     : QStringLiteral("%1 %2").arg(QString::number(value, 'f', 1), QLatin1String(units[unit]));
+}
+
+namespace fs = std::filesystem;
+
+inline fs::path toFs(const QString& path) {
+    return fs::path(path.toStdU16String());
+}
+
+inline QString fromFs(const fs::path& path) {
+    return QString::fromStdU16String(path.generic_u16string());
+}
+
+// Un recorrido con su tope: se para si se cancela o se pasa de tiempo. De vez
+// en cuando dice por `tick` cuántos ficheros lleva vistos.
+struct Budget {
+    std::shared_ptr<std::atomic_bool> stop;
+    QElapsedTimer clock;
+    int ms = 0;
+    std::function<void(qint64)> tick;
+    qint64 seen = 0;
+    qint64 lastTick = 0;
+    bool spent() const { return stop->load() || clock.elapsed() > ms; }
+};
+
+// Cada cuánto se dice por dónde va.
+inline constexpr int kTickMs = 1500;
+
+// Pasa por todos los ficheros de `root`, carpetas dentro de carpetas, sin
+// seguir enlaces ni uniones (ni son carpeta ni fichero corriente para
+// `symlink_status`). `visit` recibe la carpeta y el fichero. false si se quedó
+// a medias. Con std::filesystem y no con QDirIterator: el tamaño y la fecha
+// vienen ya con el listado de la carpeta, sin otra consulta por fichero.
+template <typename Visit>
+bool walk(const fs::path& root, Budget& budget, Visit&& visit) {
+    std::vector<fs::path> pending{root};
+    while (!pending.empty()) {
+        if (budget.spent())
+            return false;
+        if (budget.tick && budget.clock.elapsed() - budget.lastTick > kTickMs) {
+            budget.lastTick = budget.clock.elapsed();
+            budget.tick(budget.seen);
+        }
+        const fs::path folder = std::move(pending.back());
+        pending.pop_back();
+        std::error_code error;
+        fs::directory_iterator entries(folder, fs::directory_options::skip_permission_denied, error);
+        for (; !error && entries != fs::directory_iterator(); entries.increment(error)) {
+            std::error_code ignored;
+            const fs::file_status status = entries->symlink_status(ignored);
+            if (fs::is_directory(status)) {
+                pending.push_back(entries->path());
+            } else if (fs::is_regular_file(status)) {
+                ++budget.seen;
+                visit(folder, *entries);
+            }
+        }
+    }
+    return true;
+}
+
+inline qint64 sizeOf(const fs::directory_entry& file) {
+    std::error_code ignored;
+    const auto size = file.file_size(ignored);
+    return ignored ? 0 : qint64(size);
+}
+
+}

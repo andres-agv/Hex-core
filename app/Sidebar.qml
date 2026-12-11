@@ -81,6 +81,11 @@ Rectangle {
         }
     }
 
+    // El permiso que pide una herramienta del agente antes de cambiar algo.
+    PermissionDialog {
+        chat: sidebar.chat
+    }
+
     objectName: "sidebar"
     // Con los ajustes abiertos es su menú: entonces siempre está.
     Layout.preferredWidth: Theme.sidebarWidth

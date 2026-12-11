@@ -6,6 +6,7 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QVariantList>
 
 #include "hexcore/tool_calls.hpp"
 #include "hexcore/web_client.hpp"
@@ -60,6 +61,14 @@ struct ToolInfo {
     bool changes = false;
 };
 
+// Lo que una herramienta que cambia cosas le enseña a la persona antes de
+// hacerlo, para que lo permita o no: de cada cosa, `path`, `size` (texto),
+// `folder` y `files`; y el total.
+struct ToolPermission {
+    QVariantList items;
+    QString total;
+};
+
 // Lo que una herramienta puede saber del turno al ejecutarse.
 struct ToolContext {
     // El mensaje de la persona de este turno.
@@ -105,6 +114,9 @@ public:
     virtual void run(const ToolCall& call, const ToolContext& context) = 0;
     // Olvida la llamada en curso: su resultado ya no llega.
     virtual void cancel() {}
+    // La respuesta de la persona a `permissionNeeded`: con true sigue y, con
+    // false, entrega que no se le permitió.
+    virtual void permit(bool allowed) { Q_UNUSED(allowed); }
 
     // Si `name` es una de sus funciones.
     bool handles(const QString& name) const;
@@ -115,6 +127,9 @@ signals:
     void finished(const hexcore::ToolResult& result);
     // A media llamada, si es larga: lo que se le enseña a la persona ahora.
     void activity(const hexcore::ToolActivity& activity);
+    // A media llamada: va a cambiar algo y necesita que la persona lo permita.
+    // No sigue hasta `permit`.
+    void permissionNeeded(const hexcore::ToolPermission& permission);
 
 protected:
     // Un resultado vacío para esa llamada, con su id y su nombre.

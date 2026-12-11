@@ -1,6 +1,7 @@
 // Conversar en los dos idiomas, la barra lateral y las conversaciones guardadas.
 // La ventana de verdad sobre el runtime de mentira; lo común, en window_test_support.
 #include "window_test_support.hpp"
+#include "hexcore/trash_tool.hpp"
 
 class MainWindowChatTest : public WindowTestBase {
     Q_OBJECT
@@ -253,6 +254,71 @@ private slots:
         QTRY_COMPARE(textOf(window, "modeTitle"), QStringLiteral("HexChat"));
         QCOMPARE(saved->property("count").toInt(), 1);
         QVERIFY(paints(window->contentItem(), QStringLiteral("una charla")));
+    }
+
+    // Antes de mandar nada a la papelera sale un diálogo con la lista; cerrarlo
+    // sin aceptar es que no.
+    void laPapeleraPidePermisoEnUnDialogo() {
+        hexui::installTranslation(QLocale("es"));
+        QTemporaryDir dir;
+        for (const char* name : {"instalador-viejo.exe", "copia.zip"}) {
+            QFile out(dir.filePath(name));
+            QVERIFY(out.open(QIODevice::WriteOnly) && out.write(QByteArray(1024 * 1024, 'x')) > 0);
+        }
+        ChatSession chat;
+        QStringList moved;
+        auto* tool = qobject_cast<hexcore::TrashTool*>(chat.agentTool(QStringLiteral("trash")));
+        QVERIFY(tool);
+        tool->setMover([&](const QString& path, QString*) {
+            moved.append(path);
+            return true;
+        });
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.setMode(QStringLiteral("agent"));
+        chat.setAgentTools({"disk_explore", "trash"});
+        const QString calls = QStringLiteral("[{\"name\":\"move_to_trash\",\"arguments\":{\"paths\":[\"%1\",\"%2\"]}}]")
+                                  .arg(dir.filePath("instalador-viejo.exe"), dir.filePath("copia.zip"));
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--ctx", "30000", "--tools", "--calls", calls});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        // En la barra, la de la papelera avisa de que pregunta.
+        QTRY_VERIFY(paintedWith(window->contentItem(), QStringLiteral("agentTool"), QStringLiteral("Mandar a la papelera")));
+        QVERIFY(paintedWith(window->contentItem(), QStringLiteral("agentTool"), QStringLiteral("Mandar a la papelera"))
+                    ->property("detail").toString().endsWith(QStringLiteral("Pregunta antes de cambiar nada.")));
+
+        QObject* dialog = window->findChild<QObject*>("permissionDialog");
+        QVERIFY(dialog);
+        const auto ask = [&] {
+            window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("borra los instaladores"));
+            QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked");
+            return QTest::qWaitFor([&] { return dialog->property("opened").toBool(); }, 10000);
+        };
+        QVERIFY(ask());
+        auto* content = qobject_cast<QQuickItem*>(dialog->property("contentItem").value<QObject*>());
+        QVERIFY(paintedWith(content, QStringLiteral("permissionPath"), QStringLiteral("instalador-viejo.exe")));
+        QTRY_VERIFY(paintedWith(content, QStringLiteral("permissionPath"), QStringLiteral("copia.zip")));
+        QCOMPARE(textOf(window, "permissionTotal"), QStringLiteral("En total: 2.0 MB"));
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            window->resize(1280, 800);
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(400);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_agente_permiso.png")));
+        }
+        // Cerrarlo (Escape, o «No mover nada») es que no.
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("permissionDeny"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QVERIFY(moved.isEmpty());
+        QVERIFY(!dialog->property("visible").toBool());
+        // Aceptar sí lo manda.
+        QVERIFY(ask());
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("permissionAllow"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QCOMPARE(moved.size(), 2);
+        QTRY_VERIFY(!dialog->property("visible").toBool());
     }
 
     // Guardar, reabrir y borrar desde la ventana, con un almacén en memoria.

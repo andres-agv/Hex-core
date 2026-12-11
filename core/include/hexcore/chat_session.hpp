@@ -101,6 +101,11 @@ class ChatSession : public QObject {
     // Las que carga la conversación de agente en pantalla (sus `id`). Se
     // guardan con ella.
     Q_PROPERTY(QStringList agentTools READ agentTools WRITE setAgentTools NOTIFY agentToolsChanged)
+    // Una herramienta va a cambiar algo y espera el permiso de la persona:
+    // `tool` (su id), `title`, `items` (de cada cosa `path`, `size`, `folder`
+    // y `files`) y `total`. Vacío si no se espera nada. Se contesta con
+    // `answerPermission`; parar la respuesta es no permitirlo.
+    Q_PROPERTY(QVariantMap permission READ permission NOTIFY permissionChanged)
     // El motor se cerró por llevar un rato sin uso: la sesión sigue en Ready y
     // el mensaje siguiente lo vuelve a cargar.
     Q_PROPERTY(bool asleep READ asleep NOTIFY asleepChanged)
@@ -161,6 +166,10 @@ public:
     QVariantList agentCatalog() const;
     QStringList agentTools() const { return m_agentTools; }
     void setAgentTools(const QStringList& tools);
+    // Una de las del catálogo, por su id; nullptr si no está.
+    ChatTool* agentTool(const QString& id) const;
+    QVariantMap permission() const { return m_permission; }
+    Q_INVOKABLE void answerPermission(bool allowed);
 
     // La memoria entre conversaciones. Es de quien llama y debe vivir más que la
     // sesión. nullptr (lo de entrada): sin memoria, el prompt es el de siempre.
@@ -276,6 +285,7 @@ signals:
     void conversationFilterChanged();
     void modeChanged();
     void agentToolsChanged();
+    void permissionChanged();
     void thinkingLevelChanged();
     void webChanged();
     void asleepChanged();
@@ -415,6 +425,10 @@ private:
     QString m_mode = QStringLiteral("chat");
     QList<ChatTool*> m_agentCatalog;
     QStringList m_agentTools;
+    // Lo que espera permiso (ver `permission`) y la herramienta que lo pidió.
+    QVariantMap m_permission;
+    ChatTool* m_permissionTool = nullptr;
+    void clearPermission();
     // La memoria de este turno: en modo agente, ninguna.
     memory::MemoryHooks* turnMemory() const { return agent() ? nullptr : m_memory; }
 

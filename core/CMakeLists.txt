@@ -19,6 +19,9 @@ qt_add_library(hexcore STATIC
     src/web_tools.cpp
     include/hexcore/disk_tools.hpp
     src/disk_tools.cpp
+    src/disk_walk.hpp
+    include/hexcore/trash_tool.hpp
+    src/trash_tool.cpp
     include/hexcore/image.hpp
     src/image.cpp
     include/hexcore/document.hpp

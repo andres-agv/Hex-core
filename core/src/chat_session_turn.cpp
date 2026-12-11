@@ -416,6 +416,7 @@ void ChatSession::stop() {
     // Ejecutando herramientas: no hay nada en el motor que cortar. La vuelta a
     // medias se pierde; lo de las anteriores, si las hubo, se conserva.
     if (m_turn.phase == TurnState::Phase::RunningTools) {
+        clearPermission();
         for (ChatTool* tool : m_toolBox.all())
             tool->cancel();
         m_turn.phase = TurnState::Phase::Preparing;
@@ -436,6 +437,7 @@ void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool
     // Lo generado, tal cual; a la conversación va solo la respuesta, sin el
     // razonamiento: es lo que las plantillas esperan de un turno anterior.
     // El motor murió mientras se buscaba: lo pendiente de la web ya no se espera.
+    clearPermission();
     for (ChatTool* tool : m_toolBox.all())
         tool->cancel();
     m_turn.phase = TurnState::Phase::Preparing;

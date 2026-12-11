@@ -126,7 +126,32 @@ void ChatSession::setAgentTools(const QStringList& tools) {
     emit agentToolsChanged();
 }
 
+ChatTool* ChatSession::agentTool(const QString& id) const {
+    for (ChatTool* tool : m_agentCatalog)
+        if (tool->info().id == id)
+            return tool;
+    return nullptr;
+}
+
+void ChatSession::answerPermission(bool allowed) {
+    if (!m_permissionTool)
+        return;
+    ChatTool* tool = m_permissionTool;
+    clearPermission();
+    tool->permit(allowed);
+}
+
+// Ya no se espera permiso de nadie (se contestó, o el turno se paró).
+void ChatSession::clearPermission() {
+    if (!m_permissionTool && m_permission.isEmpty())
+        return;
+    m_permissionTool = nullptr;
+    m_permission.clear();
+    emit permissionChanged();
+}
+
 void ChatSession::resetTools() {
+    clearPermission();
     for (ChatTool* tool : m_toolBox.all()) {
         tool->cancel();
         tool->beginMessage();

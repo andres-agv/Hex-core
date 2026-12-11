@@ -45,7 +45,8 @@ Item {
             "create_image": qsTr("Image created"),
             "disk_overview": qsTr("Drives seen"),
             "folder_sizes": qsTr("Folder measured"),
-            "find_files": qsTr("File search")
+            "find_files": qsTr("File search"),
+            "move_to_trash": qsTr("Sent to the recycle bin")
         }
         let parts = []
         let ms = 0

@@ -6,12 +6,15 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QStandardPaths>
 
 #include "hexcore/disk_tools.hpp"
+#include "hexcore/trash_tool.hpp"
 
 using hexcore::DiskExplorer;
 using hexcore::ToolCall;
 using hexcore::ToolResult;
+using hexcore::TrashTool;
 
 namespace {
 
@@ -48,6 +51,31 @@ ToolResult runTool(DiskExplorer& tool, const QString& name, const QJsonObject& a
     return got;
 }
 
+// Una sesión en modo agente con la papelera puesta y una papelera de
+// mentira que apunta lo que le llega (y lo quita de en medio).
+struct Trash {
+    ChatSession chat;
+    QStringList moved;
+    void start(const QStringList& paths) {
+        chat.setMode(QStringLiteral("agent"));
+        chat.setAgentTools({"disk_explore", "trash"});
+        auto* tool = qobject_cast<TrashTool*>(chat.agentTool(QStringLiteral("trash")));
+        QVERIFY(tool);
+        tool->setMover([this](const QString& path, QString* why) {
+            if (path.endsWith(QStringLiteral("atascado.txt"))) {
+                *why = QStringLiteral("in use");
+                return false;
+            }
+            moved.append(path);
+            return QFileInfo(path).isDir() ? QDir(path).removeRecursively() : QFile::remove(path);
+        });
+        QJsonArray list;
+        for (const QString& path : paths)
+            list.append(path);
+        QVERIFY(startReady(chat, withTools(callsJson({{"move_to_trash", {{"paths", list}}}}))));
+    }
+};
+
 }
 
 class ChatSessionAgentTest : public QObject {
@@ -71,9 +99,12 @@ private slots:
         chat.setMode(QStringLiteral("agent"));
         QCOMPARE(modeChanged.count(), 1);
         // El catálogo trae la de mirar el disco, que solo lee y va puesta de entrada.
-        QCOMPARE(chat.agentCatalog().size(), 1);
+        // La de la papelera cambia cosas: está en el catálogo, pero no puesta.
+        QCOMPARE(chat.agentCatalog().size(), 2);
         QCOMPARE(chat.agentCatalog().first().toMap().value("id").toString(), QStringLiteral("disk_explore"));
         QVERIFY(!chat.agentCatalog().first().toMap().value("changes").toBool());
+        QCOMPARE(chat.agentCatalog().last().toMap().value("id").toString(), QStringLiteral("trash"));
+        QVERIFY(chat.agentCatalog().last().toMap().value("changes").toBool());
         QCOMPARE(chat.agentTools(), QStringList{"disk_explore"});
 
         QVERIFY(startReady(chat, withTools(callsJson({
@@ -202,6 +233,122 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 15000);
         QCOMPARE(textAt(chat, 1).count(QStringLiteral("(tool_response)Drives:")), 10);
         QVERIFY(!textAt(chat, 1).contains(QStringLiteral("the limit of")));
+    }
+
+    // ---- Mandar a la papelera, con permiso ----
+
+    // Nada se mueve hasta que la persona lo ve y acepta.
+    void laPapeleraEsperaElPermiso() {
+        QTemporaryDir dir;
+        fill(dir);
+        QVERIFY(!file(dir, QStringLiteral("atascado.txt"), "x").isEmpty());
+        Trash trash;
+        trash.start({dir.filePath("grande.bin"), dir.filePath("sub"), dir.filePath("atascado.txt")});
+        ChatSession& chat = trash.chat;
+        QVERIFY(chat.permission().isEmpty());
+        QSignalSpy asked(&chat, &ChatSession::permissionChanged);
+        chat.send(QStringLiteral("borra eso"));
+        QTRY_VERIFY_WITH_TIMEOUT(!chat.permission().isEmpty(), 10000);
+        // Sigue el turno en marcha, esperando, sin haber tocado nada.
+        QCOMPARE(chat.state(), ChatSession::State::Generating);
+        QVERIFY(trash.moved.isEmpty());
+        QVERIFY(QFileInfo::exists(dir.filePath("grande.bin")));
+        // Lo que se le enseña: cada cosa con lo que ocupa, y el total.
+        QCOMPARE(chat.permission().value("tool").toString(), QStringLiteral("trash"));
+        const QVariantList items = chat.permission().value("items").toList();
+        QCOMPARE(items.size(), 3);
+        QCOMPARE(items[0].toMap().value("path").toString(), QDir::toNativeSeparators(dir.filePath("grande.bin")));
+        QCOMPARE(items[0].toMap().value("size").toString(), QStringLiteral("3.0 MB"));
+        QVERIFY(!items[0].toMap().value("folder").toBool());
+        QVERIFY(items[1].toMap().value("folder").toBool());
+        QCOMPARE(items[1].toMap().value("files").toInt(), 2);
+        QCOMPARE(items[1].toMap().value("size").toString(), QStringLiteral("2.0 KB"));
+        QCOMPARE(chat.permission().value("total").toString(), QStringLiteral("3.0 MB"));
+        QVERIFY(!textAt(chat, 1, MessageModel::ActivityRole).isEmpty());
+
+        chat.answerPermission(true);
+        QVERIFY(chat.permission().isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QCOMPARE(trash.moved.size(), 2);
+        QVERIFY(!QFileInfo::exists(dir.filePath("grande.bin")));
+        QVERIFY(!QFileInfo::exists(dir.filePath("sub")));
+        // Al modelo, lo que pasó de verdad: lo movido y lo que no se pudo.
+        const QString prompt = textAt(chat, 1);
+        QVERIFY2(prompt.contains(QStringLiteral("(tool_response)Moved to the recycle bin (2):\n")), qPrintable(prompt));
+        QVERIFY(prompt.contains(QStringLiteral("Could not be moved (1), they are still where they were:\n%1: in use")
+                                    .arg(QDir::toNativeSeparators(dir.filePath("atascado.txt")))));
+        QVERIFY(prompt.contains(QStringLiteral("Call it only when the person asked you to delete")));
+    }
+
+    // Si dice que no, no se mueve nada y el modelo se entera.
+    void sinPermisoNoSeMueveNada() {
+        QTemporaryDir dir;
+        fill(dir);
+        Trash trash;
+        trash.start({dir.filePath("grande.bin")});
+        ChatSession& chat = trash.chat;
+        chat.send(QStringLiteral("borra eso"));
+        QTRY_VERIFY_WITH_TIMEOUT(!chat.permission().isEmpty(), 10000);
+        chat.answerPermission(false);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QVERIFY(trash.moved.isEmpty());
+        QVERIFY(QFileInfo::exists(dir.filePath("grande.bin")));
+        QVERIFY2(textAt(chat, 1).contains(QStringLiteral("Nothing was moved: the person did not allow it")),
+                 qPrintable(textAt(chat, 1)));
+        // Contestar otra vez, sin nada esperando, no hace nada.
+        chat.answerPermission(true);
+        QVERIFY(trash.moved.isEmpty());
+    }
+
+    // Parar la respuesta mientras espera es no permitirlo.
+    void pararMientrasEsperaEsQueNo() {
+        QTemporaryDir dir;
+        fill(dir);
+        Trash trash;
+        trash.start({dir.filePath("grande.bin")});
+        ChatSession& chat = trash.chat;
+        chat.send(QStringLiteral("borra eso"));
+        QTRY_VERIFY_WITH_TIMEOUT(!chat.permission().isEmpty(), 10000);
+        chat.stop();
+        QVERIFY(chat.permission().isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        chat.answerPermission(true);
+        QTest::qWait(200);
+        QVERIFY(trash.moved.isEmpty());
+        QVERIFY(QFileInfo::exists(dir.filePath("grande.bin")));
+    }
+
+    // Lo que no se debe tocar se rechaza sin preguntar siquiera, y entonces
+    // no se mueve tampoco lo demás de esa llamada.
+    void loQueNoSeDebeTocarNiSePregunta() {
+        QTemporaryDir dir;
+        fill(dir);
+        QVERIFY(TrashTool::refusal(dir.filePath("grande.bin")).isEmpty());
+        QVERIFY(TrashTool::refusal(dir.filePath("sub")).isEmpty());
+        QVERIFY(TrashTool::refusal(QStringLiteral("cosas/mias")).contains(QStringLiteral("full path")));
+        QVERIFY(TrashTool::refusal(dir.filePath("no-esta")).contains(QStringLiteral("does not exist")));
+        QVERIFY(TrashTool::refusal(QDir::rootPath()).contains(QStringLiteral("whole drive")));
+        QVERIFY(!TrashTool::refusal(QDir::homePath()).isEmpty());
+        QVERIFY(TrashTool::refusal(QFileInfo(QDir::homePath()).absolutePath()).contains(QStringLiteral("person's own folder")));
+        QVERIFY(!TrashTool::refusal(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).isEmpty());
+        QVERIFY(!TrashTool::refusal(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).isEmpty());
+#ifdef Q_OS_WIN
+        QVERIFY(TrashTool::refusal(QStringLiteral("C:\\Windows\\System32")).contains(QStringLiteral("operating system")));
+        QVERIFY(TrashTool::refusal(QStringLiteral("c:/windows")).contains(QStringLiteral("operating system")));
+        QVERIFY(!TrashTool::refusal(qEnvironmentVariable("ProgramFiles")).isEmpty());
+#else
+        QVERIFY(TrashTool::refusal(QStringLiteral("/usr/bin")).contains(QStringLiteral("operating system")));
+#endif
+        Trash trash;
+        trash.start({dir.filePath("grande.bin"), QDir::homePath()});
+        ChatSession& chat = trash.chat;
+        QSignalSpy asked(&chat, &ChatSession::permissionChanged);
+        chat.send(QStringLiteral("borra eso"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QCOMPARE(asked.count(), 0);
+        QVERIFY(trash.moved.isEmpty());
+        QVERIFY2(textAt(chat, 1).contains(QStringLiteral("Error: nothing was moved, because these cannot be sent")),
+                 qPrintable(textAt(chat, 1)));
     }
 
     // ---- Las herramientas del disco, solas ----
