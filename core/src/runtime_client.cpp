@@ -252,6 +252,7 @@ void RuntimeClient::handle(const QJsonObject& event) {
             m_model.image.defaultHeight = image.value(QStringLiteral("default_height")).toInt(1024);
             m_model.image.sizeMultiple = qMax(1, image.value(QStringLiteral("size_multiple")).toInt(16));
             m_model.image.maxPixels = image.value(QStringLiteral("max_pixels")).toInteger(4194304);
+            m_model.image.nativePixels = image.value(QStringLiteral("native_pixels")).toInteger(0);
             m_model.image.defaultSteps = image.value(QStringLiteral("default_steps")).toInt();
             m_model.image.stepsFixed = image.value(QStringLiteral("steps_fixed")).toBool();
             m_model.image.references = image.value(QStringLiteral("references")).toBool();

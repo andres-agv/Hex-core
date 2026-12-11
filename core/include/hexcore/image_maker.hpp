@@ -112,6 +112,7 @@ private:
     bool m_swap = false;           // el de texto se cerró para esta imagen
     bool m_retried = false;        // ya se reintentó tras `insufficient_vram`
     double m_shrink = 1.0;         // fracción de píxeles, si no cabía más grande
+    bool m_capped = false;         // se pidió más de lo que el modelo pinta de una vez
     QSize m_sentSize;              // el tamaño pedido al motor la última vez
     QJsonObject m_params;          // la petición `image`, sin `type` ni id
     bool m_edit = false;

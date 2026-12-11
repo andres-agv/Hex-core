@@ -18,6 +18,9 @@ struct ImageInfo {
     int defaultHeight = 1024;
     int sizeMultiple = 16;       // ancho y alto, múltiplos de esto
     qint64 maxPixels = 4194304;
+    // Lo más que pinta bien de una vez: más grande, repite el motivo (dos
+    // coches, dos galaxias). 0 si el motor no lo dice (`native_pixels`).
+    qint64 nativePixels = 0;
     int defaultSteps = 0;
     bool stepsFixed = false;     // los pasos que se pidan se ignoran
     bool references = false;     // admite fotos de referencia (editar)

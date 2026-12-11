@@ -589,7 +589,14 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   `resolution`: `low` (~0,5 MP), `standard` (lo de siempre, ~1 MP), `high` (~2 MP) o `max` (los
   píxeles máximos del modelo, 4 MP), con la misma forma; las instrucciones le
   dicen al modelo esos límites (4K no se puede) y cómo ampliar la última
-  imagen (`edit` + misma semilla + `max`). Lo que cabe depende del modelo y de
+  imagen (`edit` + misma semilla + `max`). **Una imagen nueva no pasa de lo
+  que el modelo pinta de una vez** (`freshImagePixels`: `native_pixels` de
+  `ready.model.image` o, si el motor no lo dice, ~2 MP), pida lo que pida:
+  más grande repite el motivo (el Qwen-Image 2512 a 2704×1536 sacaba dos
+  coches, dos galaxias). Solo se pasa al ampliar con la última imagen de
+  referencia, y un modelo sin referencias (el Qwen-Image 2512) no amplía; el
+  resultado le dice al modelo de texto a qué tamaño salió y por qué
+  (`m_capped`). Lo que cabe depende del modelo y de
   la tarjeta (en 8 GB, FLUX llega a ~3,7 MP y hex-image del motor 2026.12.06.2,
   con el VAE sin teselas, a ~1,7 MP): si el motor contesta `insufficient_vram`
   con una imagen mayor de la normal, se pide otra vez con un 20 % menos de

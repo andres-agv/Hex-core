@@ -61,9 +61,9 @@ QJsonObject imageDeclaration() {
                                                      QStringLiteral("portrait")});
     QJsonObject resolution = field("string", QStringLiteral(
         "low (about 0.5 megapixels: 720x720, needs less graphics memory), standard (about 1 megapixel: "
-        "1024x1024, 1344x768), high (about 2 megapixels: 1440x1440) or max (about 4 "
-        "megapixels, the most the image model makes: 2048x2048, 2688x1536). Standard if the person does not ask "
-        "for more; higher takes longer."));
+        "1024x1024, 1344x768), high (about 2 megapixels: 1440x1440) or max (up to about 4 megapixels, only to "
+        "enlarge the last image with edit). Standard unless the person asks for more resolution in this "
+        "message; higher takes longer."));
     resolution.insert(QStringLiteral("enum"), QJsonArray{QStringLiteral("low"), QStringLiteral("standard"),
                                                          QStringLiteral("high"),
                                                          QStringLiteral("max")});
@@ -119,11 +119,14 @@ QString imageInstructions() {
         "call create_image in that same answer: never say that you are going to make it, or ask the person to "
         "wait, and end your answer without the call. When the person accepts something you proposed (\"ok\", "
         "\"go ahead\"), call create_image right away. Images are made at "
-        "about 1 megapixel unless you set resolution: high is about 2 megapixels and max about 4 megapixels "
-        "(2048x2048 square, 2688x1536 landscape), the most the image model can make; 4K (8 megapixels) is not "
-        "possible. If the graphics card has no memory for the size, the image is made at the largest that fits; if "
-        "not even the standard size fits, the tool says so and you can try again once with resolution low. Use high or max when the person asks for more resolution, detail or a wallpaper; to make the "
-        "last image bigger, call create_image with edit set to true, the same prompt and seed, and resolution max. "
+        "about 1 megapixel unless you set resolution, and a new image is made at most at about 2 megapixels "
+        "(resolution high): larger in one go, the image model repeats the subject (two cars, two galaxies). "
+        "Resolution max (up to about 4 megapixels, 2048x2048 square, 2688x1536 landscape) only enlarges the last "
+        "image: call create_image with edit set to true, the same prompt and seed, and resolution max; 4K (8 "
+        "megapixels) is not possible. Set high only when the person asks for more resolution, detail or a "
+        "wallpaper in that message; otherwise leave resolution out. If the graphics card has no memory for the "
+        "size, the image is made at the largest that fits; if not even the standard size fits, the tool says so "
+        "and you can try again once with resolution low. "
         "For a logo, icon or sticker with no background, set transparent to true and write \"isolated on a "
         "transparent background\" in the prompt. "
         "After creating it, say in one short sentence that it is ready; do not repeat the prompt or what you "
@@ -192,7 +195,15 @@ QSize fitImageSize(QSize size, const ImageInfo& caps) {
     return QSize(snap(size.width()), snap(size.height()));
 }
 
-QSize imageSize(const QString& aspect, const QString& resolution, const QSize& last, const ImageInfo& caps) {
+qint64 freshImagePixels(const ImageInfo& caps) {
+    const qint64 fresh = caps.nativePixels > 0 ? caps.nativePixels : 2097152;
+    return caps.maxPixels > 0 ? qMin(fresh, caps.maxPixels) : fresh;
+}
+
+QSize imageSize(const QString& aspect, const QString& resolution, const QSize& last, ImageInfo caps,
+                bool fromReference) {
+    if (!fromReference)
+        caps.maxPixels = freshImagePixels(caps);
     double ratio = 1.0;
     QSize standard(1024, 1024);
     if (aspect == QLatin1String("landscape")) {

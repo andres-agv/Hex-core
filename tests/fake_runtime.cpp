@@ -34,7 +34,8 @@
 // peticiones `image` con progreso y un `image_result` de un solo color (sacado del prompt;
 // con referencias, el rojo a 255) y semilla 42 si no se pide otra. Un prompt con «lento»
 // espera la cancelación; con «sin vram» falla con `insufficient_vram`; con «derrame» avisa
-// de `spilled_mib`. Un turno es `not_text_model`.
+// de `spilled_mib`. Un turno es `not_text_model`. Con «qwen-image» en la ruta, como
+// Qwen-Image: sin referencias y con `native_pixels` de 1280x1280.
 // Sesión auxiliar (turnos de fondo, la memoria): `session_open` de «aux» vale, salvo con
 // --no-aux, que contesta `insufficient_vram`. Sus turnos no tocan el KV de la sesión 0 y
 // se contestan con «fondo: » y el prompt, o con el texto de --aux-reply tal cual. Uno que
@@ -125,7 +126,8 @@ int main(int argc, char* argv[]) {
     const int modelAt = args.indexOf("--model");
     // Un modelo de imagen: FLUX (sin alfa) o hex-image (con fondo transparente).
     const bool alphaModel = modelAt >= 0 && args.value(modelAt + 1).contains(QLatin1String("hex-image"), Qt::CaseInsensitive);
-    const bool imageModel = alphaModel ||
+    const bool qwenModel = modelAt >= 0 && args.value(modelAt + 1).contains(QLatin1String("qwen-image"), Qt::CaseInsensitive);
+    const bool imageModel = alphaModel || qwenModel ||
         (modelAt >= 0 && args.value(modelAt + 1).contains(QLatin1String("flux"), Qt::CaseInsensitive));
     if (args.contains("--die")) {
         std::cerr << "no puedo cargar el modelo\n";
@@ -181,7 +183,12 @@ int main(int argc, char* argv[]) {
         model = {{"kind", "image"}, {"architecture", "flux2"},
                  {"image", QJsonObject{{"default_width", 1024}, {"default_height", 1024}, {"size_multiple", 16},
                                        {"max_pixels", 4194304}, {"default_steps", 4}, {"steps_fixed", false},
-                                       {"references", true}, {"alpha", alphaModel}}}};
+                                       {"references", !qwenModel}, {"alpha", alphaModel}}}};
+        if (qwenModel) {
+            QJsonObject image = model.value("image").toObject();
+            image.insert("native_pixels", 1638400);
+            model.insert("image", image);
+        }
 #ifdef _WIN32
         // Los píxeles salen tal cual: sin esto Windows mete un \r delante de cada \n.
         _setmode(_fileno(stdout), _O_BINARY);

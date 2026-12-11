@@ -163,7 +163,7 @@ QString ImageMaker::begin(const Request& request) {
     m_shrink = 1.0;
     emit activity(tr("Preparing the image…"));
     // El hueco de la imagen, ya con su forma: el tamaño exacto llega con el motor.
-    const QSize size = imageSize(m_aspect, m_resolution, lastSize(), ImageInfo{});
+    const QSize size = imageSize(m_aspect, m_resolution, lastSize(), ImageInfo{}, m_edit);
     m_pending = {{QStringLiteral("pending"), true},
                  {QStringLiteral("said"), request.said},
                  {QStringLiteral("width"), size.width()},
@@ -228,13 +228,17 @@ void ImageMaker::sendRequest() {
         return;
     }
     const ImageInfo& caps = m_runtime.model().image;
-    // Al cambiar la última imagen, su mismo tamaño salvo que se pida otro.
-    QSize size = imageSize(m_aspect, m_resolution, lastSize(), caps);
+    // Al cambiar la última imagen, su mismo tamaño salvo que se pida otro. Sin
+    // ella de referencia, no más de lo que el modelo pinta de una vez.
+    const bool fromReference = m_edit && caps.references;
+    QSize size = imageSize(m_aspect, m_resolution, lastSize(), caps, fromReference);
+    const QSize wanted = imageSize(m_aspect, m_resolution, lastSize(), caps, true);
+    m_capped = qint64(wanted.width()) * wanted.height() > qint64(size.width()) * size.height();
     if (m_shrink < 1.0) {
         const double k = std::sqrt(m_shrink);
         size = fitImageSize(QSize(int(size.width() * k), int(size.height() * k)), caps);
         if (qint64(size.width()) * size.height() < kNormalPixels)
-            size = imageSize(m_aspect, QString(), lastSize(), caps);
+            size = imageSize(m_aspect, QString(), lastSize(), caps, fromReference);
     }
     m_sentSize = size;
     QJsonObject params = m_params;
@@ -331,9 +335,7 @@ void ImageMaker::done(const QString& id, const QJsonObject& event, const QByteAr
     result.text = QStringLiteral("The image was created and is shown to the person under your answer (%1x%2, seed "
                                  "%3). Prompt used: \"%4\". If they ask to retouch it, call create_image again with "
                                  "edit set to true, the whole prompt rewritten with the change and seed %3; for "
-                                 "another viewpoint, angle or framing, a new image without edit or seed; for more "
-                                 "resolution, the same with resolution high or max (max is about 4 megapixels, the "
-                                 "most possible). Now tell "
+                                 "another viewpoint, angle or framing, a new image without edit or seed. Now tell "
                                  "them in one short sentence that it is ready; do not repeat the prompt, and do not repeat what you "
                                  "said before calling: they have already read it.")
                       .arg(width).arg(height).arg(seed).arg(prompt);
@@ -345,6 +347,20 @@ void ImageMaker::done(const QString& id, const QJsonObject& event, const QByteAr
                              "again with \"isolated on a transparent background\" in the prompt.")
             : QStringLiteral(" This image model cannot make transparent backgrounds, so it has a normal background: "
                              "tell the person, and that the hex-image model can do it.");
+    const bool enlarges = m_runtime.model().image.references;
+    if (m_capped && enlarges)
+        result.text += QStringLiteral(" It was made at %1x%2 and not larger: in one go the image model repeats the "
+                                      "subject. If the person wants it bigger, call create_image with edit set to "
+                                      "true, the same prompt and seed %3, and resolution max.")
+                           .arg(width).arg(height).arg(seed);
+    else if (m_capped)
+        result.text += QStringLiteral(" It was made at %1x%2, the most this image model paints well: larger, it "
+                                      "repeats the subject, and it cannot enlarge an image. Tell the person briefly.")
+                           .arg(width).arg(height);
+    else if (enlarges)
+        result.text += QStringLiteral(" For more resolution, call create_image with edit set to true, the same prompt "
+                                      "and seed %1, and resolution max (about 4 megapixels, the most possible).")
+                           .arg(seed);
     if (m_shrink < 1.0)
         result.text += QStringLiteral(" The graphics card did not have memory for the size you asked for, so it was "
                                       "made at %1x%2, the largest that fits: mention it briefly.")

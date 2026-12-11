@@ -37,11 +37,17 @@ ToolResult createDocument(const ToolCall& call);
 // Un tamaño que el modelo de imagen acepta: sin pasar de sus píxeles, múltiplo
 // de lo que pide y de al menos 256.
 QSize fitImageSize(QSize size, const ImageInfo& caps);
-// El tamaño de una imagen nueva. En la resolución normal, los tamaños de
-// siempre; en alta (unos 2 MP) y máxima (lo más que admite el modelo), la misma
-// forma con más píxeles. Al cambiar la última imagen sin pedir forma, su forma
-// (y su tamaño, si tampoco se pide resolución).
-QSize imageSize(const QString& aspect, const QString& resolution, const QSize& last, const ImageInfo& caps);
+// Lo más grande que se pinta de una vez, sin una imagen de referencia: lo que
+// anuncie el motor (`native_pixels`) o, si no lo dice, unos 2 MP. Más grande,
+// el modelo repite el motivo.
+qint64 freshImagePixels(const ImageInfo& caps);
+// El tamaño de una imagen. En la resolución normal, los tamaños de siempre; en
+// alta (unos 2 MP) y máxima (lo más que admite el modelo), la misma forma con
+// más píxeles. Sin referencia (`fromReference`: se cambia la última imagen y el
+// modelo la recibe), nunca más de `freshImagePixels`. Al cambiar la última
+// imagen sin pedir forma, su forma (y su tamaño, si tampoco se pide resolución).
+QSize imageSize(const QString& aspect, const QString& resolution, const QSize& last, ImageInfo caps,
+                bool fromReference);
 
 // Las vueltas de herramientas de una respuesta, como se guardan: una lista de
 // vueltas y cada una la lista de sus llamadas, con `name`, `arguments`,
