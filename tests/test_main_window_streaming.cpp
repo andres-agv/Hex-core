@@ -1,0 +1,126 @@
+// Cómo se ve la respuesta mientras llega: la lista la sigue sin saltos.
+// La ventana de verdad sobre el runtime de mentira; lo común, en window_test_support.
+#include <functional>
+
+#include <QFile>
+#include <QTextStream>
+
+#include "window_test_support.hpp"
+
+namespace {
+
+// Una respuesta como las que escribe un modelo: párrafos, listas, negritas, un
+// título, una regla y código. Llega a trozos, y a medias el Markdown es otro.
+const QString kAnswer = QStringLiteral(
+    "Claro, te lo explico paso a paso.\n\n"
+    "El **Apple II** salió en 1977 y fue uno de los primeros ordenadores personales que se vendió "
+    "montado, con teclado y con gráficos en color, algo que entonces no era nada corriente.\n\n"
+    "## Lo que traía\n\n"
+    "- Un procesador **6502** a 1 MHz\n"
+    "- Entre 4 y 48 KB de memoria, ampliable con tarjetas\n"
+    "- Ocho ranuras de expansión, que fue lo que de verdad lo hizo durar tantos años en el mercado\n"
+    "- BASIC en la ROM\n\n"
+    "Para ponerlo en marcha:\n\n"
+    "1. Conecta el monitor\n"
+    "2. Enciende con el interruptor de atrás\n"
+    "3. Escribe `PRINT \"HOLA\"` y pulsa *Return*\n\n"
+    "---\n\n"
+    "Un programa mínimo:\n\n"
+    "```basic\n10 PRINT \"HOLA\"\n20 GOTO 10\n```\n\n"
+    "Y con eso ya lo tienes funcionando. Si quieres, te cuento también cómo se cargaban los programas "
+    "desde una cinta de casete, que era lo habitual antes de que llegara la unidad de disco.\n\n"
+    "- Primero\n- Segundo\n- Tercero\n\n"
+    "Eso es todo por ahora.");
+
+}
+
+class MainWindowStreamingTest : public WindowTestBase {
+    Q_OBJECT
+
+private slots:
+    void init() { resetSettings(); }
+
+    // Mientras llega el texto, el final de la lista sigue a la vista y lo ya
+    // escrito solo sube: nunca da un salto hacia abajo ni se queda atrás.
+    void laListaSigueElTextoSinSaltos() {
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        // Algo de conversación antes, para que la lista ya no quepa en la ventana.
+        for (int i = 0; i < 3; ++i) {
+            chat.send(kAnswer.left(700));
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        }
+        // El turno que se queda «generando»: su texto lo pone la prueba, a trozos.
+        chat.send(QStringLiteral("lento"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Generating, 5000);
+        auto* list = window->findChild<QQuickItem*>("messages");
+        QVERIFY(list);
+        const int row = chat.messages()->rowCount() - 1;
+        QTest::qWait(600);
+
+        QFile trace(qEnvironmentVariable("HEXCORE_TRACE"));
+        const bool tracing = !trace.fileName().isEmpty() && trace.open(QIODevice::WriteOnly);
+        QTextStream out(&trace);
+
+        qreal lastTop = 1e9;
+        int jumps = 0, behind = 0, fractional = 0;
+        QString worst;
+        for (qsizetype n = 1; n <= kAnswer.size(); ++n) {
+            chat.messages()->setText(row, kAnswer.left(n));
+            QTest::qWait(1);
+            // Un fotograma a media respuesta, para ver cómo sale lo último.
+            if (n == 330 && qEnvironmentVariableIsSet("HEXCORE_SCREENSHOT")) {
+                QTest::qWait(200);
+                QVERIFY(window->grabWindow().save(
+                    QDir(qEnvironmentVariable("HEXCORE_SCREENSHOT")).filePath("hex-core_streaming.png")));
+            }
+            QQuickItem* item = nullptr;
+            QVERIFY(QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, row)));
+            QVERIFY(item);
+            const qreal top = item->mapToScene(QPointF(0, 0)).y();
+            const qreal contentY = list->property("contentY").toDouble();
+            const qreal end = list->property("originY").toDouble() + list->property("contentHeight").toDouble();
+            const qreal gap = end - (contentY + list->height());
+            const QString tail = kAnswer.mid(qMax<qsizetype>(0, n - 12), qMin<qsizetype>(12, n)).replace('\n', "\\n");
+            if (tracing)
+                out << n << '\t' << top << '\t' << contentY << '\t' << gap << '\t' << item->height() << '\t' << tail << '\n';
+            // Lo escrito baja: un salto.
+            if (top > lastTop + 0.5) {
+                ++jumps;
+                worst += QStringLiteral("[%1 baja %2 tras «%3»] ").arg(n).arg(top - lastTop).arg(tail);
+            }
+            if (qAbs(gap) > 0.5)
+                ++behind;
+            if (qAbs(contentY - qRound(contentY)) > 0.01 || qAbs(top - qRound(top)) > 0.01)
+                ++fractional;
+            lastTop = top;
+        }
+        // Cada trozo de texto mide píxeles enteros: sus líneas también.
+        int pieces = 0;
+        const std::function<void(QQuickItem*)> walk = [&](QQuickItem* item) {
+            if (item->objectName() == QLatin1String("modelMessage") && item->isVisible() && item->height() > 0) {
+                ++pieces;
+                const qreal h = item->implicitHeight();
+                if (qAbs(h - qRound(h)) > 0.01)
+                    worst += QStringLiteral("[trozo de %1 px] ").arg(h);
+            }
+            for (QQuickItem* child : item->childItems())
+                walk(child);
+        };
+        walk(window->contentItem());
+        QVERIFY(pieces > 0);
+        QVERIFY2(!worst.contains(QStringLiteral("trozo")), qPrintable(worst.left(900)));
+        QVERIFY2(jumps == 0, qPrintable(worst.left(900)));
+        QCOMPARE(behind, 0);
+        QCOMPARE(fractional, 0);
+    }
+};
+
+QTEST_MAIN(MainWindowStreamingTest)
+#include "test_main_window_streaming.moc"

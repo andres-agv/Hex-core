@@ -88,7 +88,9 @@ Item {
         }
     }
 
-    height: body.height
+    // En píxeles enteros: con medios píxeles el texto de debajo se pinta
+    // entre dos filas y salen rayas finas.
+    height: Math.ceil(body.height)
 
     // El logo de Hex en un círculo, en el margen izquierdo de la columna;
     // solo si hay sitio para él fuera de ella.
@@ -275,9 +277,10 @@ Item {
         Column {
             id: answer
             objectName: "answerText"
+            readonly property string source: body.lead > 0 ? entry.text.slice(body.lead).trim() : entry.text
             readonly property var pieces: body.mine ? []
-                : Markdown.pieces(body.lead > 0 ? entry.text.slice(body.lead).trim() : entry.text,
-                                  Theme.light, String(Theme.accent))
+                : Markdown.pieces(entry.generating ? Markdown.settled(answer.source) : answer.source,
+                                  Theme.light, String(Theme.accent), entry.generating ? String(Theme.text) : "")
             visible: !body.mine
             width: parent.width
             spacing: 12

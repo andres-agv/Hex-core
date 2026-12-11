@@ -19,7 +19,11 @@ public:
 
     // `light`: el tema es claro, y los enlaces y el código llevan sus colores.
     // `link`: el color de los enlaces (el acento elegido); vacío, el de siempre.
-    Q_INVOKABLE static QString toHtml(const QString& markdown, bool light = false, const QString& link = {});
+    // `fade`: el color del texto, si la respuesta aún está saliendo: sus
+    // últimas letras van de ese color cada vez más transparente, para que lo
+    // nuevo aparezca poco a poco y no de golpe. Vacío, todo se ve entero.
+    Q_INVOKABLE static QString toHtml(const QString& markdown, bool light = false, const QString& link = {},
+                                      const QString& fade = {});
 
     // La respuesta partida en trozos, en orden: texto y bloques de código. Cada
     // trozo es un mapa con `code` (si es código) y `html` (lo que se pinta); los
@@ -27,7 +31,17 @@ public:
     // guardarlo) y `language` (el que puso el modelo tras las comillas, o
     // vacío) y `columns` (las letras de su línea más larga). Un bloque que aún no se ha cerrado (la respuesta sigue saliendo)
     // ya es código.
-    Q_INVOKABLE static QVariantList pieces(const QString& markdown, bool light = false, const QString& link = {});
+    // `fade` (ver `toHtml`) solo toca el final del último trozo, si es texto.
+    Q_INVOKABLE static QVariantList pieces(const QString& markdown, bool light = false, const QString& link = {},
+                                           const QString& fade = {});
+
+    // La respuesta que aún está saliendo, sin su última línea si de momento es
+    // solo el principio de una marca («-», «1.», «#», «--», «``»). A medias,
+    // esas marcas son otra cosa (un elemento de lista vacío, un párrafo, el
+    // subrayado que vuelve título la línea de arriba) y lo ya escrito cambia de
+    // tamaño un instante: la pantalla da un salto. La línea se pinta cuando
+    // tiene contenido o cuando se cierra.
+    Q_INVOKABLE static QString settled(const QString& markdown);
 
     // El código con sus colores, listo para pintar.
     Q_INVOKABLE static QString highlight(const QString& code, const QString& language, bool light = false);
