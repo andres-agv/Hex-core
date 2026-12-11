@@ -595,8 +595,9 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   de cada llamada se descuenta de las siguientes, contado a ojo por letras
   (el motor no le dice a Hex cuánto razonó), sin bajar de un octavo del tope.
   **Una marca de cierre del razonamiento suelta** (el modelo cierra,
-  contesta y vuelve a «cerrar» sin haber abierto) no se enseña: lo que llevaba
-  contestado pasa al razonamiento (`splitThinking`).
+  contesta y vuelve a «cerrar» sin haber abierto) no se enseña, y la respuesta
+  acaba ahí: lo que escriba detrás (otra respuesta) se descarta, para que nada
+  de lo ya visto desaparezca (`splitThinking`).
   **Las búsquedas tienen su tope** (`kMaxSearches`, 3 por mensaje, y la misma
   no se repite): de la cuarta en adelante solían ser la misma con otras
   palabras, y cada una es otra vuelta entera del modelo.

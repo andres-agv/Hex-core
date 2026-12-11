@@ -35,11 +35,18 @@ ThinkingSplit splitThinking(const QString& raw, const QString& openMark, const Q
         const QString& mark = thinking ? closeMark : openMark;
         qsizetype at = mark.isEmpty() ? -1 : rest.indexOf(mark);
         // Una marca de cierre suelta, sin haber abierto: el modelo creía que
-        // seguía razonando. Lo que llevaba «contestado» era razonamiento.
+        // seguía razonando y va a contestar otra vez. La respuesta es la que
+        // ya dio: acaba ahí, y lo que venga detrás no se enseña (así nada de
+        // lo que ya se ha visto desaparece). Si aún no había dicho nada, la
+        // marca solo se quita.
         const qsizetype stray = thinking ? -1 : rest.indexOf(closeMark);
         if (stray >= 0 && (at < 0 || stray < at)) {
-            addPiece(out.thinking, QString(answer + rest.left(stray)));
-            answer.clear();
+            answer += rest.left(stray);
+            if (!answer.trimmed().isEmpty()) {
+                while (!answer.isEmpty() && answer.back().isSpace())
+                    answer.chop(1);
+                break;
+            }
             rest = rest.mid(stray + closeMark.size());
             continue;
         }

@@ -22,13 +22,16 @@ private slots:
 
     // El modelo abre y cierra él el razonamiento.
     // El modelo cierra, contesta, y vuelve a «cerrar» sin haber abierto: creía
-    // que seguía razonando. Lo de en medio es razonamiento, y la marca no se ve.
+    // que seguía razonando. La respuesta es la que ya dio; lo de detrás no se ve.
     void unCierreSueltoNoSeVe() {
         ThinkingSplit s = splitThinking(QStringLiteral("pienso</think>\n\nMe va bien. </think>\n\nLo siento, me perdí."),
                                         kOpen, kClose, true, true);
-        QCOMPARE(s.thinking, QStringLiteral("pienso\n\nMe va bien."));
-        QCOMPARE(s.answer, QStringLiteral("Lo siento, me perdí."));
+        QCOMPARE(s.thinking, QStringLiteral("pienso"));
+        QCOMPARE(s.answer, QStringLiteral("Me va bien."));
         QVERIFY(!s.open);
+        // Sin haber dicho nada todavía, la marca solo se quita.
+        s = splitThinking(QStringLiteral("pienso</think>\n</think>\nLo siento."), kOpen, kClose, true, true);
+        QCOMPARE(s.answer, QStringLiteral("Lo siento."));
         // A medias, media marca de cierre al final se espera, no se enseña.
         s = splitThinking(QStringLiteral("pienso</think>digo </thi"), kOpen, kClose, true, false);
         QCOMPARE(s.answer, QStringLiteral("digo "));
