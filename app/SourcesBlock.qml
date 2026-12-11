@@ -37,6 +37,7 @@ Column {
         Item {
             readonly property bool document: webBlock.working && webBlock.activityKind === "document"
             readonly property bool picture: webBlock.working && webBlock.activityKind === "image"
+            readonly property bool disk: webBlock.working && webBlock.activityKind === "disk"
             x: 8
             width: 14
             height: 14
@@ -51,7 +52,14 @@ Column {
             }
             WebIcon {
                 objectName: "webIcon"
-                visible: !parent.document && !parent.picture
+                visible: !parent.document && !parent.picture && !parent.disk
+            }
+            // Mirando el disco, un disco.
+            HxIcon {
+                objectName: "diskIcon"
+                visible: parent.disk
+                name: "hard-drive"
+                size: 14
             }
             // Con una imagen, el logo de Hex pequeño, girando.
             Item {

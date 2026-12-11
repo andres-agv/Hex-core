@@ -103,16 +103,71 @@ Rectangle {
                 hint: qsTr("Hide the sidebar")
                 onClicked: sidebar.hideRequested()
             }
-            // El nombre del modo; más adelante será un desplegable
-            // (código, vídeo…). Es un nombre propio: no se traduce.
-            Label {
-                objectName: "modeTitle"
-                text: "HexChat"
-                font.pixelSize: 16
-                font.weight: Font.Bold
-                color: Theme.text
-                leftPadding: 2
+            // El modo, con su desplegable: el chat de siempre o el agente,
+            // cada uno con sus conversaciones. Los nombres son propios: no
+            // se traducen. A media respuesta no se cambia.
+            AbstractButton {
+                id: modeButton
+                objectName: "modeButton"
                 Layout.fillWidth: true
+                implicitHeight: 30
+                enabled: sidebar.chat.state !== ChatSession.Generating
+                Accessible.name: modeTitle.text
+                onClicked: modeMenu.visible ? modeMenu.close() : modeMenu.open()
+                background: Rectangle {
+                    radius: 8
+                    color: modeButton.hovered || modeMenu.visible ? Theme.surfaceHover : "transparent"
+                }
+                contentItem: Row {
+                    leftPadding: 2
+                    spacing: 6
+                    Label {
+                        id: modeTitle
+                        objectName: "modeTitle"
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: sidebar.chat.mode === "agent" ? "HexAgent" : "HexChat"
+                        font.pixelSize: 16
+                        font.weight: Font.Bold
+                        color: Theme.text
+                    }
+                    HxIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "chevron-down"
+                        size: 14
+                        tone: Theme.textDim
+                        rotation: modeMenu.visible ? 180 : 0
+                    }
+                }
+                PopupCard {
+                    id: modeMenu
+                    objectName: "modeMenu"
+                    y: modeButton.height + 4
+                    ColumnLayout {
+                        spacing: 2
+                        ChoiceRow {
+                            objectName: "modeChat"
+                            Layout.fillWidth: true
+                            text: "HexChat"
+                            detail: qsTr("Talk with the model: the web, documents and images.")
+                            chosen: sidebar.chat.mode !== "agent"
+                            onClicked: {
+                                modeMenu.close()
+                                sidebar.chat.mode = "chat"
+                            }
+                        }
+                        ChoiceRow {
+                            objectName: "modeAgent"
+                            Layout.fillWidth: true
+                            text: "HexAgent"
+                            detail: qsTr("The model works on this computer with the tools you give it.")
+                            chosen: sidebar.chat.mode === "agent"
+                            onClicked: {
+                                modeMenu.close()
+                                sidebar.chat.mode = "agent"
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -134,6 +189,45 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 name: "plus"
                 tone: newConversationRow.enabled ? Theme.text : Theme.textDim
+            }
+        }
+
+        // En modo agente, las herramientas que carga la conversación en
+        // pantalla: se ponen y se quitan aquí y se guardan con ella.
+        ColumnLayout {
+            objectName: "agentTools"
+            visible: sidebar.chat.mode === "agent"
+            Layout.fillWidth: true
+            Layout.topMargin: 8
+            spacing: 2
+            Label {
+                text: qsTr("Tools").toLocaleUpperCase()
+                font.pixelSize: Theme.fontSmall - 1
+                font.weight: Font.DemiBold
+                font.letterSpacing: 1.4
+                color: Theme.textDim
+                leftPadding: 10
+                bottomPadding: 4
+            }
+            Repeater {
+                model: sidebar.chat.agentCatalog
+                ChoiceRow {
+                    required property var modelData
+                    objectName: "agentTool"
+                    Layout.fillWidth: true
+                    implicitWidth: 0
+                    text: modelData.title
+                    detail: modelData.changes ? qsTr("%1 Asks before changing anything.").arg(modelData.summary)
+                                              : modelData.summary
+                    chosen: sidebar.chat.agentTools.indexOf(modelData.id) >= 0
+                    enabled: sidebar.chat.state !== ChatSession.Generating
+                    onClicked: {
+                        const tools = sidebar.chat.agentTools.filter(id => id !== modelData.id)
+                        if (!chosen)
+                            tools.push(modelData.id)
+                        sidebar.chat.agentTools = tools
+                    }
+                }
             }
         }
 

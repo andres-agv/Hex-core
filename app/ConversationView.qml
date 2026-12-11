@@ -157,6 +157,7 @@ Item {
         greeting: conversation.greeting()
         ready: conversation.chat.state === ChatSession.Ready && !conversation.chat.asleep
         loading: conversation.chat.state === ChatSession.Loading
+        agent: conversation.chat.mode === "agent"
     }
 
     // Con el contexto casi lleno, un aviso encima de la caja: es cuando

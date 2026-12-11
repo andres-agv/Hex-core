@@ -25,7 +25,9 @@ const TEXT = {
     fileOnPc: "On the computer", fileByModel: "Written by the model", fileView: "View", fileSave: "Download", fileSaving: "Downloading…", fileFailed: "Could not download the file.", sendFailed: "Could not send: Hex is busy.",
     tooBig: "The photo is too large.", generatingImage: "Creating the image…",
     tool_web_search: "Web search", tool_web_read: "Page read", tool_web_download: "File offered",
-    tool_create_document: "Document created", tool_create_image: "Image created", toolFailed: "failed", unsecured: ""
+    tool_create_document: "Document created", tool_create_image: "Image created",
+    tool_disk_overview: "Drives seen", tool_folder_sizes: "Folder measured", tool_find_files: "File search",
+    toolFailed: "failed", unsecured: ""
   },
   es: {
     pairTitle: "Hex en tu móvil",
@@ -49,7 +51,9 @@ const TEXT = {
     fileOnPc: "En el ordenador", fileByModel: "Escrito por el modelo", fileView: "Ver", fileSave: "Descargar", fileSaving: "Descargando…", fileFailed: "No se pudo descargar el archivo.", sendFailed: "No se pudo enviar: Hex está ocupado.",
     tooBig: "La foto es demasiado grande.", generatingImage: "Creando la imagen…",
     tool_web_search: "Búsqueda web", tool_web_read: "Página leída", tool_web_download: "Archivo ofrecido",
-    tool_create_document: "Documento creado", tool_create_image: "Imagen creada", toolFailed: "falló", unsecured: ""
+    tool_create_document: "Documento creado", tool_create_image: "Imagen creada",
+    tool_disk_overview: "Discos vistos", tool_folder_sizes: "Carpeta medida", tool_find_files: "Búsqueda de ficheros",
+    toolFailed: "falló", unsecured: ""
   }
 };
 let lang = (navigator.language || "en").slice(0, 2) === "es" ? "es" : "en";

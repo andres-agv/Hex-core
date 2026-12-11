@@ -42,7 +42,10 @@ Item {
             "web_read": qsTr("Page read"),
             "web_download": qsTr("File offered"),
             "create_document": qsTr("Document created"),
-            "create_image": qsTr("Image created")
+            "create_image": qsTr("Image created"),
+            "disk_overview": qsTr("Drives seen"),
+            "folder_sizes": qsTr("Folder measured"),
+            "find_files": qsTr("File search")
         }
         let parts = []
         let ms = 0

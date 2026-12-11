@@ -20,8 +20,31 @@ que portar.
   (`chat_template`); no se guarda ningún `.jinja` suelto. El motor no formatea ni
   ejecuta herramientas: eso es trabajo de este cliente.
 - **Orden**: primero chat con visión y búsqueda web. El modo agente se empieza de
-  cero después, portando piezas de `hexos-core` de una en una y verificando cada
-  una. Los comentarios y las pruebas de Hexos son la especificación de lo portado.
+  cero después. (El 2026-12-11 se decidió no portar `hexos-core`: está en Python
+  y sus herramientas eran de una infraestructura concreta. Las del agente se
+  escriben aquí, útiles para cualquiera que use el repo.)
+- **Modo agente** (empezado el 2026-12-11). Es un modo de la conversación, no
+  otra sesión de motor: `ChatSession::mode` ("chat" o "agent"), que se elige en
+  el desplegable del título de la barra (HexChat / HexAgent). Cada conversación
+  es de un modo (`conversations.mode`) y la barra, el buscador y el móvil
+  enseñan solo las del modo en curso; cambiar de modo deja la pantalla sin
+  conversación, así que ningún contexto pasa de uno a otro. En modo agente:
+  - Las herramientas del chat (web, documentos, imágenes) son fijas y **no**
+    entran. Entran las del **catálogo** (`agentCatalog`) que la persona elige
+    para esa conversación en la barra (`agentTools`, guardado en
+    `conversations.tools`). Una entrada del catálogo es un `ChatTool` con
+    `info()` (id, título, resumen y `changes`: si puede cambiar algo en el
+    equipo). De entrada van puestas las que solo leen.
+  - **Sin memoria entre conversaciones**: ni la lee ni le deja nada
+    (`turnMemory`). Más adelante tendrá una propia, para puntuar cómo lo hizo.
+  - El tope de llamadas por mensaje es 24 en vez de 8.
+  - Primera entrada, `disk_explore` (`DiskExplorer`, `disk_tools`):
+    `disk_overview`, `folder_sizes` y `find_files`. Solo leen nombres, tamaños
+    y fechas; recorren en otro hilo con tope de 20 s (pasado, devuelven lo que
+    llevan y lo dicen) y no siguen enlaces ni uniones.
+  - Pendiente: una herramienta que cambie cosas (mandar a la papelera) con
+    permiso de la persona en cada llamada; herramientas de larga duración (un
+    observador); un modelo pequeño para encadenar las llamadas.
 - **Plugins por MCP.** Las herramientas de una infraestructura concreta (NAS,
   equipos, multimedia) no entran en el núcleo. Lo genérico que sí se queda en el
   núcleo: pedir credenciales por la interfaz y no repetir una acción cuyo efecto

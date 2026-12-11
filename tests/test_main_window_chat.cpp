@@ -161,6 +161,89 @@ private slots:
         }
     }
 
+    // El título de la barra es el modo: su desplegable pasa del chat al agente,
+    // que tiene sus conversaciones y, debajo, las herramientas que carga.
+    void elModoAgenteSeEligeEnLaBarra() {
+        hexui::installTranslation(QLocale("es"));
+        QTemporaryDir dir;
+        QFile big(dir.filePath("grande.bin"));
+        QVERIFY(big.open(QIODevice::WriteOnly) && big.write(QByteArray(2 * 1024 * 1024, 'x')) > 0);
+        big.close();
+        hexcore::ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        const QString calls = QStringLiteral("[{\"name\":\"folder_sizes\",\"arguments\":{\"path\":\"%1\"}}]").arg(dir.path());
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--ctx", "30000", "--tools", "--calls", calls});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QObject* input = window->findChild<QObject*>("input");
+        QObject* sendButton = window->findChild<QObject*>("send");
+        QObject* saved = window->findChild<QObject*>("conversations");
+        const auto say = [&](const QString& text) {
+            input->setProperty("text", text);
+            QMetaObject::invokeMethod(sendButton, "clicked");
+            return QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 10000);
+        };
+        QVERIFY(say(QStringLiteral("una charla")));
+        QCOMPARE(saved->property("count").toInt(), 1);
+        QCOMPARE(textOf(window, "modeTitle"), QStringLiteral("HexChat"));
+        QVERIFY(!window->findChild<QQuickItem*>("agentTools")->isVisible());
+
+        // El desplegable, con el modo en curso marcado.
+        QObject* modeMenu = window->findChild<QObject*>("modeMenu");
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("modeButton"), "clicked"));
+        QTRY_VERIFY(modeMenu->property("opened").toBool());
+        auto* menuItem = qobject_cast<QQuickItem*>(modeMenu->property("contentItem").value<QObject*>());
+        QVERIFY(painted(menuItem, QStringLiteral("modeChat"))->property("chosen").toBool());
+        QQuickItem* agentChoice = painted(menuItem, QStringLiteral("modeAgent"));
+        QVERIFY(agentChoice && !agentChoice->property("chosen").toBool());
+        QVERIFY(QMetaObject::invokeMethod(agentChoice, "clicked"));
+        QTRY_VERIFY(!modeMenu->property("visible").toBool());
+        QCOMPARE(chat.mode(), QStringLiteral("agent"));
+        QCOMPARE(textOf(window, "modeTitle"), QStringLiteral("HexAgent"));
+        // Sus conversaciones (ninguna aún), su pregunta y sus herramientas.
+        QCOMPARE(saved->property("count").toInt(), 0);
+        QVERIFY(paints(window->contentItem(), QStringLiteral("¿Qué miro en este equipo?")));
+        QTRY_VERIFY(window->findChild<QQuickItem*>("agentTools")->isVisible());
+        QQuickItem* tool = paintedWith(window->contentItem(), QStringLiteral("agentTool"), QStringLiteral("Explorar el disco"));
+        QVERIFY(tool);
+        QVERIFY(tool->property("chosen").toBool());
+        // Quitarla y volver a ponerla.
+        QVERIFY(QMetaObject::invokeMethod(tool, "clicked"));
+        QVERIFY(chat.agentTools().isEmpty());
+        QTRY_VERIFY(!tool->property("chosen").toBool());
+        QVERIFY(QMetaObject::invokeMethod(tool, "clicked"));
+        QCOMPARE(chat.agentTools(), QStringList{"disk_explore"});
+
+        // Trabaja con ella, y su conversación queda en la lista del agente.
+        QVERIFY(say(QStringLiteral("que ocupa sitio aqui")));
+        QCOMPARE(saved->property("count").toInt(), 1);
+        QCOMPARE(store.conversations("agent").size(), 1);
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            window->resize(1280, 800);
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(400);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_agente.png")));
+            QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("newConversation"), "clicked"));
+            QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("modeButton"), "clicked"));
+            QTRY_VERIFY(modeMenu->property("opened").toBool());
+            QTest::qWait(400);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_agente_modo.png")));
+            modeMenu->setProperty("visible", false);
+        }
+        // De vuelta al chat: la suya.
+        chat.setMode(QStringLiteral("chat"));
+        QTRY_COMPARE(textOf(window, "modeTitle"), QStringLiteral("HexChat"));
+        QCOMPARE(saved->property("count").toInt(), 1);
+        QVERIFY(paints(window->contentItem(), QStringLiteral("una charla")));
+    }
+
     // Guardar, reabrir y borrar desde la ventana, con un almacén en memoria.
     void conversacionesGuardadas() {
         hexui::installTranslation(QLocale("es"));

@@ -11,6 +11,8 @@ Column {
     // El modelo está listo (el caballo, entero) o cargando (late).
     property bool ready: false
     property bool loading: false
+    // En modo agente la pregunta es otra.
+    property bool agent: false
     spacing: 0
 
     Item {
@@ -93,7 +95,7 @@ Column {
         objectName: "homeQuestion"
         anchors.horizontalCenter: parent.horizontalCenter
         topPadding: 10
-        text: qsTr("What shall we work on today?")
+        text: intro.agent ? qsTr("What shall I look at on this computer?") : qsTr("What shall we work on today?")
         font.pixelSize: 32
         font.weight: Font.Normal
         color: Theme.text
