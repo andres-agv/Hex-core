@@ -34,7 +34,37 @@ bool isCode(const QTextBlockFormat& format) {
 }
 }
 
-QString Markdown::toHtml(const QString& markdown, bool light, const QString& link, const QString& fade) {
+namespace {
+// Las rutas de Windows, con sus barras: en Markdown una barra invertida delante
+// de un signo lo «escapa» y desaparece, y `C:\Users\ana\.cache` o
+// `…\wsl\{656a…}` salían sin ella. Dentro de una ruta (desde `X:\` hasta el fin
+// de la línea, de la celda o del código en línea) esas barras se doblan, que es
+// como se escribe una de verdad. Dentro de código en línea ya son literales.
+QString keepPathSlashes(const QString& markdown) {
+    QString out;
+    out.reserve(markdown.size() + 16);
+    bool code = false;   // entre comillas invertidas
+    bool path = false;
+    for (qsizetype i = 0; i < markdown.size(); ++i) {
+        const QChar c = markdown.at(i);
+        if (c == QLatin1Char('`'))
+            code = !code;
+        if (c == QLatin1Char('\n') || c == QLatin1Char('|') || c == QLatin1Char('`'))
+            path = false;
+        else if (!path && c.isLetter() && markdown.mid(i + 1, 2) == QLatin1String(":\\") &&
+                 (i == 0 || !markdown.at(i - 1).isLetterOrNumber()))
+            path = true;
+        out += c;
+        if (c == QLatin1Char('\\') && path && !code && i + 1 < markdown.size() && markdown.at(i + 1).isPunct() &&
+            markdown.at(i + 1) != QLatin1Char('\\'))
+            out += c;
+    }
+    return out;
+}
+}
+
+QString Markdown::toHtml(const QString& text, bool light, const QString& link, const QString& fade) {
+    const QString markdown = keepPathSlashes(text);
     QTextDocument document;
     document.setMarkdown(markdown, QTextDocument::MarkdownFeatures(QTextDocument::MarkdownDialectGitHub | QTextDocument::MarkdownNoHTML));
 

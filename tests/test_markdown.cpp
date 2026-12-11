@@ -47,6 +47,21 @@ private slots:
                     .contains(QStringLiteral("rgba(255,255,255")));
     }
 
+    // Las rutas de Windows conservan sus barras aunque detrás venga un signo.
+    void lasRutasConservanSusBarras() {
+        const QString html = Markdown::toHtml(QStringLiteral(
+            "Mira C:\\Users\\ana\\.cache\\wsl\\{656a}\\_viejo y `C:\\Users\\ana\\.cache`.\n\n"
+            "| Ruta | Tamaño |\n|---|---|\n| C:\\datos\\(copia)\\x | 2 GB |\n\nUn \\*asterisco\\* suelto."));
+        QVERIFY2(html.contains(QStringLiteral("C:\\Users\\ana\\.cache\\wsl\\{656a}\\_viejo y")), qPrintable(html));
+        // En código en línea ya eran literales: no se doblan.
+        QVERIFY(html.contains(QStringLiteral("C:\\Users\\ana\\.cache</span>")) ||
+                html.contains(QStringLiteral("C:\\Users\\ana\\.cache<")));
+        QVERIFY(!html.contains(QStringLiteral("\\\\.cache")));
+        QVERIFY(html.contains(QStringLiteral("C:\\datos\\(copia)\\x")));
+        // Fuera de una ruta, el escape de Markdown sigue valiendo.
+        QVERIFY(html.contains(QStringLiteral("*asterisco* suelto")));
+    }
+
     // Mientras sale la respuesta, una última línea que solo es el principio de
     // una marca espera a tener contenido: a medias sería otra cosa.
     void laMarcaAMediasEspera() {
