@@ -126,6 +126,8 @@ Item {
         opacity: conversation.progress
         visible: opacity > 0
         clip: true
+        // Se para siempre en un píxel entero (ver la altura de MessageItem).
+        pixelAligned: true
         spacing: 36
         topMargin: 24
         footer: Item { height: 40 }

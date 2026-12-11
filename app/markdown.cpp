@@ -19,7 +19,10 @@ namespace {
 constexpr int kParagraphGap = 12;   // entre párrafos
 constexpr int kItemGap = 5;         // entre elementos de una lista
 constexpr int kListStep = 26;       // lo que se mete cada nivel de lista
-constexpr int kLineHeight = 135;    // interlineado, en tanto por ciento
+// El aire entre una línea y la siguiente. En píxeles enteros y no en tanto por
+// ciento: con un 135 % cada línea caía en una fracción de píxel distinta y el
+// texto se pintaba entre dos filas (rayas finas bajo las líneas).
+constexpr int kLineGap = 8;
 
 bool isCode(const QTextBlockFormat& format) {
     return format.hasProperty(QTextFormat::BlockCodeFence) || format.hasProperty(QTextFormat::BlockCodeLanguage)
@@ -41,7 +44,7 @@ QString Markdown::toHtml(const QString& markdown, bool light, const QString& lin
             format.setTopMargin(0);
             format.setBottomMargin(ends && !last ? kParagraphGap : 0);
         } else {
-            format.setLineHeight(kLineHeight, QTextBlockFormat::ProportionalHeight);
+            format.setLineHeight(kLineGap, QTextBlockFormat::LineDistanceHeight);
             format.setTopMargin(0);
             if (list) {
                 // El último elemento cierra la lista como cierra un párrafo.
@@ -537,6 +540,17 @@ QString Markdown::highlight(const QString& code, const QString& language, bool l
         start = end + 1;
     }
     return html;
+}
+
+QString Markdown::settled(const QString& markdown) {
+    // Un punto de lista, un número (con su punto o no), almohadillas, una
+    // cita, una regla o un subrayado a medias, o el principio de una valla.
+    static const QRegularExpression marker(QStringLiteral(
+        "^[ \\t]*(?:[-*+]|\\d{1,9}[.)]?|#{1,6}|>+|[-*_=][-*_= \\t]*|`{1,2}|~{1,2})?[ \\t]*$"));
+    const qsizetype start = markdown.lastIndexOf(QLatin1Char('\n')) + 1;
+    if (!marker.match(QStringView(markdown).mid(start)).hasMatch())
+        return markdown;
+    return markdown.left(start);
 }
 
 QVariantList Markdown::pieces(const QString& markdown, bool light, const QString& link) {

@@ -29,6 +29,14 @@ public:
     // ya es código.
     Q_INVOKABLE static QVariantList pieces(const QString& markdown, bool light = false, const QString& link = {});
 
+    // La respuesta que aún está saliendo, sin su última línea si de momento es
+    // solo el principio de una marca («-», «1.», «#», «--», «``»). A medias,
+    // esas marcas son otra cosa (un elemento de lista vacío, un párrafo, el
+    // subrayado que vuelve título la línea de arriba) y lo ya escrito cambia de
+    // tamaño un instante: la pantalla da un salto. La línea se pinta cuando
+    // tiene contenido o cuando se cierra.
+    Q_INVOKABLE static QString settled(const QString& markdown);
+
     // El código con sus colores, listo para pintar.
     Q_INVOKABLE static QString highlight(const QString& code, const QString& language, bool light = false);
 

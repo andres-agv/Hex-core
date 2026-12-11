@@ -27,6 +27,21 @@ private slots:
         QVERIFY(at(pieces, 2).value("html").toString().contains("Y ya está."));
     }
 
+    // Mientras sale la respuesta, una última línea que solo es el principio de
+    // una marca espera a tener contenido: a medias sería otra cosa.
+    void laMarcaAMediasEspera() {
+        const QString before = QStringLiteral("Para ponerlo en marcha:\n\n");
+        for (const char* half : {"-", "- ", "*", "1", "1.", "12. ", "#", "## ", ">", "--", "---", "* * *", "==", "`", "``", "~~", "  "})
+            QCOMPARE(Markdown::settled(before + QLatin1String(half)), before);
+        // Con contenido, o ya cerrada, se pinta.
+        for (const char* whole : {"- Un", "1. Conecta", "## Lo", "> cita", "---\n", "```", "```py", "1977 fue", "**Tres", "a"})
+            QCOMPARE(Markdown::settled(before + QLatin1String(whole)), before + QLatin1String(whole));
+        // También si es lo único que hay.
+        QCOMPARE(Markdown::settled(QStringLiteral("-")), QString());
+        QCOMPARE(Markdown::settled(QStringLiteral("Hola")), QStringLiteral("Hola"));
+        QCOMPARE(Markdown::settled(QString()), QString());
+    }
+
     // Sin texto alrededor, solo el código; sin lenguaje, vacío.
     void soloCodigoSinLenguaje() {
         const QVariantList pieces = Markdown::pieces(QStringLiteral("```\nint x = 1;\n```"));
