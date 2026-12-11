@@ -261,9 +261,12 @@ Rectangle {
                         : qsTr("%1 of %2 permissions on").arg(active).arg(options.length)
                     objectName: "agentTool"
                     Layout.fillWidth: true
-                    implicitHeight: activeRow.implicitHeight + 12
+                    implicitHeight: activeRow.implicitHeight + 14
                     text: modelData.title
-                    Accessible.name: text
+                    Accessible.name: extras === "" ? text : text + ", " + extras
+                    ToolTip.text: extras
+                    ToolTip.visible: hovered && extras !== ""
+                    ToolTip.delay: 600
                     onClicked: agentToolsDialog.open()
                     background: Rectangle {
                         radius: 8
@@ -281,24 +284,34 @@ Rectangle {
                                 size: 16
                                 tone: Theme.accent
                             }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 1
+                            Label {
+                                text: activeTool.text
+                                font.pixelSize: Theme.fontSize
+                                color: Theme.text
+                                elide: Text.ElideRight
+                                Layout.maximumWidth: activeRow.width - 90
+                            }
+                            // Cuántos permisos del tema hay encendidos, en una
+                            // píldora de solo contorno: «2/3».
+                            Rectangle {
+                                visible: activeTool.options.length > 0
+                                implicitWidth: count.implicitWidth + 14
+                                implicitHeight: count.implicitHeight + 4
+                                radius: height / 2
+                                color: "transparent"
+                                border.width: 1
+                                border.color: activeTool.active > 0 ? Theme.accent : Theme.hairline
                                 Label {
-                                    text: activeTool.text
-                                    font.pixelSize: Theme.fontSize
-                                    color: Theme.text
-                                }
-                                Label {
+                                    id: count
                                     objectName: "agentToolExtras"
-                                    Layout.fillWidth: true
-                                    visible: text !== ""
-                                    text: activeTool.extras
-                                    font.pixelSize: Theme.fontSmall
-                                    color: Theme.textDim
-                                    elide: Text.ElideRight
+                                    anchors.centerIn: parent
+                                    text: activeTool.active + "/" + activeTool.options.length
+                                    font.pixelSize: Theme.fontSmall - 1
+                                    color: activeTool.active > 0 ? Theme.accent : Theme.textDim
+                                    Accessible.name: activeTool.extras
                                 }
                             }
+                            Item { Layout.fillWidth: true }
                         }
                     }
                 }

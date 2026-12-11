@@ -81,7 +81,7 @@ que portar.
     en `AgentToolsDialog.qml` (el + de «Herramientas» en la barra): el
     catálogo entero, cada cosa con su icono (`ToolInfo::icon`), lo que hace y
     su interruptor. La barra solo enseña los temas encendidos, con cuántos
-    permisos tienen activos («1 de 2»), no sus nombres. Lo elegido **no es de cada conversación**: vale para todas
+    permisos tienen activos (una píldora «1/2» junto al nombre), no cuáles. Lo elegido **no es de cada conversación**: vale para todas
     y se guarda en los ajustes (`agent/tools`; la aplicación lo lleva y lo
     trae en `backend.cpp`). La columna `tools` de la conversación solo apunta
     lo que había al crearla; no se restaura. Por dentro siguen siendo
