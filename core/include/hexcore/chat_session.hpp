@@ -103,7 +103,8 @@ class ChatSession : public QObject {
     Q_PROPERTY(QStringList agentTools READ agentTools WRITE setAgentTools NOTIFY agentToolsChanged)
     // Una herramienta va a cambiar algo y espera el permiso de la persona:
     // `tool` (su id), `title`, `items` (de cada cosa `path`, `size`, `folder`
-    // y `files`) y `total`. Vacío si no se espera nada. Se contesta con
+    // y `files`), `total` y `permanent` (no tiene vuelta atrás). Vacío si no
+    // se espera nada. Se contesta con
     // `answerPermission`; parar la respuesta es no permitirlo.
     Q_PROPERTY(QVariantMap permission READ permission NOTIFY permissionChanged)
     // El motor se cerró por llevar un rato sin uso: la sesión sigue en Ready y

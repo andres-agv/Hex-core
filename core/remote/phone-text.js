@@ -28,6 +28,7 @@ const TEXT = {
     tool_create_document: "Document created", tool_create_image: "Image created",
     tool_disk_overview: "Drives seen", tool_folder_sizes: "Folder measured", tool_find_files: "File search",
     tool_move_to_trash: "Sent to the recycle bin",
+    tool_delete_permanently: "Deleted for good",
     toolFailed: "failed", unsecured: ""
   },
   es: {
@@ -55,6 +56,7 @@ const TEXT = {
     tool_create_document: "Documento creado", tool_create_image: "Imagen creada",
     tool_disk_overview: "Discos vistos", tool_folder_sizes: "Carpeta medida", tool_find_files: "Búsqueda de ficheros",
     tool_move_to_trash: "Mandado a la papelera",
+    tool_delete_permanently: "Borrado del todo",
     toolFailed: "falló", unsecured: ""
   }
 };

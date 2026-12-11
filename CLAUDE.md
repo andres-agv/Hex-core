@@ -69,6 +69,12 @@ que portar.
     nada si está quitada: Windows, al llenarse, borra del todo lo más antiguo
     para hacer sitio (pasó el 2026-12-11 con una carpeta de 33 GB). Las pruebas
     ponen otra papelera con `setMover` y `setBin`.
+  - Tercera entrada, `delete` (la misma `TrashTool` en modo `ForGood`):
+    `delete_permanently`, sin papelera ni vuelta atrás, para lo que no cabe en
+    ella o cuando la persona lo quiere así. Mismo permiso (el diálogo avisa en
+    rojo de que no se recupera) y mismas negativas. Borra con su propio
+    recorrido (`removeTree`): de un enlace o una unión a otra carpeta quita el
+    enlace, nunca lo de detrás, y hay prueba de ello.
   - Pendiente: herramientas de larga duración (un observador); un modelo
     pequeño para encadenar las llamadas.
 - **Plugins por MCP.** Las herramientas de una infraestructura concreta (NAS,

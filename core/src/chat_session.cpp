@@ -22,7 +22,8 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     m_documentTool = new detail::DocumentTool(this);
     m_imageTool = new detail::ImageTool([this](const ToolCall& call) { return beginImage(call); }, this);
     // Detrás, las del catálogo del modo agente.
-    m_agentCatalog = {new DiskExplorer(this), new TrashTool(this)};
+    m_agentCatalog = {new DiskExplorer(this), new TrashTool(this),
+                      new TrashTool(this, TrashTool::Mode::ForGood)};
     for (ChatTool* tool : QList<ChatTool*>{&m_webTools, m_documentTool, m_imageTool} + m_agentCatalog) {
         m_toolBox.add(tool);
         connect(tool, &ChatTool::finished, this, &ChatSession::toolFinished);
@@ -40,7 +41,8 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
             m_permission = {{QStringLiteral("tool"), tool->info().id},
                             {QStringLiteral("title"), tool->info().title},
                             {QStringLiteral("items"), asked.items},
-                            {QStringLiteral("total"), asked.total}};
+                            {QStringLiteral("total"), asked.total},
+                            {QStringLiteral("permanent"), asked.permanent}};
             showActivity(tr("Waiting for your permission…"), QStringLiteral("disk"));
             emit permissionChanged();
         });

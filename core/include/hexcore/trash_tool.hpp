@@ -36,7 +36,14 @@ public:
     };
     using BinOf = std::function<Bin(const QString& path)>;
 
-    explicit TrashTool(QObject* parent = nullptr);
+    // La misma herramienta hace de dos entradas del catálogo: `trash`
+    // (`move_to_trash`, a la papelera) y `delete` (`delete_permanently`, borra
+    // del todo, sin papelera ni vuelta atrás; para lo que no cabe en ella o
+    // cuando la persona lo quiere así). Las dos con el mismo permiso y las
+    // mismas negativas.
+    enum class Mode { RecycleBin, ForGood };
+
+    explicit TrashTool(QObject* parent = nullptr, Mode mode = Mode::RecycleBin);
     ~TrashTool() override;
 
     ToolInfo info() const override;
@@ -61,6 +68,8 @@ public:
     static QString refusal(const QString& path);
 
 private:
+    const Mode m_mode;
+    bool forGood() const { return m_mode == Mode::ForGood; }
     QThreadPool m_pool;
     quint64 m_run = 0;
     std::shared_ptr<std::atomic_bool> m_stop;

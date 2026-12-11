@@ -46,7 +46,8 @@ Item {
             "disk_overview": qsTr("Drives seen"),
             "folder_sizes": qsTr("Folder measured"),
             "find_files": qsTr("File search"),
-            "move_to_trash": qsTr("Sent to the recycle bin")
+            "move_to_trash": qsTr("Sent to the recycle bin"),
+            "delete_permanently": qsTr("Deleted for good")
         }
         let parts = []
         let ms = 0

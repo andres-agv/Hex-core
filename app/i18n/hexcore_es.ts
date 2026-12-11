@@ -1630,42 +1630,47 @@
         <translation>Mandado a la papelera</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="58"/>
+        <location filename="../MessageItem.qml" line="50"/>
+        <source>Deleted for good</source>
+        <translation>Borrado del todo</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="59"/>
         <source>failed</source>
         <translation>falló</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="58"/>
+        <location filename="../MessageItem.qml" line="59"/>
         <source>%1 failed</source>
         <translation>%1 fallaron</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="72"/>
+        <location filename="../MessageItem.qml" line="73"/>
         <source>Stopped.</source>
         <translation>Detenido.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="73"/>
+        <location filename="../MessageItem.qml" line="74"/>
         <source>Cut off: it reached the answer length limit.</source>
         <translation>Cortado: llegó al límite de longitud de la respuesta.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="74"/>
+        <location filename="../MessageItem.qml" line="75"/>
         <source>Cut off: the context is full.</source>
         <translation>Cortado: el contexto está lleno.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="76"/>
+        <location filename="../MessageItem.qml" line="77"/>
         <source>Error: %1</source>
         <translation>Error: %1</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="356"/>
+        <location filename="../MessageItem.qml" line="357"/>
         <source>Copied</source>
         <translation>Copiado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="356"/>
+        <location filename="../MessageItem.qml" line="357"/>
         <source>Copy the answer</source>
         <translation>Copiar la respuesta</translation>
     </message>
@@ -1899,34 +1904,54 @@
 <context>
     <name>PermissionDialog</name>
     <message>
-        <location filename="../PermissionDialog.qml" line="22"/>
+        <location filename="../PermissionDialog.qml" line="24"/>
         <source>Move to the recycle bin?</source>
         <translation>¿Mandar a la papelera?</translation>
     </message>
     <message>
-        <location filename="../PermissionDialog.qml" line="41"/>
+        <location filename="../PermissionDialog.qml" line="24"/>
+        <source>Delete for good?</source>
+        <translation>¿Borrar del todo?</translation>
+    </message>
+    <message>
+        <location filename="../PermissionDialog.qml" line="45"/>
+        <source>The agent wants to delete this for good. It does not go to the recycle bin and cannot be restored.</source>
+        <translation>El agente quiere borrar esto del todo. No va a la papelera y no se puede recuperar.</translation>
+    </message>
+    <message>
+        <location filename="../PermissionDialog.qml" line="46"/>
         <source>The agent wants to send this to the recycle bin. You can restore it from there.</source>
         <translation>El agente quiere mandar esto a la papelera. Desde ahí se puede recuperar.</translation>
     </message>
     <message>
-        <location filename="../PermissionDialog.qml" line="73"/>
+        <location filename="../PermissionDialog.qml" line="78"/>
         <source>%1 · %L2 files</source>
         <translation>%1 · %L2 ficheros</translation>
     </message>
     <message>
-        <location filename="../PermissionDialog.qml" line="83"/>
+        <location filename="../PermissionDialog.qml" line="88"/>
         <source>In total: %1</source>
         <translation>En total: %1</translation>
     </message>
     <message>
-        <location filename="../PermissionDialog.qml" line="92"/>
+        <location filename="../PermissionDialog.qml" line="97"/>
         <source>Move to the recycle bin</source>
         <translation>Mandar a la papelera</translation>
     </message>
     <message>
-        <location filename="../PermissionDialog.qml" line="102"/>
+        <location filename="../PermissionDialog.qml" line="97"/>
+        <source>Delete for good</source>
+        <translation>Borrar del todo</translation>
+    </message>
+    <message>
+        <location filename="../PermissionDialog.qml" line="107"/>
         <source>Do not move anything</source>
         <translation>No mover nada</translation>
+    </message>
+    <message>
+        <location filename="../PermissionDialog.qml" line="107"/>
+        <source>Do not delete anything</source>
+        <translation>No borrar nada</translation>
     </message>
 </context>
 <context>
@@ -3372,13 +3397,13 @@
 <context>
     <name>hexcore::ChatSession</name>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="44"/>
+        <location filename="../../core/src/chat_session.cpp" line="46"/>
         <source>Waiting for your permission…</source>
         <translation>Esperando tu permiso…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="75"/>
-        <location filename="../../core/src/chat_session.cpp" line="83"/>
+        <location filename="../../core/src/chat_session.cpp" line="77"/>
+        <location filename="../../core/src/chat_session.cpp" line="85"/>
         <source>The engine stopped.</source>
         <translation>El motor se ha detenido.</translation>
     </message>
@@ -3836,34 +3861,59 @@
 <context>
     <name>hexcore::TrashTool</name>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="116"/>
+        <location filename="../../core/src/trash_tool.cpp" line="193"/>
+        <source>Delete for good</source>
+        <translation>Borrar del todo</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/trash_tool.cpp" line="194"/>
+        <source>Deletes the files and folders you approve, without the recycle bin: they cannot be restored. It shows you the list first and does nothing until you accept.</source>
+        <translation>Borra los ficheros y carpetas que apruebes, sin pasar por la papelera: no se pueden recuperar. Antes te enseña la lista y no hace nada hasta que aceptas.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/trash_tool.cpp" line="197"/>
         <source>Move to the recycle bin</source>
         <translation>Mandar a la papelera</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="117"/>
+        <location filename="../../core/src/trash_tool.cpp" line="198"/>
         <source>Sends the files and folders you approve to the recycle bin. It shows you the list first and does nothing until you accept.</source>
         <translation>Manda a la papelera los ficheros y carpetas que apruebes. Antes te enseña la lista y no hace nada hasta que aceptas.</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="154"/>
+        <location filename="../../core/src/trash_tool.cpp" line="247"/>
         <source>Preparing what to move to the recycle bin…</source>
         <translation>Preparando lo que iría a la papelera…</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="158"/>
+        <location filename="../../core/src/trash_tool.cpp" line="247"/>
+        <source>Preparing what to delete…</source>
+        <translation>Preparando lo que se borraría…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/trash_tool.cpp" line="252"/>
         <source>Measuring what would go to the recycle bin…</source>
         <translation>Midiendo lo que iría a la papelera…</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="162"/>
+        <location filename="../../core/src/trash_tool.cpp" line="252"/>
+        <source>Measuring what would be deleted…</source>
+        <translation>Midiendo lo que se borraría…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/trash_tool.cpp" line="257"/>
         <source>Writing the answer…</source>
         <translation>Escribiendo la respuesta…</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="269"/>
+        <location filename="../../core/src/trash_tool.cpp" line="403"/>
         <source>Moving to the recycle bin…</source>
         <translation>Mandando a la papelera…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/trash_tool.cpp" line="403"/>
+        <source>Deleting…</source>
+        <translation>Borrando…</translation>
     </message>
 </context>
 <context>

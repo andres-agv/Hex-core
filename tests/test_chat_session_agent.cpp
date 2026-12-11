@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
 
@@ -102,11 +103,13 @@ private slots:
         chat.setMode(QStringLiteral("agent"));
         QCOMPARE(modeChanged.count(), 1);
         // El catálogo trae la de mirar el disco, que solo lee y va puesta de entrada.
-        // La de la papelera cambia cosas: está en el catálogo, pero no puesta.
-        QCOMPARE(chat.agentCatalog().size(), 2);
+        // Las que cambian cosas están en el catálogo, pero no puestas.
+        QCOMPARE(chat.agentCatalog().size(), 3);
+        QCOMPARE(chat.agentCatalog().at(1).toMap().value("id").toString(), QStringLiteral("trash"));
+        QVERIFY(chat.agentCatalog().at(1).toMap().value("changes").toBool());
         QCOMPARE(chat.agentCatalog().first().toMap().value("id").toString(), QStringLiteral("disk_explore"));
         QVERIFY(!chat.agentCatalog().first().toMap().value("changes").toBool());
-        QCOMPARE(chat.agentCatalog().last().toMap().value("id").toString(), QStringLiteral("trash"));
+        QCOMPARE(chat.agentCatalog().last().toMap().value("id").toString(), QStringLiteral("delete"));
         QVERIFY(chat.agentCatalog().last().toMap().value("changes").toBool());
         QCOMPARE(chat.agentTools(), QStringList{"disk_explore"});
 
@@ -296,7 +299,7 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
         QVERIFY(trash.moved.isEmpty());
         QVERIFY(QFileInfo::exists(dir.filePath("grande.bin")));
-        QVERIFY2(textAt(chat, 1).contains(QStringLiteral("Nothing was moved: the person did not allow it")),
+        QVERIFY2(textAt(chat, 1).contains(QStringLiteral("Nothing was moved or deleted: the person did not allow it")),
                  qPrintable(textAt(chat, 1)));
         // Contestar otra vez, sin nada esperando, no hace nada.
         chat.answerPermission(true);
@@ -344,6 +347,50 @@ private slots:
         QVERIFY2(prompt.contains(QStringLiteral("has room for 2.0 MB now (it holds 8.0 MB of its 10.0 MB), and this takes 3.0 MB:")),
                  qPrintable(prompt));
         QVERIFY(prompt.contains(QStringLiteral("%1 (3.0 MB)").arg(QDir::toNativeSeparators(dir.filePath("grande.bin")))));
+    }
+
+    // Borrar del todo: otra herramienta, con el mismo permiso, que avisa de que
+    // no hay vuelta atrás. Borra de verdad, y de un enlace a otra carpeta
+    // quita el enlace y no lo que hay detrás.
+    void borrarDelTodoTambienPidePermiso() {
+        QTemporaryDir dir, other;
+        fill(dir);
+        QVERIFY(!file(other, QStringLiteral("no-tocar.txt"), "x").isEmpty());
+        const QString link = dir.filePath("sub/enlace");
+#ifdef Q_OS_WIN
+        QCOMPARE(QProcess::execute(QStringLiteral("cmd"), {"/c", "mklink", "/J", QDir::toNativeSeparators(link),
+                                                           QDir::toNativeSeparators(other.path())}), 0);
+#else
+        QVERIFY(QFile::link(other.path(), link));
+#endif
+        QVERIFY(QFileInfo::exists(link + "/no-tocar.txt"));
+        ChatSession chat;
+        chat.setMode(QStringLiteral("agent"));
+        chat.setAgentTools({"disk_explore", "delete"});
+        QJsonArray list{dir.filePath("grande.bin"), dir.filePath("sub")};
+        QVERIFY(startReady(chat, withTools(callsJson({{"delete_permanently", {{"paths", list}}}}))));
+        chat.send(QStringLiteral("borra eso del todo"));
+        QTRY_VERIFY_WITH_TIMEOUT(!chat.permission().isEmpty(), 10000);
+        QCOMPARE(chat.permission().value("tool").toString(), QStringLiteral("delete"));
+        QVERIFY(chat.permission().value("permanent").toBool());
+        QVERIFY(QFileInfo::exists(dir.filePath("grande.bin")));
+        chat.answerPermission(true);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QVERIFY(!QFileInfo::exists(dir.filePath("grande.bin")));
+        QVERIFY(!QFileInfo::exists(dir.filePath("sub")));
+        QVERIFY(QFileInfo::exists(other.filePath("no-tocar.txt")));
+        QVERIFY2(textAt(chat, 1).contains(QStringLiteral("(tool_response)Deleted for good (2), their space is free now:\n")),
+                 qPrintable(textAt(chat, 1)));
+        // Lo que no se debe tocar, tampoco aquí.
+        ChatSession second;
+        second.setMode(QStringLiteral("agent"));
+        second.setAgentTools({"delete"});
+        QVERIFY(startReady(second, withTools(callsJson({{"delete_permanently", {{"paths", QJsonArray{QDir::homePath()}}}}}))));
+        QSignalSpy asked(&second, &ChatSession::permissionChanged);
+        second.send(QStringLiteral("borra eso del todo"));
+        QTRY_COMPARE_WITH_TIMEOUT(second.state(), ChatSession::State::Ready, 10000);
+        QCOMPARE(asked.count(), 0);
+        QVERIFY(QFileInfo::exists(QDir::homePath()));
     }
 
     // Con la papelera quitada en ese disco sería un borrado del todo: tampoco.

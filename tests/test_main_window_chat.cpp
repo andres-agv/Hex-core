@@ -309,6 +309,7 @@ private slots:
             QTest::qWait(400);
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_agente_permiso.png")));
         }
+        QVERIFY(textOf(window, "permissionWarning").contains(QStringLiteral("se puede recuperar")));
         // Cerrarlo (Escape, o «No mover nada») es que no.
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("permissionDeny"), "clicked"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);

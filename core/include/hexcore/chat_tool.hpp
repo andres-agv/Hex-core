@@ -67,6 +67,8 @@ struct ToolInfo {
 struct ToolPermission {
     QVariantList items;
     QString total;
+    // Lo que haría no tiene vuelta atrás.
+    bool permanent = false;
 };
 
 // Lo que una herramienta puede saber del turno al ejecutarse.
