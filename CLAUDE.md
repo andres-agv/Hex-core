@@ -597,7 +597,9 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   **Una marca de cierre del razonamiento suelta** (el modelo cierra,
   contesta y vuelve a «cerrar» sin haber abierto) no se enseña, y la respuesta
   acaba ahí: lo que escriba detrás (otra respuesta) se descarta, para que nada
-  de lo ya visto desaparezca (`splitThinking`).
+  de lo ya visto desaparezca (`splitThinking`, que lo dice en `ended`), y Hex
+  corta el tramo (`TurnState::endedEarly`): acaba como un final normal, no como
+  parado por la persona.
   **Las búsquedas tienen su tope** (`kMaxSearches`, 3 por mensaje, y la misma
   no se repite): de la cuarta en adelante solían ser la misma con otras
   palabras, y cada una es otra vuelta entera del modelo.
@@ -724,8 +726,8 @@ conexión (Content-Length, sin `chunked`, cabeceras de 16 KiB, cuerpo de 40 MB)
 y la respuesta en curso va por eventos (`text/event-stream`: `snapshot` al
 conectar y luego `state`, `message` con la fila cambiada, `messages` si la
 lista se rehace y `conversations`; los cambios se juntan 50 ms, sin reiniciar la espera con cada token, y la página suelta la respuesta letra a letra entre un evento y otro; lo dicho antes de pedir una imagen va encima de ella, por su `said`, como en la ventana). La página
-(`core/remote/phone.html`, con sus estilos `phone.css`, sus scripts `phone.js`
-y `phone-markdown.js`, su manifiesto y el icono de la app, en recursos) no
+(`core/remote/phone.html`, con sus estilos `phone.css`, sus scripts `phone.js`,
+`phone-markdown.js` y `phone-text.js` (los textos), su manifiesto y el icono de la app, en recursos) no
 lleva nada en línea ni nada de Internet (la política de contenido solo deja
 cargar lo de Hex), con su Markdown que lo escapa todo antes de dar formato y los textos en los dos
 idiomas (el de Hex, que llega en `state.lang`). Interruptor en Ajustes ›

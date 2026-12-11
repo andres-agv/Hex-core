@@ -45,6 +45,7 @@ ThinkingSplit splitThinking(const QString& raw, const QString& openMark, const Q
             if (!answer.trimmed().isEmpty()) {
                 while (!answer.isEmpty() && answer.back().isSpace())
                     answer.chop(1);
+                out.ended = true;
                 break;
             }
             rest = rest.mid(stray + closeMark.size());

@@ -148,8 +148,12 @@ int ChatSession::headroom() const {
 //      una vez por turno;
 //   4. la respuesta se cortó por longitud o por contexto: se sigue donde iba;
 //   5. si no, es la respuesta y el turno se cierra.
-void ChatSession::blockCompleted(const QString& reason, const QString& visible) {
+void ChatSession::blockCompleted(const QString& stopped, const QString& visible) {
     m_turn.phase = TurnState::Phase::Preparing;
+    // Cortado por Hex porque la respuesta ya había acabado: es un final normal.
+    const QString reason = m_turn.endedEarly && !m_turn.stopRequested && stopped == QLatin1String("cancelled")
+                               ? QStringLiteral("eos") : stopped;
+    m_turn.endedEarly = false;
     if (turnTools() && takeToolCalls(reason, visible))
         return;
     if (turnTools() && nudgeForImage(reason, visible))
@@ -194,6 +198,12 @@ void ChatSession::showAnswer(const QString& raw, bool final) {
     const ThinkingSplit parts = splitThinking(raw, model.thinkOpen, model.thinkClose, m_turn.startsOpen, final);
     QString answer = parts.answer;
     QString thinking = parts.thinking;
+    // El modelo va a contestar otra vez tras una marca de cierre suelta: se le
+    // corta, que lo que escriba ya no se va a enseñar.
+    if (parts.ended && !final && !m_turn.endedEarly && !m_turn.stopRequested) {
+        m_turn.endedEarly = true;
+        m_runtime.cancel(m_turn.id);
+    }
     if (turnTools()) {
         // Las llamadas a herramientas no se enseñan: mientras escribe una, se
         // dice qué está haciendo.

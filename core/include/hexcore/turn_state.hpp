@@ -77,6 +77,9 @@ struct TurnState {
     QList<ToolCall> calls;
     QList<ToolResult> results;
     int toolCallsMade = 0;
+    // Hex cortó este tramo porque la respuesta ya había acabado (una marca de
+    // cierre del razonamiento suelta): no es una cancelación de la persona.
+    bool endedEarly = false;
     // Las búsquedas en la web ya hechas en este mensaje, para no repetirlas.
     QStringList searches;
     // Desde que empezó la herramienta en curso.

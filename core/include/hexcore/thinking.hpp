@@ -12,6 +12,9 @@ struct ThinkingSplit {
     QString answer;
     // El texto acaba dentro del pensamiento: la marca de cierre no ha llegado.
     bool open = false;
+    // La respuesta acabó en una marca de cierre suelta: lo que venga detrás no
+    // cuenta, así que no hace falta seguir generando.
+    bool ended = false;
 };
 
 // `startsOpen`: el prompt ya dejó el pensamiento abierto, así que el texto

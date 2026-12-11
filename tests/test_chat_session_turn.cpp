@@ -316,6 +316,26 @@ private slots:
     // La plantilla deja el razonamiento abierto: lo que llega hasta la marca de
     // cierre va aparte, el motor recibe el tope y el aviso, y a la conversación
     // solo pasa la respuesta.
+    // El modelo cierra el razonamiento, contesta y vuelve a «cerrarlo»: la
+    // respuesta es la que ya dio, y Hex lo corta sin que cuente como parado.
+    void unCierreSueltoAcabaLaRespuesta() {
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--think", "--ctx", "30000"}));
+        chat.setThinkingLevel(1);
+        chat.send(QStringLiteral("se repite"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("una respuesta"));
+        QCOMPARE(textAt(chat, 1, MessageModel::ThinkingRole), QStringLiteral("cavilo"));
+        QVERIFY(textAt(chat, 1, MessageModel::NoteRole).isEmpty());
+        // Y la conversación sigue (el motor de mentira lo repite: el prompt
+        // aún lleva «se repite»), sin que el corte anterior deje nada a medias.
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(chat.messages()->rowCount(), 4);
+        QCOMPARE(textAt(chat, 3), QStringLiteral("una respuesta"));
+        QVERIFY(textAt(chat, 3, MessageModel::NoteRole).isEmpty());
+    }
+
     void piensaYElRazonamientoVaAparte() {
         ChatSession chat;
         QVERIFY(startReady(chat, {"--bos", "<bos>", "--think", "--ctx", "30000"}));

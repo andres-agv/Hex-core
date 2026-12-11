@@ -20,7 +20,8 @@
 // abierto el pensamiento («<think>» al final del prompt) y la respuesta empieza dentro de él;
 // con --think-inline lo abre el propio modelo. En los dos casos razona
 // «cavilo{tope=N abierto=si|no}» con lo que recibió en `generation`, y luego contesta lo de
-// siempre. La marca que cierra sale partida en dos trozos. En el eco «<think>» sale «(think)».
+// siempre. La marca que cierra sale partida en dos trozos. Un turno con «se repite» cierra el
+// razonamiento, contesta «una respuesta», vuelve a escribir la marca de cierre y espera a que lo corten. En el eco «<think>» sale «(think)».
 // Herramientas: con --tools anuncia la sintaxis `json` con las marcas «<tool_call>» y
 // «<tool_response>», y la plantilla declara las herramientas que se le den («<tools>nombre;…»),
 // las llamadas de los mensajes del modelo y las respuestas («<tool><tool_response>…»). Con
@@ -437,7 +438,20 @@ int main(int argc, char* argv[]) {
             QString visible;
             // Un turno de un solo token (el que devuelve una imagen al motor) nunca es lento.
             const bool oneToken = generation.value("max_visible_tokens").toInt(1024) == 1;
-            if (!oneToken && (text == "lento" || (preformatted && text.endsWith(QStringLiteral("lento\nñ"))))) {
+            if (thinks && text.contains(QStringLiteral("se repite"))) {
+                // Cierra el razonamiento, contesta y vuelve a «cerrarlo»: se queda
+                // ahí hasta que lo cortan (y si no lo cortan, contesta otra vez).
+                visible = QStringLiteral("cavilo</think>\n\nuna respuesta </think>");
+                emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible}});
+                QJsonObject next;
+                if (!readRequest(next) || next.value("type").toString() == "shutdown")
+                    return 0;
+                const bool mine = next.value("type").toString() == "cancel" &&
+                                  next.value("target").toString() == id;
+                emitEvent({{"type", "result"}, {"request_id", next.value("request_id")},
+                           {"ok", mine}, {"model_state", state()}});
+                finish = mine ? "cancelled" : "eos";
+            } else if (!oneToken && (text == "lento" || (preformatted && text.endsWith(QStringLiteral("lento\nñ"))))) {
                 // Se queda «generando» hasta que llega la cancelación.
                 QJsonObject next;
                 // Un `shutdown` aquí hace de motor que muere a media respuesta.
