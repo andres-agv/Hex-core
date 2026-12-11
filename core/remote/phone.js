@@ -21,7 +21,7 @@ const TEXT = {
     week: "Previous 7 days", month: "Previous 30 days", older: "Older",
     thinking: "Reasoning", sources: "Pages visited", cancelled: "Stopped.", maxTokens: "The answer was cut short.",
     contextFull: "The conversation no longer fits.", onPc: "%1 created image(s): see them on the computer.",
-    fileOnPc: "On the computer", fileByModel: "Written by the model", fileView: "View", fileSave: "Download", fileFailed: "Could not download the file.", sendFailed: "Could not send: Hex is busy.",
+    fileOnPc: "On the computer", fileByModel: "Written by the model", fileView: "View", fileSave: "Download", fileSaving: "Downloading…", fileFailed: "Could not download the file.", sendFailed: "Could not send: Hex is busy.",
     tooBig: "The photo is too large.", generatingImage: "Creating the image…",
     tool_web_search: "Web search", tool_web_read: "Page read", tool_web_download: "File offered",
     tool_create_document: "Document created", tool_create_image: "Image created", toolFailed: "failed", unsecured: ""
@@ -45,7 +45,7 @@ const TEXT = {
     week: "Últimos 7 días", month: "Últimos 30 días", older: "Anteriores",
     thinking: "Razonamiento", sources: "Páginas visitadas", cancelled: "Parada.", maxTokens: "La respuesta se cortó.",
     contextFull: "La conversación ya no cabe.", onPc: "%1 imagen(es) creada(s): míralas en el ordenador.",
-    fileOnPc: "En el ordenador", fileByModel: "Escrito por el modelo", fileView: "Ver", fileSave: "Descargar", fileFailed: "No se pudo descargar el archivo.", sendFailed: "No se pudo enviar: Hex está ocupado.",
+    fileOnPc: "En el ordenador", fileByModel: "Escrito por el modelo", fileView: "Ver", fileSave: "Descargar", fileSaving: "Descargando…", fileFailed: "No se pudo descargar el archivo.", sendFailed: "No se pudo enviar: Hex está ocupado.",
     tooBig: "La foto es demasiado grande.", generatingImage: "Creando la imagen…",
     tool_web_search: "Búsqueda web", tool_web_read: "Página leída", tool_web_download: "Archivo ofrecido",
     tool_create_document: "Documento creado", tool_create_image: "Imagen creada", toolFailed: "falló", unsecured: ""
@@ -339,10 +339,21 @@ function renderMessage(i) {
           const acts = el("div", "file-acts");
           const view = el("a", "file-btn", t("fileView")), save = el("a", "file-btn", t("fileSave"));
           if (f.url) {
-            // El de la red lo baja el móvil de su página; si descarga o lo abre
-            // lo decide el navegador (el archivo es de otro sitio).
-            for (const a of [view, save]) { a.href = f.url; a.target = "_blank"; a.rel = "noopener noreferrer"; }
-            save.download = f.name;
+            // El de la red se ve en su página; para descargarlo lo baja Hex en
+            // el ordenador y se lo pasa al móvil (un enlace a otro sitio no
+            // se puede forzar a descargar).
+            view.href = f.url; view.target = "_blank"; view.rel = "noopener noreferrer";
+            save.href = "#";
+            save.onclick = e => {
+              e.preventDefault();
+              if (save.classList.contains("busy")) return;
+              save.classList.add("busy");
+              save.textContent = t("fileSaving");
+              download("row=" + i + "&i=" + k, f.name, false).then(() => {
+                save.classList.remove("busy");
+                save.textContent = t("fileSave");
+              });
+            };
           } else {
             view.href = save.href = "#";
             view.onclick = e => { e.preventDefault(); download("row=" + i + "&i=" + k, f.name, true); };
@@ -372,6 +383,34 @@ function fillAnswer(node, m, shown) {
   lead.hidden = !before;
   main.innerHTML = after ? markdown(after) : "";
   main.hidden = !after && !main.classList.contains("writing");
+  if (main.classList.contains("writing")) fadeTail(main);
+}
+
+// Las últimas letras de la respuesta que está saliendo se desvanecen, como en
+// la ventana: cada una algo más clara que la anterior. El código se deja.
+const FADE_LETTERS = 28;
+function fadeTail(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode())
+    if (walker.currentNode.nodeValue && !walker.currentNode.parentElement.closest("pre")) nodes.push(walker.currentNode);
+  let left = FADE_LETTERS;
+  for (let n = nodes.length - 1; n >= 0 && left > 0; --n) {
+    const node = nodes[n];
+    const letters = Array.from(node.nodeValue);   // sin partir un emoji
+    const take = Math.min(left, letters.length);
+    const tail = document.createDocumentFragment();
+    for (let k = letters.length - take; k < letters.length; ++k) {
+      const span = document.createElement("span");
+      // La última, casi invisible; la más antigua de las que se desvanecen, casi entera.
+      span.style.opacity = String((FADE_LETTERS - left + letters.length - k) / (FADE_LETTERS + 1));
+      span.textContent = letters[k];
+      tail.appendChild(span);
+    }
+    node.nodeValue = letters.slice(0, letters.length - take).join("");
+    node.parentNode.insertBefore(tail, node.nextSibling);
+    left -= take;
+  }
 }
 
 // Lo que se enseña de la respuesta en curso, sin partir un emoji.

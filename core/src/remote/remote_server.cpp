@@ -249,7 +249,7 @@ void RemoteServer::accept() {
         });
         // Una petición que no acaba de llegar no se queda colgada para siempre.
         QTimer::singleShot(30000, socket, [this, socket] {
-            if (m_clients.contains(socket) && !m_clients.value(socket).stream)
+            if (m_clients.contains(socket) && !m_clients.value(socket).stream && !m_clients.value(socket).waiting)
                 socket->disconnectFromHost();
         });
     }

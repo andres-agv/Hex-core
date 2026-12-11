@@ -1,6 +1,7 @@
 // RemoteServer: lo que se le cuenta al móvil de la conversación y lo que pide.
 #include "hexcore/remote/remote_server.hpp"
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -8,8 +9,10 @@
 #include <QJsonDocument>
 #include <QLocale>
 #include <QMimeDatabase>
+#include <QStandardPaths>
 #include <QTcpSocket>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <QUrl>
 #include <QUuid>
 
@@ -24,6 +27,8 @@ namespace {
 // Lo más que se aceptan de fotos en un mensaje.
 constexpr int kMaxImages = 6;
 constexpr int kMaxConversations = 200;
+// Cuánto se espera a que este equipo baje un archivo de la red para el móvil.
+constexpr int kDownloadWaitMs = 120000;
 
 QString stateName(ChatSession::State state) {
     switch (state) {
@@ -312,13 +317,7 @@ void RemoteServer::handleImage(QTcpSocket* socket, const HttpRequest& request) {
     reply(socket, 200, type, file.readAll());
 }
 
-void RemoteServer::handleFile(QTcpSocket* socket, const HttpRequest& request) {
-    // Solo un documento creado por el modelo en un mensaje en pantalla, por su
-    // posición: nunca un fichero que diga la petición.
-    const QModelIndex index = m_chat->messages()->index(request.query.queryItemValue(QStringLiteral("row")).toInt());
-    const QVariantList files = index.isValid() ? index.data(MessageModel::FilesRole).toList() : QVariantList();
-    const QVariantMap entry = files.value(request.query.queryItemValue(QStringLiteral("i")).toInt()).toMap();
-    const QString path = entry.value(QStringLiteral("document")).toBool() ? m_chat->previewDocument(entry) : QString();
+void RemoteServer::sendFile(QTcpSocket* socket, const QString& path) {
     QFile file(path);
     if (path.isEmpty() || !file.open(QIODevice::ReadOnly)) {
         reply(socket, 404, "text/plain", "not found");
@@ -328,6 +327,63 @@ void RemoteServer::handleFile(QTcpSocket* socket, const HttpRequest& request) {
     socket->write(httpResponse(200, QMimeDatabase().mimeTypeForFile(path).name().toLatin1(), file.readAll(),
                                {{"Content-Disposition", "attachment; filename*=UTF-8''" + name}}));
     socket->disconnectFromHost();
+}
+
+void RemoteServer::handleFile(QTcpSocket* socket, const HttpRequest& request) {
+    // Solo un archivo ofrecido en un mensaje en pantalla, por su posición:
+    // nunca un fichero ni una dirección que diga la petición.
+    const QModelIndex index = m_chat->messages()->index(request.query.queryItemValue(QStringLiteral("row")).toInt());
+    const QVariantList files = index.isValid() ? index.data(MessageModel::FilesRole).toList() : QVariantList();
+    const QVariantMap entry = files.value(request.query.queryItemValue(QStringLiteral("i")).toInt()).toMap();
+    if (entry.value(QStringLiteral("document")).toBool()) {
+        sendFile(socket, m_chat->previewDocument(entry));   // lo escribió el modelo
+        return;
+    }
+    // Uno de la red lo baja este equipo, como al guardarlo desde la ventana, y
+    // se le pasa al móvil. Cada dirección en su carpeta: dos con el mismo
+    // nombre no se pisan, y la segunda vez ya está bajado.
+    const QString address = entry.value(QStringLiteral("url")).toString();
+    const QString scheme = QUrl(address).scheme();
+    const QString name = QFileInfo(entry.value(QStringLiteral("name")).toString()).fileName();
+    if ((scheme != QLatin1String("http") && scheme != QLatin1String("https")) || name.isEmpty()) {
+        reply(socket, 404, "text/plain", "not found");
+        return;
+    }
+    if (!m_chat->canDownload()) {
+        reply(socket, 502, "text/plain", "no web access");
+        return;
+    }
+    const QString key = QString::fromLatin1(QCryptographicHash::hash(address.toUtf8(), QCryptographicHash::Sha1).toHex().left(16));
+    QDir folder(QStandardPaths::writableLocation(QStandardPaths::TempLocation));
+    if (!folder.mkpath(QStringLiteral("Hex-core/remote/") + key)) {
+        reply(socket, 500, "text/plain", "no room");
+        return;
+    }
+    const QString path = folder.filePath(QStringLiteral("Hex-core/remote/%1/%2").arg(key, name));
+    if (QFileInfo::exists(path)) {
+        sendFile(socket, path);
+        return;
+    }
+    // Mientras baja, la conexión espera (no la corta el tope de las peticiones).
+    m_clients[socket].waiting = true;
+    auto* done = new QObject(socket);
+    const auto finish = [this, socket, done, path](const QString& error) {
+        done->deleteLater();
+        if (!m_clients.contains(socket))
+            return;
+        if (error.isEmpty())
+            sendFile(socket, path);
+        else {
+            QFile::remove(path);
+            reply(socket, 502, "text/plain; charset=utf-8", error.toUtf8());
+        }
+    };
+    connect(m_chat, &ChatSession::sourceSaved, done, [address, path, finish](const QString& url, const QString& saved, const QString& error) {
+        if (url == address && (!error.isEmpty() || QFileInfo(saved) == QFileInfo(path)))
+            finish(error);
+    });
+    QTimer::singleShot(kDownloadWaitMs, done, [finish] { finish(QStringLiteral("timeout")); });
+    m_chat->saveSource(address, QUrl::fromLocalFile(path));
 }
 
 }

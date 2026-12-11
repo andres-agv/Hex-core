@@ -594,6 +594,9 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   vuelta: un turno de cinco búsquedas razonó 1.275 tokens). Lo razonado antes
   de cada llamada se descuenta de las siguientes, contado a ojo por letras
   (el motor no le dice a Hex cuánto razonó), sin bajar de un octavo del tope.
+  **Las búsquedas tienen su tope** (`kMaxSearches`, 3 por mensaje, y la misma
+  no se repite): de la cuarta en adelante solían ser la misma con otras
+  palabras, y cada una es otra vuelta entera del modelo.
   **Una imagen nueva no pasa de lo
   que el modelo pinta de una vez** (`freshImagePixels`: `native_pixels` de
   `ready.model.image` o, si el motor no lo dice, ~2 MP), pida lo que pida:
@@ -765,7 +768,10 @@ clave pegados, y un móvil ya emparejado pide una clave nueva desde su menú
 salen como en la ventana, con Ver y Descargar: el de la red lleva su dirección
 y lo baja el móvil de su página; el documento creado por el modelo se pide por
 su posición (`/api/file?row=&i=`). Cada respuesta lleva también las
-herramientas que usó (`tools`), con la misma línea que la ventana.
+herramientas que usó (`tools`), con la misma línea que la ventana, y las
+últimas letras de la que está saliendo se desvanecen (`fadeTail`). «Descargar»
+un archivo de la red lo baja este equipo (`saveSource`, a la carpeta temporal,
+una vez por dirección) y se lo pasa al móvil; «Ver» abre su página.
 
 El servidor no escucha los eventos de `ChatSession` por su cuenta: sigue la
 lista de mensajes, como la ventana, y esa lista ya la rellenan los eventos

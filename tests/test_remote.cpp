@@ -6,6 +6,7 @@
 #include <QJsonObject>
 #include <QTcpSocket>
 
+#include "canned_web.hpp"
 #include "chat_session_fixture.hpp"
 #include "hexcore/remote/http_message.hpp"
 #include "hexcore/remote/remote_devices.hpp"
@@ -434,7 +435,28 @@ private slots:
         const QByteArray asFile = "attachment; filename*=UTF-8\x27\x27nota.md";
         QVERIFY(note->read().contains(asFile));
         QVERIFY(note->read().contains("mundo"));
-        QCOMPARE(std::unique_ptr<Peer>(ask(port, "GET", "/api/file?row=1&i=1", key.toUtf8()))->status(), 404);
+        // El de la red lo baja este equipo y se lo pasa; si no puede, lo dice.
+        QCOMPARE(std::unique_ptr<Peer>(ask(port, "GET", "/api/file?row=1&i=1", key.toUtf8()))->status(), 502);
+        CannedWeb web;
+        web.downloadError = QStringLiteral("no se pudo");
+        chat.setWeb(&web);
+        std::unique_ptr<Peer> failedFile(ask(port, "GET", "/api/file?row=1&i=1", key.toUtf8()));
+        QCOMPARE(failedFile->status(), 502);
+        QCOMPARE(web.downloads.size(), 1);
+        QVERIFY(web.downloads.first().startsWith(QStringLiteral("https://example.org/manual.pdf -> ")));
+        // Bajado (aquí lo deja la prueba donde lo dejaría la descarga), se entrega.
+        const QString landed = web.downloads.first().section(QStringLiteral(" -> "), 1);
+        QFile pdf(landed);
+        QVERIFY(pdf.open(QIODevice::WriteOnly));
+        pdf.write("%PDF-1.4 manual");
+        pdf.close();
+        std::unique_ptr<Peer> manual(ask(port, "GET", "/api/file?row=1&i=1", key.toUtf8()));
+        QCOMPARE(manual->status(), 200);
+        QVERIFY(manual->read().contains("%PDF-1.4 manual"));
+        QCOMPARE(web.downloads.size(), 1);   // ya estaba: no se baja otra vez
+        QFile::remove(landed);
+        chat.setWeb(nullptr);
+        QCOMPARE(std::unique_ptr<Peer>(ask(port, "GET", "/api/file?row=1&i=7", key.toUtf8()))->status(), 404);
         QCOMPARE(std::unique_ptr<Peer>(ask(port, "GET", "/api/file?row=1&i=0"))->status(), 401);
         chat.messages()->setToolsUsed(1, {QVariantMap{{"name", "web_search"}, {"count", 2}, {"failed", 0}, {"ms", 1500}}});
         Peer listed(port);

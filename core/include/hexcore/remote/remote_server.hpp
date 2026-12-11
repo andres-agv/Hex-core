@@ -44,7 +44,8 @@ class ConversationStore;
 //   GET  /api/events                    eventos: snapshot, state, message,
 //                                       messages, conversations
 //   POST /api/send {text, images:[b64]} POST /api/stop  POST /api/new
-//   GET  /api/file?row=&i=              → un documento creado por el modelo
+//   GET  /api/file?row=&i=              → un archivo ofrecido: el documento del
+//                                         modelo, o el de la red bajado aquí
 //   POST /api/paircode                  → {code}: para emparejar otro sitio
 //   POST /api/open {id}                 GET  /api/image?row=&i= (o &gen=)
 // Va sin cifrar: en la red de casa lo puede leer quien esté en ella. Por
@@ -132,6 +133,7 @@ private:
         QByteArray buffer;
         QString device;     // con qué aparato se identificó
         bool stream = false;
+        bool waiting = false;     // espera a que este equipo baje un archivo
         bool tailscale = false;   // llegó por Tailscale, no por la red de casa
     };
 
@@ -159,6 +161,7 @@ private:
     void handleSend(QTcpSocket* socket, const HttpRequest& request);
     void handleImage(QTcpSocket* socket, const HttpRequest& request);
     void handleFile(QTcpSocket* socket, const HttpRequest& request);
+    void sendFile(QTcpSocket* socket, const QString& path);
 
     ChatSession* m_chat;
     ConversationStore* m_store;

@@ -137,6 +137,8 @@ public:
     // Se le puede dejar usar la web al modelo: hay fuente web y el modelo cargado
     // llama a herramientas con una sintaxis que este cliente sabe leer.
     bool webAvailable() const { return m_web != nullptr && canUseTools(); }
+    // Hay con qué bajar un archivo de la red (`saveSource`).
+    bool canDownload() const { return m_web != nullptr; }
     bool canUseTools() const { return m_engine.usesTemplate() && m_runtime.model().tools.usable(); }
     // La conversación guardada que hay en pantalla; 0 si aún no se ha guardado.
     qint64 currentConversation() const { return m_conversation; }
