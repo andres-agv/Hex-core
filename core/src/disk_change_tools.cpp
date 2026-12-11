@@ -216,8 +216,8 @@ QJsonArray BinEmptier::declarations() const {
 QString BinEmptier::instructions() const {
     return QStringLiteral(
         "You can empty the recycle bin with empty_recycle_bin. What is in it is deleted for good, and that is "
-        "what frees its space. Call it only when the person asks to empty it or agrees after you tell them how "
-        "much it holds; never on your own.\n");
+        "what frees its space. Call it only when the person asks to empty it, never on your own. When they "
+        "asked to free space you may tell them how much it holds.\n");
 }
 
 ToolActivity BinEmptier::writing() const {

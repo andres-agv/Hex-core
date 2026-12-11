@@ -223,8 +223,7 @@ QString TrashTool::instructions() const {
             "sentences what was deleted and what was not, as the tool reports it.\n");
     return QStringLiteral(
         "You can send files and folders to the recycle bin with move_to_trash. Call it only when the person "
-        "asked you to delete or remove those specific things, never on your own to free space: if they only "
-        "asked what takes up space, tell them and ask what they want removed. Give full paths that the tools "
+        "asked you to delete or remove those specific things, never on your own to free space. Give full paths that the tools "
         "gave you or the person wrote, in one call. The person sees the list and decides; if they do not "
         "allow it, do not ask again. What is in the recycle bin still takes up space until the person empties "
         "it, so never say that space was freed. Afterwards say in one or two sentences what was moved and what was "

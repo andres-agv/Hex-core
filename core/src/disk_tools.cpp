@@ -392,7 +392,9 @@ QString DiskExplorer::instructions() const {
         "cause. Use only paths that the tools gave you or the person wrote, and report the sizes as the tools "
         "give them. Of a group of identical files one copy always stays: which one is the person's choice, so "
         "ask, and say when a group was not compared whole. When you report several folders or files, put them in a Markdown table (what it is, "
-        "size, full path), largest first, and keep the text around it short.\n");
+        "size, full path), largest first, and keep the text around it short. Answer what was asked and stop "
+        "there: when the person only wanted to know what there is or what takes up space, do not end by "
+        "offering to delete, move or clean anything. They will ask if they want that.\n");
 }
 
 ToolActivity DiskExplorer::writing() const {
