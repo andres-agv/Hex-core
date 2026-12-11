@@ -248,14 +248,17 @@ Rectangle {
                 }
             }
             Repeater {
-                // Los temas encendidos, cada uno con lo suyo que esté encendido.
+                // Los temas encendidos, cada uno con cuántos permisos tiene.
                 model: sidebar.chat.agentCatalog.filter(tool => tool.within === "" && sidebar.chat.agentTools.indexOf(tool.id) >= 0)
                 AbstractButton {
                     id: activeTool
                     required property var modelData
-                    readonly property string extras: sidebar.chat.agentCatalog
-                        .filter(tool => tool.within === modelData.id && sidebar.chat.agentTools.indexOf(tool.id) >= 0)
-                        .map(tool => tool.title).join(" · ")
+                    // De lo que cuelga del tema, cuánto hay encendido: el
+                    // número y no los nombres, que con un tema grande no caben.
+                    readonly property var options: sidebar.chat.agentCatalog.filter(tool => tool.within === modelData.id)
+                    readonly property int active: options.filter(tool => sidebar.chat.agentTools.indexOf(tool.id) >= 0).length
+                    readonly property string extras: options.length === 0 ? ""
+                        : qsTr("%1 of %2 permissions on").arg(active).arg(options.length)
                     objectName: "agentTool"
                     Layout.fillWidth: true
                     implicitHeight: activeRow.implicitHeight + 12
@@ -293,7 +296,7 @@ Rectangle {
                                     text: activeTool.extras
                                     font.pixelSize: Theme.fontSmall
                                     color: Theme.textDim
-                                    wrapMode: Text.Wrap
+                                    elide: Text.ElideRight
                                 }
                             }
                         }

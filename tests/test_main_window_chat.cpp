@@ -281,8 +281,7 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         // En la barra, el tema encendido con lo suyo que esté encendido.
         QQuickItem* side = window->contentItem();
-        QTRY_VERIFY(paintedWith(side, QStringLiteral("agentToolExtras"), QStringLiteral("Mandar a la papelera")));
-        QVERIFY(!paints(side, QStringLiteral("Borrar del todo")));
+        QTRY_VERIFY(paintedWith(side, QStringLiteral("agentToolExtras"), QStringLiteral("1 de 2 permisos activos")));
 
         QObject* dialog = window->findChild<QObject*>("permissionDialog");
         QVERIFY(dialog);
@@ -350,7 +349,7 @@ private slots:
         // Guardado, y a la vista en la barra.
         QVERIFY(m_settings.agentToolsChosen());
         QCOMPARE(m_settings.agentTools(), (QStringList{"disk_explore", "trash"}));
-        QTRY_VERIFY(paintedWith(window->contentItem(), QStringLiteral("agentToolExtras"), QStringLiteral("Mandar a la papelera")));
+        QTRY_VERIFY(paintedWith(window->contentItem(), QStringLiteral("agentToolExtras"), QStringLiteral("1 de 2 permisos activos")));
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
         if (!folder.isEmpty()) {
             window->resize(1280, 800);

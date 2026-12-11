@@ -2545,7 +2545,12 @@
         <translation>Elegir herramientas</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="308"/>
+        <location filename="../Sidebar.qml" line="261"/>
+        <source>%1 of %2 permissions on</source>
+        <translation>%1 de %2 permisos activos</translation>
+    </message>
+    <message>
+        <location filename="../Sidebar.qml" line="311"/>
         <source>None turned on.</source>
         <translation>Ninguna encendida.</translation>
     </message>
@@ -2554,47 +2559,47 @@
         <translation type="vanished">%1 Pregunta antes de cambiar nada.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="318"/>
+        <location filename="../Sidebar.qml" line="321"/>
         <source>Search conversations</source>
         <translation>Buscar conversaciones</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="329"/>
+        <location filename="../Sidebar.qml" line="332"/>
         <source>Nothing found.</source>
         <translation>No se encontró nada.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="329"/>
+        <location filename="../Sidebar.qml" line="332"/>
         <source>No saved conversations yet.</source>
         <translation>Todavía no hay conversaciones guardadas.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="406"/>
+        <location filename="../Sidebar.qml" line="409"/>
         <source>Hex and engine updates</source>
         <translation>Actualizaciones de Hex y del motor</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="407"/>
+        <location filename="../Sidebar.qml" line="410"/>
         <source>Hex %1 is available</source>
         <translation>Hex %1 disponible</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="408"/>
+        <location filename="../Sidebar.qml" line="411"/>
         <source>Engine %1 is available</source>
         <translation>Motor %1 disponible</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="424"/>
+        <location filename="../Sidebar.qml" line="427"/>
         <source>Settings</source>
         <translation>Configuración</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="450"/>
+        <location filename="../Sidebar.qml" line="453"/>
         <source>Back to the conversation</source>
         <translation>Volver a la conversación</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="544"/>
+        <location filename="../Sidebar.qml" line="547"/>
         <source>Soon</source>
         <translation>Pronto</translation>
     </message>
