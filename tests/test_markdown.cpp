@@ -27,6 +27,18 @@ private slots:
         QVERIFY(at(pieces, 2).value("html").toString().contains("Y ya está."));
     }
 
+    // Una tabla sale como tabla, con su rejilla y aire en las celdas.
+    void unaTablaLlevaRejilla() {
+        const QString html = Markdown::toHtml(QStringLiteral(
+            "Lo que ocupa:\n\n| Carpeta | Tamaño |\n|---|---|\n| modelos | 105.8 GB |\n| Steam | 97.0 GB |\n\nY ya."));
+        QVERIFY2(html.contains(QStringLiteral("<table")), qPrintable(html));
+        QVERIFY(html.contains(QStringLiteral("cellpadding=\"7\"")));
+        QVERIFY(html.contains(QStringLiteral("border-collapse:collapse")));
+        QVERIFY(html.contains(QStringLiteral("105.8 GB")));
+        QCOMPARE(html.count(QStringLiteral("<tr>")), 3);
+        QVERIFY(html.contains(QStringLiteral("Y ya.")));
+    }
+
     // Mientras sale la respuesta, una última línea que solo es el principio de
     // una marca espera a tener contenido: a medias sería otra cosa.
     void laMarcaAMediasEspera() {
