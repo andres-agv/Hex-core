@@ -120,6 +120,58 @@ private slots:
         QCOMPARE(behind, 0);
         QCOMPARE(fractional, 0);
     }
+
+    // Tras usar herramientas, la respuesta empieza justo debajo de ellas: sin
+    // hueco, ni mientras llega ni al acabar.
+    void traLasHerramientasNoQuedaHueco() {
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        chat.send(QStringLiteral("lento"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Generating, 5000);
+        auto* list = window->findChild<QQuickItem*>("messages");
+        QVERIFY(list);
+        auto* model = chat.messages();
+        const int row = model->rowCount() - 1;
+        // Cuánto queda entre el bloque de la web y el principio de la respuesta.
+        const auto gap = [&] {
+            QQuickItem* item = nullptr;
+            QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, row));
+            auto* sources = item ? item->findChild<QQuickItem*>("sources") : nullptr;
+            auto* answer = item ? item->findChild<QQuickItem*>("answerText") : nullptr;
+            if (!sources || !answer || !sources->isVisible())
+                return qreal(-1);
+            return answer->mapToItem(item, QPointF(0, 0)).y() - (sources->mapToItem(item, QPointF(0, 0)).y() + sources->height());
+        };
+        model->setThinking(row, QStringLiteral("Voy a buscar tiendas.\nPrimero una busqueda.").repeated(8));
+        QTest::qWait(150);
+        for (int i = 0; i < 4; ++i) {
+            model->setActivity(row, QStringLiteral("Buscando «parafina %1»…").arg(i));
+            QTest::qWait(150);
+        }
+        model->setSources(row, {QVariantMap{{"title", "Uno"}, {"url", "https://example.org/1"}, {"host", "example.org"}},
+                                QVariantMap{{"title", "Dos"}, {"url", "https://example.org/2"}, {"host", "example.org"}}});
+        model->setToolsUsed(row, {QVariantMap{{"name", "web_search"}, {"count", 4}, {"failed", 1}, {"ms", 5000}},
+                                  QVariantMap{{"name", "web_read"}, {"count", 2}, {"failed", 0}, {"ms", 2600}}});
+        model->setActivity(row, QString());
+        QTest::qWait(150);
+        const QString longAnswer = kAnswer + QStringLiteral("\n\n") + kAnswer + QStringLiteral("\n\n") + kAnswer;
+        for (qsizetype n = 1; n <= longAnswer.size(); n += 3) {
+            model->setText(row, longAnswer.left(n));
+            QTest::qWait(1);
+        }
+        QTest::qWait(200);
+        QVERIFY2(gap() >= 0 && gap() <= 12, qPrintable(QString::number(gap())));
+        chat.stop();
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QTest::qWait(300);
+        QVERIFY2(gap() >= 0 && gap() <= 12, qPrintable(QString::number(gap())));
+    }
 };
 
 QTEST_MAIN(MainWindowStreamingTest)
