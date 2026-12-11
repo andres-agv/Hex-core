@@ -20,6 +20,17 @@ void ChatSession::newConversation() {
         clearConversation();
 }
 
+void ChatSession::setMode(const QString& mode) {
+    const QString wanted = mode == QLatin1String("agent") ? mode : QStringLiteral("chat");
+    if (wanted == m_mode || m_state == State::Generating)
+        return;
+    // Lo que hay en pantalla es del otro modo: se quita (en disco se queda).
+    clearConversation();
+    m_mode = wanted;
+    reloadConversations();
+    emit modeChanged();
+}
+
 void ChatSession::setStore(ConversationStore* store) {
     m_store = store;
     m_images.setStore(store);
@@ -35,6 +46,17 @@ void ChatSession::openConversation(qint64 conversation) {
     if (stored.isEmpty())
         return;
     clearConversation();
+    // La conversación trae su modo y, si es de agente, sus herramientas.
+    const ConversationSummary kind = m_store->conversation(conversation);
+    if (kind.mode != m_mode) {
+        m_mode = kind.mode;
+        reloadConversations();
+        emit modeChanged();
+    }
+    if (agent() && kind.tools != m_agentTools) {
+        m_agentTools = kind.tools;
+        emit agentToolsChanged();
+    }
     QVariantList sources;
     for (const StoredMessage& m : stored) {
         QStringList pictures;
@@ -124,9 +146,9 @@ void ChatSession::reloadConversations() {
     if (!persistent())
         m_conversations.reload({});
     else if (m_filter.trimmed().isEmpty())
-        m_conversations.reload(m_store->conversations());
+        m_conversations.reload(m_store->conversations(m_mode));
     else
-        m_conversations.reload(m_store->search(m_filter));
+        m_conversations.reload(m_store->search(m_filter, m_mode));
 }
 
 // Deja la pantalla y el motor sin conversación. Lo guardado en disco no se toca.

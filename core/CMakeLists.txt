@@ -17,6 +17,8 @@ qt_add_library(hexcore STATIC
     src/chat_tool.cpp
     include/hexcore/web_tools.hpp
     src/web_tools.cpp
+    include/hexcore/disk_tools.hpp
+    src/disk_tools.cpp
     include/hexcore/image.hpp
     src/image.cpp
     include/hexcore/document.hpp

@@ -228,7 +228,8 @@ QJsonArray RemoteServer::messagesJson() const {
 QJsonObject RemoteServer::conversationsJson() const {
     QJsonArray list;
     if (m_store && m_store->isOpen()) {
-        const QList<ConversationSummary> all = m_store->conversations();
+        // Las del modo que hay en pantalla en el PC, como su barra lateral.
+        const QList<ConversationSummary> all = m_store->conversations(m_chat->mode());
         for (qsizetype i = 0; i < all.size() && i < kMaxConversations; ++i)
             list.append(QJsonObject{{QStringLiteral("id"), double(all.at(i).id)},
                                     {QStringLiteral("title"), all.at(i).title},

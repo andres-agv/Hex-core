@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "builtin_tools.hpp"
+#include "hexcore/disk_tools.hpp"
 #include "hexcore/thinking.hpp"
 
 namespace hexcore {
@@ -19,10 +20,16 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     // Las herramientas, en el orden en que se le declaran y se le explican.
     m_documentTool = new detail::DocumentTool(this);
     m_imageTool = new detail::ImageTool([this](const ToolCall& call) { return beginImage(call); }, this);
-    for (ChatTool* tool : {static_cast<ChatTool*>(&m_webTools), m_documentTool, m_imageTool}) {
+    // Detrás, las del catálogo del modo agente.
+    m_agentCatalog = {new DiskExplorer(this)};
+    for (ChatTool* tool : QList<ChatTool*>{&m_webTools, m_documentTool, m_imageTool} + m_agentCatalog) {
         m_toolBox.add(tool);
         connect(tool, &ChatTool::finished, this, &ChatSession::toolFinished);
     }
+    // De entrada, una conversación de agente carga las que solo leen.
+    for (const ChatTool* tool : std::as_const(m_agentCatalog))
+        if (!tool->info().changes)
+            m_agentTools.append(tool->info().id);
     // Si se puede ofrecer la web depende también del modelo cargado.
     connect(this, &ChatSession::modelChanged, this, &ChatSession::webChanged);
     // El motor: lo lleva EngineHost; aquí, lo que le toca a la conversación.

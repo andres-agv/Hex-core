@@ -1,0 +1,269 @@
+// El modo agente: una conversación aparte de las del chat, con las herramientas
+// del catálogo que se le elijan, y las de mirar el disco.
+#include "chat_session_fixture.hpp"
+
+#include <QDir>
+#include <QJsonDocument>
+#include <QJsonObject>
+
+#include "hexcore/disk_tools.hpp"
+
+using hexcore::DiskExplorer;
+using hexcore::ToolCall;
+using hexcore::ToolResult;
+
+namespace {
+
+// Una carpeta con un fichero grande, y dentro otra con dos pequeños.
+void fill(const QTemporaryDir& dir) {
+    QVERIFY(!file(dir, QStringLiteral("grande.bin"), QByteArray(3 * 1024 * 1024, 'x')).isEmpty());
+    QVERIFY(QDir(dir.path()).mkpath(QStringLiteral("sub/dentro")));
+    QVERIFY(!file(dir, QStringLiteral("sub/nota.txt"), QByteArray(10, 'a')).isEmpty());
+    QVERIFY(!file(dir, QStringLiteral("sub/dentro/viejo.log"), QByteArray(2038, 'b')).isEmpty());
+}
+
+QString callsJson(const QList<QPair<QString, QJsonObject>>& calls) {
+    QJsonArray script;
+    for (const auto& [name, arguments] : calls)
+        script.append(QJsonObject{{"name", name}, {"arguments", arguments}});
+    return QString::fromUtf8(QJsonDocument(script).toJson(QJsonDocument::Compact));
+}
+
+// Ejecuta una llamada de la herramienta y espera lo que devuelve.
+ToolResult runTool(DiskExplorer& tool, const QString& name, const QJsonObject& arguments) {
+    ToolResult got;
+    bool done = false;
+    const auto link = QObject::connect(&tool, &DiskExplorer::finished, &tool, [&](const ToolResult& result) {
+        got = result;
+        done = true;
+    });
+    ToolCall call;
+    call.id = QStringLiteral("c1");
+    call.name = name;
+    call.arguments = arguments;
+    tool.run(call, {});
+    [&] { QTRY_VERIFY_WITH_TIMEOUT(done, 10000); }();
+    QObject::disconnect(link);
+    return got;
+}
+
+}
+
+class ChatSessionAgentTest : public QObject {
+    Q_OBJECT
+private slots:
+    // En modo agente el modelo tiene las herramientas del catálogo que se
+    // eligieron y ninguna del chat; la conversación se guarda como de agente y
+    // no sale entre las del chat.
+    void elAgenteMiraElDiscoEnSuPropiaConversacion() {
+        QTemporaryDir dir;
+        fill(dir);
+        const QString native = QDir::toNativeSeparators(dir.path());
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        CannedWeb web;
+        ChatSession chat;
+        chat.setStore(&store);
+        chat.setWeb(&web);
+        QCOMPARE(chat.mode(), QStringLiteral("chat"));
+        QSignalSpy modeChanged(&chat, &ChatSession::modeChanged);
+        chat.setMode(QStringLiteral("agent"));
+        QCOMPARE(modeChanged.count(), 1);
+        // El catálogo trae la de mirar el disco, que solo lee y va puesta de entrada.
+        QCOMPARE(chat.agentCatalog().size(), 1);
+        QCOMPARE(chat.agentCatalog().first().toMap().value("id").toString(), QStringLiteral("disk_explore"));
+        QVERIFY(!chat.agentCatalog().first().toMap().value("changes").toBool());
+        QCOMPARE(chat.agentTools(), QStringList{"disk_explore"});
+
+        QVERIFY(startReady(chat, withTools(callsJson({
+            {"folder_sizes", {{"path", dir.path()}}},
+            {"find_files", {{"path", native}, {"name", "*.log"}}}}))));
+        // Aunque se pida la web, en modo agente no entra.
+        chat.send(QStringLiteral("que ocupa sitio"), {}, {}, true);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        const QString prompt = textAt(chat, 1);
+        QVERIFY2(prompt.startsWith(QStringLiteral(
+                     "pre: <bos>(tools)disk_overview;folder_sizes;find_files;</tools><system>You are an assistant")),
+                 qPrintable(prompt.left(200)));
+        QVERIFY(prompt.contains(QStringLiteral("They only read names, sizes and dates")));
+        QVERIFY(!prompt.contains(QStringLiteral("create_document")));
+        // La carpeta, medida: lo grande arriba, y la subcarpeta con todo lo suyo.
+        QVERIFY2(prompt.contains(QStringLiteral("Folder %1: 3.0 MB in 3 files.\n").arg(native)), qPrintable(prompt));
+        QVERIFY(prompt.contains(QStringLiteral("\n3.0 MB | 1 | grande.bin\n2.0 KB | 2 | sub/")));
+        // Y la búsqueda, con su ruta entera.
+        QVERIFY2(prompt.contains(QStringLiteral("1 files (2.0 KB) under %1 with name \"*.log\".\n").arg(native)),
+                 qPrintable(prompt));
+        QVERIFY(prompt.contains(QDir::toNativeSeparators(dir.filePath(QStringLiteral("sub/dentro/viejo.log")))));
+        QVERIFY(textAt(chat, 1, MessageModel::NoteRole).isEmpty());
+        QCOMPARE(web.asked.size(), 0);
+
+        // Guardada como de agente, con sus herramientas, y solo en su lista.
+        const qint64 id = chat.currentConversation();
+        QVERIFY(id != 0);
+        QCOMPARE(store.conversation(id).mode, QStringLiteral("agent"));
+        QCOMPARE(store.conversation(id).tools, QStringList{"disk_explore"});
+        QCOMPARE(chat.conversations()->rowCount(), 1);
+        chat.setMode(QStringLiteral("chat"));
+        QCOMPARE(chat.conversations()->rowCount(), 0);
+        QCOMPARE(chat.currentConversation(), 0);
+        QCOMPARE(chat.messages()->rowCount(), 0);
+        // En el chat todo sigue como siempre: sus herramientas, no las del agente.
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY2(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)create_document;</tools>")),
+                 qPrintable(textAt(chat, 1).left(120)));
+        QVERIFY(!textAt(chat, 1).contains(QStringLiteral("que ocupa sitio")));
+        QCOMPARE(chat.conversations()->rowCount(), 1);
+        // Abrir la de agente vuelve a su modo, con lo suyo.
+        chat.openConversation(id);
+        QCOMPARE(chat.mode(), QStringLiteral("agent"));
+        QCOMPARE(chat.messages()->rowCount(), 2);
+        QCOMPARE(chat.conversations()->rowCount(), 1);
+    }
+
+    // Lo elegido es de cada conversación: sin la herramienta, no se le declara;
+    // cambiarlo se guarda, y abrir otra conversación trae lo suyo.
+    void lasHerramientasSeEligenPorConversacion() {
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        chat.setMode(QStringLiteral("agent"));
+        QSignalSpy toolsChanged(&chat, &ChatSession::agentToolsChanged);
+        chat.setAgentTools({"no_existe"});
+        QVERIFY(chat.agentTools().isEmpty());
+        QCOMPARE(toolsChanged.count(), 1);
+        QVERIFY(startReady(chat, withTools(callsJson({{"disk_overview", {}}}))));
+        chat.send(QStringLiteral("mira el disco"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY2(!textAt(chat, 1).contains(QStringLiteral("(tools)")), qPrintable(textAt(chat, 1).left(120)));
+        const qint64 without = chat.currentConversation();
+        QVERIFY(store.conversation(without).tools.isEmpty());
+        // Se le pone a media conversación: vale desde el mensaje siguiente.
+        chat.setAgentTools({"disk_explore"});
+        QCOMPARE(store.conversation(without).tools, QStringList{"disk_explore"});
+        chat.send(QStringLiteral("ahora si"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QVERIFY2(textAt(chat, 3).contains(QStringLiteral("(tool_response)Drives:\n")), qPrintable(textAt(chat, 3)));
+        QVERIFY(textAt(chat, 3).contains(QStringLiteral("\nHome: ")));
+        // Otra conversación, sin ella; al volver a la primera, la tiene.
+        chat.newConversation();
+        chat.setAgentTools({});
+        chat.send(QStringLiteral("otra"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(chat.currentConversation() != without);
+        chat.openConversation(without);
+        QCOMPARE(chat.agentTools(), QStringList{"disk_explore"});
+    }
+
+    // El agente no lee la memoria entre conversaciones ni le deja nada.
+    void elAgenteNoUsaLaMemoria() {
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        FakeMemory memory;
+        memory.block = QStringLiteral("La persona se llama Ana.");
+        ChatSession chat;
+        chat.setStore(&store);
+        chat.setMemoryHooks(&memory);
+        chat.setMode(QStringLiteral("agent"));
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(memory.asked, 0);
+        QVERIFY(memory.saved.isEmpty());
+        QVERIFY(!textAt(chat, 1).contains(QStringLiteral("Ana")));
+        // En el chat, sí.
+        chat.setMode(QStringLiteral("chat"));
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(memory.asked, 1);
+        QCOMPARE(memory.saved.size(), 1);
+        QVERIFY(textAt(chat, 1).contains(QStringLiteral("Ana")));
+    }
+
+    // Encadenar llamadas es el trabajo del agente: el tope del chat no le vale.
+    void elAgentePuedeLlamarMasVeces() {
+        QList<QPair<QString, QJsonObject>> calls;
+        for (int i = 0; i < 10; ++i)
+            calls.append(qMakePair(QStringLiteral("disk_overview"), QJsonObject()));
+        ChatSession chat;
+        chat.setMode(QStringLiteral("agent"));
+        QVERIFY(startReady(chat, withTools(callsJson(calls))));
+        chat.send(QStringLiteral("mira mucho"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 15000);
+        QCOMPARE(textAt(chat, 1).count(QStringLiteral("(tool_response)Drives:")), 10);
+        QVERIFY(!textAt(chat, 1).contains(QStringLiteral("the limit of")));
+    }
+
+    // ---- Las herramientas del disco, solas ----
+
+    void unaRutaQueNoValeSeDiceComoArreglarla() {
+        QTemporaryDir dir;
+        DiskExplorer tool;
+        ToolResult result = runTool(tool, "folder_sizes", {});
+        QVERIFY(result.failed);
+        QCOMPARE(result.callId, QStringLiteral("c1"));
+        QCOMPARE(result.name, QStringLiteral("folder_sizes"));
+        QVERIFY(result.text.contains(QStringLiteral("path is missing")));
+        result = runTool(tool, "folder_sizes", {{"path", "cosas/mias"}});
+        QVERIFY(result.failed);
+        QVERIFY(result.text.contains(QStringLiteral("is not a full path")));
+        result = runTool(tool, "find_files", {{"path", dir.filePath("no-esta")}});
+        QVERIFY(result.failed);
+        QVERIFY2(result.text.contains(QStringLiteral("there is no folder")), qPrintable(result.text));
+        QVERIFY(result.text.contains(QStringLiteral("disk_overview")));
+        // Una carpeta vacía no es un fallo.
+        result = runTool(tool, "folder_sizes", {{"path", dir.path()}});
+        QVERIFY(!result.failed);
+        QVERIFY(result.text.endsWith(QStringLiteral("It is empty.")));
+    }
+
+    void buscaPorNombreTamanoYAntiguedad() {
+        QTemporaryDir dir;
+        fill(dir);
+        DiskExplorer tool;
+        // Sin filtros: los mayores primero.
+        ToolResult result = runTool(tool, "find_files", {{"path", dir.path()}});
+        QVERIFY2(result.text.startsWith(QStringLiteral("3 files (3.0 MB) under ")), qPrintable(result.text));
+        QVERIFY(result.text.indexOf(QStringLiteral("grande.bin")) < result.text.indexOf(QStringLiteral("viejo.log")));
+        // Por trozo del nombre, sin distinguir mayúsculas.
+        result = runTool(tool, "find_files", {{"path", dir.path()}, {"name", "NOTA"}});
+        QVERIFY2(result.text.startsWith(QStringLiteral("1 files (10 B) under ")), qPrintable(result.text));
+        // Por tamaño (también si el modelo manda el número como texto).
+        result = runTool(tool, "find_files", {{"path", dir.path()}, {"min_size_mb", "1"}});
+        QVERIFY2(result.text.startsWith(QStringLiteral("1 files (3.0 MB) under ")), qPrintable(result.text));
+        QVERIFY(result.text.contains(QStringLiteral("at least 1.0 MB")));
+        // Por antigüedad: todo es de ahora.
+        result = runTool(tool, "find_files", {{"path", dir.path()}, {"older_than_days", 30}});
+        QVERIFY2(result.text.startsWith(QStringLiteral("0 files (0 B) under ")), qPrintable(result.text));
+        QVERIFY(!result.text.contains(QStringLiteral("Size |")));
+    }
+
+    // Un recorrido que tarda demasiado devuelve lo que lleva y lo dice.
+    void pasadoElTopeDiceQueEstaAMedias() {
+        QTemporaryDir dir;
+        fill(dir);
+        DiskExplorer tool;
+        tool.setBudgetMs(-1);
+        ToolResult result = runTool(tool, "folder_sizes", {{"path", dir.path()}});
+        QVERIFY(!result.failed);
+        QVERIFY2(result.text.contains(QStringLiteral("at least 0 B | 0 | sub/")), qPrintable(result.text));
+        QVERIFY(result.text.contains(QStringLiteral("it took too long and was stopped")));
+        result = runTool(tool, "find_files", {{"path", dir.path()}});
+        QVERIFY2(result.text.startsWith(QStringLiteral("At least 0 files")), qPrintable(result.text));
+        // Una cancelada ya no entrega nada.
+        tool.setBudgetMs(20000);
+        QSignalSpy finished(&tool, &DiskExplorer::finished);
+        ToolCall call;
+        call.id = QStringLiteral("c2");
+        call.name = QStringLiteral("folder_sizes");
+        call.arguments = {{"path", dir.path()}};
+        tool.run(call, {});
+        tool.cancel();
+        QTest::qWait(300);
+        QCOMPARE(finished.count(), 0);
+    }
+};
+
+QTEST_MAIN(ChatSessionAgentTest)
+#include "test_chat_session_agent.moc"

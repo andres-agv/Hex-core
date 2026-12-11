@@ -91,6 +91,16 @@ class ChatSession : public QObject {
     Q_PROPERTY(qint64 currentConversation READ currentConversation NOTIFY conversationChanged)
     Q_PROPERTY(QString conversationFilter READ conversationFilter WRITE setConversationFilter
                    NOTIFY conversationFilterChanged)
+    // El modo de lo que hay en pantalla: "chat" o "agent". Cada conversación
+    // es de uno y la lista enseña solo las del modo en curso. Cambiarlo deja
+    // la pantalla sin conversación; no se puede a media respuesta.
+    Q_PROPERTY(QString mode READ mode WRITE setMode NOTIFY modeChanged)
+    // El catálogo del modo agente: de cada herramienta, `id`, `title`,
+    // `summary` y `changes` (puede cambiar algo en el equipo).
+    Q_PROPERTY(QVariantList agentCatalog READ agentCatalog CONSTANT)
+    // Las que carga la conversación de agente en pantalla (sus `id`). Se
+    // guardan con ella.
+    Q_PROPERTY(QStringList agentTools READ agentTools WRITE setAgentTools NOTIFY agentToolsChanged)
     // El motor se cerró por llevar un rato sin uso: la sesión sigue en Ready y
     // el mensaje siguiente lo vuelve a cargar.
     Q_PROPERTY(bool asleep READ asleep NOTIFY asleepChanged)
@@ -142,6 +152,15 @@ public:
     bool canUseTools() const { return m_engine.usesTemplate() && m_runtime.model().tools.usable(); }
     // La conversación guardada que hay en pantalla; 0 si aún no se ha guardado.
     qint64 currentConversation() const { return m_conversation; }
+    // El modo agente: una conversación aparte de las del chat, con las
+    // herramientas del catálogo que se le elijan en vez de las fijas del chat,
+    // sin memoria entre conversaciones y con más llamadas por mensaje.
+    QString mode() const { return m_mode; }
+    void setMode(const QString& mode);
+    bool agent() const { return m_mode == QLatin1String("agent"); }
+    QVariantList agentCatalog() const;
+    QStringList agentTools() const { return m_agentTools; }
+    void setAgentTools(const QStringList& tools);
 
     // La memoria entre conversaciones. Es de quien llama y debe vivir más que la
     // sesión. nullptr (lo de entrada): sin memoria, el prompt es el de siempre.
@@ -255,6 +274,8 @@ signals:
     void storeChanged();
     void conversationChanged();
     void conversationFilterChanged();
+    void modeChanged();
+    void agentToolsChanged();
     void thinkingLevelChanged();
     void webChanged();
     void asleepChanged();
@@ -389,6 +410,13 @@ private:
     bool m_memoryFrozen = false;
     QString m_personality;
     QString m_personalityBlock;    // la que vale en esta conversación
+
+    // El modo agente: el modo en pantalla, su catálogo y lo elegido.
+    QString m_mode = QStringLiteral("chat");
+    QList<ChatTool*> m_agentCatalog;
+    QStringList m_agentTools;
+    // La memoria de este turno: en modo agente, ninguna.
+    memory::MemoryHooks* turnMemory() const { return agent() ? nullptr : m_memory; }
 
     ConversationStore* m_store = nullptr;
     ConversationListModel m_conversations;

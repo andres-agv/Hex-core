@@ -24,6 +24,8 @@ using namespace detail;
 namespace {
 // Llamadas a herramientas que se le atienden al modelo en un mismo mensaje.
 const int kMaxToolCalls = 8;
+// En modo agente encadenar llamadas es el trabajo: el tope es más alto.
+const int kMaxAgentToolCalls = 24;
 // Cuántas búsquedas en la web por mensaje: de la cuarta en adelante suelen ser
 // la misma con otras palabras, y cada una es otra vuelta entera del modelo.
 const int kMaxSearches = 3;
@@ -79,7 +81,14 @@ QString ChatSession::previewDocument(const QVariantMap& file) {
 
 void ChatSession::chooseTools(bool web) {
     QList<ChatTool*> tools;
-    if (canUseTools()) {
+    if (agent()) {
+        // Las del catálogo que la persona eligió para esta conversación; las
+        // del chat no entran.
+        if (canUseTools())
+            for (ChatTool* tool : std::as_const(m_agentCatalog))
+                if (m_agentTools.contains(tool->info().id))
+                    tools.append(tool);
+    } else if (canUseTools()) {
         if (web && webAvailable())
             tools.append(&m_webTools);
         tools.append(m_documentTool);
@@ -87,6 +96,34 @@ void ChatSession::chooseTools(bool web) {
             tools.append(m_imageTool);
     }
     m_toolBox.setActive(tools);
+}
+
+QVariantList ChatSession::agentCatalog() const {
+    QVariantList catalog;
+    for (const ChatTool* tool : m_agentCatalog) {
+        const ToolInfo info = tool->info();
+        catalog.append(QVariantMap{{QStringLiteral("id"), info.id},
+                                   {QStringLiteral("title"), info.title},
+                                   {QStringLiteral("summary"), info.summary},
+                                   {QStringLiteral("changes"), info.changes}});
+    }
+    return catalog;
+}
+
+void ChatSession::setAgentTools(const QStringList& tools) {
+    if (m_state == State::Generating)
+        return;
+    // En el orden del catálogo, y solo las que existen.
+    QStringList chosen;
+    for (const ChatTool* tool : std::as_const(m_agentCatalog))
+        if (tools.contains(tool->info().id))
+            chosen.append(tool->info().id);
+    if (chosen == m_agentTools)
+        return;
+    m_agentTools = chosen;
+    if (persistent() && agent() && m_conversation != 0)
+        m_store->setConversationTools(m_conversation, m_agentTools);
+    emit agentToolsChanged();
 }
 
 void ChatSession::resetTools() {
@@ -187,9 +224,10 @@ void ChatSession::runNextTool() {
             result.failed = true;
             toolFinished(result);
         };
-        if (++m_turn.toolCallsMade > kMaxToolCalls) {
+        const int limit = agent() ? kMaxAgentToolCalls : kMaxToolCalls;
+        if (++m_turn.toolCallsMade > limit) {
             refuse(QStringLiteral("Error: the limit of %1 tool calls for this message has been reached. "
-                                  "Answer now with what you have.").arg(kMaxToolCalls));
+                                  "Answer now with what you have.").arg(limit));
             return;
         }
         if (call.name == QLatin1String("web_search")) {
@@ -228,7 +266,7 @@ void ChatSession::runNextTool() {
         ToolContext context;
         context.userText = m_turn.user.value(QLatin1String("content")).toString();
         context.room = pageRoom();
-        context.memory = m_memory;
+        context.memory = turnMemory();
         tool->run(call, context);
         return;
     }

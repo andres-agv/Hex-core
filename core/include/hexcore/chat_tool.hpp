@@ -49,6 +49,17 @@ struct ToolActivity {
     QString kind;
 };
 
+// Cómo sale una herramienta en el catálogo del modo agente, donde la persona
+// elige cuáles carga cada conversación. `id` vacío: no está en el catálogo
+// (las del chat, que son fijas). `changes`: puede cambiar algo en el equipo;
+// false, solo lee.
+struct ToolInfo {
+    QString id;
+    QString title;
+    QString summary;
+    bool changes = false;
+};
+
 // Lo que una herramienta puede saber del turno al ejecutarse.
 struct ToolContext {
     // El mensaje de la persona de este turno.
@@ -70,6 +81,8 @@ class ChatTool : public QObject {
 public:
     using QObject::QObject;
 
+    // Su ficha en el catálogo del modo agente, si está en él.
+    virtual ToolInfo info() const { return {}; }
     // Las funciones que ofrece, como las reciben las plantillas de chat
     // (`tools`), al estilo de OpenAI: nombre, descripción y parámetros.
     virtual QJsonArray declarations() const = 0;

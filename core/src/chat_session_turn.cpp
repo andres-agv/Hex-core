@@ -93,7 +93,7 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
                 titleFor(!trimmed.isEmpty() ? trimmed
                          : !papers.isEmpty() ? papers.first()[QLatin1String("name")].toString()
                                              : tr("Image")),
-                architecture());
+                architecture(), m_mode, agent() ? m_agentTools : QStringList());
             emit conversationChanged();
         }
         m_turn.userMessage = m_store->appendMessage(m_conversation, QStringLiteral("user"), trimmed, stored,
@@ -259,8 +259,9 @@ void ChatSession::dispatchTurn() {
     };
     // La memoria se pide una vez por conversación y se congela (ver MemoryHooks).
     if (!m_memoryFrozen) {
-        m_memoryBlock = m_memory && m_engine.usesTemplate() ? m_memory->contextFor(m_conversation, contextLength()) : QString();
-        m_memoryNote = m_memory && m_engine.usesTemplate() ? m_memory->closingNote() : QString();
+        memory::MemoryHooks* memory = turnMemory();
+        m_memoryBlock = memory && m_engine.usesTemplate() ? memory->contextFor(m_conversation, contextLength()) : QString();
+        m_memoryNote = memory && m_engine.usesTemplate() ? memory->closingNote() : QString();
         m_personalityBlock = m_engine.usesTemplate() ? m_personality : QString();
         m_memoryFrozen = true;
     }
@@ -475,7 +476,7 @@ void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool
     const qint64 userMessage = m_turn.userMessage;
     saveTurn(accepted ? answer : m_turn.shownText, why, accepted);
     // La memoria se entera del turno ya guardado; solo encola.
-    if (m_memory && accepted && persistent() && userMessage != 0)
+    if (turnMemory() && accepted && persistent() && userMessage != 0)
         m_memory->turnSaved(m_conversation, userMessage);
     resetTools();
     m_turn = {};
