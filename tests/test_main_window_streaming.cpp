@@ -74,6 +74,12 @@ private slots:
         for (qsizetype n = 1; n <= kAnswer.size(); ++n) {
             chat.messages()->setText(row, kAnswer.left(n));
             QTest::qWait(1);
+            // Un fotograma a media respuesta, para ver cómo sale lo último.
+            if (n == 330 && qEnvironmentVariableIsSet("HEXCORE_SCREENSHOT")) {
+                QTest::qWait(200);
+                QVERIFY(window->grabWindow().save(
+                    QDir(qEnvironmentVariable("HEXCORE_SCREENSHOT")).filePath("hex-core_streaming.png")));
+            }
             QQuickItem* item = nullptr;
             QVERIFY(QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, row)));
             QVERIFY(item);

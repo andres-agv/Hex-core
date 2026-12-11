@@ -280,7 +280,7 @@ Item {
             readonly property string source: body.lead > 0 ? entry.text.slice(body.lead).trim() : entry.text
             readonly property var pieces: body.mine ? []
                 : Markdown.pieces(entry.generating ? Markdown.settled(answer.source) : answer.source,
-                                  Theme.light, String(Theme.accent))
+                                  Theme.light, String(Theme.accent), entry.generating ? String(Theme.text) : "")
             visible: !body.mine
             width: parent.width
             spacing: 12

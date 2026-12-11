@@ -42,6 +42,27 @@ private slots:
         QCOMPARE(Markdown::settled(QString()), QString());
     }
 
+    // Mientras sale la respuesta, las últimas letras van desvanecidas; lo de
+    // antes y lo ya terminado, enteros. Un bloque de código no se toca.
+    void loUltimoSaleDesvanecido() {
+        const QString text = QStringLiteral("Una frase bastante larga para que el principio quede entero y el final no.");
+        const QString whole = Markdown::toHtml(text);
+        const QString fading = Markdown::toHtml(text, false, {}, QStringLiteral("#e8e8e8"));
+        QVERIFY(!whole.contains(QLatin1String("rgba(")));
+        QVERIFY(fading.contains(QLatin1String("rgba(232,232,232")));
+        // El principio no lleva color propio.
+        QVERIFY(fading.indexOf(QLatin1String("Una frase")) < fading.indexOf(QLatin1String("rgba(")));
+        const QVariantList pieces = Markdown::pieces(QStringLiteral("Primero.\n\n```\nint x;\n```\n\nY al final esto."),
+                                                     false, {}, QStringLiteral("#e8e8e8"));
+        QCOMPARE(pieces.size(), 3);
+        QVERIFY(!at(pieces, 0).value("html").toString().contains(QLatin1String("rgba(")));
+        QVERIFY(!at(pieces, 1).value("html").toString().contains(QLatin1String("rgba(")));
+        QVERIFY(at(pieces, 2).value("html").toString().contains(QLatin1String("rgba(")));
+        // Si lo último es código, nada se desvanece.
+        const QVariantList code = Markdown::pieces(QStringLiteral("Mira:\n\n```\nint x;"), false, {}, QStringLiteral("#e8e8e8"));
+        QVERIFY(!at(code, 0).value("html").toString().contains(QLatin1String("rgba(")));
+    }
+
     // Sin texto alrededor, solo el código; sin lenguaje, vacío.
     void soloCodigoSinLenguaje() {
         const QVariantList pieces = Markdown::pieces(QStringLiteral("```\nint x = 1;\n```"));
