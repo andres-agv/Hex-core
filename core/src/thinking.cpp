@@ -33,10 +33,21 @@ ThinkingSplit splitThinking(const QString& raw, const QString& openMark, const Q
     QString answer;
     while (true) {
         const QString& mark = thinking ? closeMark : openMark;
-        const qsizetype at = mark.isEmpty() ? -1 : rest.indexOf(mark);
+        qsizetype at = mark.isEmpty() ? -1 : rest.indexOf(mark);
+        // Una marca de cierre suelta, sin haber abierto: el modelo creía que
+        // seguía razonando. Lo que llevaba «contestado» era razonamiento.
+        const qsizetype stray = thinking ? -1 : rest.indexOf(closeMark);
+        if (stray >= 0 && (at < 0 || stray < at)) {
+            addPiece(out.thinking, QString(answer + rest.left(stray)));
+            answer.clear();
+            rest = rest.mid(stray + closeMark.size());
+            continue;
+        }
         if (at < 0) {
             // Lo que queda es todo de lo mismo, salvo quizá media marca al final.
-            const qsizetype held = final || mark.isEmpty() ? 0 : partialSuffix(rest, mark);
+            qsizetype held = final || mark.isEmpty() ? 0 : partialSuffix(rest, mark);
+            if (!final && !thinking)
+                held = qMax(held, partialSuffix(rest, closeMark));
             const QStringView piece = rest.left(rest.size() - held);
             if (thinking)
                 addPiece(out.thinking, piece);

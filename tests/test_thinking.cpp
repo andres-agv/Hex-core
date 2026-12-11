@@ -21,6 +21,19 @@ private slots:
     }
 
     // El modelo abre y cierra él el razonamiento.
+    // El modelo cierra, contesta, y vuelve a «cerrar» sin haber abierto: creía
+    // que seguía razonando. Lo de en medio es razonamiento, y la marca no se ve.
+    void unCierreSueltoNoSeVe() {
+        ThinkingSplit s = splitThinking(QStringLiteral("pienso</think>\n\nMe va bien. </think>\n\nLo siento, me perdí."),
+                                        kOpen, kClose, true, true);
+        QCOMPARE(s.thinking, QStringLiteral("pienso\n\nMe va bien."));
+        QCOMPARE(s.answer, QStringLiteral("Lo siento, me perdí."));
+        QVERIFY(!s.open);
+        // A medias, media marca de cierre al final se espera, no se enseña.
+        s = splitThinking(QStringLiteral("pienso</think>digo </thi"), kOpen, kClose, true, false);
+        QCOMPARE(s.answer, QStringLiteral("digo "));
+    }
+
     void elModeloAbreYCierra() {
         const ThinkingSplit s =
             splitThinking(QStringLiteral("<think>\nle doy vueltas\n</think>\n\nLa respuesta."), kOpen, kClose, false, true);
