@@ -9,6 +9,12 @@
 
 namespace hexcore {
 
+// Qué clase de disco es el de una ruta: "fixed" (interno), "removable" (un
+// USB, una tarjeta, un disco externo), "network" (una carpeta de red) u
+// "optical". Importa porque fuera de los internos no hay papelera: lo que se
+// manda a ella se borraría del todo.
+QString driveKind(const QString& path);
+
 // Mirar el disco de este equipo, para el modo agente: `disk_overview` (los
 // discos, lo que les queda libre y las carpetas de siempre), `folder_sizes`
 // (qué ocupa sitio dentro de una carpeta) y `find_files` (ficheros por nombre,

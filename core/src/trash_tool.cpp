@@ -9,6 +9,7 @@
 #include <QVariantMap>
 
 #include "disk_walk.hpp"
+#include "hexcore/disk_tools.hpp"
 
 #include <QSettings>
 
@@ -85,6 +86,12 @@ TrashTool::TrashTool(QObject* parent, Mode mode) : ChatTool(parent), m_mode(mode
 // quitada. En los demás sistemas no se conoce un tope.
 TrashTool::Bin TrashTool::systemBin(const QString& path) {
     Bin bin;
+    // En un USB, una tarjeta o una carpeta de red no hay papelera: lo que se
+    // manda a ella se borra del todo (o el sistema se niega).
+    if (driveKind(path) != QLatin1String("fixed")) {
+        bin.off = true;
+        return bin;
+    }
 #ifdef Q_OS_WIN
     const QStorageInfo volume(path);
     const QString root = QDir::toNativeSeparators(volume.rootPath());
@@ -342,7 +349,8 @@ void TrashTool::run(const ToolCall& call, const ToolContext&) {
             const Bin bin = binOf(it.key());
             const QString disk = native(it.key());
             if (bin.off)
-                why += QStringLiteral("The recycle bin is turned off on %1: what is sent there is deleted for good.\n").arg(disk);
+                why += QStringLiteral("There is no recycle bin on %1 (it is turned off, or it is a USB, external or "
+                                      "network drive): what is sent there would be deleted for good.\n").arg(disk);
             else if (bin.limit >= 0 && (!complete || it.value() > bin.limit - bin.used))
                 why += QStringLiteral("The recycle bin of %1 has room for %2 now (it holds %3 of its %4), and this takes %5%6:\n%7\n")
                            .arg(disk, sizeText(qMax<qint64>(0, bin.limit - bin.used)), sizeText(bin.used), sizeText(bin.limit),
@@ -351,7 +359,7 @@ void TrashTool::run(const ToolCall& call, const ToolContext&) {
         }
         if (!why.isEmpty()) {
             const ToolResult refused = failure(call, QStringLiteral(
-                "Error: nothing was moved, because it does not fit in the recycle bin and it could not be restored "
+                "Error: nothing was moved, because it cannot go to the recycle bin in a way that could be restored "
                 "afterwards.\n%1Send only what fits in that room, largest first. For the rest, ask the person whether "
                 "they want it deleted for good: if they do and you have delete_permanently, use it; if you do not "
                 "have it, tell them to turn on \"Delete for good\" in the tools or to delete it themselves.").arg(why));

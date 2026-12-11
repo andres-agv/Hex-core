@@ -352,7 +352,7 @@ private slots:
         QVERIFY(trash.moved.isEmpty());
         QVERIFY(QFileInfo::exists(dir.filePath("grande.bin")));
         const QString prompt = textAt(chat, 1);
-        QVERIFY2(prompt.contains(QStringLiteral("Error: nothing was moved, because it does not fit in the recycle bin")),
+        QVERIFY2(prompt.contains(QStringLiteral("Error: nothing was moved, because it cannot go to the recycle bin in a way that could be restored")),
                  qPrintable(prompt));
         QVERIFY2(prompt.contains(QStringLiteral("has room for 2.0 MB now (it holds 8.0 MB of its 10.0 MB), and this takes 3.0 MB:")),
                  qPrintable(prompt));
@@ -414,7 +414,10 @@ private slots:
         chat.send(QStringLiteral("borra eso"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
         QVERIFY(trash.moved.isEmpty());
-        QVERIFY2(textAt(chat, 1).contains(QStringLiteral("The recycle bin is turned off on")), qPrintable(textAt(chat, 1)));
+        QVERIFY2(textAt(chat, 1).contains(QStringLiteral("There is no recycle bin on")), qPrintable(textAt(chat, 1)));
+        // El disco de las pruebas es interno; los demás (USB, red) se dan por
+        // sin papelera.
+        QCOMPARE(hexcore::driveKind(dir.path()), QStringLiteral("fixed"));
         // La del sistema, la de verdad, se deja leer sin romperse.
         const TrashTool::Bin real = TrashTool::systemBin(dir.path());
         QVERIFY(real.used >= 0);

@@ -12,6 +12,11 @@
 #include <QStandardPaths>
 #include <QStorageInfo>
 
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#include <winioctl.h>
+#endif
+
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
@@ -22,6 +27,52 @@
 namespace hexcore {
 
 using namespace detail;
+
+QString driveKind(const QString& path) {
+    const QStorageInfo volume(path);
+#ifdef Q_OS_WIN
+    const QString root = QDir::toNativeSeparators(volume.rootPath());
+    switch (GetDriveTypeW(reinterpret_cast<const wchar_t*>(root.utf16()))) {
+    case DRIVE_REMOVABLE:
+        return QStringLiteral("removable");
+    case DRIVE_REMOTE:
+        return QStringLiteral("network");
+    case DRIVE_CDROM:
+        return QStringLiteral("optical");
+    default:
+        break;
+    }
+    // Un disco externo por USB se anuncia como fijo: se mira por dónde va.
+    const QString device = QStringLiteral("\\\\.\\") + root.left(2);
+    const HANDLE handle = CreateFileW(reinterpret_cast<const wchar_t*>(device.utf16()), 0,
+                                      FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (handle != INVALID_HANDLE_VALUE) {
+        STORAGE_PROPERTY_QUERY query = {};
+        query.PropertyId = StorageDeviceProperty;
+        query.QueryType = PropertyStandardQuery;
+        STORAGE_DEVICE_DESCRIPTOR found = {};
+        DWORD got = 0;
+        const bool ok = DeviceIoControl(handle, IOCTL_STORAGE_QUERY_PROPERTY, &query, sizeof(query), &found,
+                                        sizeof(found), &got, nullptr);
+        CloseHandle(handle);
+        if (ok && (found.BusType == BusTypeUsb || found.BusType == BusTypeSd || found.BusType == BusTypeMmc ||
+                   found.RemovableMedia))
+            return QStringLiteral("removable");
+    }
+    return QStringLiteral("fixed");
+#else
+    static const QStringList remote{QStringLiteral("nfs"), QStringLiteral("nfs4"), QStringLiteral("cifs"),
+                                    QStringLiteral("smb3"), QStringLiteral("smbfs"), QStringLiteral("sshfs"),
+                                    QStringLiteral("fuse.sshfs"), QStringLiteral("afpfs"), QStringLiteral("webdav")};
+    if (remote.contains(QString::fromLatin1(volume.fileSystemType())))
+        return QStringLiteral("network");
+    const QString root = volume.rootPath();
+    for (const char* outside : {"/media/", "/run/media/", "/Volumes/"})
+        if (root.startsWith(QLatin1String(outside)))
+            return QStringLiteral("removable");
+    return QStringLiteral("fixed");
+#endif
+}
 
 namespace {
 
@@ -69,11 +120,15 @@ QString overview() {
             pseudo.contains(QString::fromLatin1(volume.fileSystemType())))
             continue;
         const int free = int(volume.bytesAvailable() * 100 / volume.bytesTotal());
-        text += QStringLiteral("%1  %2 total, %3 used, %4 free (%5% free)%6\n")
+        const QString kind = driveKind(volume.rootPath());
+        text += QStringLiteral("%1  %2 total, %3 used, %4 free (%5% free)%6")
                     .arg(native(volume.rootPath()), sizeText(volume.bytesTotal()),
                          sizeText(volume.bytesTotal() - volume.bytesAvailable()), sizeText(volume.bytesAvailable()))
                     .arg(free)
-                    .arg(volume.name().isEmpty() ? QString() : QStringLiteral("  [%1]").arg(volume.name()));
+                    .arg(volume.name().isEmpty() ? QString() : QStringLiteral("  [%1]").arg(volume.name())) +
+                // Lo que no es un disco interno se dice: ahí no hay papelera.
+                (kind == QLatin1String("fixed") ? QString() : QStringLiteral("  (%1 drive, no recycle bin)").arg(kind)) +
+                QLatin1Char('\n');
     }
     text += QStringLiteral("Usual folders:\n");
     const std::pair<const char*, QStandardPaths::StandardLocation> usual[] = {
@@ -327,7 +382,8 @@ QString DiskExplorer::instructions() const {
         "age), find_duplicates (identical files inside a folder) and cleanup_candidates (how much the usual "
         "removable things take: temporary files, caches, old installers, the recycle bin). They only read: "
         "they never change or delete anything. When you do "
-        "not know the paths, start with disk_overview. To find what fills a drive, call folder_sizes on the "
+        "not know the paths, start with disk_overview: it lists every drive that is connected now, including "
+        "USB, external and network ones, so do not assume there is only one. To find what fills a drive, call folder_sizes on the "
         "root of the drive itself (for example C:\\): it measures everything on it, which can take a few "
         "minutes, and also lists the folders at any depth that hold the largest files. The usual folders are "
         "only a small part of a drive, so do not stop at them. Then go down with folder_sizes or find_files "

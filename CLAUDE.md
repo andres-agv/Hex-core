@@ -58,6 +58,12 @@ que portar.
     ocupan temporales, cachés de navegadores y de herramientas, volcados,
     instaladores en Descargas, la papelera y lo de Windows, con quién puede
     quitar cada cosa).
+  - Los discos: `disk_overview` lista todos los conectados
+    (`QStorageInfo::mountedVolumes`) y de cada uno dice si no es interno
+    (`driveKind`: "removable", un USB, una tarjeta o un disco externo;
+    "network"; en Windows un disco externo se anuncia como fijo y se mira su
+    bus). Fuera de los internos no hay papelera: `TrashTool::systemBin` la da
+    por quitada y no se manda nada ahí. Sin probar con un USB de verdad.
   - **Permiso de la persona.** Una herramienta que cambia cosas
     (`info().changes`) no va puesta de entrada y nunca actúa sola: a media
     llamada emite `ChatTool::permissionNeeded` con lo que tocaría y no sigue
