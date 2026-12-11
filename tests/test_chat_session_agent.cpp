@@ -56,11 +56,14 @@ ToolResult runTool(DiskExplorer& tool, const QString& name, const QJsonObject& a
 struct Trash {
     ChatSession chat;
     QStringList moved;
+    // La papelera de mentira: sin tope, salvo que la prueba ponga uno.
+    TrashTool::Bin bin;
     void start(const QStringList& paths) {
         chat.setMode(QStringLiteral("agent"));
         chat.setAgentTools({"disk_explore", "trash"});
         auto* tool = qobject_cast<TrashTool*>(chat.agentTool(QStringLiteral("trash")));
         QVERIFY(tool);
+        tool->setBin([this](const QString&) { return bin; });
         tool->setMover([this](const QString& path, QString* why) {
             if (path.endsWith(QStringLiteral("atascado.txt"))) {
                 *why = QStringLiteral("in use");
@@ -274,7 +277,7 @@ private slots:
         QVERIFY(!QFileInfo::exists(dir.filePath("sub")));
         // Al modelo, lo que pasó de verdad: lo movido y lo que no se pudo.
         const QString prompt = textAt(chat, 1);
-        QVERIFY2(prompt.contains(QStringLiteral("(tool_response)Moved to the recycle bin (2):\n")), qPrintable(prompt));
+        QVERIFY2(prompt.contains(QStringLiteral("(tool_response)Moved to the recycle bin (2). Their space on the disk is not free yet")), qPrintable(prompt));
         QVERIFY(prompt.contains(QStringLiteral("Could not be moved (1), they are still where they were:\n%1: in use")
                                     .arg(QDir::toNativeSeparators(dir.filePath("atascado.txt")))));
         QVERIFY(prompt.contains(QStringLiteral("Call it only when the person asked you to delete")));
@@ -316,6 +319,52 @@ private slots:
         QTest::qWait(200);
         QVERIFY(trash.moved.isEmpty());
         QVERIFY(QFileInfo::exists(dir.filePath("grande.bin")));
+    }
+
+    // Lo que no cabe en la papelera no se manda ni se pregunta: Windows
+    // borraría del todo lo más antiguo que hubiera en ella para hacerle sitio.
+    void loQueNoCabeEnLaPapeleraNoSeManda() {
+        QTemporaryDir dir;
+        fill(dir);
+        Trash trash;
+        // Tope de 10 MB y 8 ya dentro: quedan 2, y esto son 3.
+        trash.bin.limit = 10 * 1024 * 1024;
+        trash.bin.used = 8 * 1024 * 1024;
+        trash.start({dir.filePath("grande.bin"), dir.filePath("sub")});
+        ChatSession& chat = trash.chat;
+        QSignalSpy asked(&chat, &ChatSession::permissionChanged);
+        chat.send(QStringLiteral("borra eso"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QCOMPARE(asked.count(), 0);
+        QVERIFY(trash.moved.isEmpty());
+        QVERIFY(QFileInfo::exists(dir.filePath("grande.bin")));
+        const QString prompt = textAt(chat, 1);
+        QVERIFY2(prompt.contains(QStringLiteral("Error: nothing was moved, because it does not fit in the recycle bin")),
+                 qPrintable(prompt));
+        QVERIFY2(prompt.contains(QStringLiteral("has room for 2.0 MB now (it holds 8.0 MB of its 10.0 MB), and this takes 3.0 MB:")),
+                 qPrintable(prompt));
+        QVERIFY(prompt.contains(QStringLiteral("%1 (3.0 MB)").arg(QDir::toNativeSeparators(dir.filePath("grande.bin")))));
+    }
+
+    // Con la papelera quitada en ese disco sería un borrado del todo: tampoco.
+    void conLaPapeleraQuitadaNoSeManda() {
+        QTemporaryDir dir;
+        fill(dir);
+        Trash trash;
+        trash.bin.off = true;
+        trash.start({dir.filePath("sub")});
+        ChatSession& chat = trash.chat;
+        chat.send(QStringLiteral("borra eso"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QVERIFY(trash.moved.isEmpty());
+        QVERIFY2(textAt(chat, 1).contains(QStringLiteral("The recycle bin is turned off on")), qPrintable(textAt(chat, 1)));
+        // La del sistema, la de verdad, se deja leer sin romperse.
+        const TrashTool::Bin real = TrashTool::systemBin(dir.path());
+        QVERIFY(real.used >= 0);
+        qInfo("papelera de este disco: %lld MB de %lld MB", real.used >> 20, real.limit >> 20);
+#ifdef Q_OS_WIN
+        QVERIFY(real.limit > 0);
+#endif
     }
 
     // Lo que no se debe tocar se rechaza sin preguntar siquiera, y entonces

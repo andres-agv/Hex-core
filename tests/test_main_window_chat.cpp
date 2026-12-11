@@ -269,6 +269,7 @@ private slots:
         QStringList moved;
         auto* tool = qobject_cast<hexcore::TrashTool*>(chat.agentTool(QStringLiteral("trash")));
         QVERIFY(tool);
+        tool->setBin([](const QString&) { return hexcore::TrashTool::Bin{}; });
         tool->setMover([&](const QString& path, QString*) {
             moved.append(path);
             return true;

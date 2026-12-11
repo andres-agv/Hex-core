@@ -10,6 +10,13 @@
 
 #include "disk_walk.hpp"
 
+#include <QSettings>
+
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#include <shellapi.h>
+#endif
+
 namespace hexcore {
 
 using namespace detail;
@@ -50,6 +57,7 @@ QString env(const char* name) {
 
 TrashTool::TrashTool(QObject* parent) : ChatTool(parent) {
     m_pool.setMaxThreadCount(1);
+    m_bin = &TrashTool::systemBin;
     m_mover = [](const QString& path, QString* why) {
         QFile file(path);
         if (file.moveToTrash())
@@ -57,6 +65,38 @@ TrashTool::TrashTool(QObject* parent) : ChatTool(parent) {
         *why = file.errorString();
         return false;
     };
+}
+
+// En Windows cada disco tiene su papelera con un tope (en el registro, en MB;
+// sin tocar, el 10 % de los primeros 40 GB y el 5 % del resto) y puede estar
+// quitada. En los demás sistemas no se conoce un tope.
+TrashTool::Bin TrashTool::systemBin(const QString& path) {
+    Bin bin;
+#ifdef Q_OS_WIN
+    const QStorageInfo volume(path);
+    const QString root = QDir::toNativeSeparators(volume.rootPath());
+    wchar_t name[64] = {};
+    if (!GetVolumeNameForVolumeMountPointW(reinterpret_cast<const wchar_t*>(root.utf16()), name, 64))
+        return bin;
+    // «\\?\Volume{guid}\» → «{guid}»
+    const QString whole = QString::fromWCharArray(name);
+    const QString guid = whole.mid(whole.indexOf(QLatin1Char('{')), whole.indexOf(QLatin1Char('}')) - whole.indexOf(QLatin1Char('{')) + 1);
+    const QSettings saved(QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\"
+                                         "Explorer\\BitBucket\\Volume\\") + guid, QSettings::NativeFormat);
+    bin.off = saved.value(QStringLiteral("NukeOnDelete")).toInt() != 0;
+    const qint64 gb = 1024LL * 1024 * 1024;
+    if (saved.contains(QStringLiteral("MaxCapacity")))
+        bin.limit = saved.value(QStringLiteral("MaxCapacity")).toLongLong() * 1024 * 1024;
+    else
+        bin.limit = qMin(volume.bytesTotal(), 40 * gb) / 10 + qMax<qint64>(0, volume.bytesTotal() - 40 * gb) / 20;
+    SHQUERYRBINFO info = {};
+    info.cbSize = sizeof(info);
+    if (SHQueryRecycleBinW(reinterpret_cast<const wchar_t*>(root.utf16()), &info) == S_OK)
+        bin.used = info.i64Size;
+#else
+    Q_UNUSED(path);
+#endif
+    return bin;
 }
 
 TrashTool::~TrashTool() {
@@ -146,7 +186,8 @@ QString TrashTool::instructions() const {
         "asked you to delete or remove those specific things, never on your own to free space: if they only "
         "asked what takes up space, tell them and ask what they want removed. Give full paths that the tools "
         "gave you or the person wrote, in one call. The person sees the list and decides; if they do not "
-        "allow it, do not ask again. Afterwards say in one or two sentences what was moved and what was "
+        "allow it, do not ask again. What is in the recycle bin still takes up space until the person empties "
+        "it, so never say that space was freed. Afterwards say in one or two sentences what was moved and what was "
         "not, as the tool reports it.\n");
 }
 
@@ -215,11 +256,15 @@ void TrashTool::run(const ToolCall& call, const ToolContext&) {
     Budget budget;
     budget.stop = m_stop = std::make_shared<std::atomic_bool>(false);
     budget.ms = kMeasureMs;
-    m_pool.start([this, run, paths, budget]() mutable {
+    const BinOf binOf = m_bin;
+    m_pool.start([this, run, call, paths, budget, binOf]() mutable {
         budget.clock.start();
         ToolPermission ask;
         qint64 total = 0;
         bool complete = true;
+        // Por disco: lo que se mandaría, para ver si cabe en su papelera.
+        QMap<QString, qint64> perVolume;
+        QMap<QString, QStringList> rows;
         for (const QString& path : paths) {
             const QFileInfo info(path);
             const bool folder = info.isDir() && !info.isSymLink();
@@ -235,12 +280,40 @@ void TrashTool::run(const ToolCall& call, const ToolContext&) {
             }
             complete = complete && whole;
             total += bytes;
+            const QString volume = QStorageInfo(path).rootPath();
+            perVolume[volume] += bytes;
+            rows[volume].append(QStringLiteral("%1 (%2%3)").arg(native(path), whole ? QString() : QStringLiteral("at least "), sizeText(bytes)));
             ask.items.append(QVariantMap{{QStringLiteral("path"), native(path)},
                                          {QStringLiteral("folder"), folder},
                                          {QStringLiteral("files"), files},
                                          {QStringLiteral("size"), (whole ? QString() : QStringLiteral("≥ ")) + sizeText(bytes)}});
         }
         ask.total = (complete ? QString() : QStringLiteral("≥ ")) + sizeText(total);
+        // Lo que no cabe en la papelera no se manda: Windows borraría del todo
+        // lo más antiguo que tuviera para hacerle sitio, o no lo movería.
+        QString why;
+        for (auto it = perVolume.cbegin(); it != perVolume.cend() && !budget.stop->load(); ++it) {
+            const Bin bin = binOf(it.key());
+            const QString disk = native(it.key());
+            if (bin.off)
+                why += QStringLiteral("The recycle bin is turned off on %1: what is sent there is deleted for good.\n").arg(disk);
+            else if (bin.limit >= 0 && (!complete || it.value() > bin.limit - bin.used))
+                why += QStringLiteral("The recycle bin of %1 has room for %2 now (it holds %3 of its %4), and this takes %5%6:\n%7\n")
+                           .arg(disk, sizeText(qMax<qint64>(0, bin.limit - bin.used)), sizeText(bin.used), sizeText(bin.limit),
+                                complete ? QString() : QStringLiteral("at least "), sizeText(it.value()),
+                                rows.value(it.key()).join(QLatin1Char('\n')));
+        }
+        if (!why.isEmpty()) {
+            const ToolResult refused = failure(call, QStringLiteral(
+                "Error: nothing was moved, because it does not fit in the recycle bin and it could not be restored "
+                "afterwards.\n%1Send only what fits in that room, largest first, and tell the person that the rest "
+                "they have to delete themselves (or empty the recycle bin first, which deletes for good what is in it).").arg(why));
+            QMetaObject::invokeMethod(this, [this, run, refused] {
+                if (run == m_run)
+                    emit finished(refused);
+            }, Qt::QueuedConnection);
+            return;
+        }
         QMetaObject::invokeMethod(this, [this, run, ask] {
             if (run != m_run)
                 return;
@@ -279,7 +352,9 @@ void TrashTool::permit(bool allowed) {
         ToolResult result = resultFor(call);
         result.failed = moved.isEmpty();
         if (!moved.isEmpty())
-            result.text = QStringLiteral("Moved to the recycle bin (%1):\n%2\n").arg(moved.size()).arg(moved.join(QLatin1Char('\n')));
+            result.text = QStringLiteral("Moved to the recycle bin (%1). Their space on the disk is not free yet: it is freed "
+                                         "when the person empties the recycle bin. Say so.\n%2\n")
+                              .arg(moved.size()).arg(moved.join(QLatin1Char('\n')));
         if (!failed.isEmpty())
             result.text += QStringLiteral("Could not be moved (%1), they are still where they were:\n%2\n")
                                .arg(failed.size()).arg(failed.join(QLatin1Char('\n')));

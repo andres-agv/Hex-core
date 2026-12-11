@@ -17,12 +17,24 @@ namespace hexcore {
 // definitivo. Se niega, sin preguntar siquiera, con lo que no se debe tocar: la
 // raíz de un disco, las carpetas del sistema, la de la persona entera y sus
 // carpetas de siempre (lo de dentro sí), y con rutas que no existen o no son
-// completas.
+// completas. Y con lo que no cabe en la papelera: Windows, cuando se llena,
+// borra del todo lo más antiguo que hubiera para hacer sitio, y eso ya no se
+// podría recuperar; así que solo se manda lo que cabe en el sitio que le queda.
 class TrashTool : public ChatTool {
     Q_OBJECT
 public:
     // Manda una ruta a la papelera; false y el porqué si no pudo.
     using Mover = std::function<bool(const QString& path, QString* why)>;
+
+    // La papelera del disco de una ruta: su tope y lo que ya tiene, en bytes.
+    // `limit` < 0 si no tiene tope que se sepa; `off` si en ese disco lo que se
+    // manda se borra del todo.
+    struct Bin {
+        qint64 limit = -1;
+        qint64 used = 0;
+        bool off = false;
+    };
+    using BinOf = std::function<Bin(const QString& path)>;
 
     explicit TrashTool(QObject* parent = nullptr);
     ~TrashTool() override;
@@ -42,6 +54,9 @@ public:
     // Con qué se manda a la papelera: lo de entrada, la del sistema. Las
     // pruebas ponen otro para no llenar la de verdad.
     void setMover(Mover mover) { m_mover = std::move(mover); }
+    // Cómo se sabe el sitio de la papelera: lo de entrada, la del sistema.
+    void setBin(BinOf bin) { m_bin = std::move(bin); }
+    static Bin systemBin(const QString& path);
     // Por qué no se puede mandar esa ruta a la papelera; vacío si se puede.
     static QString refusal(const QString& path);
 
@@ -50,6 +65,7 @@ private:
     quint64 m_run = 0;
     std::shared_ptr<std::atomic_bool> m_stop;
     Mover m_mover;
+    BinOf m_bin;
     // La llamada que espera el permiso y sus rutas, ya comprobadas.
     ToolCall m_call;
     QStringList m_paths;

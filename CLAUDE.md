@@ -64,7 +64,11 @@ que portar.
     sistema (`%SystemRoot%`, `/usr`…) y lo de dentro, y enteras la carpeta de
     la persona, las suyas de siempre, `Program Files`, `ProgramData` y
     `AppData` (lo de dentro sí). Si una ruta de la llamada no vale, no se
-    mueve ninguna. Las pruebas ponen otra papelera con `setMover`.
+    mueve ninguna. Tampoco manda lo que no cabe en el sitio que le queda a la
+    papelera de ese disco (`systemBin`: tope del registro y lo ya ocupado), ni
+    nada si está quitada: Windows, al llenarse, borra del todo lo más antiguo
+    para hacer sitio (pasó el 2026-12-11 con una carpeta de 33 GB). Las pruebas
+    ponen otra papelera con `setMover` y `setBin`.
   - Pendiente: herramientas de larga duración (un observador); un modelo
     pequeño para encadenar las llamadas.
 - **Plugins por MCP.** Las herramientas de una infraestructura concreta (NAS,
