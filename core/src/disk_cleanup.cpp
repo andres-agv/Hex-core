@@ -363,7 +363,11 @@ QString cleanupCandidates(Budget& budget) {
                     .arg(place.what, place.whole ? QString() : QStringLiteral("at least "), sizeText(place.bytes),
                          place.path.isEmpty() ? QStringLiteral("-") : native(place.path), how(place.who));
     text += QStringLiteral("Caches and temporary files are made again when needed. Programs that are open keep some of these files in use, so not all of it can go. These "
-                           "are only the usual places: what fills a drive is often somewhere else (folder_sizes).");
+                           "are only the usual places: what fills a drive is often somewhere else (folder_sizes). When you show "
+                           "this to the person, keep the last column in the table, in a few words of their language: "
+                           "whether it can simply go, has to be looked at first because they may want some of it, is "
+                           "theirs to empty, or is removed from the system's settings. Do not sum that up in a note "
+                           "instead.");
     return text;
 }
 
