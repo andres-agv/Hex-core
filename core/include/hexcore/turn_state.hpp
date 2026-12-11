@@ -18,6 +18,19 @@ namespace hexcore {
 // (`m_turn = {}`): un campo nuevo no hay que acordarse de reiniciarlo, y nada
 // de un turno llega al siguiente.
 struct TurnState {
+    // Por dónde va el turno. El bucle está en `ChatSession::blockCompleted`:
+    //   Preparing ──dispatchTurn──▶ Generating ──el motor acaba un tramo──▶
+    //     · trae llamadas a herramientas ─▶ RunningTools ─(todas hechas)─▶ Preparing
+    //     · hay que avisarle o seguir una respuesta cortada ─▶ Preparing
+    //     · es la respuesta ─▶ se cierra el turno (None)
+    enum class Phase {
+        None,          // no hay turno
+        Preparing,     // hay turno y nada en marcha: se va a pedir (otro) tramo, o
+                       // se espera a que el motor vuelva a cargarse
+        Generating,    // el motor está generando un tramo
+        RunningTools,  // se ejecutan las llamadas de una vuelta (también una imagen)
+    };
+    Phase phase = Phase::None;
     // El mensaje de la persona, como lo lleva la conversación.
     QJsonObject user;
     // El id de la petición en curso en el motor.
@@ -60,7 +73,6 @@ struct TurnState {
     // Las llamadas de la vuelta en curso y los resultados que ya han llegado.
     QList<ToolCall> calls;
     QList<ToolResult> results;
-    bool runningTools = false;
     int toolCallsMade = 0;
     // Desde que empezó la herramienta en curso.
     QElapsedTimer toolClock;

@@ -268,6 +268,8 @@ private:
     void resetEngine();
     // chat_session_turn.cpp: el turno de la persona.
     void dispatchTurn();
+    // El bucle del turno: qué toca cuando el motor acaba un tramo.
+    void blockCompleted(const QString& reason, const QString& visible);
     void showAnswer(const QString& raw, bool final);
     bool continueAnswer(const QString& reason, const QString& visible);
     void finishTurn(const QString& note, const QString& lastBlock, bool failed);

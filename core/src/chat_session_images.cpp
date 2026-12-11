@@ -95,7 +95,7 @@ void ChatSession::deliverImage() {
         }
         m_turn.calls.clear();
         m_turn.results.clear();
-        m_turn.runningTools = false;
+        m_turn.phase = TurnState::Phase::Preparing;
         if (m_turn.toolRounds.isEmpty())
             abandonTurn(QStringLiteral("cancelled"));
         else

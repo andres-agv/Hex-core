@@ -126,7 +126,7 @@ bool ChatSession::takeToolCalls(const QString& reason, const QString& visible) {
     for (qsizetype i = 0; i < m_turn.calls.size(); ++i)
         m_turn.calls[i].id = QStringLiteral("call_%1_%2").arg(m_turn.toolRounds.size()).arg(i);
     m_turn.results.clear();
-    m_turn.runningTools = true;
+    m_turn.phase = TurnState::Phase::RunningTools;
     m_turn.toolClock.start();
     runNextTool();
     return true;
@@ -258,12 +258,13 @@ QJsonArray ChatSession::closeRound() {
         m_turn.toolMessages.append(message);
     m_turn.calls.clear();
     m_turn.results.clear();
-    m_turn.runningTools = false;
+    m_turn.phase = TurnState::Phase::Preparing;
     return round;
 }
 
 void ChatSession::toolFinished(const ToolResult& result) {
-    if (!m_turn.runningTools || m_turn.results.size() >= m_turn.calls.size() || result.callId != m_turn.calls.at(m_turn.results.size()).id)
+    if (m_turn.phase != TurnState::Phase::RunningTools || m_turn.results.size() >= m_turn.calls.size() ||
+        result.callId != m_turn.calls.at(m_turn.results.size()).id)
         return;
     m_turn.results.append(result);
     m_turn.results.last().text = defuseMarks(result.text, modelMarks());

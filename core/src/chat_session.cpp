@@ -125,18 +125,8 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
         m_lastPrefillReused = event.value(QStringLiteral("usage")).toObject()
                                   .value(QStringLiteral("prefill_reused")).toInt();
         emit statsChanged();
-        const QString reason = event.value(QStringLiteral("finish_reason")).toString();
-        const bool normal = reason == QLatin1String("eos") || reason == QLatin1String("stop");
-        const QString visible = event.value(QStringLiteral("visible_text")).toString();
-        // Si ha escrito llamadas a herramientas, se ejecutan y él sigue después.
-        if (turnTools() && takeToolCalls(reason, visible))
-            return;
-        if (turnTools() && nudgeForImage(reason, visible))
-            return;
-        if (turnTools() && nudgeForAnswer(reason, visible))
-            return;
-        if (!continueAnswer(reason, visible))
-            finishTurn(normal ? QString() : reason, visible, false);
+        blockCompleted(event.value(QStringLiteral("finish_reason")).toString(),
+                       event.value(QStringLiteral("visible_text")).toString());
     });
     connect(&m_runtime, &RuntimeClient::requestFailed, this,
             [this](const QString& id, const QString& code, const QString& message, const QJsonObject& event) {

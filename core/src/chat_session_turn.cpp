@@ -73,6 +73,7 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
     }
     // El turno empieza de cero: nada del anterior llega a este.
     m_turn = {};
+    m_turn.phase = TurnState::Phase::Preparing;
     m_turn.user = chatMessage(QStringLiteral("user"), trimmed, pictures, papers);
     const int userRow = m_messages.append(QStringLiteral("user"), trimmed, {}, pictures, documentLabels(papers));
     m_turn.answerRow = m_messages.append(QStringLiteral("assistant"), {});
@@ -125,6 +126,31 @@ void ChatSession::abandonTurn(const QString& why) {
 // El sitio que conviene tener libre antes de pedir un tramo de respuesta.
 int ChatSession::headroom() const {
     return qMin(contextLength() / 2, m_blockTokens + 512);
+}
+
+// El bucle del turno. El motor acabó un tramo (`reason`: por qué; `visible`: lo
+// generado) y aquí se decide qué toca, por este orden; cada paso que sigue el
+// turno vuelve a pedir un tramo con `dispatchTurn`, que acaba otra vez aquí:
+//   1. escribió llamadas a herramientas: se ejecutan (`RunningTools`) y, con
+//      sus resultados en el prompt, él sigue;
+//   2. dijo que la imagen estaba hecha sin llamar a create_image: se le avisa
+//      y repite, una vez por turno;
+//   3. tras usar herramientas acabó sin decir nada: se le pide que conteste,
+//      una vez por turno;
+//   4. la respuesta se cortó por longitud o por contexto: se sigue donde iba;
+//   5. si no, es la respuesta y el turno se cierra.
+void ChatSession::blockCompleted(const QString& reason, const QString& visible) {
+    m_turn.phase = TurnState::Phase::Preparing;
+    if (turnTools() && takeToolCalls(reason, visible))
+        return;
+    if (turnTools() && nudgeForImage(reason, visible))
+        return;
+    if (turnTools() && nudgeForAnswer(reason, visible))
+        return;
+    if (continueAnswer(reason, visible))
+        return;
+    const bool normal = reason == QLatin1String("eos") || reason == QLatin1String("stop");
+    finishTurn(normal ? QString() : reason, visible, false);
 }
 
 // Una respuesta cortada se sigue sola: se reenvía el mismo prompt con lo que el
@@ -300,6 +326,7 @@ void ChatSession::dispatchTurn() {
         payload.append(forEngine({m_turn.user}).first());
     }
     m_turn.id = m_runtime.sendTurn(payload, generation, QStringLiteral("0"), m_attachments);
+    m_turn.phase = TurnState::Phase::Generating;
     setState(State::Generating);
 }
 
@@ -367,10 +394,10 @@ void ChatSession::stop() {
     }
     // Ejecutando herramientas: no hay nada en el motor que cortar. La vuelta a
     // medias se pierde; lo de las anteriores, si las hubo, se conserva.
-    if (m_turn.runningTools) {
+    if (m_turn.phase == TurnState::Phase::RunningTools) {
         for (ChatTool* tool : m_toolBox.all())
             tool->cancel();
-        m_turn.runningTools = false;
+        m_turn.phase = TurnState::Phase::Preparing;
         m_turn.calls.clear();
         m_turn.results.clear();
         if (m_turn.toolRounds.isEmpty())
@@ -390,7 +417,7 @@ void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool
     // El motor murió mientras se buscaba: lo pendiente de la web ya no se espera.
     for (ChatTool* tool : m_toolBox.all())
         tool->cancel();
-    m_turn.runningTools = false;
+    m_turn.phase = TurnState::Phase::Preparing;
     m_messages.setActivity(m_turn.answerRow, {});
     const QString raw = std::exchange(m_turn.answerPrefix, {}) + lastBlock;
     const ModelInfo& model = m_runtime.model();
