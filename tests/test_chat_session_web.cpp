@@ -225,6 +225,22 @@ private slots:
         QVERIFY(textAt(chat, 1).contains(QStringLiteral("you already searched for that")));
     }
 
+    // Cualquier llamada repetida tal cual en un mensaje tampoco: MiniCPM5 hizo
+    // ocho veces la misma (2026-12-12). Con otros argumentos, sí.
+    void laMismaLlamadaNoSeRepite() {
+        CannedWeb web;
+        ChatSession chat;
+        chat.setWeb(&web);
+        QVERIFY(startReady(chat, withTools(QStringLiteral(
+            "[{\"name\":\"web_read\",\"arguments\":{\"url\":\"https://a.example/x\"}},"
+            "{\"name\":\"web_read\",\"arguments\":{\"url\":\"https://a.example/x\"}},"
+            "{\"name\":\"web_read\",\"arguments\":{\"url\":\"https://a.example/y\"}}]"))));
+        chat.send(QStringLiteral("lee"), {}, {}, true);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(web.readUrls, (QStringList{"https://a.example/x", "https://a.example/y"}));
+        QCOMPARE(textAt(chat, 1).count(QStringLiteral("you already made this same call")), 1);
+    }
+
     // Una llamada que no se entiende no se ejecuta, y si no queda respuesta se
     // dice por qué.
     void unaLlamadaMalEscrita() {
@@ -374,9 +390,11 @@ private slots:
         const QString prompt = textAt(chat, 1);
         QVERIFY2(prompt.contains(QStringLiteral("Files linked from this page")), qPrintable(prompt));
         QVERIFY(prompt.contains(QStringLiteral("is now offered to the person")));
-        QCOMPARE(web.inspectedUrls.size(), 2);
+        // La segunda oferta, igual que la primera, ni se mira.
+        QCOMPARE(web.inspectedUrls.size(), 1);
+        QVERIFY(prompt.contains(QStringLiteral("you already made this same call")));
         QVERIFY(web.downloads.isEmpty());
-        // Ofrecido dos veces, se enseña una.
+        // Pedido dos veces, se enseña una.
         QVariantList files = chat.messages()->data(chat.messages()->index(1), MessageModel::FilesRole).toList();
         QCOMPARE(files.size(), 1);
         QVariantMap file = files[0].toMap();

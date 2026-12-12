@@ -199,8 +199,9 @@ private slots:
     // Tres intentos fallidos y no se le deja más: que diga qué pasaba.
     void losDocumentosFallidosTienenTope() {
         ChatSession chat;
-        const QString bad = QStringLiteral("{\"name\":\"create_document\",\"arguments\":{\"name\":\"a\",\"format\":\"pdf\",\"content\":\"\"}}");
-        QVERIFY(startReady(chat, withTools(QStringLiteral("[%1,%1,%1,%1]").arg(bad))));
+        // Cada intento con otro nombre: el mismo tal cual ni se intenta.
+        const QString bad = QStringLiteral("{\"name\":\"create_document\",\"arguments\":{\"name\":\"a%1\",\"format\":\"pdf\",\"content\":\"\"}}");
+        QVERIFY(startReady(chat, withTools(QStringLiteral("[%1,%2,%3,%4]").arg(bad.arg(1), bad.arg(2), bad.arg(3), bad.arg(4)))));
         chat.send(QStringLiteral("hazme un pdf"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         const QString prompt = textAt(chat, 1);

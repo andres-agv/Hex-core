@@ -16,6 +16,65 @@ qsizetype partialSuffix(QStringView text, const QString& mark) {
     return 0;
 }
 
+// Una lista de textos escrita como en Python: ['a', "b"]. MiniCPM5 la escribe
+// así a veces en un parámetro (`paths`), y como texto la herramienta veía una
+// sola ruta, «no es una ruta completa», y el modelo repetía la llamada. Dentro
+// de las comillas, \\ y la comilla con barra delante cuentan como un carácter;
+// una barra delante de otra cosa se queda tal cual (C:\Users).
+bool pythonStringList(const QString& text, QJsonArray* out) {
+    qsizetype at = 1;
+    const auto skipSpace = [&] {
+        while (at < text.size() && text.at(at).isSpace())
+            ++at;
+    };
+    QJsonArray list;
+    skipSpace();
+    while (at < text.size() && text.at(at) != QLatin1Char(']')) {
+        const QChar quote = text.at(at);
+        if (quote != QLatin1Char('\'') && quote != QLatin1Char('"'))
+            return false;
+        QString item;
+        for (++at; at < text.size() && text.at(at) != quote; ++at) {
+            if (text.at(at) == QLatin1Char('\\') && at + 1 < text.size() &&
+                (text.at(at + 1) == QLatin1Char('\\') || text.at(at + 1) == quote))
+                ++at;
+            item.append(text.at(at));
+        }
+        if (at >= text.size())
+            return false;
+        list.append(item);
+        ++at;
+        skipSpace();
+        if (at < text.size() && text.at(at) == QLatin1Char(',')) {
+            ++at;
+            skipSpace();
+        } else if (at < text.size() && text.at(at) != QLatin1Char(']')) {
+            return false;
+        }
+    }
+    if (at != text.size() - 1)
+        return false;
+    *out = list;
+    return true;
+}
+
+// El valor de un parámetro en etiquetas (Qwen, MiniCPM5): un objeto o una lista
+// en JSON, una lista de textos como en Python o, si no, el texto tal cual.
+QJsonValue tagValue(const QString& value) {
+    const QString trimmed = value.trimmed();
+    if (trimmed.startsWith(QLatin1Char('{')) || trimmed.startsWith(QLatin1Char('['))) {
+        const QJsonDocument doc = QJsonDocument::fromJson(trimmed.toUtf8());
+        if (doc.isObject())
+            return doc.object();
+        if (doc.isArray())
+            return doc.array();
+        QJsonArray list;
+        if (trimmed.endsWith(QLatin1Char(']')) && pythonStringList(trimmed, &list))
+            return list;
+    }
+    return value;
+}
+
 bool validName(const QString& name) {
     static const QRegularExpression pattern(QStringLiteral("^[A-Za-z_][A-Za-z0-9_.\\-]{0,63}$"));
     return pattern.match(name).hasMatch();
@@ -248,19 +307,7 @@ bool parseQwenXml(const QString& body, ToolCall* call) {
             value.remove(0, 1);
         if (value.endsWith(QLatin1Char('\n')))
             value.chop(1);
-        const QString trimmed = value.trimmed();
-        if (trimmed.startsWith(QLatin1Char('{')) || trimmed.startsWith(QLatin1Char('['))) {
-            const QJsonDocument doc = QJsonDocument::fromJson(trimmed.toUtf8());
-            if (doc.isObject()) {
-                arguments.insert(p.captured(1), doc.object());
-                continue;
-            }
-            if (doc.isArray()) {
-                arguments.insert(p.captured(1), doc.array());
-                continue;
-            }
-        }
-        arguments.insert(p.captured(1), value);
+        arguments.insert(p.captured(1), tagValue(value));
     }
     call->name = match.captured(1);
     call->arguments = arguments;
@@ -306,19 +353,7 @@ bool parseMiniCpmXml(const QString& body, ToolCall* call) {
         else if (!QStringView(body).mid(at, end - at).trimmed().isEmpty())
             return false;
         at = end + kEnd.size();
-        const QString trimmed = value.trimmed();
-        if (trimmed.startsWith(QLatin1Char('{')) || trimmed.startsWith(QLatin1Char('['))) {
-            const QJsonDocument doc = QJsonDocument::fromJson(trimmed.toUtf8());
-            if (doc.isObject()) {
-                arguments.insert(p.captured(1), doc.object());
-                continue;
-            }
-            if (doc.isArray()) {
-                arguments.insert(p.captured(1), doc.array());
-                continue;
-            }
-        }
-        arguments.insert(p.captured(1), value);
+        arguments.insert(p.captured(1), tagValue(value));
     }
     // Tras el último parámetro no puede quedar nada.
     if (!QStringView(body).mid(at).trimmed().isEmpty())

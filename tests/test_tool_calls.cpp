@@ -132,6 +132,27 @@ private slots:
                               QStringLiteral("minicpm_xml"), &call));
         QCOMPARE(call.arguments.value("text").toString(), QStringLiteral("a < b && </param>\nc"));
 
+        // La lista como en Python, que es como la mandó MiniCPM5 al borrar y mover
+        // (2026-12-12): comillas simples y las barras dobladas. Con barras sueltas,
+        // y con comillas dobles, también.
+        QVERIFY(parseToolCall(QStringLiteral(" name=\"delete_permanently\"><param name=\"paths\">"
+                                             "['C:\\\\Users\\\\asus\\\\Desktop\\\\a.hnf', 'C:\\\\Users\\\\asus\\\\Desktop\\\\noumon zim']"
+                                             "</param>"),
+                              QStringLiteral("minicpm_xml"), &call));
+        QCOMPARE(call.arguments.value("paths").toArray(),
+                 (QJsonArray{"C:\\Users\\asus\\Desktop\\a.hnf", "C:\\Users\\asus\\Desktop\\noumon zim"}));
+        QVERIFY(parseToolCall(QStringLiteral(" name=\"move_items\"><param name=\"paths\">['C:\\Users\\ana\\nota.txt', \"d'b\"]"
+                                             "</param>"),
+                              QStringLiteral("minicpm_xml"), &call));
+        QCOMPARE(call.arguments.value("paths").toArray(), (QJsonArray{"C:\\Users\\ana\\nota.txt", "d'b"}));
+        // Lo que no es una lista de textos sigue siendo texto.
+        QVERIFY(parseToolCall(QStringLiteral(" name=\"search_in_files\"><param name=\"text\">[nota] hola</param>"),
+                              QStringLiteral("minicpm_xml"), &call));
+        QCOMPARE(call.arguments.value("text").toString(), QStringLiteral("[nota] hola"));
+        QVERIFY(parseToolCall(QStringLiteral(" name=\"search_in_files\"><param name=\"text\">['a' 'b']</param>"),
+                              QStringLiteral("minicpm_xml"), &call));
+        QCOMPARE(call.arguments.value("text").toString(), QStringLiteral("['a' 'b']"));
+
         QVERIFY(!parseToolCall(QStringLiteral("=web_search>"), QStringLiteral("minicpm_xml"), &call));
         QVERIFY(!parseToolCall(QStringLiteral(" name=\"web_search\"><param name=\"query\">x"), QStringLiteral("minicpm_xml"), &call));
         QVERIFY(!parseToolCall(QStringLiteral(" name=\"web_search\"><param name=\"query\">x</param> y eso"),

@@ -87,6 +87,9 @@ struct TurnState {
     bool endedEarly = false;
     // Las búsquedas en la web ya hechas en este mensaje, para no repetirlas.
     QStringList searches;
+    // Las llamadas ya hechas en este mensaje (nombre y argumentos), para no
+    // repetirlas: MiniCPM5 hizo ocho veces seguidas la misma búsqueda.
+    QStringList callsMade;
     // Desde que empezó la herramienta en curso.
     QElapsedTimer toolClock;
 

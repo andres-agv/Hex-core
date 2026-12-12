@@ -58,14 +58,19 @@ bool buildTurnPrompt(const ChatTemplate& chatTemplate, const ModelInfo& model, c
     if (!chatTemplate.render(inputs, &text, error))
         return false;
 
-    QJsonObject generation = turnGeneration(level, model.maxSeqLen, parts.blockTokens, parts.temperature,
-                                            parts.thinkingSpent);
     // Si la plantilla acaba con la marca que abre el razonamiento, lo que se
     // genere empieza dentro de él; el motor tiene que saberlo para contarlo,
     // salvo que al seguir una respuesta cortada ya lo hubiera cerrado.
     // Puede acabar con la marca y una etiqueta («<|channel>thought»).
     const bool startsOpen = think && promptOpensThinking(text, model.thinkOpen, model.thinkClose);
-    if (splitThinking(parts.answerPrefix, model.thinkOpen, model.thinkClose, startsOpen, true).open)
+    const ThinkingSplit before = splitThinking(parts.answerPrefix, model.thinkOpen, model.thinkClose, startsOpen, true);
+    // Lo razonado en los tramos ya hechos de esta respuesta también gasta del
+    // tope: sin contarlo, cada tramo de 1.024 tokens volvía a tener el tope
+    // entero y MiniCPM5 razonaba miles de tokens sin enseñar nada (2026-12-12).
+    // A ojo, por letras, como lo de las vueltas de herramientas.
+    QJsonObject generation = turnGeneration(level, model.maxSeqLen, parts.blockTokens, parts.temperature,
+                                            parts.thinkingSpent + int((before.thinking.size() + 2) / 3));
+    if (before.open)
         generation.insert(QStringLiteral("thinking_open"), true);
     generation.insert(QStringLiteral("preformatted"), true);
     // El prompt lleva la conversación entera; el motor salta lo que ya tiene.

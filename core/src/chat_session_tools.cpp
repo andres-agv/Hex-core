@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QStandardPaths>
 
@@ -287,6 +288,15 @@ void ChatSession::runNextTool() {
             }
             m_turn.searches.append(query);
         }
+        // La misma llamada con los mismos argumentos daría lo mismo.
+        const QString made = call.name + QLatin1Char(' ') +
+                             QString::fromUtf8(QJsonDocument(call.arguments).toJson(QJsonDocument::Compact));
+        if (m_turn.callsMade.contains(made)) {
+            refuse(QStringLiteral("Error: you already made this same call in this message, and its result is above. "
+                                  "Use that result, try something different, or answer now with what you have."));
+            return;
+        }
+        m_turn.callsMade.append(made);
         ChatTool* tool = m_toolBox.find(call.name);
         if (!tool) {
             refuse(QStringLiteral("Error: there is no tool called %1. The tools are %2.")

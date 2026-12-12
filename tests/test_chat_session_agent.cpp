@@ -241,7 +241,7 @@ private slots:
     void elAgentePuedeLlamarMasVeces() {
         QList<QPair<QString, QJsonObject>> calls;
         for (int i = 0; i < 10; ++i)
-            calls.append(qMakePair(QStringLiteral("disk_overview"), QJsonObject()));
+            calls.append(qMakePair(QStringLiteral("disk_overview"), QJsonObject{{"vez", i}}));   // la misma tal cual no se repite
         ChatSession chat;
         chat.setMode(QStringLiteral("agent"));
         QVERIFY(startReady(chat, withTools(callsJson(calls))));

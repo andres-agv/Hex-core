@@ -239,7 +239,7 @@ Item {
         // respuesta, también al reabrir la conversación.
         Row {
             objectName: "toolsUsed"
-            visible: !body.mine && entry.activity === "" && entry.toolsUsed.length > 0
+            visible: !body.mine && !entry.generating && entry.activity === "" && entry.toolsUsed.length > 0
             spacing: 6
             bottomPadding: 4
             HxIcon {

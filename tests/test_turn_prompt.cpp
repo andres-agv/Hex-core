@@ -137,6 +137,26 @@ private slots:
         QCOMPARE(prompt.generation["thinking_open"].toBool(), true);
     }
 
+    // Lo razonado en los tramos anteriores gasta del tope del siguiente (un token
+    // cada tres letras), sin bajar de un octavo; antes cada tramo lo tenía entero.
+    void loRazonadoEnTramosAnterioresGastaDelTope() {
+        TurnPromptParts parts;
+        parts.user = message("user", "hola");
+        parts.thinkingLevel = 2;   // 1000 con este contexto
+        parts.answerPrefix = QString(1500, QLatin1Char('x'));
+        TurnPrompt prompt;
+        QVERIFY(buildTurnPrompt(m_template, thinkingModel(), parts, &prompt));
+        QCOMPARE(prompt.generation["max_thinking_tokens"].toInt(), 1000 - 500);
+        parts.thinkingSpent = 400;
+        QVERIFY(buildTurnPrompt(m_template, thinkingModel(), parts, &prompt));
+        QCOMPARE(prompt.generation["max_thinking_tokens"].toInt(), 125);
+        // Lo que ya es respuesta no cuenta.
+        parts.thinkingSpent = 0;
+        parts.answerPrefix = QStringLiteral("poco</think>") + QString(1500, QLatin1Char('x'));
+        QVERIFY(buildTurnPrompt(m_template, thinkingModel(), parts, &prompt));
+        QCOMPARE(prompt.generation["max_thinking_tokens"].toInt(), 1000 - 2);
+    }
+
     // El corte en la marca de respuesta solo va con herramientas en el mensaje
     // y con un modelo que tenga esa marca.
     void elCorteEnLaRespuestaDeHerramientaSoloConHerramientas() {

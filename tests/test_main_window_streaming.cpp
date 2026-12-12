@@ -121,6 +121,62 @@ private slots:
         QCOMPARE(fractional, 0);
     }
 
+    // Si la persona sube a leer mientras responde, la lista no la devuelve
+    // abajo con cada trozo; al volver ella al final, la sigue otra vez.
+    void subirMientrasRespondeSeRespeta() {
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        for (int i = 0; i < 3; ++i) {
+            chat.send(kAnswer.left(700));
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        }
+        chat.send(QStringLiteral("lento"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Generating, 5000);
+        auto* list = window->findChild<QQuickItem*>("messages");
+        QVERIFY(list);
+        const int row = chat.messages()->rowCount() - 1;
+        // Ya lleva escrito bastante, que la respuesta llene la vista.
+        chat.messages()->setText(row, kAnswer.left(700));
+        QTest::qWait(300);
+        // Sube, como al arrastrar la barra o con la rueda.
+        for (int i = 0; i < 2; ++i) {
+            list->setProperty("contentY", list->property("contentY").toDouble() - 100);
+            QTest::qWait(20);
+        }
+        QTest::qWait(100);
+        // La respuesta crece hacia abajo: con la vista quieta, su principio
+        // sigue en el mismo sitio.
+        const auto answerTop = [&] {
+            QQuickItem* item = nullptr;
+            QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, row));
+            return item ? item->mapToScene(QPointF(0, 0)).y() : qreal(-1e9);
+        };
+        const qreal topY = answerTop();
+        QVERIFY(topY > -1e9);
+        QVERIFY(!list->property("following").toBool());
+        for (qsizetype n = 700; n <= 1300; n += 7) {
+            chat.messages()->setText(row, kAnswer.left(n));
+            QTest::qWait(1);
+        }
+        QVERIFY2(qAbs(answerTop() - topY) < 1, qPrintable(QStringLiteral("%1 -> %2").arg(topY).arg(answerTop())));
+        QVERIFY(!list->property("following").toBool());
+        // De vuelta al final, lo sigue.
+        QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtEnd"));
+        QTRY_VERIFY(list->property("following").toBool());
+        chat.messages()->setText(row, kAnswer.left(1400));
+        QTest::qWait(50);
+        const qreal end = list->property("originY").toDouble() + list->property("contentHeight").toDouble();
+        QVERIFY(qAbs(end - (list->property("contentY").toDouble() + list->height())) < 1);
+        chat.stop();
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+    }
+
     // Tras usar herramientas, la respuesta empieza justo debajo de ellas: sin
     // hueco, ni mientras llega ni al acabar.
     void traLasHerramientasNoQuedaHueco() {

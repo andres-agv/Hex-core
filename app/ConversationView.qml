@@ -132,8 +132,21 @@ Item {
         topMargin: 24
         footer: Item { height: 40 }
         model: conversation.chat.messages
-        onCountChanged: positionViewAtEnd()
-        onContentHeightChanged: if (conversation.chat.state === ChatSession.Generating) positionViewAtEnd()
+        // Mientras responde, la lista sigue el final; si la persona sube a leer,
+        // la deja donde está hasta que vuelva abajo o mande otro mensaje.
+        property bool following: true
+        property bool pinning: false
+        function toEnd() {
+            pinning = true;
+            positionViewAtEnd();
+            pinning = false;
+        }
+        onCountChanged: {
+            following = true;
+            toEnd();
+        }
+        onContentHeightChanged: if (following && conversation.chat.state === ChatSession.Generating) toEnd()
+        onContentYChanged: if (!pinning) following = contentY + height >= originY + contentHeight - 4
         ScrollBar.vertical: ScrollBar {}
 
         delegate: MessageItem {

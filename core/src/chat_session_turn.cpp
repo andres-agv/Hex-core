@@ -219,7 +219,10 @@ void ChatSession::showAnswer(const QString& raw, bool final) {
             const ToolActivity activity = m_toolBox.writing(parts.answer);
             showActivity(activity.text, activity.kind);
         }
-        else if (!answer.trimmed().isEmpty() || !parts.thinking.isEmpty())
+        // Lo que hacía se quita cuando ya escribe la respuesta, no al razonar:
+        // entre una vuelta y otra, quitarlo y volverlo a poner hacía saltar la
+        // burbuja arriba y abajo con cada llamada (2026-12-12).
+        else if (!answer.trimmed().isEmpty() || (m_turn.toolRounds.isEmpty() && !parts.thinking.isEmpty()))
             showActivity({});
     } else if (!raw.isEmpty()) {
         showActivity({});
