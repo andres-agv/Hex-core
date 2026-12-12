@@ -28,6 +28,24 @@ namespace hexcore {
 
 using namespace detail;
 
+QString personFolders() {
+    const std::pair<const char*, QStandardPaths::StandardLocation> usual[] = {
+        {"Desktop", QStandardPaths::DesktopLocation},     {"Documents", QStandardPaths::DocumentsLocation},
+        {"Downloads", QStandardPaths::DownloadLocation},  {"Pictures (images, photos)", QStandardPaths::PicturesLocation},
+        {"Videos", QStandardPaths::MoviesLocation},       {"Music", QStandardPaths::MusicLocation}};
+    QStringList folders;
+    for (const auto& [label, where] : usual) {
+        const QString path = QStandardPaths::writableLocation(where);
+        if (!path.isEmpty() && QFileInfo(path).isDir())
+            folders.append(QStringLiteral("%1 = %2").arg(QLatin1String(label), native(path)));
+    }
+    if (folders.isEmpty())
+        return {};
+    return QStringLiteral("The person's own folders on this computer: %1. When they name one of them, in any "
+                          "language (Imágenes, Escritorio, Descargas, Bureau…), it is that path: never a new "
+                          "folder with the translated name.\n").arg(folders.join(QStringLiteral("; ")));
+}
+
 QString driveKind(const QString& path) {
     const QStorageInfo volume(path);
 #ifdef Q_OS_WIN
@@ -398,7 +416,8 @@ QString DiskExplorer::instructions() const {
         "language only with an everyday word that exists; if you are not sure of one, keep the tool's words, "
         "and never make a word up. Answer what was asked and stop "
         "there: when the person only wanted to know what there is or what takes up space, do not end by "
-        "offering to delete, move or clean anything. They will ask if they want that.\n");
+        "offering to delete, move or clean anything. They will ask if they want that.\n") +
+           personFolders();
 }
 
 ToolActivity DiskExplorer::writing() const {

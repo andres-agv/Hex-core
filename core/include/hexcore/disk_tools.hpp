@@ -15,6 +15,11 @@ namespace hexcore {
 // manda a ella se borraría del todo.
 QString driveKind(const QString& path);
 
+// Las carpetas de la persona en este equipo con su ruta de verdad, para las
+// instrucciones del modelo: en Windows «Imágenes» es `Pictures`, y el modelo,
+// sin saberlo, creaba una carpeta `imagenes` nueva.
+QString personFolders();
+
 // Mirar el disco de este equipo, para el modo agente: `disk_overview` (los
 // discos, lo que les queda libre y las carpetas de siempre), `folder_sizes`
 // (qué ocupa sitio dentro de una carpeta) y `find_files` (ficheros por nombre,
