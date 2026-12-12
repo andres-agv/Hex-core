@@ -438,7 +438,14 @@ private slots:
         QVERIFY(TrashTool::refusal(dir.filePath("no-esta")).contains(QStringLiteral("does not exist")));
         QVERIFY(TrashTool::refusal(QDir::rootPath()).contains(QStringLiteral("whole drive")));
         QVERIFY(!TrashTool::refusal(QDir::homePath()).isEmpty());
-        QVERIFY(TrashTool::refusal(QFileInfo(QDir::homePath()).absolutePath()).contains(QStringLiteral("person's own folder")));
+        // La de encima de la carpeta personal: en Windows, C:\Users; fuera,
+        // /home o /, que ya se rechazan por ser enteras o el disco.
+        const QString aboveHome = QFileInfo(QDir::homePath()).absolutePath();
+#ifdef Q_OS_WIN
+        QVERIFY(TrashTool::refusal(aboveHome).contains(QStringLiteral("person's own folder")));
+#else
+        QVERIFY(!TrashTool::refusal(aboveHome).isEmpty());
+#endif
         QVERIFY(!TrashTool::refusal(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).isEmpty());
         QVERIFY(!TrashTool::refusal(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).isEmpty());
 #ifdef Q_OS_WIN

@@ -8,6 +8,7 @@
 #include <QStorageInfo>
 
 #include "hexcore/disk_change_tools.hpp"
+#include "hexcore/trash_tool.hpp"
 
 using hexcore::BinEmptier;
 using hexcore::ItemMover;
@@ -157,7 +158,9 @@ private slots:
                 volume.bytesAvailable() < 64 * 1024 * 1024)
                 continue;
             auto candidate = std::make_unique<QTemporaryDir>(QDir(volume.rootPath()).filePath("hexcore-prueba-XXXXXX"));
-            if (candidate->isValid()) {
+            // Como root se puede escribir en montajes del sistema (/usr/lib/... en
+            // WSL), pero mover allí se rechaza: no sirven de otro disco.
+            if (candidate->isValid() && hexcore::TrashTool::refusal(candidate->path()).isEmpty()) {
                 other = std::move(candidate);
                 break;
             }
