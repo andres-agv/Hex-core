@@ -239,6 +239,8 @@ void RuntimeRealTest::siElContextoSeLlenaAMediaRespuestaSigue() {
     chat.send(filler + QStringLiteral("Responde solo: leído."));
     QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 180000);
     const int before = chat.contextUsed();
+    qInfo().noquote() << "contexto tras el relleno:" << before << "| respuesta:"
+                      << chat.messages()->data(chat.messages()->index(1), MessageModel::TextRole).toString();
     QVERIFY(before > 300 && before < 512);
 
     QSignalSpy turns(&chat.runtime(), &hexcore::RuntimeClient::turnCompleted);
