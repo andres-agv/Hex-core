@@ -68,9 +68,15 @@ que portar.
     (`info().changes`) no va puesta de entrada y nunca actúa sola: a media
     llamada emite `ChatTool::permissionNeeded` con lo que tocaría y no sigue
     hasta `permit`. `ChatSession` lo publica en `permission` y la ventana lo
-    enseña en `PermissionDialog`; se contesta con `answerPermission`. Cerrar
-    el diálogo o parar la respuesta es que no. Desde el móvil no se puede
-    contestar: se ve «Esperando tu permiso…» y se contesta en el PC.
+    enseña arriba de la caja de escritura, que crece para que quepa
+    (`PermissionCard` dentro de `Composer`; no una ventana aparte: rehecho el
+    2026-12-12), sin colores aparte: que no tiene vuelta atrás lo dice el
+    aviso; se contesta con `answerPermission`. Parar la respuesta es que no.
+    Lo contestado se guarda con la llamada (`permission` en `messages.tools`:
+    si lo dio, el botón que pulsó, las rutas, cuántas y el total), para la
+    memoria; en pantalla no se enseña (se probó una línea «✓ …» y sobraba). Desde
+    el móvil no se puede contestar: se ve «Esperando tu permiso…» y se
+    contesta en el PC.
   - Segunda entrada, `trash` (`TrashTool`): `move_to_trash`, a la papelera
     del sistema (`QFile::moveToTrash`), nunca borrado definitivo. Sin
     preguntar siquiera rechaza (`TrashTool::refusal`) la raíz de un disco, el

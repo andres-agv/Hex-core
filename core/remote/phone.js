@@ -227,7 +227,8 @@ function renderMessage(i) {
       a.appendChild(el("span", "", m.activity));
       fresh.appendChild(a);
     } else if (m.tools && m.tools.length) {
-      fresh.appendChild(el("div", "sources", toolsText(m.tools)));
+      const used = toolsText(m.tools);
+      if (used) fresh.appendChild(el("div", "sources", used));
     }
     if (m.thinking) {
       const d = el("details", "thinking");

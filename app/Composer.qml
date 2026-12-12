@@ -57,6 +57,8 @@ Rectangle {
     radius: 18
     color: Theme.card
     border.width: 1
+    // Esperando permiso: la pregunta va arriba, en la propia caja, que crece.
+    readonly property bool asking: chat.permission.tool !== undefined
     border.color: input.activeFocus ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.45) : Theme.surfaceHover
 
     ColumnLayout {
@@ -65,6 +67,21 @@ Rectangle {
         anchors.margins: 10
         anchors.topMargin: 12
         spacing: 6
+
+        PermissionCard {
+            visible: composerBox.asking
+            Layout.fillWidth: true
+            asked: composerBox.chat.permission
+            onAnswered: allowed => composerBox.chat.answerPermission(allowed)
+        }
+        Rectangle {
+            visible: composerBox.asking
+            Layout.fillWidth: true
+            Layout.leftMargin: 4
+            Layout.rightMargin: 4
+            implicitHeight: 1
+            color: Theme.hairline
+        }
 
         // Las imágenes elegidas para el mensaje siguiente.
         Flow {

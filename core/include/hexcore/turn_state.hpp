@@ -78,6 +78,9 @@ struct TurnState {
     QString roundThinking;
     // Y lo que le escribió a la persona antes de esas llamadas (solo de esta vuelta).
     QString roundSaid;
+    // Lo que contestó la persona al permiso que pidió la llamada en marcha
+    // (`ChatSession::answerPermission`); va con su resultado y se guarda.
+    QJsonObject permissionAnswer;
     // Las llamadas de la vuelta en curso y los resultados que ya han llegado.
     QList<ToolCall> calls;
     QList<ToolResult> results;

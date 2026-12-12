@@ -34,7 +34,6 @@ Item {
     required property FileActions fileActions
     // Pide abrir en grande una imagen creada.
     signal imageOpened(var picture)
-
     // «Búsqueda web ×2 · Página leída ×3 · Imagen creada · 14 s»
     function toolsUsedText(tools) {
         const names = {
@@ -240,7 +239,7 @@ Item {
         // respuesta, también al reabrir la conversación.
         Row {
             objectName: "toolsUsed"
-            visible: !body.mine && !entry.generating && entry.activity === "" && entry.toolsUsed.length > 0
+            visible: !body.mine && !entry.generating && entry.activity === "" && toolsUsedText.text !== ""
             spacing: 6
             bottomPadding: 4
             HxIcon {
@@ -250,6 +249,7 @@ Item {
                 tone: Theme.textMuted
             }
             Label {
+                id: toolsUsedText
                 objectName: "toolsUsedText"
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, body.width - 20)

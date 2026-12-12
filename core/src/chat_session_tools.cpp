@@ -152,6 +152,20 @@ void ChatSession::answerPermission(bool allowed) {
     if (!m_permissionTool)
         return;
     ChatTool* tool = m_permissionTool;
+    // Lo que contestó queda con la llamada: en la respuesta sale una línea
+    // con el botón que pulsó y sobre qué, también al reabrir.
+    const QVariantList items = m_permission.value(QStringLiteral("items")).toList();
+    QJsonArray paths;
+    for (qsizetype i = 0; i < items.size() && i < 20; ++i)
+        paths.append(items.at(i).toMap().value(QStringLiteral("path")).toString());
+    m_turn.permissionAnswer = {
+        {QStringLiteral("allowed"), allowed},
+        {QStringLiteral("choice"), m_permission.value(allowed ? QStringLiteral("accept") : QStringLiteral("decline"))
+                                       .toString()},
+        {QStringLiteral("paths"), paths},
+        {QStringLiteral("count"), int(items.size())},
+        {QStringLiteral("total"), m_permission.value(QStringLiteral("total")).toString()},
+        {QStringLiteral("permanent"), m_permission.value(QStringLiteral("permanent")).toBool()}};
     clearPermission();
     tool->permit(allowed);
 }
@@ -349,6 +363,8 @@ QJsonArray ChatSession::closeRound() {
             entry.insert(QStringLiteral("failed"), true);
         if (m_turn.results.at(i).declined)
             entry.insert(QStringLiteral("declined"), true);
+        if (!m_turn.results.at(i).permission.isEmpty())
+            entry.insert(QStringLiteral("permission"), m_turn.results.at(i).permission);
         if (!m_turn.results.at(i).url.isEmpty()) {
             entry.insert(QStringLiteral("url"), m_turn.results.at(i).url);
             entry.insert(QStringLiteral("title"), m_turn.results.at(i).title);
@@ -395,6 +411,10 @@ void ChatSession::toolFinished(const ToolResult& result) {
         return;
     m_turn.results.append(result);
     m_turn.results.last().text = defuseMarks(result.text, modelMarks());
+    if (!m_turn.permissionAnswer.isEmpty()) {
+        m_turn.results.last().permission = m_turn.permissionAnswer;
+        m_turn.permissionAnswer = {};
+    }
     if (m_turn.results.last().ms <= 0 && m_turn.toolClock.isValid())
         m_turn.results.last().ms = qMax<qint64>(1, m_turn.toolClock.elapsed());
     m_turn.toolClock.start();

@@ -283,18 +283,17 @@ private slots:
         QQuickItem* side = window->contentItem();
         QTRY_VERIFY(paintedWith(side, QStringLiteral("agentToolExtras"), QStringLiteral("1/5")));
 
-        QObject* dialog = window->findChild<QObject*>("permissionDialog");
-        QVERIFY(dialog);
+        // La pregunta sale en la respuesta, donde se paró, no en una ventana aparte.
+        const auto card = [&] { return shown(side, QStringLiteral("permissionCard")); };
         const auto ask = [&] {
             window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("borra los instaladores"));
             QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked");
-            return QTest::qWaitFor([&] { return dialog->property("opened").toBool(); }, 10000);
+            return QTest::qWaitFor([&] { return card() != nullptr; }, 10000);
         };
         QVERIFY(ask());
-        auto* content = qobject_cast<QQuickItem*>(dialog->property("contentItem").value<QObject*>());
-        QVERIFY(paintedWith(content, QStringLiteral("permissionPath"), QStringLiteral("instalador-viejo.exe")));
-        QTRY_VERIFY(paintedWith(content, QStringLiteral("permissionPath"), QStringLiteral("copia.zip")));
-        QCOMPARE(textOf(window, "permissionTotal"), QStringLiteral("En total: 2.0 MB"));
+        QVERIFY(paintedWith(card(), QStringLiteral("permissionPath"), QStringLiteral("instalador-viejo.exe")));
+        QTRY_VERIFY(paintedWith(card(), QStringLiteral("permissionPath"), QStringLiteral("copia.zip")));
+        QVERIFY(paintedWith(card(), QStringLiteral("permissionTotal"), QStringLiteral("En total: 2.0 MB")));
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
         if (!folder.isEmpty()) {
             window->resize(1280, 800);
@@ -302,18 +301,18 @@ private slots:
             QTest::qWait(400);
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_agente_permiso.png")));
         }
-        QVERIFY(textOf(window, "permissionWarning").contains(QStringLiteral("se puede recuperar")));
-        // Cerrarlo (Escape, o «No mover nada») es que no.
-        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("permissionDeny"), "clicked"));
+        QVERIFY(paintedWith(card(), QStringLiteral("permissionWarning"), QStringLiteral("se puede recuperar")));
+        // «No mover nada» es que no.
+        QVERIFY(QMetaObject::invokeMethod(painted(card(), QStringLiteral("permissionDeny")), "clicked"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
         QVERIFY(moved.isEmpty());
-        QVERIFY(!dialog->property("visible").toBool());
+        QTRY_VERIFY(card() == nullptr);
         // Aceptar sí lo manda.
         QVERIFY(ask());
-        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("permissionAllow"), "clicked"));
+        QVERIFY(QMetaObject::invokeMethod(painted(card(), QStringLiteral("permissionAllow")), "clicked"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
         QCOMPARE(moved.size(), 2);
-        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QTRY_VERIFY(card() == nullptr);
     }
 
     // Las herramientas del agente se eligen en su diálogo, con interruptores,

@@ -81,10 +81,6 @@ Rectangle {
         }
     }
 
-    // El permiso que pide una herramienta del agente antes de cambiar algo.
-    PermissionDialog {
-        chat: sidebar.chat
-    }
     AgentToolsDialog {
         id: agentToolsDialog
         chat: sidebar.chat

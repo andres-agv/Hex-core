@@ -41,6 +41,10 @@ struct ToolResult {
     // (`prompt`, `seed`, `width`, `height`, `steps`, `model`, `ms`, `edited`,
     // `request`). Se guarda así con la respuesta.
     QJsonObject image;
+    // Lo que contestó la persona si la herramienta pidió permiso: `allowed`, el
+    // botón que pulsó (`choice`), las rutas (`paths`, hasta 20), cuántas eran
+    // (`count`) y el total. Lo pone ChatSession y se guarda con la llamada.
+    QJsonObject permission;
 };
 
 // Lo que se le enseña a la persona mientras trabaja una herramienta: el texto y
