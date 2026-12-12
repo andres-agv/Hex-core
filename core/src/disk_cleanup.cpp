@@ -276,7 +276,7 @@ std::vector<Place> usualPlaces() {
 QString how(Who who) {
     switch (who) {
     case Who::Agent:
-        return QStringLiteral("can go: it is made again (what is inside, not the folder)");
+        return QStringLiteral("safe to delete what is inside (it is made again)");
     case Who::Ask:
         return QStringLiteral("check first: you may want to keep some of it");
     case Who::Person:

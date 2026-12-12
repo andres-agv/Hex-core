@@ -561,7 +561,7 @@ private slots:
         QVERIFY2(got.text.startsWith(QStringLiteral("The usual places where removable things pile up take ")),
                  qPrintable(got.text));
         QVERIFY(got.text.contains(QStringLiteral("\nWhat | Size | Path | How it can be removed\n")));
-        QVERIFY2(QRegularExpression(QStringLiteral("\\nTemporary files \\| (at least )?[0-9.]+ [KMGT]?B \\| [^|]+ \\| can go: it is made again"))
+        QVERIFY2(QRegularExpression(QStringLiteral("\\nTemporary files \\| (at least )?[0-9.]+ [KMGT]?B \\| [^|]+ \\| safe to delete what is inside"))
                      .match(got.text).hasMatch(), qPrintable(got.text));
         if (qEnvironmentVariableIsSet("HEXCORE_DISK_BENCH"))
             qInfo().noquote() << got.text;
