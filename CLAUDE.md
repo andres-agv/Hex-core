@@ -142,6 +142,18 @@ que portar.
     Mover nunca pisa nada; en el mismo disco cambia de sitio y a otro copia
     a trozos y solo con la copia entera quita el original (parado a medias,
     deshace la copia); comprueba antes que cabe.
+  - Sexta, `close_programs` (`ProgramCloser`, `program_closer.cpp`): cierra
+    los programas que tienen abierto lo que no se deja borrar o mover, por
+    ruta o por pid, con permiso (lo no guardado se pierde). Quién tiene algo
+    abierto lo dice `running_programs.cpp` (`programsUsing`: en Windows el
+    Gestor de reinicio, `rstrtmgr`, hasta 5000 ficheros de una carpeta; en
+    Linux, /proc). Nunca cierra Hex, su motor, los procesos del sistema por
+    nombre ni lo de otra sesión o usuario (`closeRefusal`); por la carpeta no
+    se decide (PowerShell está en System32, casi todo Linux en /usr). Cierra
+    pidiéndolo primero (WM_CLOSE a sus ventanas, SIGTERM) y a los 5 s lo
+    termina. Borrar y mandar a la papelera, cuando algo falla, dicen quién lo
+    tiene abierto (`heldBy`) o que está protegido si no es nadie: el modelo
+    se inventaba la causa (2026-12-12: «un .venv activo», y era godot-ai).
   - Segundo tema, "Ficheros" (`FileReader`, id `files`, sin `within`): solo
     lee. `read_text_file` da un fichero de texto por tramos con las líneas
     numeradas (200 de entrada, 400 de tope; una línea enorme se corta) y

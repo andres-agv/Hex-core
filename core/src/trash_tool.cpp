@@ -10,6 +10,7 @@
 
 #include "disk_walk.hpp"
 #include "hexcore/disk_tools.hpp"
+#include "hexcore/running_programs.hpp"
 
 #include <QSettings>
 
@@ -49,6 +50,18 @@ bool within(const QString& path, const QString& folder) {
     return same(path, folder) || same(path.left(base.size()), base);
 }
 
+// Quién tiene abierto lo que no se pudo quitar, para que el modelo lo diga en
+// vez de suponerlo, y pueda ofrecer cerrarlo.
+QString heldBy(const QStringList& paths) {
+    const QList<RunningProgram> programs = programsUsing(paths);
+    if (programs.isEmpty())
+        return QStringLiteral("No program has it open: it is protected (read-only, or it needs administrator "
+                              "rights).");
+    return QStringLiteral("It is in use by these programs: %1. Once they are closed it can be removed: if the "
+                          "person wants, close them with close_programs (if you have it; the person is asked "
+                          "first), or tell them which programs to close.").arg(programList(programs));
+}
+
 QString env(const char* name) {
     const QString value = qEnvironmentVariable(name);
     return value.isEmpty() ? QString() : clean(value);
@@ -61,13 +74,17 @@ TrashTool::TrashTool(QObject* parent, Mode mode) : ChatTool(parent), m_mode(mode
     m_bin = &TrashTool::systemBin;
     if (forGood()) {
         m_mover = [](const QString& path, QString* why) {
+            const bool folder = QFileInfo(path).isDir();
             int left = 0;
             QString first;
-            removeTree(toFs(path), &left, &first);
+            QStringList stuck;
+            removeTree(toFs(path), &left, &first, &stuck);
             if (left == 0)
                 return true;
-            *why = QStringLiteral("%1 things in it could not be deleted (in use or protected), the first one %2; the "
-                                  "rest of it is gone").arg(left).arg(native(first));
+            *why = (folder ? QStringLiteral("%1 things in it could not be deleted, the first one %2; the rest of it is "
+                                            "gone. ").arg(left).arg(native(first))
+                           : QStringLiteral("it could not be deleted. ")) +
+                   heldBy(stuck);
             return false;
         };
         return;
@@ -76,7 +93,7 @@ TrashTool::TrashTool(QObject* parent, Mode mode) : ChatTool(parent), m_mode(mode
         QFile file(path);
         if (file.moveToTrash())
             return true;
-        *why = file.errorString();
+        *why = file.errorString() + QStringLiteral(". ") + heldBy({path});
         return false;
     };
 }

@@ -1828,6 +1828,10 @@
         <source>Copy the answer</source>
         <translation>Copiar la respuesta</translation>
     </message>
+    <message>
+        <source>Programs closed</source>
+        <translation>Programas cerrados</translation>
+    </message>
 </context>
 <context>
     <name>ModelsPage</name>
@@ -4493,6 +4497,69 @@
         <location filename="../../core/src/builtin_tools.cpp" line="84"/>
         <source>Writing the answer…</source>
         <translation>Escribiendo la respuesta…</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::ProgramCloser</name>
+    <message>
+        <location filename="../../core/src/program_closer.cpp" line="60"/>
+        <source>Close programs</source>
+        <translation>Cerrar programas</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_closer.cpp" line="61"/>
+        <source>Closes the programs that keep a file open when that stops it from being deleted or moved. It shows you which programs first and closes nothing until you accept.</source>
+        <translation>Cierra los programas que tienen un archivo abierto cuando eso impide borrarlo o moverlo. Antes te enseña qué programas son y no cierra nada hasta que aceptas.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_closer.cpp" line="103"/>
+        <source>Looking for the programs that use it…</source>
+        <translation>Buscando qué programas lo usan…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_closer.cpp" line="111"/>
+        <source>Writing the answer…</source>
+        <translation>Escribiendo la respuesta…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_closer.cpp" line="165"/>
+        <source>process %1</source>
+        <translation>proceso %1</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_closer.cpp" line="169"/>
+        <source>Close this program?</source>
+        <translation>¿Cerrar este programa?</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_closer.cpp" line="169"/>
+        <source>Close these programs?</source>
+        <translation>¿Cerrar estos programas?</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_closer.cpp" line="170"/>
+        <source>The agent wants to close them so it can carry on. Anything not saved in them is lost.</source>
+        <translation>El agente quiere cerrarlos para poder seguir. Lo que no esté guardado en ellos se pierde.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_closer.cpp" line="171"/>
+        <source>Close it</source>
+        <translation>Cerrarlo</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_closer.cpp" line="171"/>
+        <source>Close them</source>
+        <translation>Cerrarlos</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_closer.cpp" line="172"/>
+        <source>Do not close anything</source>
+        <translation>No cerrar nada</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_closer.cpp" line="178"/>
+        <source>Closing programs…</source>
+        <translation>Cerrando programas…</translation>
     </message>
 </context>
 </TS>

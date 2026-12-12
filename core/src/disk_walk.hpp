@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QString>
+#include <QStringList>
 
 #include <atomic>
 #include <chrono>
@@ -114,7 +115,8 @@ inline qint64 sizeOf(const fs::directory_entry& file) {
 // Borra `path` con todo lo que tenga dentro y sigue aunque algo no se deje:
 // cuenta en `left` lo que queda y apunta lo primero. De un enlace o una unión
 // a otra carpeta se quita el enlace, nunca lo que hay detrás.
-inline void removeTree(const fs::path& path, int* left, QString* first) {
+// `failed`, si se da, se queda con los primeros que no se pudieron borrar.
+inline void removeTree(const fs::path& path, int* left, QString* first, QStringList* failed = nullptr) {
     std::error_code error;
     const fs::file_status status = fs::symlink_status(path, error);
     if (!error && fs::is_directory(status)) {
@@ -122,7 +124,7 @@ inline void removeTree(const fs::path& path, int* left, QString* first) {
         for (fs::directory_iterator it(path, error), end; !error && it != end; it.increment(error))
             inside.push_back(it->path());
         for (const fs::path& child : inside)
-            removeTree(child, left, first);
+            removeTree(child, left, first, failed);
         error.clear();
     }
     if (!error)
@@ -130,6 +132,8 @@ inline void removeTree(const fs::path& path, int* left, QString* first) {
     if (error) {
         if (*left == 0)
             *first = fromFs(path);
+        if (failed && failed->size() < 2000)
+            failed->append(fromFs(path));
         ++*left;
     }
 }

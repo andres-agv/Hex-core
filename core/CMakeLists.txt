@@ -24,6 +24,10 @@ qt_add_library(hexcore STATIC
     src/confirmed_tool.cpp
     include/hexcore/disk_change_tools.hpp
     src/disk_change_tools.cpp
+    include/hexcore/running_programs.hpp
+    src/running_programs.cpp
+    include/hexcore/program_closer.hpp
+    src/program_closer.cpp
     include/hexcore/file_tools.hpp
     src/file_tools.cpp
     src/disk_cleanup.hpp
@@ -131,6 +135,8 @@ target_link_libraries(hexcore PUBLIC Qt6::Core Qt6::Network PRIVATE Qt6::Gui Qt6
 if(WIN32)
     # gpu_info lee la VRAM de la tarjeta con DXGI.
     target_link_libraries(hexcore PRIVATE dxgi)
+    # running_programs pregunta al Gestor de reinicio quién tiene un fichero abierto.
+    target_link_libraries(hexcore PRIVATE rstrtmgr)
 endif()
 if(MSVC)
     set_source_files_properties(src/chat_template.cpp PROPERTIES COMPILE_OPTIONS "/bigobj")

@@ -12,6 +12,7 @@
 #include "hexcore/disk_tools.hpp"
 #include "hexcore/disk_change_tools.hpp"
 #include "hexcore/file_tools.hpp"
+#include "hexcore/program_closer.hpp"
 #include "hexcore/trash_tool.hpp"
 #include "hexcore/thinking.hpp"
 
@@ -26,6 +27,7 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     // Detrás, las del catálogo del modo agente.
     m_agentCatalog = {new DiskExplorer(this), new TrashTool(this),
                       new TrashTool(this, TrashTool::Mode::ForGood), new BinEmptier(this), new ItemMover(this),
+                      new ProgramCloser(this),
                       new FileReader(this)};
     for (ChatTool* tool : QList<ChatTool*>{&m_webTools, m_documentTool, m_imageTool} + m_agentCatalog) {
         m_toolBox.add(tool);

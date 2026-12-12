@@ -52,6 +52,7 @@ Item {
             "delete_permanently": qsTr("Deleted for good"),
             "empty_recycle_bin": qsTr("Recycle bin emptied"),
             "move_items": qsTr("Moved"),
+            "close_programs": qsTr("Programs closed"),
             "create_folder": qsTr("Folder created"),
             "read_text_file": qsTr("File read"),
             "search_in_files": qsTr("Searched inside files")
