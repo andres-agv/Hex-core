@@ -276,7 +276,7 @@ std::vector<Place> usualPlaces() {
 QString how(Who who) {
     switch (who) {
     case Who::Agent:
-        return QStringLiteral("can go: it is made again when needed (what is inside, not the folder itself)");
+        return QStringLiteral("can go: it is made again (what is inside, not the folder)");
     case Who::Ask:
         return QStringLiteral("check first: you may want to keep some of it");
     case Who::Person:
@@ -364,8 +364,8 @@ QString cleanupCandidates(Budget& budget) {
                          place.path.isEmpty() ? QStringLiteral("-") : native(place.path), how(place.who));
     text += QStringLiteral("Caches and temporary files are made again when needed. Programs that are open keep some of these files in use, so not all of it can go. These "
                            "are only the usual places: what fills a drive is often somewhere else (folder_sizes). When you show "
-                           "this to the person, keep the last column in the table, in their language, and do not sum "
-                           "it up in a note instead. This only reports: do not end by offering to clean anything.");
+                           "this to the person, put all %1 rows in the table, the small ones too, and keep the last "
+                           "column, in their language; do not sum it up in a note instead. This only reports: do not end by offering to clean anything.").arg(places.size());
     return text;
 }
 
