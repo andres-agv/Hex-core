@@ -116,6 +116,7 @@ private:
         bool tailscale = false;
         QString device;          // el id del equipo, ya comprobada su clave
         QProcess* process = nullptr;
+        QString trace;           // con HEXCORE_ENGINE_TRACE: dónde se copia lo que va al motor
         bool ready = false;      // el motor ya dijo `ready`: se pasa todo tal cual
         QByteArray out;          // lo que el motor ha dicho antes de `ready`, sin línea entera aún
         QByteArray err;
@@ -132,6 +133,8 @@ private:
     void launch(QTcpSocket* socket, const QString& modelPath, const QString& context);
     void relayOut(QTcpSocket* socket);
     void relayErr(QTcpSocket* socket);
+    // Lo que manda el otro equipo, a su motor (y, si se pide, a la traza).
+    void toEngine(QTcpSocket* socket, const QByteArray& data);
     void drop(QTcpSocket* socket);
     void dropDevice(const QString& id);
     void answerDiscovery();

@@ -1,6 +1,8 @@
 #include "hexcore/remote/engine_server.hpp"
 
+#include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QHostInfo>
 #include <QJsonArray>
@@ -13,6 +15,11 @@
 #include <QUdpSocket>
 
 #include "hexcore/remote/remote_network.hpp"
+
+#ifdef Q_OS_LINUX
+#include <csignal>
+#include <sys/prctl.h>
+#endif
 
 namespace hexcore {
 
@@ -195,7 +202,7 @@ void EngineServer::readFrom(QTcpSocket* socket) {
     if (it->hello) {
         // Ya presentado: lo que llega es para el motor (guardado mientras se lanza).
         if (it->process)
-            it->process->write(socket->readAll());
+            toEngine(socket, socket->readAll());
         else if (it->buffer.size() < 64 * 1024 * 1024)
             it->buffer += socket->readAll();
         else
@@ -223,7 +230,7 @@ void EngineServer::readFrom(QTcpSocket* socket) {
     auto again = m_links.find(socket);
     if (again != m_links.end() && !rest.isEmpty()) {
         if (again->process)
-            again->process->write(rest);
+            toEngine(socket, rest);
         else
             again->buffer.prepend(rest);
     }
@@ -368,12 +375,27 @@ void EngineServer::launch(QTcpSocket* socket, const QString& modelPath, const QS
         process->deleteLater();
     });
     qInfo().noquote() << "prestar el motor:" << QFileInfo(modelPath).fileName() << "a" << lentTo();
+    // Para cazar un fallo que solo sale con lo que manda el otro equipo: con
+    // HEXCORE_ENGINE_TRACE=<carpeta>, cada uso deja ahí, tal cual, lo que llegó
+    // para el motor (se puede volver a dar a `helios_runtime` por su entrada).
+    if (const QString folder = qEnvironmentVariable("HEXCORE_ENGINE_TRACE"); !folder.isEmpty()) {
+        QDir().mkpath(folder);
+        m_links[socket].trace = QDir(folder).filePath(
+            QStringLiteral("prestado-%1-%2.ndjson")
+                .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss")), QFileInfo(modelPath).baseName()));
+        qInfo().noquote() << "prestar el motor: traza en" << m_links[socket].trace;
+    }
+#ifdef Q_OS_LINUX
+    // Que muera con este Hex: si se cierra de golpe, el motor no se queda
+    // ocupando la tarjeta (pasó con uno prestado, 8,8 GB).
+    process->setChildProcessModifier([] { ::prctl(PR_SET_PDEATHSIG, SIGTERM); });
+#endif
     process->start(m_runtime, QStringList{QStringLiteral("--model"), modelPath, QStringLiteral("--ctx"), context}
                                   + m_extraArguments);
     // Lo que llegó pegado a la presentación.
     const QByteArray early = std::exchange(m_links[socket].buffer, {});
     if (!early.isEmpty())
-        process->write(early);
+        toEngine(socket, early);
     emit lendingChanged();
 }
 
@@ -422,6 +444,18 @@ void EngineServer::relayErr(QTcpSocket* socket) {
 }
 
 // Se cortó la conexión: su motor se cierra (pidiéndolo y, si no, a la fuerza).
+void EngineServer::toEngine(QTcpSocket* socket, const QByteArray& data) {
+    const auto it = m_links.constFind(socket);
+    if (it == m_links.cend() || !it->process || data.isEmpty())
+        return;
+    it->process->write(data);
+    if (!it->trace.isEmpty()) {
+        QFile trace(it->trace);
+        if (trace.open(QIODevice::Append))
+            trace.write(data);
+    }
+}
+
 void EngineServer::drop(QTcpSocket* socket) {
     auto it = m_links.find(socket);
     if (it == m_links.end())

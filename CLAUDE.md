@@ -966,7 +966,13 @@ tarjeta que la recibe (también las de WSL o Hyper-V) con su huella
 dirección de casa, y no se ofrece a sí mismo. Pruebas: `EngineServerTest`
 (los dos lados en este equipo) y `MainWindowSharingTest`. Sin hacer: bajar
 modelos del otro desde el que lo usa, `hex-server` sin ventana para Ubuntu
-Server y el paso de la bienvenida. Sin probar con dos equipos de verdad.
+Server y el paso de la bienvenida. Con `HEXCORE_ENGINE_TRACE=<carpeta>` en quien presta, cada
+uso deja allí tal cual lo que llegó para el motor (`prestado-<fecha>-<modelo>.ndjson`),
+para volver a dárselo a `helios_runtime`. En Linux el motor prestado muere
+con el Hex que lo lanzó (`PR_SET_PDEATHSIG`): uno se quedó vivo ocupando 8,8 GB.
+Probado con dos equipos el 2026-12-12 (Windows usando el de un Linux con una
+2080 Ti): Inkling 2 dio «MoE expertos: índice fuera de rango» (un NaN en el
+enrutador) que el motor solo no repite; sin aclarar.
 
 La app de la pantalla de inicio del iPhone no comparte lo guardado con Safari,
 así que se empareja aparte: la pantalla de emparejar admite el enlace o la

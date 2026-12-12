@@ -219,6 +219,28 @@ private slots:
         QVERIFY(borrower.link.modelsError().contains(QStringLiteral("same computer")));
     }
 
+    // Con HEXCORE_ENGINE_TRACE, lo que el otro equipo manda a su motor queda
+    // tal cual en un fichero, para volver a dárselo al motor.
+    void laTrazaGuardaLoQueVaAlMotor() {
+        QTemporaryDir traces;
+        qputenv("HEXCORE_ENGINE_TRACE", traces.path().toUtf8());
+        Lender lender;
+        Borrower borrower;
+        QVERIFY(borrower.pairWith(lender.server));
+        RuntimeClient::setRemoteKey(borrower.settings.remoteKey());
+        RuntimeClient client;
+        QVERIFY(startReady(client, RuntimeClient::remoteAddress(borrower.settings.remoteHosts()), borrower.arguments()));
+        QSignalSpy stopped(&client, &RuntimeClient::stopped);
+        client.shutdown();
+        QVERIFY(stopped.wait(8000));
+        qunsetenv("HEXCORE_ENGINE_TRACE");
+        const QStringList files = QDir(traces.path()).entryList({QStringLiteral("prestado-*.ndjson")}, QDir::Files);
+        QCOMPARE(files.size(), 1);
+        QFile trace(QDir(traces.path()).filePath(files.first()));
+        QVERIFY(trace.open(QIODevice::ReadOnly));
+        QVERIFY(trace.readAll().contains("\"shutdown\""));
+    }
+
     void diceQueModelosTiene() {
         Lender lender;
         Borrower borrower;
