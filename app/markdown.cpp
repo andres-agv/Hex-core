@@ -147,6 +147,22 @@ QString Markdown::toHtml(const QString& text, bool light, const QString& link, c
         table->setFormat(format);
     }
 
+    // En una celda, una ruta larga no tiene espacios y se partía por cualquier
+    // letra. Tras cada barra va un espacio sin ancho: ahí es donde puede
+    // cortarse. (Al copiar se quita: ver AnswerText.qml.)
+    for (QTextBlock block = document.begin(); block.isValid(); block = block.next()) {
+        if (!QTextCursor(block).currentTable())
+            continue;
+        const QString inside = block.text();
+        for (qsizetype i = inside.size() - 2; i >= 0; --i) {
+            if (inside.at(i) != QLatin1Char('\\') && inside.at(i) != QLatin1Char('/'))
+                continue;
+            QTextCursor after(&document);
+            after.setPosition(block.position() + int(i) + 1);
+            after.insertText(QString(QChar(0x200b)));
+        }
+    }
+
     // Las listas, sin sangría propia y con el mismo punto se escriban con «-»,
     // «*» o «+». Cada una se toca una sola vez.
     QList<QTextList*> lists;

@@ -21,6 +21,14 @@ TextEdit {
         if (/^(https?|mailto):/i.test(link))
             Qt.openUrlExternally(link)
     }
+    // Al copiar un trozo, sin los espacios sin ancho que parten las rutas de
+    // las tablas: pegados en otro sitio, la ruta no valdría.
+    Keys.onPressed: event => {
+        if (event.matches(StandardKey.Copy) && selectedText !== "") {
+            Markdown.copy(selectedText.replace(/\u200b/g, "").replace(/[\u2028\u2029]/g, "\n"))
+            event.accepted = true
+        }
+    }
     HoverHandler {
         cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor
     }

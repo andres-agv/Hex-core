@@ -3,6 +3,9 @@
 #include <QClipboard>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTextBlock>
+#include <QTextDocument>
+#include <QTextLayout>
 
 #include "markdown.hpp"
 
@@ -57,11 +60,38 @@ private slots:
         QVERIFY(html.contains(QStringLiteral("C:\\Users\\ana\\.cache</span>")) ||
                 html.contains(QStringLiteral("C:\\Users\\ana\\.cache<")));
         QVERIFY(!html.contains(QStringLiteral("\\\\.cache")));
-        QVERIFY(html.contains(QStringLiteral("C:\\datos\\(copia)\\x")));
+        const QString plain = QString(html).remove(QChar(0x200b));
+        QVERIFY(plain.contains(QStringLiteral("C:\\datos\\(copia)\\x")));
         // Tampoco se pierde delante de un símbolo como <.
-        QVERIFY2(html.contains(QStringLiteral("C:\\User Data\\&lt;cada perfil&gt;\\Cache")), qPrintable(html));
+        QVERIFY2(plain.contains(QStringLiteral("C:\\User Data\\&lt;cada perfil&gt;\\Cache")), qPrintable(html));
+        // En la tabla, tras cada barra puede cortarse la línea; fuera, no hace falta.
+        QVERIFY2(html.contains(QStringLiteral("C:\\\u200bdatos\\\u200b(copia)\\\u200bx")), qPrintable(html));
         // Fuera de una ruta, el escape de Markdown sigue valiendo.
         QVERIFY(html.contains(QStringLiteral("*asterisco* suelto")));
+    }
+
+    // Una ruta larga en una celda estrecha se parte por sus barras, no por
+    // mitad de un nombre.
+    void lasRutasDeUnaTablaSeCortanPorLasBarras() {
+        const QString html = Markdown::toHtml(QStringLiteral(
+            "| Qué | Ruta |\n|---|---|\n| Restos | `C:\\Users\\asus\\AppData\\Local\\SquirrelTemp\\packages` |\n"));
+        QTextDocument document;
+        document.setHtml(html);
+        document.setTextWidth(260);
+        (void)document.size();   // hasta que no se pide, no se reparte en líneas
+        int lines = 0;
+        for (QTextBlock block = document.begin(); block.isValid(); block = block.next()) {
+            if (!block.text().contains(QStringLiteral("Squirrel")))
+                continue;
+            const QTextLayout* layout = block.layout();
+            lines = layout->lineCount();
+            for (int i = 0; i + 1 < lines; ++i) {
+                const QTextLine line = layout->lineAt(i);
+                const QString text = block.text().mid(line.textStart(), line.textLength());
+                QVERIFY2(text.endsWith(QStringLiteral("\\\u200b")), qPrintable(text));
+            }
+        }
+        QVERIFY2(lines > 1, "la ruta no llegó a partirse: la prueba no prueba nada");
     }
 
     // Mientras sale la respuesta, una última línea que solo es el principio de
