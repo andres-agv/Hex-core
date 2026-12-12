@@ -93,6 +93,13 @@ que portar.
     must accept first", MiniCPM5 razonando no se atrevía a llamarla y
     preguntaba él: se aceptaba dos veces (medido en `tools/ejecutor` del
     motor, 2026-12-12).
+  - Entre vueltas de herramientas de un mismo mensaje, al modelo se le
+    devuelve lo que razonó antes de cada llamada (`reasoning_content` en su
+    mensaje con `tool_calls`; `roundMessages(rounds, true)`): no pierde el
+    plan y relee lo mismo que generó. Se guarda en la primera llamada de la
+    vuelta (`thinking`). Al historial pasa sin ello, que es lo que hacen las
+    plantillas con los mensajes anteriores a la última pregunta. Lo recomienda
+    openbmb para MiniCPM5; la mejora medida es corta (9B 17→18 de 19).
   - `ConfirmedTool`: la base de las que preguntan. Lleva el vaivén (preparar
     en un hilo, preguntar, hacer en un hilo, cancelar); quien hereda dice qué
     se pregunta (`prepare`, con los textos del diálogo: `ToolPermission::title`,

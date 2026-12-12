@@ -472,7 +472,18 @@ private slots:
         // «cavilo{tope=512}» son 16 letras: unos 6 tokens menos para la respuesta.
         QVERIFY2(thought.contains(QStringLiteral("cavilo{tope=506 ")), qPrintable(thought));
         QVERIFY(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)")));
-        QVERIFY(!textAt(chat, 1).contains(QStringLiteral("</think>")));
+        // Lo que razonó antes de llamar se le devuelve con la llamada: no
+        // pierde el plan entre una vuelta y la siguiente.
+        QVERIFY2(textAt(chat, 1).contains(QStringLiteral("<user>busca\n<assistant>(think)cavilo{tope=512}(/think)(tool_call)"
+                                                         "{\"name\": \"web_search\"")),
+                 qPrintable(textAt(chat, 1).right(600)));
+
+        // En el mensaje siguiente ya no va: en el historial queda la llamada
+        // sola. (El eco de la respuesta anterior sí lo lleva, dentro de su texto.)
+        chat.send(QStringLiteral("gracias"), {}, {}, false);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY2(textAt(chat, 3).contains(QStringLiteral("<user>busca\n<assistant>(tool_call){\"name\": \"web_search\"")),
+                 qPrintable(textAt(chat, 3).right(900)));
     }
 };
 

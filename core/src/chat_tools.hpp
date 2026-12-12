@@ -64,6 +64,10 @@ QVariantList roundFiles(const QJsonArray& rounds);
 // Esas vueltas como mensajes para la plantilla: el del modelo con sus llamadas
 // y detrás la respuesta de cada una. Los ids son siempre los mismos para las
 // mismas vueltas, así que el prompt no cambia al reabrir la conversación.
-QJsonArray roundMessages(const QJsonArray& rounds);
+// `withThinking`: el mensaje del modelo lleva además lo que razonó antes de
+// llamar (`reasoning_content`). Solo mientras dura el mensaje en curso: así no
+// pierde el plan entre una vuelta y la siguiente, y lo que relee es lo mismo
+// que generó. En el historial va sin ello, como lo dejan las plantillas.
+QJsonArray roundMessages(const QJsonArray& rounds, bool withThinking = false);
 
 }

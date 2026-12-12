@@ -183,6 +183,7 @@ bool ChatSession::takeToolCalls(const QString& reason, const QString& visible) {
         m_turn.thinking += (m_turn.thinking.isEmpty() ? QString() : QStringLiteral("\n\n")) + parts.thinking;
     m_turn.thinkingSpent += int((parts.thinking.size() + 2) / 3);
     showThinking(m_turn.thinking);
+    m_turn.roundThinking = parts.thinking.trimmed();
     m_turn.said = withSaid(scan.text.trimmed());
     showText(m_turn.said);
     m_turn.answerPrefix.clear();
@@ -341,12 +342,16 @@ QJsonArray ChatSession::closeRound() {
                                                              {QStringLiteral("size"), double(file.size)},
                                                              {QStringLiteral("type"), file.type}});
         }
+        // Lo razonado antes de la vuelta va con su primera llamada.
+        if (i == 0 && !m_turn.roundThinking.isEmpty())
+            entry.insert(QStringLiteral("thinking"), m_turn.roundThinking);
         round.append(entry);
     }
+    m_turn.roundThinking.clear();
     m_turn.toolMessages = {};
     m_turn.toolRounds.append(round);
     showList(ChatEvent::Type::ToolsUsed, roundUsage(m_turn.toolRounds));
-    for (const QJsonValue& message : roundMessages(m_turn.toolRounds))
+    for (const QJsonValue& message : roundMessages(m_turn.toolRounds, true))
         m_turn.toolMessages.append(message);
     m_turn.calls.clear();
     m_turn.results.clear();

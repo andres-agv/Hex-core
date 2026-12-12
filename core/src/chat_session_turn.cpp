@@ -465,7 +465,8 @@ void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool
     const bool accepted = !(failed && raw.isEmpty() && m_turn.toolRounds.isEmpty());
     if (accepted) {
         m_history.append(m_turn.user);
-        for (const QJsonValue& message : std::as_const(m_turn.toolMessages))
+        // Al historial, sin lo razonado: solo valía durante el mensaje.
+        for (const QJsonValue& message : roundMessages(m_turn.toolRounds))
             m_history.append(message);
         m_history.append(chatMessage(QStringLiteral("assistant"), answer));
         // Las imágenes de la conversación, el motor las tiene desde ahora.

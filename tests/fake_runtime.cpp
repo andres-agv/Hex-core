@@ -46,6 +46,7 @@
 #include <QJsonDocument>
 #include <QHash>
 #include <QJsonObject>
+#include <QRegularExpression>
 
 #include <iostream>
 #include <string>
@@ -60,6 +61,7 @@ namespace {
 const char* kTemplate =
     "{{ bos_token }}{% if tools %}<tools>{% for t in tools %}{{ t.function.name }};{% endfor %}</tools>{% endif %}"
     "{% for m in messages %}<{{ m.role }}>"
+    "{% if m.reasoning_content %}<think>{{ m.reasoning_content }}</think>{% endif %}"
     "{% if m.tool_calls %}{% for c in m.tool_calls %}<tool_call>{\"name\": \"{{ c.function.name }}\", "
     "\"arguments\": {{ c.function.arguments | tojson }}}</tool_call>{% endfor %}{% endif %}"
     "{% if m.role == 'tool' %}<tool_response>{{ m.content }}</tool_response>"
@@ -70,6 +72,21 @@ const char* kTemplate =
 const char* kThinkTail = "{% if enable_thinking %}<effort={{ reasoning_effort }}><think>{{ '\n' }}{% endif %}";
 const char* kThinkInlineTail = "{% if enable_thinking %}<effort={{ reasoning_effort }}>{% endif %}";
 const QString kThinkOpen = QStringLiteral("<think>");
+
+// Las vueltas de herramientas que el prompt ya trae tras el último mensaje de
+// la persona: cada mensaje del modelo con llamadas, lleve o no delante lo que
+// razonó.
+int roundsDone(const QString& prompt) {
+    static const QRegularExpression round(QStringLiteral("<assistant>(<think>.*?</think>)?<tool_call>"),
+                                          QRegularExpression::DotMatchesEverythingOption);
+    int count = 0;
+    auto found = round.globalMatch(prompt.mid(prompt.lastIndexOf(QStringLiteral("<user>"))));
+    while (found.hasNext()) {
+        found.next();
+        ++count;
+    }
+    return count;
+}
 const QString kThinkClose = QStringLiteral("</think>");
 const QString kMarker = QStringLiteral("[img]");
 
@@ -469,13 +486,11 @@ int main(int argc, char* argv[]) {
                 emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible}});
                 finish = "stop";
             } else if (preformatted && text.contains(QStringLiteral("<tools>")) &&
-                       text.mid(text.lastIndexOf(QStringLiteral("<user>"))).count(QStringLiteral("<assistant><tool_call>")) <
+                       roundsDone(text) <
                            script.size() &&
-                       declared(text, script.at(int(text.mid(text.lastIndexOf(QStringLiteral("<user>")))
-                                                        .count(QStringLiteral("<assistant><tool_call>")))))) {
+                       declared(text, script.at(int(roundsDone(text))))) {
                 // La vuelta siguiente del guion.
-                const int round = int(text.mid(text.lastIndexOf(QStringLiteral("<user>")))
-                                          .count(QStringLiteral("<assistant><tool_call>")));
+                const int round = int(roundsDone(text));
                 const QJsonValue step = script.at(round);
                 const QJsonArray calls = step.isArray() ? step.toArray() : QJsonArray{step};
                 // Si el prompt deja el pensamiento abierto, razona antes de llamar.
@@ -540,6 +555,7 @@ int main(int argc, char* argv[]) {
                 // Ni las marcas de las herramientas: serían otra llamada.
                 pieces << head << QString(text).replace(kMarker, QStringLiteral("(img)"))
                                                 .replace(kThinkOpen, QStringLiteral("(think)"))
+                                                .replace(QStringLiteral("</think>"), QStringLiteral("(/think)"))
                                                 .replace(QStringLiteral("<tools>"), QStringLiteral("(tools)"))
                                                 .replace(QStringLiteral("<tool_call>"), QStringLiteral("(tool_call)"))
                                                 .replace(QStringLiteral("</tool_call>"), QStringLiteral("(/tool_call)"))
