@@ -276,15 +276,15 @@ std::vector<Place> usualPlaces() {
 QString how(Who who) {
     switch (who) {
     case Who::Agent:
-        return QStringLiteral("you, with the person's permission: what is inside, not the folder itself");
+        return QStringLiteral("can go: it is made again when needed (what is inside, not the folder itself)");
     case Who::Ask:
-        return QStringLiteral("you, but ask which ones first: the person may want some");
+        return QStringLiteral("look first: some of it may be wanted");
     case Who::Person:
-        return QStringLiteral("the person, by emptying it");
+        return QStringLiteral("goes when the recycle bin is emptied");
     case Who::System:
         break;
     }
-    return QStringLiteral("the person, from the system's storage settings");
+    return QStringLiteral("not by hand: from the system's storage settings");
 }
 
 }
@@ -356,7 +356,7 @@ QString cleanupCandidates(Budget& budget) {
         complete = complete && place.whole;
     }
     QString text = QStringLiteral("The usual places where removable things pile up take %1%2 in total, largest "
-                                  "first:\nWhat | Size | Path | Who can remove it\n")
+                                  "first:\nWhat | Size | Path | How it can be removed\n")
                        .arg(complete ? QString() : QStringLiteral("at least "), sizeText(total));
     for (const Place& place : places)
         text += QStringLiteral("%1 | %2%3 | %4 | %5\n")
@@ -364,10 +364,8 @@ QString cleanupCandidates(Budget& budget) {
                          place.path.isEmpty() ? QStringLiteral("-") : native(place.path), how(place.who));
     text += QStringLiteral("Caches and temporary files are made again when needed. Programs that are open keep some of these files in use, so not all of it can go. These "
                            "are only the usual places: what fills a drive is often somewhere else (folder_sizes). When you show "
-                           "this to the person, keep the last column in the table, in a few words of their language: "
-                           "whether it can simply go, has to be looked at first because they may want some of it, is "
-                           "theirs to empty, or is removed from the system's settings. Do not sum that up in a note "
-                           "instead.");
+                           "this to the person, keep the last column in the table, in their language, and do not sum "
+                           "it up in a note instead. This only reports: do not end by offering to clean anything.");
     return text;
 }
 

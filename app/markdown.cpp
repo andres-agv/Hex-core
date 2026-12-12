@@ -55,7 +55,7 @@ QString keepPathSlashes(const QString& markdown) {
                  (i == 0 || !markdown.at(i - 1).isLetterOrNumber()))
             path = true;
         out += c;
-        if (c == QLatin1Char('\\') && path && !code && i + 1 < markdown.size() && markdown.at(i + 1).isPunct() &&
+        if (c == QLatin1Char('\\') && path && !code && i + 1 < markdown.size() && (markdown.at(i + 1).isPunct() || markdown.at(i + 1).isSymbol()) &&
             markdown.at(i + 1) != QLatin1Char('\\'))
             out += c;
     }

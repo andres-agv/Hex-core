@@ -51,13 +51,15 @@ private slots:
     void lasRutasConservanSusBarras() {
         const QString html = Markdown::toHtml(QStringLiteral(
             "Mira C:\\Users\\ana\\.cache\\wsl\\{656a}\\_viejo y `C:\\Users\\ana\\.cache`.\n\n"
-            "| Ruta | Tamaño |\n|---|---|\n| C:\\datos\\(copia)\\x | 2 GB |\n\nUn \\*asterisco\\* suelto."));
+            "| Ruta | Tamaño |\n|---|---|\n| C:\\datos\\(copia)\\x | 2 GB |\n| C:\\User Data\\<cada perfil>\\Cache | 1 GB |\n\nUn \\*asterisco\\* suelto."));
         QVERIFY2(html.contains(QStringLiteral("C:\\Users\\ana\\.cache\\wsl\\{656a}\\_viejo y")), qPrintable(html));
         // En código en línea ya eran literales: no se doblan.
         QVERIFY(html.contains(QStringLiteral("C:\\Users\\ana\\.cache</span>")) ||
                 html.contains(QStringLiteral("C:\\Users\\ana\\.cache<")));
         QVERIFY(!html.contains(QStringLiteral("\\\\.cache")));
         QVERIFY(html.contains(QStringLiteral("C:\\datos\\(copia)\\x")));
+        // Tampoco se pierde delante de un símbolo como <.
+        QVERIFY2(html.contains(QStringLiteral("C:\\User Data\\&lt;cada perfil&gt;\\Cache")), qPrintable(html));
         // Fuera de una ruta, el escape de Markdown sigue valiendo.
         QVERIFY(html.contains(QStringLiteral("*asterisco* suelto")));
     }
