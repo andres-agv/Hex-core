@@ -144,7 +144,8 @@ void WebTools::setSource(WebSource* web) {
                 facts.append(sizeText(file.size));
             result.text = QStringLiteral("The file \"%1\"%2 from %3 is now offered to the person under your answer, "
                                          "with a button to save it on their computer. It is not downloaded until "
-                                         "they press it. Tell them briefly that it is there.")
+                                         "they press it. Tell them briefly that it is there, without repeating what you already wrote before "
+                                         "calling.")
                               .arg(result.file.name,
                                    facts.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(facts.join(QStringLiteral(", "))),
                                    QUrl(result.file.url).host());

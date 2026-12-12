@@ -100,6 +100,16 @@ que portar.
     vuelta (`thinking`). Al historial pasa sin ello, que es lo que hacen las
     plantillas con los mensajes anteriores a la última pregunta. Lo recomienda
     openbmb para MiniCPM5; la mejora medida es corta (9B 17→18 de 19).
+    **Y lo que ya le escribió a la persona** antes de llamar (`said` en la
+    primera llamada de la vuelta, como `content` de ese mensaje), también
+    solo durante el mensaje: sin ello no sabía que ya había dicho «He
+    encontrado el manual… te lo envío ahora:» y lo volvía a escribir entero
+    detrás (2026-12-12, varias veces «arreglado» por otro lado). En el
+    historial no va: la respuesta final ya lo lleva delante.
+    Las fichas de archivos ofrecidos y documentos guardan, como las imágenes,
+    cuánto texto había ya (`said` en la ficha, `lead` en la vuelta guardada):
+    `MessageItem` las pone tras ese texto y la respuesta final debajo, no
+    abajo del todo (`MainWindowImagesTest::laFichaVaTrasLoDichoAntes`).
   - **Perfil por modelo** (`hexcore/agent_profile.hpp`, 2026-12-12): el bloque
     `agent` de cada modelo del catálogo, `{"min_thinking", "temperature",
     "top_k", "top_p", "repetition_penalty", "tools"}`, todo opcional. Solo en

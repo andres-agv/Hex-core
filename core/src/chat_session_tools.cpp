@@ -195,7 +195,8 @@ bool ChatSession::takeToolCalls(const QString& reason, const QString& visible) {
     m_turn.thinkingSpent += int((parts.thinking.size() + 2) / 3);
     showThinking(m_turn.thinking);
     m_turn.roundThinking = parts.thinking.trimmed();
-    m_turn.said = withSaid(scan.text.trimmed());
+    m_turn.roundSaid = scan.text.trimmed();
+    m_turn.said = withSaid(m_turn.roundSaid);
     showText(m_turn.said);
     m_turn.answerPrefix.clear();
     m_turn.rawBlock.clear();
@@ -353,12 +354,20 @@ QJsonArray ChatSession::closeRound() {
                                                              {QStringLiteral("size"), double(file.size)},
                                                              {QStringLiteral("type"), file.type}});
         }
-        // Lo razonado antes de la vuelta va con su primera llamada.
+        // Un archivo ofrecido sabe cuánto texto había ya en la respuesta: la
+        // ficha va ahí, como las imágenes («said» de ImageMaker), y lo que el
+        // modelo escriba después, debajo.
+        if ((m_turn.results.at(i).offered || !m_turn.results.at(i).document.isEmpty()) && !m_turn.said.isEmpty())
+            entry.insert(QStringLiteral("lead"), int(m_turn.said.size()));
+        // Lo razonado y lo dicho antes de la vuelta van con su primera llamada.
         if (i == 0 && !m_turn.roundThinking.isEmpty())
             entry.insert(QStringLiteral("thinking"), m_turn.roundThinking);
+        if (i == 0 && !m_turn.roundSaid.isEmpty())
+            entry.insert(QStringLiteral("said"), m_turn.roundSaid);
         round.append(entry);
     }
     m_turn.roundThinking.clear();
+    m_turn.roundSaid.clear();
     m_turn.toolMessages = {};
     m_turn.toolRounds.append(round);
     showList(ChatEvent::Type::ToolsUsed, roundUsage(m_turn.toolRounds));
@@ -391,8 +400,14 @@ void ChatSession::toolFinished(const ToolResult& result) {
         m_turn.sources.append(sourceLabel(result.title, result.url));
         showList(ChatEvent::Type::Sources, m_turn.sources);
     }
+    // Cuánto texto había ya en la respuesta: la ficha va detrás (roundFiles).
+    const auto placed = [this](QVariantMap label) {
+        if (!m_turn.said.isEmpty())
+            label.insert(QStringLiteral("said"), int(m_turn.said.size()));
+        return label;
+    };
     if (!result.document.isEmpty()) {
-        const QVariantMap label = documentLabel(result.document);
+        const QVariantMap label = placed(documentLabel(result.document));
         const bool repeated = std::any_of(m_turn.files.cbegin(), m_turn.files.cend(), [&](const QVariant& f) {
             return f.toMap().value(QStringLiteral("url")) == label.value(QStringLiteral("url"));
         });
@@ -402,10 +417,10 @@ void ChatSession::toolFinished(const ToolResult& result) {
         }
     }
     if (result.offered) {
-        const QVariantMap label = fileLabel(QJsonObject{{QStringLiteral("url"), result.file.url},
-                                                        {QStringLiteral("name"), result.file.name},
-                                                        {QStringLiteral("size"), double(result.file.size)},
-                                                        {QStringLiteral("type"), result.file.type}});
+        const QVariantMap label = placed(fileLabel(QJsonObject{{QStringLiteral("url"), result.file.url},
+                                                               {QStringLiteral("name"), result.file.name},
+                                                               {QStringLiteral("size"), double(result.file.size)},
+                                                               {QStringLiteral("type"), result.file.type}}));
         const bool repeated = std::any_of(m_turn.files.cbegin(), m_turn.files.cend(), [&](const QVariant& f) {
             return f.toMap().value(QStringLiteral("url")) == label.value(QStringLiteral("url"));
         });

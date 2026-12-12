@@ -403,6 +403,50 @@ private slots:
         QCOMPARE(files[0].toMap().value("size").toDouble(), 2500000.0);
     }
 
+    // Escribe algo antes de ofrecer el archivo («te lo envío ahora:»): en la
+    // vuelta siguiente lo relee como texto de su llamada, para no volver a
+    // escribirlo entero, y la ficha sabe que va detrás de eso. En el historial,
+    // lo dicho va una sola vez, delante de la respuesta final.
+    void loDichoAntesDeOfrecerElArchivo() {
+        CannedWeb web;
+        web.files["https://archivo.org/download/manual/manual.pdf"] =
+            {{"https://archivo.org/download/manual/manual.pdf", "manual.pdf", 2500000, "application/pdf"}, {}};
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        chat.setWeb(&web);
+        const QString said = QStringLiteral("He encontrado el manual. Te lo envío ahora:");
+        QVERIFY(startReady(chat, withTools(
+            "[[\"" + said + "\",{\"name\":\"web_download\",\"arguments\":{\"url\":\"https://archivo.org/download/manual/manual.pdf\"}}]]")));
+        chat.send(QStringLiteral("consigueme el manual"), {}, {}, true);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        const QString answer = textAt(chat, 1);
+        QVERIFY2(answer.startsWith(said + QStringLiteral("\n\npre: ")), qPrintable(answer.left(120)));
+        // Lo que releyó: su llamada con lo que ya había escrito, y no hay más copias.
+        const QString prompt = answer.mid(said.size());
+        QVERIFY2(prompt.contains(said + QStringLiteral("\n<tool>")), qPrintable(prompt));
+        QCOMPARE(prompt.count(said), 1);
+        const QVariantList files = chat.messages()->data(chat.messages()->index(1), MessageModel::FilesRole).toList();
+        QCOMPARE(files.size(), 1);
+        QCOMPARE(files[0].toMap().value("said").toInt(), said.size());
+
+        ChatSession other;
+        other.setStore(&store);
+        other.setWeb(&web);
+        QVERIFY(startReady(other, {"--bos", "<bos>", "--tools"}));
+        other.openConversation(chat.currentConversation());
+        QCOMPARE(other.messages()->data(other.messages()->index(1), MessageModel::FilesRole).toList()[0]
+                     .toMap().value("said").toInt(), said.size());
+        other.send(QStringLiteral("gracias"));
+        QTRY_COMPARE_WITH_TIMEOUT(other.state(), ChatSession::State::Ready, 5000);
+        const QString history = textAt(other, 3);
+        QVERIFY2(history.contains(QStringLiteral("(/tool_call)\n<tool>")) &&
+                     history.contains(QStringLiteral("\n<assistant>") + said + QStringLiteral("\n\npre: ")),
+                 qPrintable(history));
+        QCOMPARE(history.count(said), 1 + prompt.count(said));
+    }
+
     // Una conversación guardada antes de las herramientas trae sus fuentes con
     // el mensaje de la persona: se enseñan y el modelo las sigue teniendo.
     void unaConversacionDeAntesDeLasHerramientas() {

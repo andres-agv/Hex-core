@@ -144,14 +144,23 @@ Item {
         spacing: 6
 
         readonly property bool mine: entry.role === "user"
-        // Lo que dijo antes de pedir la imagen va encima de ella y la
-        // respuesta final debajo: cada imagen guarda cuánto texto había
-        // ya («said»). Sin imagen, o en las antiguas, todo va debajo.
-        readonly property int lead: {
+        // Lo que dijo antes de pedir la imagen, o de ofrecer un archivo, va
+        // encima de ella (o de su ficha) y la respuesta final debajo: cada
+        // una guarda cuánto texto había ya («said»). Sin nada de eso, o en
+        // las antiguas, todo va debajo.
+        readonly property int imageLead: {
             const first = mine ? null : entry.generated[0]
             const said = first && first.said ? first.said : 0
             return said > 0 && said <= entry.text.length ? said : 0
         }
+        readonly property int fileLead: {
+            const first = mine ? null : entry.files[0]
+            const said = first && first.said ? first.said : 0
+            return said > 0 && said <= entry.text.length ? said : 0
+        }
+        readonly property int lead: imageLead > 0 ? imageLead : fileLead
+        // Las fichas van tras lo dicho antes si fue ahí donde se ofrecieron.
+        readonly property bool filesInline: fileLead > 0 && fileLead === lead
         // Lo de la persona va a la derecha, en una burbuja; lo del
         // modelo, suelto y a todo el ancho de la columna.
         Flow {
@@ -283,6 +292,13 @@ Item {
                 onOpened: picture => entry.imageOpened(picture)
             }
         }
+        // Los archivos ofrecidos tras lo que dijo antes de ofrecerlos.
+        Loader {
+            active: !body.mine && entry.files.length > 0 && body.filesInline
+            visible: active
+            width: parent.width
+            sourceComponent: offeredFilesBlock
+        }
         // El modelo escribe en Markdown: negritas, listas, código.
         // Se pinta a trozos: el texto, y cada bloque de código en
         // su recuadro, con sus colores y para copiarlo o guardarlo.
@@ -313,36 +329,13 @@ Item {
                 }
             }
         }
-        // Los archivos que el modelo le ofrece, debajo de la respuesta.
-        Column {
-            objectName: "offeredFiles"
-            visible: !body.mine && entry.files.length > 0
+        // Los archivos ofrecidos, debajo de la respuesta (si no fueron tras lo
+        // dicho antes: entonces van arriba, con las imágenes).
+        Loader {
+            active: !body.mine && entry.files.length > 0 && !body.filesInline
+            visible: active
             width: parent.width
-            spacing: 6
-            topPadding: 2
-            Repeater {
-                model: entry.files
-                Column {
-                    required property var modelData
-                    spacing: 4
-                    FileCard {
-                        objectName: "offeredFile"
-                        file: parent.modelData
-                        fileActions: entry.fileActions
-                    }
-                    Label {
-                        objectName: "downloadNote"
-                        readonly property string note: entry.fileActions.downloadNotes[parent.modelData.url] || ""
-                        visible: note !== ""
-                        text: note
-                        leftPadding: 2
-                        font.pixelSize: Theme.fontSmall
-                        color: Theme.textMuted
-                        elide: Text.ElideMiddle
-                        width: Math.min(implicitWidth, body.width)
-                    }
-                }
-            }
+            sourceComponent: offeredFilesBlock
         }
         Label {
             visible: entry.note !== ""
@@ -386,6 +379,39 @@ Item {
                     name: copyAnswer.copied ? "check" : "copy"
                     size: 15
                     tone: copyAnswer.copied ? Theme.accent : copyAnswer.hovered ? Theme.text : Theme.textDim
+                }
+            }
+        }
+    }
+    // Las fichas de los archivos que el modelo le ofrece.
+    Component {
+        id: offeredFilesBlock
+        Column {
+            objectName: "offeredFiles"
+            width: parent.width
+            spacing: 6
+            topPadding: 2
+            Repeater {
+                model: entry.files
+                Column {
+                    required property var modelData
+                    spacing: 4
+                    FileCard {
+                        objectName: "offeredFile"
+                        file: parent.modelData
+                        fileActions: entry.fileActions
+                    }
+                    Label {
+                        objectName: "downloadNote"
+                        readonly property string note: entry.fileActions.downloadNotes[parent.modelData.url] || ""
+                        visible: note !== ""
+                        text: note
+                        leftPadding: 2
+                        font.pixelSize: Theme.fontSmall
+                        color: Theme.textMuted
+                        elide: Text.ElideMiddle
+                        width: Math.min(implicitWidth, body.width)
+                    }
                 }
             }
         }

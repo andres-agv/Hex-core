@@ -209,6 +209,48 @@ private slots:
         QTRY_VERIFY(!chat.imageWorking());
         QTRY_VERIFY(!textOf(window, "modelInfo").contains(QStringLiteral("flux2")));
     }
+
+    // Igual con un archivo ofrecido: lo que dijo antes («te lo preparo ahora:»)
+    // encima, la ficha debajo de eso y la respuesta final al final. Antes la
+    // ficha quedaba debajo de todo, lejos de donde el modelo la anunciaba.
+    void laFichaVaTrasLoDichoAntes() {
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--ctx", "30000", "--reply", "Lleva tres apartados.", "--tools", "--calls",
+                    "[[\"Te lo preparo ahora:\",{\"name\":\"create_document\",\"arguments\":{\"name\":\"Notas\","
+                    "\"format\":\"txt\",\"content\":\"# Notas\\n\\nuno\"}}]]"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        chat.send(QStringLiteral("hazme unas notas"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        std::function<QString(QQuickItem*)> textIn = [&](QQuickItem* item) {
+            QString all = item->property("text").toString();
+            for (QQuickItem* child : item->childItems())
+                all += QLatin1Char(' ') + textIn(child);
+            return all;
+        };
+        QQuickItem* lead = nullptr;
+        QQuickItem* card = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((lead = shown(window->contentItem(), QStringLiteral("leadText")))
+                                     && (card = shown(window->contentItem(), QStringLiteral("offeredFile"))), 5000);
+        QQuickItem* answer = shown(window->contentItem(), QStringLiteral("answerText"));
+        QVERIFY(answer);
+        QVERIFY(textIn(lead).contains(QStringLiteral("Te lo preparo ahora:")));
+        QVERIFY(textIn(answer).contains(QStringLiteral("Lleva tres apartados.")));
+        QVERIFY(!textIn(answer).contains(QStringLiteral("Te lo preparo")));
+        const auto y = [](QQuickItem* item) { return item->mapToScene({0, 0}).y(); };
+        QTRY_VERIFY2(y(lead) < y(card) && y(card) < y(answer),
+                     qPrintable(QStringLiteral("%1 %2 %3").arg(y(lead)).arg(y(card)).arg(y(answer))));
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(400);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_ficha_tras_lo_dicho.png")));
+        }
+    }
 };
 
 QTEST_MAIN(MainWindowImagesTest)

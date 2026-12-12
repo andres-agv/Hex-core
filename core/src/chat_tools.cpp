@@ -280,7 +280,9 @@ QVariantList roundFiles(const QJsonArray& rounds) {
         for (const QJsonValue& call : round.toArray()) {
             const QJsonObject document = call[QLatin1String("document")].toObject();
             if (!document.isEmpty()) {
-                const QVariantMap label = documentLabel(document);
+                QVariantMap label = documentLabel(document);
+                if (call[QLatin1String("lead")].toInt() > 0)
+                    label.insert(QStringLiteral("said"), call[QLatin1String("lead")].toInt());
                 if (!seen.contains(label.value(QStringLiteral("url")).toString())) {
                     seen.insert(label.value(QStringLiteral("url")).toString());
                     labels.append(label);
@@ -291,7 +293,10 @@ QVariantList roundFiles(const QJsonArray& rounds) {
             const QString url = file[QLatin1String("url")].toString();
             if (!url.isEmpty() && !seen.contains(url)) {
                 seen.insert(url);
-                labels.append(fileLabel(file));
+                QVariantMap label = fileLabel(file);
+                if (call[QLatin1String("lead")].toInt() > 0)
+                    label.insert(QStringLiteral("said"), call[QLatin1String("lead")].toInt());
+                labels.append(label);
             }
         }
     return labels;
@@ -314,8 +319,9 @@ QJsonArray roundMessages(const QJsonArray& rounds, bool withThinking) {
                                        {QStringLiteral("tool_call_id"), id},
                                        {QStringLiteral("content"), calls.at(i)[QLatin1String("result")].toString()}});
         }
+        const QString text = withThinking && !calls.isEmpty() ? calls.at(0)[QLatin1String("said")].toString() : QString();
         QJsonObject said{{QStringLiteral("role"), QStringLiteral("assistant")},
-                         {QStringLiteral("content"), QString()},
+                         {QStringLiteral("content"), text},
                          {QStringLiteral("tool_calls"), toolCalls}};
         const QString thinking = calls.isEmpty() ? QString() : calls.at(0)[QLatin1String("thinking")].toString();
         if (withThinking && !thinking.isEmpty())

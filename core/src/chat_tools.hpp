@@ -59,15 +59,19 @@ QVariantList roundSources(const QJsonArray& rounds);
 // Las herramientas usadas en esas vueltas, por orden de primer uso: cuántas
 // veces, cuánto tardaron en total y cuántas fallaron.
 QVariantList roundUsage(const QJsonArray& rounds);
-// Los archivos ofrecidos en esas vueltas, en orden y sin repetir.
+// Los archivos ofrecidos en esas vueltas, en orden y sin repetir. Cada uno
+// lleva en «said» cuánto texto de la respuesta había ya al ofrecerlo, si había.
 QVariantList roundFiles(const QJsonArray& rounds);
 // Esas vueltas como mensajes para la plantilla: el del modelo con sus llamadas
 // y detrás la respuesta de cada una. Los ids son siempre los mismos para las
 // mismas vueltas, así que el prompt no cambia al reabrir la conversación.
 // `withThinking`: el mensaje del modelo lleva además lo que razonó antes de
-// llamar (`reasoning_content`). Solo mientras dura el mensaje en curso: así no
-// pierde el plan entre una vuelta y la siguiente, y lo que relee es lo mismo
-// que generó. En el historial va sin ello, como lo dejan las plantillas.
+// llamar (`reasoning_content`) y, como su texto, lo que ya le escribió a la
+// persona (`said`). Solo mientras dura el mensaje en curso: así no pierde el
+// plan entre una vuelta y la siguiente, sabe lo que ya dijo (sin ello lo
+// volvía a escribir entero detrás: «Te lo envío ahora:» y otra vez todo) y lo
+// que relee es lo mismo que generó. En el historial va sin ello, como lo dejan
+// las plantillas: lo dicho ya está en la respuesta final, que lo lleva delante.
 QJsonArray roundMessages(const QJsonArray& rounds, bool withThinking = false);
 
 }

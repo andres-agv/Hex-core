@@ -76,6 +76,8 @@ struct TurnState {
     // Lo que razonó el modelo justo antes de las llamadas de la vuelta en
     // curso: se le devuelve con ellas mientras dure el mensaje.
     QString roundThinking;
+    // Y lo que le escribió a la persona antes de esas llamadas (solo de esta vuelta).
+    QString roundSaid;
     // Las llamadas de la vuelta en curso y los resultados que ya han llegado.
     QList<ToolCall> calls;
     QList<ToolResult> results;
