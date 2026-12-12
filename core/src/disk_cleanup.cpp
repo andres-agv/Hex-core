@@ -28,12 +28,10 @@ const qint64 kChunk = 4 * 1024 * 1024;
 
 QString changed(const fs::path& path) {
     std::error_code error;
-    const auto system = std::chrono::clock_cast<std::chrono::system_clock>(fs::last_write_time(path, error));
+    const auto time = fs::last_write_time(path, error);
     if (error)
         return QStringLiteral("?");
-    return QDateTime::fromMSecsSinceEpoch(
-               std::chrono::duration_cast<std::chrono::milliseconds>(system.time_since_epoch()).count())
-        .toString(QStringLiteral("yyyy-MM-dd"));
+    return fileTime(time).toString(QStringLiteral("yyyy-MM-dd"));
 }
 
 // Una huella de tres trozos del fichero: el principio, el medio y el final.

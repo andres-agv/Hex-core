@@ -3,11 +3,13 @@
 // Recorrer carpetas del disco, para las herramientas del modo agente: el
 // recorrido con su tope y lo que comparten al decir rutas y tamaños. Interno.
 
+#include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QString>
 
 #include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -40,6 +42,19 @@ inline fs::path toFs(const QString& path) {
 
 inline QString fromFs(const fs::path& path) {
     return QString::fromStdU16String(path.generic_u16string());
+}
+
+// La hora de un fichero como QDateTime; inválida si no se pudo leer (llega como
+// `min()`). Sin `std::chrono::clock_cast`, que el GCC 11 de Ubuntu 22.04 (donde
+// se monta el AppImage) no tiene: se pasa por la diferencia con «ahora» de los
+// dos relojes, que se equivoca en microsegundos.
+inline QDateTime fileTime(fs::file_time_type time) {
+    if (time == fs::file_time_type::min())
+        return {};
+    const auto system = std::chrono::time_point_cast<std::chrono::system_clock::duration>(
+        time - fs::file_time_type::clock::now() + std::chrono::system_clock::now());
+    return QDateTime::fromMSecsSinceEpoch(
+        std::chrono::duration_cast<std::chrono::milliseconds>(system.time_since_epoch()).count());
 }
 
 // Un recorrido con su tope: se para si se cancela o se pasa de tiempo. De vez

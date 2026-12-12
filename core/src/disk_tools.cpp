@@ -281,9 +281,7 @@ QString findFiles(const QString& folder, const QJsonObject& arguments, Budget& b
                 return;
         }
         std::error_code ignored;
-        const auto system = std::chrono::clock_cast<std::chrono::system_clock>(file.last_write_time(ignored));
-        const QDateTime modified = QDateTime::fromMSecsSinceEpoch(
-            std::chrono::duration_cast<std::chrono::milliseconds>(system.time_since_epoch()).count());
+        const QDateTime modified = fileTime(file.last_write_time(ignored));
         if (before.isValid() && modified >= before)
             return;
         ++count;
