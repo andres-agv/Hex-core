@@ -11,8 +11,9 @@ namespace hexcore {
 
 namespace {
 
-// Más de una vez, la persona ya no lee la lista.
-const int kMaxPrograms = 20;
+// Más de una vez, la persona ya no lee la lista. godot-ai abierto desde seis
+// sesiones eran 21 procesos (2026-12-12).
+const int kMaxPrograms = 40;
 
 QString native(const QString& path) {
     return QDir::toNativeSeparators(path);
@@ -149,13 +150,19 @@ bool ProgramCloser::prepare(const ToolCall& call, const Work&, ToolPermission* a
         *error = QStringLiteral("Error: give path (the file or folder that is in use) or pids.");
         return false;
     }
+    int over = 0;
     for (const RunningProgram& program : std::as_const(found)) {
         const QString why = closeRefusal(program);
         if (!why.isEmpty())
             notes.append(QStringLiteral("%1 (pid %2): %3, so it is not closed").arg(program.name).arg(program.pid).arg(why));
         else if (m_asked.size() < kMaxPrograms)
             m_asked.append(program);
+        else
+            ++over;
     }
+    if (over > 0)
+        notes.append(QStringLiteral("%1 more programs use it and were not included this time: call again afterwards "
+                                    "for them").arg(over));
     if (m_asked.isEmpty()) {
         *error = QStringLiteral("Nothing to close:\n%1\nTell the person.").arg(notes.join(QLatin1Char('\n')));
         return false;
