@@ -267,11 +267,72 @@ bool parseQwenXml(const QString& body, ToolCall* call) {
     return true;
 }
 
+// MiniCPM5. La marca de apertura es `<function`, así que aquí llega lo que va
+// detrás: ` name="nombre"><param name="clave">valor</param>…`. Un valor con <, &
+// o saltos de línea viene en <![CDATA[...]]>, y dentro puede haber cualquier
+// cosa, también un `</param>`. Los valores, como en las etiquetas de Qwen.
+bool parseMiniCpmXml(const QString& body, ToolCall* call) {
+    static const QRegularExpression head(QStringLiteral("^\\s+name=\"([^\"]+)\"\\s*>"));
+    static const QRegularExpression param(QStringLiteral("\\s*<param\\s+name=\"([^\"]+)\"\\s*>"),
+                                          QRegularExpression::NoPatternOption);
+    static const QString kOpen = QStringLiteral("<![CDATA["), kClose = QStringLiteral("]]>");
+    static const QString kEnd = QStringLiteral("</param>");
+    const QRegularExpressionMatch match = head.match(body);
+    if (!match.hasMatch() || !validName(match.captured(1)))
+        return false;
+    QJsonObject arguments;
+    qsizetype at = match.capturedEnd();
+    while (true) {
+        const QRegularExpressionMatch p =
+            param.match(body, at, QRegularExpression::NormalMatch, QRegularExpression::AnchorAtOffsetMatchOption);
+        if (!p.hasMatch())
+            break;
+        at = p.capturedEnd();
+        QString value;
+        bool literal = false;
+        if (QStringView(body).mid(at).startsWith(kOpen)) {
+            const qsizetype end = body.indexOf(kClose, at + kOpen.size());
+            if (end < 0)
+                return false;
+            value = body.mid(at + kOpen.size(), end - at - kOpen.size());
+            at = end + kClose.size();
+            literal = true;
+        }
+        const qsizetype end = body.indexOf(kEnd, at);
+        if (end < 0)
+            return false;
+        if (!literal)
+            value = body.mid(at, end - at);
+        else if (!QStringView(body).mid(at, end - at).trimmed().isEmpty())
+            return false;
+        at = end + kEnd.size();
+        const QString trimmed = value.trimmed();
+        if (trimmed.startsWith(QLatin1Char('{')) || trimmed.startsWith(QLatin1Char('['))) {
+            const QJsonDocument doc = QJsonDocument::fromJson(trimmed.toUtf8());
+            if (doc.isObject()) {
+                arguments.insert(p.captured(1), doc.object());
+                continue;
+            }
+            if (doc.isArray()) {
+                arguments.insert(p.captured(1), doc.array());
+                continue;
+            }
+        }
+        arguments.insert(p.captured(1), value);
+    }
+    // Tras el último parámetro no puede quedar nada.
+    if (!QStringView(body).mid(at).trimmed().isEmpty())
+        return false;
+    call->name = match.captured(1);
+    call->arguments = arguments;
+    return true;
+}
+
 }
 
 bool ToolFormat::usable() const {
     return (syntax == QLatin1String("gemma4") || syntax == QLatin1String("json") ||
-            syntax == QLatin1String("qwen_xml")) &&
+            syntax == QLatin1String("qwen_xml") || syntax == QLatin1String("minicpm_xml")) &&
            !callOpen.isEmpty() && !callClose.isEmpty();
 }
 
@@ -297,6 +358,8 @@ bool parseToolCall(const QString& body, const QString& syntax, ToolCall* call) {
         ok = parseJson(body, &parsed);
     else if (syntax == QLatin1String("qwen_xml"))
         ok = parseQwenXml(body, &parsed);
+    else if (syntax == QLatin1String("minicpm_xml"))
+        ok = parseMiniCpmXml(body, &parsed);
     if (ok)
         *call = parsed;
     return ok;
@@ -309,6 +372,28 @@ QString defuseMarks(QString text, const QStringList& marks) {
         if (mark.size() > 1)
             text.replace(mark, mark.left(1) + QLatin1Char(' ') + mark.mid(1));
     return text;
+}
+
+namespace {
+
+// Dónde se cierra la llamada que empieza en `rest`. En MiniCPM5 un valor entre
+// <![CDATA[ y ]]> puede traer escrito el propio cierre: ese no cuenta.
+qsizetype closeOf(QStringView rest, const ToolFormat& format) {
+    if (format.syntax != QLatin1String("minicpm_xml"))
+        return rest.indexOf(format.callClose);
+    qsizetype from = 0;
+    while (true) {
+        const qsizetype close = rest.indexOf(format.callClose, from);
+        const qsizetype literal = rest.indexOf(u"<![CDATA[", from);
+        if (close < 0 || literal < 0 || close < literal)
+            return close;
+        const qsizetype end = rest.indexOf(u"]]>", literal);
+        if (end < 0)
+            return -1;
+        from = end + 3;
+    }
+}
+
 }
 
 ToolCallScan scanToolCalls(const QString& text, const ToolFormat& format, bool final) {
@@ -330,7 +415,7 @@ ToolCallScan scanToolCalls(const QString& text, const ToolFormat& format, bool f
         }
         out.text += rest.left(open);
         rest = rest.mid(open + format.callOpen.size());
-        const qsizetype close = rest.indexOf(format.callClose);
+        const qsizetype close = closeOf(rest, format);
         if (close < 0) {
             // Una llamada sin cerrar. Si el texto ya no sigue y se entiende entera,
             // vale (hay modelos que acaban el turno sin escribir el cierre).

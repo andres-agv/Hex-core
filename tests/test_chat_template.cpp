@@ -133,6 +133,19 @@ private slots:
         QCOMPARE(prompt, QStringLiteral("uno, dos, tres|AB"));
     }
 
+    // La plantilla de MiniCPM5 declara las herramientas con tojson(ensure_ascii=False).
+    void tojsonAdmiteEnsureAscii() {
+        ChatTemplate t;
+        QString error;
+        QVERIFY2(t.load(QStringLiteral("{% for tool in tools %}{{ tool | tojson(ensure_ascii=False) }}{% endfor %}"), &error),
+                 qPrintable(error));
+        ChatTemplate::Inputs inputs;
+        inputs.tools = {QJsonObject{{"name", QStringLiteral("vacía")}}};
+        QString prompt;
+        QVERIFY2(t.render(inputs, &prompt, &error), qPrintable(error));
+        QCOMPARE(prompt, QStringLiteral("{\"name\": \"vacía\"}"));
+    }
+
     void unaPlantillaRotaDaElMotivo() {
         ChatTemplate t;
         QString error;

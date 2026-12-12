@@ -14,7 +14,10 @@ enseña.
 
 ## Cambios propios
 
-`minja/minja.hpp` lleva un cambio, marcado con `Hex-core:` en `parseConstant`:
+`minja/minja.hpp` lleva dos cambios, marcados con `Hex-core:`. El segundo: `tojson`
+admite `ensure_ascii` (y lo ignora, porque nunca escapa lo que no es ASCII); la
+plantilla de MiniCPM5 declara así las herramientas y sin eso no se podía
+interpretar con ellas (`tojsonAdmiteEnsureAscii`). El primero, en `parseConstant`:
 une las cadenas literales seguidas (`"a" "b"` es `"ab"`), como hace Jinja. La
 plantilla del Gemma 4 lo usa y sin eso no se podía interpretar. Lo cubre
 `uneLasCadenasLiteralesSeguidas` en `tests/test_chat_template.cpp`.

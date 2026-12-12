@@ -16,6 +16,9 @@ struct ToolFormat {
     //   "gemma4"    call:nombre{clave:<|"|>texto<|"|>,n:3}
     //   "json"      {"name": "nombre", "arguments": {...}}
     //   "qwen_xml"  <function=nombre><parameter=clave>valor</parameter></function>
+    //   "minicpm_xml"  name="nombre"><param name="clave">valor</param>  (MiniCPM5: sus
+    //               marcas son `<function` y `</function>`, sin envoltorio; un valor
+    //               con <, & o saltos de línea va en <![CDATA[...]]>)
     QString syntax;
     QString callOpen;
     QString callClose;

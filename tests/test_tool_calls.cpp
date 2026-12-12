@@ -110,6 +110,58 @@ private slots:
                                QStringLiteral("qwen_xml"), &call));
     }
 
+    // MiniCPM5: sin envoltorio; la marca de apertura es `<function`.
+    void miniCpmXmlConSusParametros() {
+        ToolCall call;
+        QVERIFY(parseToolCall(QStringLiteral(" name=\"move_items\"><param name=\"paths\">[\"C:\\\\a.txt\", \"C:\\\\b.txt\"]</param>"
+                                             "<param name=\"to\">C:\\Users\\ana\\Pictures</param>"),
+                              QStringLiteral("minicpm_xml"), &call));
+        QCOMPARE(call.name, QStringLiteral("move_items"));
+        QCOMPARE(call.arguments.value("paths").toArray().size(), 2);
+        QCOMPARE(call.arguments.value("paths").toArray().at(1).toString(), QStringLiteral("C:\\b.txt"));
+        QCOMPARE(call.arguments.value("to").toString(), QStringLiteral("C:\\Users\\ana\\Pictures"));
+        // Sin parámetros, y con un número, que sigue siendo texto.
+        QVERIFY(parseToolCall(QStringLiteral(" name=\"disk_overview\">"), QStringLiteral("minicpm_xml"), &call));
+        QCOMPARE(call.name, QStringLiteral("disk_overview"));
+        QVERIFY(call.arguments.isEmpty());
+        QVERIFY(parseToolCall(QStringLiteral(" name=\"read_text_file\">\n<param name=\"max_lines\">40</param>\n"),
+                              QStringLiteral("minicpm_xml"), &call));
+        QCOMPARE(call.arguments.value("max_lines").toString(), QStringLiteral("40"));
+        // Lo que va en CDATA llega tal cual, con sus <, & y saltos de línea.
+        QVERIFY(parseToolCall(QStringLiteral(" name=\"search_in_files\"><param name=\"text\"><![CDATA[a < b && </param>\nc]]></param>"),
+                              QStringLiteral("minicpm_xml"), &call));
+        QCOMPARE(call.arguments.value("text").toString(), QStringLiteral("a < b && </param>\nc"));
+
+        QVERIFY(!parseToolCall(QStringLiteral("=web_search>"), QStringLiteral("minicpm_xml"), &call));
+        QVERIFY(!parseToolCall(QStringLiteral(" name=\"web_search\"><param name=\"query\">x"), QStringLiteral("minicpm_xml"), &call));
+        QVERIFY(!parseToolCall(QStringLiteral(" name=\"web_search\"><param name=\"query\">x</param> y eso"),
+                               QStringLiteral("minicpm_xml"), &call));
+    }
+
+    void miniCpmSeparaLasLlamadasDelTexto() {
+        ToolFormat format;
+        format.syntax = QStringLiteral("minicpm_xml");
+        format.callOpen = QStringLiteral("<function");
+        format.callClose = QStringLiteral("</function>");
+        format.responseOpen = QStringLiteral("<tool_response>");
+        QVERIFY(format.usable());
+        const QString text = QStringLiteral("Miro el disco.<function name=\"disk_overview\"></function>"
+                                            "<function name=\"search_in_files\"><param name=\"text\">"
+                                            "<![CDATA[</function>]]></param></function><tool_response>");
+        const ToolCallScan scan = scanToolCalls(text, format, true);
+        QCOMPARE(scan.text, QStringLiteral("Miro el disco."));
+        QCOMPARE(scan.calls.size(), 2);
+        QCOMPARE(scan.calls.at(0).name, QStringLiteral("disk_overview"));
+        // El cierre escrito dentro del valor no corta la llamada.
+        QCOMPARE(scan.calls.at(1).arguments.value("text").toString(), QStringLiteral("</function>"));
+        QCOMPARE(scan.unreadable, 0);
+        // Mientras llega, ni la llamada a medias ni el principio de su marca se ven.
+        const ToolCallScan half = scanToolCalls(QStringLiteral("Miro.<function name=\"disk_over"), format, false);
+        QCOMPARE(half.text, QStringLiteral("Miro."));
+        QVERIFY(half.open);
+        QCOMPARE(scanToolCalls(QStringLiteral("Miro.<func"), format, false).text, QStringLiteral("Miro."));
+    }
+
     void separaLasLlamadasDelTexto() {
         const QString text = QStringLiteral("Voy a buscar.<|tool_call>call:web_search{query:") + kQ +
                              QStringLiteral("a") + kQ + QStringLiteral("}<tool_call|><|tool_call>call:web_read{url:") + kQ +
