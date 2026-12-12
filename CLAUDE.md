@@ -88,6 +88,11 @@ que portar.
     rojo de que no se recupera) y mismas negativas. Borra con su propio
     recorrido (`removeTree`): de un enlace o una unión a otra carpeta quita el
     enlace, nunca lo de detrás, y hay prueba de ello.
+  - La descripción de toda herramienta que pregunta le dice al modelo que la
+    llame directamente, que el permiso lo pide la aplicación. Con "the person
+    must accept first", MiniCPM5 razonando no se atrevía a llamarla y
+    preguntaba él: se aceptaba dos veces (medido en `tools/ejecutor` del
+    motor, 2026-12-12).
   - `ConfirmedTool`: la base de las que preguntan. Lleva el vaivén (preparar
     en un hilo, preguntar, hacer en un hilo, cancelar); quien hereda dice qué
     se pregunta (`prepare`, con los textos del diálogo: `ToolPermission::title`,

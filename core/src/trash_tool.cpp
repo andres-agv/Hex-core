@@ -197,9 +197,12 @@ QJsonArray TrashTool::declarations() const {
              {QStringLiteral("description"),
               forGood()
                   ? QStringLiteral("Deletes files or folders for good: they do not go to the recycle bin and cannot be "
-                                   "restored. The person is shown the list and must accept before anything is deleted.")
-                  : QStringLiteral("Sends files or folders to the recycle bin (they can be restored from it). The person "
-                                   "is shown the list and must accept before anything is moved.")},
+                                   "restored. "
+                                   "When you call it, the app asks the person for permission and tells you whether they gave it: "
+                                    "call it directly, without asking them yourself first.")
+                  : QStringLiteral("Sends files or folders to the recycle bin (they can be restored from it). "
+                                   "When you call it, the app asks the person for permission and tells you whether they gave it: "
+                                    "call it directly, without asking them yourself first.")},
              {QStringLiteral("parameters"),
               QJsonObject{{QStringLiteral("type"), QStringLiteral("object")},
                           {QStringLiteral("properties"),

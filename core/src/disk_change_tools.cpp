@@ -207,7 +207,9 @@ ToolInfo BinEmptier::info() const {
 QJsonArray BinEmptier::declarations() const {
     return {function("empty_recycle_bin",
                      QStringLiteral("Empties the recycle bin: what is in it is deleted for good, and its space is "
-                                    "freed. The person is shown how much there is and must accept first."),
+                                    "freed. "
+                                    "When you call it, the app asks the person for permission and tells you whether they gave it: "
+                                    "call it directly, without asking them yourself first."),
                      {{QStringLiteral("drive"),
                        text(QStringLiteral("Only this drive's recycle bin, for example C:. All of them if not given."))}},
                      {})};
@@ -297,8 +299,9 @@ ToolInfo ItemMover::info() const {
 
 QJsonArray ItemMover::declarations() const {
     return {function("move_items",
-                     QStringLiteral("Moves files or folders into another folder. Nothing is overwritten. The person "
-                                    "is shown the list and must accept first."),
+                     QStringLiteral("Moves files or folders into another folder. Nothing is overwritten. "
+                                    "When you call it, the app asks the person for permission and tells you whether they gave it: "
+                                    "call it directly, without asking them yourself first."),
                      {{QStringLiteral("paths"),
                        QJsonObject{{QStringLiteral("type"), QStringLiteral("array")},
                                    {QStringLiteral("items"), QJsonObject{{QStringLiteral("type"), QStringLiteral("string")}}},
@@ -306,7 +309,9 @@ QJsonArray ItemMover::declarations() const {
                       {QStringLiteral("to"),
                        text(QStringLiteral("Full path of the folder to move them into. It is created if it does not exist."))}},
                      {QStringLiteral("paths"), QStringLiteral("to")}),
-            function("create_folder", QStringLiteral("Creates an empty folder. The person must accept first."),
+            function("create_folder", QStringLiteral("Creates an empty folder. "
+                                    "When you call it, the app asks the person for permission and tells you whether they gave it: "
+                                    "call it directly, without asking them yourself first."),
                      {{QStringLiteral("path"), text(QStringLiteral("Full path of the new folder."))}},
                      {QStringLiteral("path")})};
 }
