@@ -248,7 +248,7 @@ std::vector<Place> usualPlaces() {
     add("npm cache", env("LOCALAPPDATA", QStringLiteral("/npm-cache")));
     add("uv cache", env("LOCALAPPDATA", QStringLiteral("/uv/cache")));
     add("Leftovers of program updates", env("LOCALAPPDATA", QStringLiteral("/SquirrelTemp")));
-    add("Crash dumps", env("LOCALAPPDATA", QStringLiteral("/CrashDumps")));
+    add("Error reports of programs that crashed (crash dumps)", env("LOCALAPPDATA", QStringLiteral("/CrashDumps")));
     const QStringList caches{QStringLiteral("Cache"), QStringLiteral("Code Cache"), QStringLiteral("GPUCache")};
     profiles(places, QStringLiteral("Chrome cache"), env("LOCALAPPDATA", QStringLiteral("/Google/Chrome/User Data")), caches);
     profiles(places, QStringLiteral("Edge cache"), env("LOCALAPPDATA", QStringLiteral("/Microsoft/Edge/User Data")), caches);
@@ -259,7 +259,7 @@ std::vector<Place> usualPlaces() {
     if (!windows.isEmpty()) {
         add("Windows temporary files", windows + QStringLiteral("/Temp"), Who::System);
         add("Windows Update downloads", windows + QStringLiteral("/SoftwareDistribution/Download"), Who::System);
-        add("Windows crash dumps", windows + QStringLiteral("/Minidump"), Who::System);
+        add("Windows error reports (crash dumps)", windows + QStringLiteral("/Minidump"), Who::System);
     }
     Q_UNUSED(local);
 #elif defined(Q_OS_MACOS)
@@ -278,9 +278,9 @@ QString how(Who who) {
     case Who::Agent:
         return QStringLiteral("can go: it is made again when needed (what is inside, not the folder itself)");
     case Who::Ask:
-        return QStringLiteral("look first: some of it may be wanted");
+        return QStringLiteral("check first: you may want to keep some of it");
     case Who::Person:
-        return QStringLiteral("goes when the recycle bin is emptied");
+        return QStringLiteral("empty the recycle bin");
     case Who::System:
         break;
     }
@@ -340,7 +340,7 @@ QString cleanupCandidates(Budget& budget) {
             if (name == QLatin1String("hiberfil.sys"))
                 places.push_back({QStringLiteral("Hibernation file"), fromFs(it->path()), Who::System, {}, {}, sizeOf(*it), 1});
             else if (name == QLatin1String("memory.dmp"))
-                places.push_back({QStringLiteral("Windows crash dump"), fromFs(it->path()), Who::System, {}, {}, sizeOf(*it), 1});
+                places.push_back({QStringLiteral("Windows error report (crash dump)"), fromFs(it->path()), Who::System, {}, {}, sizeOf(*it), 1});
         }
     }
 #endif
