@@ -1,6 +1,8 @@
 #include "hexcore/remote/remote_network.hpp"
 
+#include <QCryptographicHash>
 #include <QNetworkInterface>
+#include <QSysInfo>
 
 #include <algorithm>
 
@@ -105,6 +107,13 @@ QStringList lanAddresses() {
     for (quint32 a : found)
         out.append(QHostAddress(a).toString());
     return out;
+}
+
+QString machineId() {
+    QByteArray seed = QSysInfo::machineUniqueId();
+    if (seed.isEmpty())
+        seed = QSysInfo::machineHostName().toUtf8();
+    return QString::fromLatin1(QCryptographicHash::hash("hex-engine:" + seed, QCryptographicHash::Sha256).toHex().left(16));
 }
 
 bool isAddressHost(const QByteArray& host) {

@@ -78,18 +78,33 @@ void EngineLink::readDiscovery() {
         const QJsonObject reply = QJsonDocument::fromJson(datagram.data()).object();
         if (reply.value(QStringLiteral("hex_engine")).toInt() != 1)
             continue;
+        // Este mismo equipo, si presta su motor: no se ofrece a sí mismo.
+        const QString id = reply.value(QStringLiteral("id")).toString();
+        if (!m_selfAllowed && !id.isEmpty() && id == machineId())
+            continue;
         QHostAddress from = datagram.senderAddress();
         bool ok = false;
         const QHostAddress v4(from.toIPv4Address(&ok));
         if (ok)
             from = v4;
-        const QString address = from.toString();
+        // Si contestó por una tarjeta virtual (WSL, Hyper-V), su dirección de casa.
+        QString address = from.toString();
+        const QJsonArray homes = reply.value(QStringLiteral("addresses")).toArray();
+        bool atHome = homes.isEmpty() || from.isLoopback();
+        for (const QJsonValue& home : homes)
+            atHome = atHome || home.toString() == address;
+        if (!atHome)
+            address = homes.first().toString();
         bool known = false;
-        for (const QVariant& server : std::as_const(m_servers))
-            known = known || server.toMap().value(QStringLiteral("address")).toString() == address;
+        for (const QVariant& server : std::as_const(m_servers)) {
+            const QVariantMap seen = server.toMap();
+            known = known || seen.value(QStringLiteral("address")).toString() == address
+                    || (!id.isEmpty() && seen.value(QStringLiteral("id")).toString() == id);
+        }
         if (known)
             continue;
-        m_servers.append(QVariantMap{{QStringLiteral("name"), reply.value(QStringLiteral("name")).toString()},
+        m_servers.append(QVariantMap{{QStringLiteral("id"), id},
+                                     {QStringLiteral("name"), reply.value(QStringLiteral("name")).toString()},
                                      {QStringLiteral("address"), address},
                                      {QStringLiteral("port"), reply.value(QStringLiteral("port")).toInt()},
                                      {QStringLiteral("owned"), reply.value(QStringLiteral("owned")).toBool()},
@@ -188,6 +203,16 @@ void EngineLink::refreshModels() {
                 m_modelsState = QStringLiteral("error");
                 m_modelsError = describe(reply.isEmpty() ? QStringLiteral("hex_unreachable")
                                                          : reply.value(QStringLiteral("code")).toString());
+                m_via.clear();
+                emit modelsChanged();
+                return;
+            }
+            // Emparejado consigo mismo (pasaba cuando la búsqueda lo ofrecía):
+            // sus modelos son los de aquí, y se dice en vez de enseñarlos.
+            if (!m_selfAllowed && reply.value(QStringLiteral("id")).toString() == machineId()) {
+                m_models.clear();
+                m_modelsState = QStringLiteral("error");
+                m_modelsError = tr("That is this same computer. Forget it and pair with the computer that has the graphics card.");
                 m_via.clear();
                 emit modelsChanged();
                 return;

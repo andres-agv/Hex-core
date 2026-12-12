@@ -27,6 +27,7 @@ Item {
     property var imageModels: []
     // Pidieron la configuración del motor.
     signal engineSettingsRequested()
+    signal modelsWanted()
     // La barra lateral está abierta (si no, sus botones van en la esquina).
     property bool sidebarOpen: true
     // Las imágenes y los documentos que acompañarán al mensaje siguiente (URL).
@@ -88,6 +89,7 @@ Item {
             textModels: conversation.textModels
             imageModels: conversation.imageModels
             onEngineSettingsRequested: conversation.engineSettingsRequested()
+            onModelsWanted: conversation.modelsWanted()
             Layout.fillWidth: true
             // Con la barra plegada, en la esquina están sus dos botones.
             Layout.leftMargin: conversation.sidebarOpen ? 14 : 92

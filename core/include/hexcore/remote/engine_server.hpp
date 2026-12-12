@@ -73,6 +73,9 @@ public:
     // El motor y la carpeta de los modelos de este equipo.
     void setRuntime(const QString& path) { m_runtime = path; }
     void setModelsFolder(const QString& folder) { m_modelsFolder = folder; }
+    // Los modelos que este equipo tiene elegidos (el de chat y el de imagen),
+    // aunque no estén en la carpeta: uno puesto con «Examinar…» también se presta.
+    void setChosenModels(const QStringList& paths) { m_chosenModels = paths; }
     // De qué tipo es un modelo («text» o «image»), por el nombre de su fichero.
     void setKindOf(std::function<QString(const QString&)> kindOf) { m_kindOf = std::move(kindOf); }
     // Se le pide sitio a este equipo antes de lanzar el primer motor
@@ -145,6 +148,9 @@ private:
     QString m_error;
     QString m_runtime;
     QString m_modelsFolder;
+    QStringList m_chosenModels;
+    // Lo que se ofrece: nombre del fichero y su ruta, los de la carpeta primero.
+    QList<QPair<QString, QString>> offeredModels() const;
     QStringList m_extraArguments;
     std::function<QString(const QString&)> m_kindOf;
     std::function<void(std::function<void()>)> m_makeRoom;

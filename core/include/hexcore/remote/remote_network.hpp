@@ -17,6 +17,12 @@ bool isLanPeer(const QHostAddress& address);
 // WSL, Docker ni Tailscale.
 QStringList lanAddresses();
 
+// Una huella de este equipo que no cambia entre ejecuciones ni con la red
+// (sacada del id de la máquina; sin él, del nombre del equipo). La búsqueda
+// del motor la usa para no contar dos veces un equipo que contesta por varias
+// tarjetas de red, ni ofrecerse a sí mismo.
+QString machineId();
+
 // Quién llega por Tailscale: las direcciones que reparte a sus aparatos
 // (100.64/10 y, en IPv6, fd7a:115c:a1e0::/48).
 bool isTailscalePeer(const QHostAddress& address);

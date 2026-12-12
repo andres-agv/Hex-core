@@ -27,9 +27,11 @@ EngineSharing wireEngineSharing(QQmlApplicationEngine& engine, hexcore::ChatSess
     const auto followLocal = [lender, &settings, models] {
         lender->setRuntime(settings.runtimePath());
         lender->setModelsFolder(models->folder());
+        lender->setChosenModels({settings.modelPath(), settings.imageModelPath()});
     };
     followLocal();
     QObject::connect(&settings, &hexcore::Settings::engineChanged, lender, followLocal);
+    QObject::connect(&settings, &hexcore::Settings::imageModelChanged, lender, followLocal);
     QObject::connect(models, &hexcore::ModelLibrary::folderChanged, lender, followLocal);
     lender->setKindOf([models](const QString& file) {
         return models->kindOf(file) == QLatin1String("image") ? QStringLiteral("image") : QStringLiteral("text");

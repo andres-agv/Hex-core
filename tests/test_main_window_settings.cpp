@@ -305,6 +305,11 @@ private slots:
         } else {
             QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteQr")));
             QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteQrState"))->property("text").toString().contains(QStringLiteral("caduca en")));
+            // El enlace en texto, para un equipo sin cámara.
+            QQuickItem* link = shown(window->contentItem(), QStringLiteral("pairingLinkText"));
+            QVERIFY(link);
+            QCOMPARE(link->property("text").toString(), remote.pairingUrl());
+            QVERIFY(remote.pairingUrl().contains(QStringLiteral("#pair=")));
         }
         const QString key = remote.pairedDevices().pair(remote.pairedDevices().pairingCode(), QStringLiteral("Pixel 8"));
         QVERIFY(!key.isEmpty());

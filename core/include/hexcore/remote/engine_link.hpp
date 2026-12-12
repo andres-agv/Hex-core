@@ -63,6 +63,8 @@ public:
 
     // Para pruebas: adónde se pregunta en vez de a toda la red.
     void setDiscoveryTargetsForTests(const QList<QPair<QHostAddress, int>>& targets) { m_targets = targets; }
+    // Para pruebas: dejar que use el motor de este mismo equipo.
+    void setSelfAllowedForTests(bool allowed) { m_selfAllowed = allowed; }
 
     // Una pregunta de una línea a un `EngineServer`: prueba cada dirección
     // («host:puerto») en orden y devuelve la respuesta y la que contestó, o un
@@ -85,6 +87,7 @@ private:
     std::unique_ptr<QUdpSocket> m_discovery;
     QTimer m_searchTimer;
     QList<QPair<QHostAddress, int>> m_targets;
+    bool m_selfAllowed = false;
     QVariantList m_servers;
     bool m_pairing = false;
     QString m_pairError;

@@ -11,6 +11,7 @@
 
 #include "hexcore/remote/engine_link.hpp"
 #include "hexcore/remote/engine_server.hpp"
+#include "hexcore/remote/remote_network.hpp"
 #include "hexcore/runtime_client.hpp"
 #include "hexcore/settings.hpp"
 
@@ -48,7 +49,10 @@ struct Borrower {
     QTemporaryDir folder;
     Settings settings;
     EngineLink link{&settings};
-    Borrower() { settings.open(folder.filePath(QStringLiteral("settings.ini"))); }
+    Borrower() {
+        settings.open(folder.filePath(QStringLiteral("settings.ini")));
+        link.setSelfAllowedForTests(true);
+    }
     bool pairWith(const EngineServer& server) {
         QSignalSpy paired(&link, &EngineLink::paired);
         link.pair(QStringLiteral("127.0.0.1"), server.port());
@@ -169,6 +173,52 @@ private slots:
         QVERIFY(failed.first().first().toString().contains(QStringLiteral("otro.hnf")));
     }
 
+    // El modelo que el otro tiene elegido fuera de su carpeta (con «Examinar…»)
+    // también se ofrece y se presta; otro de esa carpeta, no.
+    void tambienElModeloElegidoFueraDeLaCarpeta() {
+        Lender lender;
+        QTemporaryDir elsewhere;
+        for (const char* name : {"inklin-mini.hnf", "suelto.hnf"}) {
+            QFile file(elsewhere.filePath(QString::fromLatin1(name)));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("hnf");
+        }
+        lender.server.setChosenModels({elsewhere.filePath(QStringLiteral("inklin-mini.hnf")), QString()});
+        Borrower borrower;
+        QVERIFY(borrower.pairWith(lender.server));
+        QTRY_COMPARE_WITH_TIMEOUT(borrower.link.modelsState(), QStringLiteral("ok"), 5000);
+        QStringList files;
+        for (const QVariant& model : borrower.link.models())
+            files.append(model.toMap().value(QStringLiteral("file")).toString());
+        QVERIFY(files.contains(QStringLiteral("inklin-mini.hnf")));
+        QVERIFY(!files.contains(QStringLiteral("suelto.hnf")));
+        QCOMPARE(files.size(), 3);
+
+        RuntimeClient::setRemoteKey(borrower.settings.remoteKey());
+        RuntimeClient client;
+        QVERIFY(startReady(client, RuntimeClient::remoteAddress(borrower.settings.remoteHosts()),
+                           borrower.arguments(QStringLiteral("inklin-mini.hnf"))));
+        RuntimeClient refused;
+        QSignalSpy failed(&refused, &RuntimeClient::failed);
+        refused.start(RuntimeClient::remoteAddress(borrower.settings.remoteHosts()),
+                      borrower.arguments(QStringLiteral("suelto.hnf")));
+        QVERIFY(failed.wait(5000));
+    }
+
+    // Emparejado con este mismo equipo: no enseña sus modelos como si fueran
+    // de otro, lo dice.
+    void emparejadoConsigoMismoLoDice() {
+        Lender lender;
+        Borrower borrower;
+        QVERIFY(borrower.pairWith(lender.server));
+        QTRY_COMPARE_WITH_TIMEOUT(borrower.link.modelsState(), QStringLiteral("ok"), 5000);
+        borrower.link.setSelfAllowedForTests(false);
+        borrower.link.refreshModels();
+        QTRY_COMPARE_WITH_TIMEOUT(borrower.link.modelsState(), QStringLiteral("error"), 5000);
+        QVERIFY(borrower.link.models().isEmpty());
+        QVERIFY(borrower.link.modelsError().contains(QStringLiteral("same computer")));
+    }
+
     void diceQueModelosTiene() {
         Lender lender;
         Borrower borrower;
@@ -195,6 +245,22 @@ private slots:
         QCOMPARE(found.value(QStringLiteral("port")).toInt(), lender.server.port());
         QVERIFY(!found.value(QStringLiteral("owned")).toBool());
         QTRY_VERIFY(!borrower.link.searching());
+    }
+
+    // Un equipo que contesta por varias tarjetas (aquí, por 127.0.0.1 y por su
+    // dirección de casa) sale una vez.
+    void unEquipoSaleUnaVezAunqueContesteVariasVeces() {
+        const QStringList homes = hexcore::lanAddresses();
+        if (homes.isEmpty())
+            QSKIP("Este equipo no tiene red de casa");
+        Lender lender;
+        Borrower borrower;
+        borrower.link.setDiscoveryTargetsForTests({{QHostAddress::LocalHost, lender.server.discoveryPort()},
+                                                   {QHostAddress(homes.first()), lender.server.discoveryPort()}});
+        borrower.link.discover();
+        QTRY_VERIFY_WITH_TIMEOUT(!borrower.link.searching(), 4000);
+        QCOMPARE(borrower.link.servers().size(), 1);
+        QCOMPARE(borrower.link.servers().first().toMap().value(QStringLiteral("id")).toString(), hexcore::machineId());
     }
 
     void otroEquipoSeQuedaElMotor() {

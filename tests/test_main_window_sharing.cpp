@@ -36,6 +36,8 @@ private slots:
         auto* lender = qvariant_cast<EngineServer*>(window->property("lender"));
         auto* link = qvariant_cast<EngineLink*>(window->property("engineLink"));
         QVERIFY(lender && link);
+        // Este equipo hace de los dos.
+        link->setSelfAllowedForTests(true);
         lender->setPortsForTests(0, 0);
         lender->setAnyPeerForTests(true);
 
@@ -53,6 +55,7 @@ private slots:
         // sin abrir el emparejamiento.
         hexcore::Settings other;
         EngineLink otherLink(&other);
+        otherLink.setSelfAllowedForTests(true);
         QSignalSpy otherPaired(&otherLink, &EngineLink::paired);
         otherLink.pair(QStringLiteral("127.0.0.1"), lender->port());
         QVERIFY(otherPaired.wait(5000));

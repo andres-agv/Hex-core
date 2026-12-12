@@ -282,78 +282,78 @@
 <context>
     <name>ConversationHeader</name>
     <message>
-        <location filename="../ConversationHeader.qml" line="32"/>
+        <location filename="../ConversationHeader.qml" line="35"/>
         <source>Not paired with the other computer yet. Open Settings › Engine and model.</source>
         <translation>Todavía no está emparejado con el otro equipo. Abre Configuración › Motor y modelo.</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="33"/>
+        <location filename="../ConversationHeader.qml" line="36"/>
         <source>Choose a model of %1 in Settings › Engine and model.</source>
         <translation>Elige un modelo de %1 en Configuración › Motor y modelo.</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="35"/>
+        <location filename="../ConversationHeader.qml" line="38"/>
         <source>No engine or model chosen. Open Settings.</source>
         <translation>No hay motor ni modelo elegidos. Abre la configuración.</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="37"/>
+        <location filename="../ConversationHeader.qml" line="40"/>
         <source>Loading the model…</source>
         <translation>Cargando el modelo…</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="39"/>
+        <location filename="../ConversationHeader.qml" line="42"/>
         <source>Released to free memory; your next message loads it again.</source>
         <translation>Descargado para liberar memoria; tu próximo mensaje lo vuelve a cargar.</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="39"/>
+        <location filename="../ConversationHeader.qml" line="42"/>
         <source>Ready</source>
         <translation>Listo</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="40"/>
+        <location filename="../ConversationHeader.qml" line="43"/>
         <source>Answering…</source>
         <translation>Respondiendo…</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="41"/>
+        <location filename="../ConversationHeader.qml" line="44"/>
         <source>Error: %1</source>
         <translation>Error: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="61"/>
-        <location filename="../ConversationHeader.qml" line="112"/>
+        <location filename="../ConversationHeader.qml" line="64"/>
+        <location filename="../ConversationHeader.qml" line="122"/>
         <source>Chat model</source>
         <translation>Modelo de chat</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="61"/>
+        <location filename="../ConversationHeader.qml" line="64"/>
         <source>Image model, creating the image</source>
         <translation>Modelo de imagen, creando la imagen</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="91"/>
+        <location filename="../ConversationHeader.qml" line="101"/>
         <source>%1 · vision</source>
         <translation>%1 · visión</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="91"/>
+        <location filename="../ConversationHeader.qml" line="101"/>
         <source>%1 · text only</source>
         <translation>%1 · solo texto</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="162"/>
+        <location filename="../ConversationHeader.qml" line="172"/>
         <source>None</source>
         <translation>Ninguno</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="192"/>
+        <location filename="../ConversationHeader.qml" line="202"/>
         <source>Engine and model settings…</source>
         <translation>Configuración del motor y el modelo…</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="232"/>
+        <location filename="../ConversationHeader.qml" line="242"/>
         <source>Retry</source>
         <translation>Reintentar</translation>
     </message>
@@ -362,7 +362,7 @@
         <translation type="vanished">Modelo de texto</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="157"/>
+        <location filename="../ConversationHeader.qml" line="167"/>
         <source>Image model</source>
         <translation>Modelo de imagen</translation>
     </message>
@@ -439,37 +439,37 @@
 <context>
     <name>ConversationView</name>
     <message>
-        <location filename="../ConversationView.qml" line="49"/>
+        <location filename="../ConversationView.qml" line="50"/>
         <source>Good morning</source>
         <translation>Buenos días</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="50"/>
+        <location filename="../ConversationView.qml" line="51"/>
         <source>Good afternoon</source>
         <translation>Buenas tardes</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="50"/>
+        <location filename="../ConversationView.qml" line="51"/>
         <source>Good evening</source>
         <translation>Buenas noches</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="52"/>
+        <location filename="../ConversationView.qml" line="53"/>
         <source>%1, %2</source>
         <translation>%1, %2</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="98"/>
+        <location filename="../ConversationView.qml" line="100"/>
         <source>Conversations are not being saved: %1</source>
         <translation>Las conversaciones no se están guardando: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="109"/>
+        <location filename="../ConversationView.qml" line="111"/>
         <source>Older messages no longer sent to the model, to fit its context: %1</source>
         <translation>Mensajes antiguos que ya no se envían al modelo, para caber en su contexto: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="183"/>
+        <location filename="../ConversationView.qml" line="185"/>
         <source>Little context left: the oldest turns will stop being sent to the model to make room.</source>
         <translation>Queda poco contexto: los turnos más antiguos dejarán de enviarse al modelo para hacer sitio.</translation>
     </message>
@@ -1515,7 +1515,7 @@
 <context>
     <name>Main</name>
     <message>
-        <location filename="../Main.qml" line="389"/>
+        <location filename="../Main.qml" line="394"/>
         <source>New conversation</source>
         <translation>Conversación nueva</translation>
     </message>
@@ -1712,7 +1712,7 @@
         <translation type="vanished">Buscar en la web antes de contestar. Lo que se busca se envía al buscador.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="375"/>
+        <location filename="../Main.qml" line="380"/>
         <source>Show the sidebar</source>
         <translation>Mostrar la barra lateral</translation>
     </message>
@@ -2216,6 +2216,24 @@
     </message>
 </context>
 <context>
+    <name>PairingLink</name>
+    <message>
+        <location filename="../PairingLink.qml" line="20"/>
+        <source>Without a camera (a laptop, another PC), open this link in its browser:</source>
+        <translation>Sin cámara (un portátil, otro PC), abre este enlace en su navegador:</translation>
+    </message>
+    <message>
+        <location filename="../PairingLink.qml" line="46"/>
+        <source>Copied</source>
+        <translation>Copiado</translation>
+    </message>
+    <message>
+        <location filename="../PairingLink.qml" line="46"/>
+        <source>Copy</source>
+        <translation>Copiar</translation>
+    </message>
+</context>
+<context>
     <name>PermissionCard</name>
     <message>
         <location filename="../PermissionCard.qml" line="86"/>
@@ -2471,117 +2489,117 @@
 <context>
     <name>RemoteEngineGroup</name>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="31"/>
+        <location filename="../RemoteEngineGroup.qml" line="41"/>
         <source>The other computer</source>
         <translation>El otro equipo</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="38"/>
+        <location filename="../RemoteEngineGroup.qml" line="48"/>
         <source>Asking…</source>
         <translation>Preguntando…</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="40"/>
+        <location filename="../RemoteEngineGroup.qml" line="50"/>
         <source>Reached through Tailscale.</source>
         <translation>Se llega por Tailscale.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="41"/>
+        <location filename="../RemoteEngineGroup.qml" line="51"/>
         <source>Reached through the home network.</source>
         <translation>Se llega por la red de casa.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="46"/>
+        <location filename="../RemoteEngineGroup.qml" line="56"/>
         <source>Check again</source>
         <translation>Volver a mirar</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="53"/>
+        <location filename="../RemoteEngineGroup.qml" line="63"/>
         <source>Forget</source>
         <translation>Olvidar</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="60"/>
+        <location filename="../RemoteEngineGroup.qml" line="70"/>
         <source>Computers at home</source>
         <translation>Equipos de casa</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="62"/>
+        <location filename="../RemoteEngineGroup.qml" line="72"/>
         <source>Not available in this window.</source>
         <translation>No está disponible en esta ventana.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="63"/>
+        <location filename="../RemoteEngineGroup.qml" line="73"/>
         <source>Looking on the home network…</source>
         <translation>Buscando en la red de casa…</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="64"/>
+        <location filename="../RemoteEngineGroup.qml" line="74"/>
         <source>None found. On the computer with the graphics card, turn on Settings › External access › Lend the engine, and look again.</source>
         <translation>No se encontró ninguno. En el equipo de la tarjeta gráfica, enciende Configuración › Acceso externo › Prestar el motor, y vuelve a buscar.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="65"/>
+        <location filename="../RemoteEngineGroup.qml" line="75"/>
         <source>Choose the one to use. The first computer that pairs keeps it; for another one, allow it on that computer first.</source>
         <translation>Elige el que quieres usar. El primer equipo que se empareja se lo queda; para otro, permítelo antes en ese equipo.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="68"/>
+        <location filename="../RemoteEngineGroup.qml" line="78"/>
         <source>Look again</source>
         <translation>Volver a buscar</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="80"/>
+        <location filename="../RemoteEngineGroup.qml" line="90"/>
         <source>%1 · already paired with another computer</source>
         <translation>%1 · ya emparejado con otro equipo</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="85"/>
+        <location filename="../RemoteEngineGroup.qml" line="95"/>
         <source>Pair</source>
         <translation>Emparejar</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="102"/>
+        <location filename="../RemoteEngineGroup.qml" line="112"/>
         <source>Its models</source>
         <translation>Sus modelos</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="104"/>
+        <location filename="../RemoteEngineGroup.qml" line="114"/>
         <source>Chat model</source>
         <translation>Modelo de chat</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="107"/>
+        <location filename="../RemoteEngineGroup.qml" line="117"/>
         <source>That computer has no engine installed.</source>
         <translation>Ese equipo no tiene el motor instalado.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="108"/>
+        <location filename="../RemoteEngineGroup.qml" line="118"/>
         <source>It has no chat models, or it has not answered yet.</source>
         <translation>No tiene modelos de chat, o aún no ha contestado.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="109"/>
+        <location filename="../RemoteEngineGroup.qml" line="119"/>
         <source>Changing it reloads the model on the other computer.</source>
         <translation>Cambiarlo recarga el modelo en el otro equipo.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="117"/>
+        <location filename="../RemoteEngineGroup.qml" line="127"/>
         <source>Choose a model</source>
         <translation>Elige un modelo</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="127"/>
+        <location filename="../RemoteEngineGroup.qml" line="137"/>
         <source>Image model</source>
         <translation>Modelo de imagen</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="128"/>
+        <location filename="../RemoteEngineGroup.qml" line="138"/>
         <source>Also on the other computer. To create an image, the chat model is released there first and loaded again afterwards.</source>
         <translation>También en el otro equipo. Para crear una imagen, allí se suelta antes el modelo de chat y se vuelve a cargar después.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="132"/>
+        <location filename="../RemoteEngineGroup.qml" line="142"/>
         <source>None</source>
         <translation>Ninguno</translation>
     </message>
@@ -2601,7 +2619,7 @@
     </message>
     <message>
         <location filename="../RemotePage.qml" line="46"/>
-        <location filename="../RemotePage.qml" line="164"/>
+        <location filename="../RemotePage.qml" line="171"/>
         <source>Not available in this window.</source>
         <translation>No está disponible en esta ventana.</translation>
     </message>
@@ -2612,7 +2630,7 @@
     </message>
     <message>
         <location filename="../RemotePage.qml" line="48"/>
-        <location filename="../RemotePage.qml" line="168"/>
+        <location filename="../RemotePage.qml" line="175"/>
         <source>Listening at %1</source>
         <translation>Escuchando en %1</translation>
     </message>
@@ -2623,19 +2641,19 @@
     </message>
     <message>
         <location filename="../RemotePage.qml" line="49"/>
-        <location filename="../RemotePage.qml" line="166"/>
+        <location filename="../RemotePage.qml" line="173"/>
         <source>It could not listen: %1</source>
         <translation>No pudo escuchar: %1</translation>
     </message>
     <message>
         <location filename="../RemotePage.qml" line="56"/>
-        <location filename="../RemotePage.qml" line="175"/>
+        <location filename="../RemotePage.qml" line="182"/>
         <source>On</source>
         <translation>Encendida</translation>
     </message>
     <message>
         <location filename="../RemotePage.qml" line="62"/>
-        <location filename="../RemotePage.qml" line="181"/>
+        <location filename="../RemotePage.qml" line="188"/>
         <source>Turned off</source>
         <translation>Apagada</translation>
     </message>
@@ -2656,13 +2674,13 @@
     </message>
     <message>
         <location filename="../RemotePage.qml" line="85"/>
-        <location filename="../RemotePage.qml" line="203"/>
+        <location filename="../RemotePage.qml" line="210"/>
         <source>Look again</source>
         <translation>Volver a mirar</translation>
     </message>
     <message>
         <location filename="../RemotePage.qml" line="91"/>
-        <location filename="../RemotePage.qml" line="210"/>
+        <location filename="../RemotePage.qml" line="217"/>
         <source>Pair a phone</source>
         <translation>Emparejar un móvil</translation>
     </message>
@@ -2677,55 +2695,55 @@
     </message>
     <message>
         <location filename="../RemotePage.qml" line="140"/>
-        <location filename="../RemotePage.qml" line="258"/>
+        <location filename="../RemotePage.qml" line="265"/>
         <source>The code works once and expires in %1 min.</source>
         <translation>El código vale una vez y caduca en %1 min.</translation>
     </message>
     <message>
         <location filename="../RemotePage.qml" line="141"/>
-        <location filename="../RemotePage.qml" line="259"/>
+        <location filename="../RemotePage.qml" line="266"/>
         <source>This code has been used or has expired. Make a new one to pair another phone.</source>
         <translation>Este código ya se usó o ha caducado. Genera otro para emparejar otro móvil.</translation>
     </message>
     <message>
         <location filename="../RemotePage.qml" line="145"/>
-        <location filename="../RemotePage.qml" line="263"/>
+        <location filename="../RemotePage.qml" line="270"/>
         <source>New code</source>
         <translation>Código nuevo</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="155"/>
+        <location filename="../RemotePage.qml" line="162"/>
         <source>On the local network the connection is not encrypted: someone on the same network could read what is sent. Use it at home, not on a shared or public Wi-Fi. The first time, Windows may ask whether Hex can use the network: allow it on private networks.</source>
         <translation>En la red local la conexión no va cifrada: alguien en la misma red podría leer lo que se manda. Úsalo en casa, no en una wifi compartida o pública. La primera vez, Windows puede preguntar si Hex puede usar la red: permítelo en redes privadas.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="160"/>
-        <location filename="../RemotePage.qml" line="162"/>
+        <location filename="../RemotePage.qml" line="167"/>
+        <location filename="../RemotePage.qml" line="169"/>
         <source>Tailscale</source>
         <translation>Tailscale</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="165"/>
+        <location filename="../RemotePage.qml" line="172"/>
         <source>From anywhere, encrypted, with the Tailscale app on this computer and on the phone, both signed in to the same account.</source>
         <translation>Desde cualquier sitio, cifrado, con la app de Tailscale en este ordenador y en el móvil, los dos con la misma cuenta.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="167"/>
+        <location filename="../RemotePage.qml" line="174"/>
         <source>Tailscale is not connected on this computer.</source>
         <translation>Tailscale no está conectado en este ordenador.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="192"/>
+        <location filename="../RemotePage.qml" line="199"/>
         <source>Install Tailscale on this computer, or open it and connect, and look again.</source>
         <translation>Instala Tailscale en este ordenador, o ábrelo y conéctalo, y vuelve a mirar.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="198"/>
+        <location filename="../RemotePage.qml" line="205"/>
         <source>Get Tailscale</source>
         <translation>Conseguir Tailscale</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="249"/>
+        <location filename="../RemotePage.qml" line="256"/>
         <source>1. Install Tailscale on the phone and sign in with the same account as on this computer.
 2. With Tailscale connected on the phone, scan the code with its camera.
 3. Hex opens in the phone&apos;s browser. From its menu you can add it to the home screen.</source>
@@ -2734,37 +2752,37 @@
 3. Hex se abre en el navegador del móvil. Desde su menú puedes añadirlo a la pantalla de inicio.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="273"/>
+        <location filename="../RemotePage.qml" line="287"/>
         <source>Tailscale encrypts the connection, so it also works away from home. Only the devices of your Tailscale account can reach this computer, and they still need the code to pair.</source>
         <translation>Tailscale cifra la conexión, así que también funciona fuera de casa. Solo los aparatos de tu cuenta de Tailscale llegan a este ordenador, y aun así necesitan el código para emparejarse.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="278"/>
+        <location filename="../RemotePage.qml" line="292"/>
         <source>Paired devices</source>
         <translation>Aparatos emparejados</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="282"/>
+        <location filename="../RemotePage.qml" line="296"/>
         <source>None yet.</source>
         <translation>Ninguno todavía.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="292"/>
+        <location filename="../RemotePage.qml" line="306"/>
         <source>Paired on %1 · connected now</source>
         <translation>Emparejado el %1 · conectado ahora</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="293"/>
+        <location filename="../RemotePage.qml" line="307"/>
         <source>Paired on %1 · last seen %2</source>
         <translation>Emparejado el %1 · visto por última vez el %2</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="299"/>
+        <location filename="../RemotePage.qml" line="313"/>
         <source>Remove</source>
         <translation>Quitar</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="306"/>
+        <location filename="../RemotePage.qml" line="320"/>
         <source>A removed phone stops working at once and needs a new code to come back. Turning off the network does not remove them.</source>
         <translation>Un móvil quitado deja de funcionar al momento y necesita un código nuevo para volver. Apagar la red no los quita.</translation>
     </message>
@@ -4077,27 +4095,32 @@
 <context>
     <name>hexcore::EngineLink</name>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="206"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="215"/>
+        <source>That is this same computer. Forget it and pair with the computer that has the graphics card.</source>
+        <translation>Ese es este mismo equipo. Olvídalo y empareja con el equipo que tiene la tarjeta gráfica.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/remote/engine_link.cpp" line="231"/>
         <source>That computer is already paired with another one. On it, open Settings › External access and allow pairing another computer.</source>
         <translation>Ese equipo ya está emparejado con otro. En él, abre Configuración › Acceso externo y permite emparejar otro equipo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="209"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="234"/>
         <source>Pairing is only possible from the home network.</source>
         <translation>Solo se puede emparejar desde la red de casa.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="211"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="236"/>
         <source>That computer does not know this one any more: pair them again.</source>
         <translation>Ese equipo ya no conoce a este: vuelve a emparejarlos.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="213"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="238"/>
         <source>No answer. Check that the other computer is on, lends its engine and is on this network.</source>
         <translation>No contesta. Comprueba que el otro equipo está encendido, presta su motor y está en esta red.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="214"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="239"/>
         <source>The other computer refused (%1).</source>
         <translation>El otro equipo no ha querido (%1).</translation>
     </message>
@@ -4138,7 +4161,7 @@
 <context>
     <name>hexcore::EngineServer</name>
     <message>
-        <location filename="../../core/src/remote/engine_server.cpp" line="238"/>
+        <location filename="../../core/src/remote/engine_server.cpp" line="243"/>
         <source>Computer</source>
         <translation>Equipo</translation>
     </message>

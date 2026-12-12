@@ -926,6 +926,8 @@ que entraron por ahí y no toca a los otros. Hex no instala ni conecta
 Tailscale: mira si este equipo tiene una dirección suya (`tailscaleAddresses`)
 y, si no, lo dice y ofrece la página de descarga y «Volver a mirar». Su QR
 lleva esa dirección y la misma clave de un solo uso que el de la red local.
+Debajo de cada QR va el mismo enlace en texto con «Copiar»
+(`PairingLink.qml`), para un portátil o un PC sin cámara.
 Sin hacer de lo que decía el diseño: bajar el instalador desde Hex y escuchar
 solo en la dirección de Tailscale.
 
@@ -958,7 +960,10 @@ del primer motor prestado, este Hex suelta el suyo (`ChatSession::releaseEngine`
 `app/engine_sharing.cpp`). Quien lo usa es `EngineLink`: busca (`discover`),
 empareja (`pair`) y pregunta qué modelos hay (`refreshModels`, por casa o por
 Tailscale). Las negativas llevan código `hex_*` y un texto para la persona
-(`RuntimeClient::refusal`, `EngineLink::describe`). Pruebas: `EngineServerTest`
+(`RuntimeClient::refusal`, `EngineLink::describe`). Quien presta contesta a la búsqueda por cada
+tarjeta que la recibe (también las de WSL o Hyper-V) con su huella
+(`machineId`) y sus direcciones de casa: quien busca lo cuenta una vez, por la
+dirección de casa, y no se ofrece a sí mismo. Pruebas: `EngineServerTest`
 (los dos lados en este equipo) y `MainWindowSharingTest`. Sin hacer: bajar
 modelos del otro desde el que lo usa, `hex-server` sin ventana para Ubuntu
 Server y el paso de la bienvenida. Sin probar con dos equipos de verdad.

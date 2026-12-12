@@ -21,10 +21,20 @@ ColumnLayout {
     readonly property var textModels: link ? link.models.filter(m => m.kind !== "image") : []
     readonly property var imageModels: link ? link.models.filter(m => m.kind === "image") : []
 
-    Component.onCompleted: {
-        if (link && !settings.remotePaired && !link.searching)
-            link.discover()
+    // Cada vez que se enseña: sin emparejar, busca; emparejado, pregunta otra
+    // vez qué modelos tiene (puede haber bajado uno desde la última vez).
+    function look() {
+        if (!link || !visible)
+            return
+        if (!settings.remotePaired) {
+            if (!link.searching)
+                link.discover()
+        } else if (link.modelsState !== "loading") {
+            link.refreshModels()
+        }
     }
+    Component.onCompleted: look()
+    onVisibleChanged: look()
 
     SettingsGroup {
         Layout.fillWidth: true

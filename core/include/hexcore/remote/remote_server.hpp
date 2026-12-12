@@ -70,6 +70,7 @@ class RemoteServer : public QObject {
     Q_PROPERTY(bool tailscaleEnabled READ tailscaleEnabled NOTIFY listeningChanged)
     Q_PROPERTY(QString tailscaleAddress READ tailscaleAddress NOTIFY addressesChanged)
     Q_PROPERTY(QString tailscaleUrl READ tailscaleUrl NOTIFY pairingChanged)
+    Q_PROPERTY(QString tailscalePairingUrl READ tailscalePairingUrl NOTIFY pairingChanged)
     Q_PROPERTY(QString tailscaleQrPath READ tailscaleQrPath NOTIFY pairingChanged)
     Q_PROPERTY(int tailscaleQrSize READ tailscaleQrSize NOTIFY pairingChanged)
     Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)

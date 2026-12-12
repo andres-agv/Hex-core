@@ -26,6 +26,9 @@ RowLayout {
     readonly property bool showsImage: chat.imageWorking && imageModelName !== ""
     // Pidieron la configuración del motor (desde la lista de la píldora).
     signal engineSettingsRequested()
+    // Se abre la lista de modelos: con el motor de otro equipo, que pregunte
+    // otra vez cuáles tiene (puede haber bajado uno desde entonces).
+    signal modelsWanted()
 
     function statusText() {
         if (header.settings.remoteEngine && !header.settings.activeConfigured)
@@ -60,7 +63,14 @@ RowLayout {
         ToolTip.visible: hovered && !modelMenu.visible
         ToolTip.text: header.showsImage ? qsTr("Image model, creating the image") : qsTr("Chat model")
         ToolTip.delay: 600
-        onClicked: modelMenu.visible ? modelMenu.close() : modelMenu.open()
+        onClicked: {
+            if (modelMenu.visible) {
+                modelMenu.close()
+            } else {
+                header.modelsWanted()
+                modelMenu.open()
+            }
+        }
         background: Rectangle {
             radius: height / 2
             color: modelPill.hovered || modelMenu.visible ? Theme.surface : "transparent"

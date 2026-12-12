@@ -173,7 +173,12 @@ void EngineServer::answerDiscovery() {
         const QJsonObject ask = QJsonDocument::fromJson(datagram.data()).object();
         if (ask.value(QStringLiteral("hex_engine_discover")).toInt() != 1)
             continue;
+        // Con su huella y sus direcciones de casa: contesta por cada tarjeta
+        // que reciba la pregunta (también las de WSL o Hyper-V), y quien busca
+        // lo cuenta una vez y por la dirección buena.
         const QJsonObject reply{{QStringLiteral("hex_engine"), 1},
+                                {QStringLiteral("id"), machineId()},
+                                {QStringLiteral("addresses"), QJsonArray::fromStringList(lanAddresses())},
                                 {QStringLiteral("name"), name()},
                                 {QStringLiteral("port"), port()},
                                 {QStringLiteral("owned"), !m_devices.devices().isEmpty()},
@@ -250,13 +255,12 @@ void EngineServer::handleHello(QTcpSocket* socket, const QJsonObject& hello) {
         return refuse(socket, QStringLiteral("hex_not_paired"));
     if (op == QLatin1String("models")) {
         QJsonArray models;
-        const QFileInfoList files =
-            QDir(m_modelsFolder).entryInfoList({QStringLiteral("*.hnf")}, QDir::Files, QDir::Name | QDir::IgnoreCase);
-        for (const QFileInfo& file : files)
-            models.append(QJsonObject{{QStringLiteral("file"), file.fileName()},
-                                      {QStringLiteral("kind"), m_kindOf ? m_kindOf(file.fileName()) : QStringLiteral("text")},
-                                      {QStringLiteral("size"), file.size()}});
+        for (const auto& [file, path] : offeredModels())
+            models.append(QJsonObject{{QStringLiteral("file"), file},
+                                      {QStringLiteral("kind"), m_kindOf ? m_kindOf(path) : QStringLiteral("text")},
+                                      {QStringLiteral("size"), QFileInfo(path).size()}});
         return replyAndClose(socket, {{QStringLiteral("name"), name()},
+                                      {QStringLiteral("id"), machineId()},
                                       {QStringLiteral("engine"), QFileInfo(m_runtime).isFile()},
                                       {QStringLiteral("models"), models}});
     }
@@ -277,12 +281,36 @@ void EngineServer::refuse(QTcpSocket* socket, const QString& code, const QString
                            {QStringLiteral("message"), message}});
 }
 
+QList<QPair<QString, QString>> EngineServer::offeredModels() const {
+    QList<QPair<QString, QString>> out;
+    if (!m_modelsFolder.isEmpty()) {
+        const QFileInfoList files =
+            QDir(m_modelsFolder).entryInfoList({QStringLiteral("*.hnf")}, QDir::Files, QDir::Name | QDir::IgnoreCase);
+        for (const QFileInfo& f : files)
+            out.append({f.fileName(), f.absoluteFilePath()});
+    }
+    for (const QString& chosen : m_chosenModels) {
+        const QFileInfo f(chosen);
+        if (chosen.isEmpty() || !f.isFile() || !f.fileName().endsWith(QLatin1String(".hnf"), Qt::CaseInsensitive))
+            continue;
+        bool known = false;
+        for (const auto& [name, where] : std::as_const(out))
+            known = known || name == f.fileName();
+        if (!known)
+            out.append({f.fileName(), f.absoluteFilePath()});
+    }
+    return out;
+}
+
 void EngineServer::lend(QTcpSocket* socket, const QString& model, const QString& context) {
-    // Solo un nombre de fichero de la carpeta de los modelos.
+    // Solo un nombre de fichero de los que se ofrecen, nunca una ruta.
     const QString file = QFileInfo(model).fileName();
-    const QString path = QDir(m_modelsFolder).filePath(file);
-    if (file.isEmpty() || file != model || !file.endsWith(QLatin1String(".hnf"), Qt::CaseInsensitive)
-        || m_modelsFolder.isEmpty() || !QFileInfo(path).isFile())
+    QString path;
+    if (!file.isEmpty() && file == model)
+        for (const auto& [name, where] : offeredModels())
+            if (name == file)
+                path = where;
+    if (path.isEmpty())
         return refuse(socket, QStringLiteral("hex_no_model"), file);
     if (m_runtime.isEmpty() || !QFileInfo(m_runtime).isFile())
         return refuse(socket, QStringLiteral("hex_no_engine"));

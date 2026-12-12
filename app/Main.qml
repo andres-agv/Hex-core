@@ -343,6 +343,11 @@ ApplicationWindow {
                             imageModelName: window.modelName(window.settings.activeImageModel)
                             textModels: window.textModelChoices
                             imageModels: window.imageModelChoices
+                            onModelsWanted: {
+                                if (window.settings.remoteEngine && window.settings.remotePaired && window.engineLink
+                                        && window.engineLink.modelsState !== "loading")
+                                    window.engineLink.refreshModels()
+                            }
                             onEngineSettingsRequested: {
                                 window.settingsSection = 0
                                 window.showSettings = true

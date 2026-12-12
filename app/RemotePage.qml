@@ -146,6 +146,13 @@ SettingsPage {
                         kind: page.qrValid ? "plain" : "accent"
                         onClicked: page.remote.newPairing()
                     }
+                    PairingLink {
+                        objectName: "remotePairingLink"
+                        Layout.fillWidth: true
+                        Layout.topMargin: 4
+                        url: page.remote ? page.remote.pairingUrl : ""
+                        valid: page.qrValid
+                    }
                 }
             }
         }
@@ -263,6 +270,13 @@ SettingsPage {
                         text: qsTr("New code")
                         kind: page.tailscaleQrValid ? "plain" : "accent"
                         onClicked: page.remote.newPairing()
+                    }
+                    PairingLink {
+                        objectName: "remoteTailscalePairingLink"
+                        Layout.fillWidth: true
+                        Layout.topMargin: 4
+                        url: page.remote ? page.remote.tailscalePairingUrl : ""
+                        valid: page.tailscaleQrValid
                     }
                 }
             }
