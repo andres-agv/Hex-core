@@ -213,7 +213,7 @@ private slots:
         QTRY_VERIFY(window->findChild<QQuickItem*>("agentTools")->isVisible());
         QQuickItem* tool = paintedWith(window->contentItem(), QStringLiteral("agentTool"), QStringLiteral("Disco"));
         QVERIFY(tool);
-        QCOMPARE(chat.agentTools(), QStringList{"disk_explore"});
+        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "files"}));
 
         // Trabaja con ella, y su conversación queda en la lista del agente.
         QVERIFY(say(QStringLiteral("que ocupa sitio aqui")));
@@ -327,7 +327,7 @@ private slots:
         QVERIFY(window);
         chat.setMode(QStringLiteral("agent"));
         QVERIFY(!m_settings.agentToolsChosen());
-        QCOMPARE(chat.agentTools(), QStringList{"disk_explore"});
+        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "files"}));
         QObject* dialog = window->findChild<QObject*>("agentToolsDialog");
         QVERIFY(dialog && !dialog->property("visible").toBool());
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("agentToolsChoose"), "clicked"));
@@ -335,14 +335,18 @@ private slots:
         auto* content = qobject_cast<QQuickItem*>(dialog->property("contentItem").value<QObject*>());
         // El catálogo entero: el tema y lo que cuelga de él, cada cosa con su interruptor.
         for (const char* title : {"Disco", "Mandar a la papelera", "Borrar del todo", "Vaciar la papelera",
-                                  "Mover y crear carpetas"})
+                                  "Mover y crear carpetas", "Ficheros"})
             QVERIFY2(paintedWith(content, QStringLiteral("agentToolTitle"), QString::fromUtf8(title)), title);
         const auto toggle = [&](const QString& title) { return paintedWith(content, QStringLiteral("agentToolSwitch"), title); };
         QQuickItem* disk = toggle(QStringLiteral("Disco"));
         QQuickItem* bin = toggle(QStringLiteral("Mandar a la papelera"));
         QQuickItem* forGood = toggle(QStringLiteral("Borrar del todo"));
-        QVERIFY(disk && bin && forGood);
-        QVERIFY(disk->property("on").toBool());
+        QQuickItem* files = toggle(QStringLiteral("Ficheros"));
+        QVERIFY(disk && bin && forGood && files);
+        // Los temas que solo leen vienen puestos; el de ficheros se quita aquí.
+        QVERIFY(disk->property("on").toBool() && files->property("on").toBool());
+        QVERIFY(QMetaObject::invokeMethod(files, "clicked"));
+        QCOMPARE(chat.agentTools(), QStringList{"disk_explore"});
         QVERIFY(!bin->property("on").toBool() && bin->isEnabled());
         QVERIFY(QMetaObject::invokeMethod(bin, "clicked"));
         QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "trash"}));

@@ -34,6 +34,8 @@ const TEXT = {
     tool_empty_recycle_bin: "Recycle bin emptied",
     tool_move_items: "Moved",
     tool_create_folder: "Folder created",
+    tool_read_text_file: "File read",
+    tool_search_in_files: "Searched inside files",
     toolFailed: "failed", unsecured: ""
   },
   es: {
@@ -67,6 +69,8 @@ const TEXT = {
     tool_empty_recycle_bin: "Papelera vaciada",
     tool_move_items: "Movido",
     tool_create_folder: "Carpeta creada",
+    tool_read_text_file: "Fichero leído",
+    tool_search_in_files: "Buscado dentro de ficheros",
     toolFailed: "falló", unsecured: ""
   }
 };

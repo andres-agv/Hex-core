@@ -105,19 +105,19 @@ private slots:
         QCOMPARE(modeChanged.count(), 1);
         // El catálogo trae la de mirar el disco, que solo lee y va puesta de entrada.
         // Las que cambian cosas están en el catálogo, pero no puestas.
-        QCOMPARE(chat.agentCatalog().size(), 5);
+        QCOMPARE(chat.agentCatalog().size(), 6);
         QCOMPARE(chat.agentCatalog().at(1).toMap().value("id").toString(), QStringLiteral("trash"));
         QVERIFY(chat.agentCatalog().at(1).toMap().value("changes").toBool());
         QCOMPARE(chat.agentCatalog().first().toMap().value("id").toString(), QStringLiteral("disk_explore"));
         QVERIFY(!chat.agentCatalog().first().toMap().value("changes").toBool());
         QCOMPARE(chat.agentCatalog().at(2).toMap().value("id").toString(), QStringLiteral("delete"));
         QCOMPARE(chat.agentCatalog().at(3).toMap().value("id").toString(), QStringLiteral("empty_bin"));
-        QCOMPARE(chat.agentCatalog().last().toMap().value("id").toString(), QStringLiteral("move"));
-        QVERIFY(chat.agentCatalog().last().toMap().value("changes").toBool());
-        QCOMPARE(chat.agentTools(), QStringList{"disk_explore"});
+        QCOMPARE(chat.agentCatalog().at(4).toMap().value("id").toString(), QStringLiteral("move"));
+        QVERIFY(chat.agentCatalog().at(4).toMap().value("changes").toBool());
+        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "files"}));
         // Cuelgan de la del disco: sin ella no se cargan, y al quitarla se van.
         QCOMPARE(chat.agentCatalog().first().toMap().value("within").toString(), QString());
-        QCOMPARE(chat.agentCatalog().last().toMap().value("within").toString(), QStringLiteral("disk_explore"));
+        QCOMPARE(chat.agentCatalog().at(4).toMap().value("within").toString(), QStringLiteral("disk_explore"));
         chat.setAgentTools({"trash", "delete"});
         QVERIFY(chat.agentTools().isEmpty());
         chat.setAgentTools({"delete", "disk_explore"});

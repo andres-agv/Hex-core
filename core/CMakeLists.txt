@@ -24,6 +24,8 @@ qt_add_library(hexcore STATIC
     src/confirmed_tool.cpp
     include/hexcore/disk_change_tools.hpp
     src/disk_change_tools.cpp
+    include/hexcore/file_tools.hpp
+    src/file_tools.cpp
     src/disk_cleanup.hpp
     src/disk_cleanup.cpp
     include/hexcore/trash_tool.hpp

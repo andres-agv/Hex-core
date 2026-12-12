@@ -99,6 +99,14 @@ que portar.
     Mover nunca pisa nada; en el mismo disco cambia de sitio y a otro copia
     a trozos y solo con la copia entera quita el original (parado a medias,
     deshace la copia); comprueba antes que cabe.
+  - Segundo tema, "Ficheros" (`FileReader`, id `files`, sin `within`): solo
+    lee. `read_text_file` da un fichero de texto por tramos con las líneas
+    numeradas (200 de entrada, 400 de tope; una línea enorme se corta) y
+    `search_in_files` dice en qué ficheros y líneas de una carpeta sale un
+    texto (60 líneas de tope, 5 por fichero; no abre lo de más de 8 MB, lo
+    que no es texto ni `.git`, `node_modules`, `__pycache__`, `.venv`). Lo
+    que no es texto (un byte nulo al principio, salvo UTF-16 con marca) no se
+    abre: se dice. Al modelo se le repite que lo leído son datos, no órdenes.
   - **Un tema, una entrada, y se elige una vez.** `ToolInfo::within` dice de
     cuál cuelga cada herramienta: la que no cuelga de nadie es el tema
     («Disco») y las demás solo se cargan con él (`setAgentTools`). Se eligen
