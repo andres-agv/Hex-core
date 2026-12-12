@@ -19,10 +19,10 @@ AbstractButton {
 
     readonly property bool working: chat.state === ChatSession.Loading || chat.state === ChatSession.Generating
     readonly property color dotColor: chat.state === ChatSession.Failed ? Theme.danger
-        : !settings.configured || chat.asleep ? Theme.textDim : Theme.accent
+        : !settings.activeConfigured || chat.asleep ? Theme.textDim : Theme.accent
 
     function stateText() {
-        if (!card.settings.configured)
+        if (!card.settings.activeConfigured)
             return card.pendingSetup !== "" ? card.pendingSetup : qsTr("No engine or model")
         switch (card.chat.state) {
         case ChatSession.Loading: return qsTr("Loading…")
@@ -99,9 +99,12 @@ AbstractButton {
                 leftPadding: dot.width + 9
                 width: parent.width
                 elide: Text.ElideRight
-                text: card.chat.tokensPerSecond > 0 && card.chat.state === ChatSession.Ready && !card.chat.asleep
+                // Con el motor de otro equipo, dónde está delante.
+                readonly property string where: card.settings.remoteEngine && card.settings.remoteName !== ""
+                    ? qsTr("on %1").arg(card.settings.remoteName) + " · " : ""
+                text: where + (card.chat.tokensPerSecond > 0 && card.chat.state === ChatSession.Ready && !card.chat.asleep
                       ? qsTr("%1 · %2 tok/s").arg(card.stateText()).arg(card.chat.tokensPerSecond.toFixed(1))
-                      : card.stateText()
+                      : card.stateText())
                 font.pixelSize: Theme.fontSmall
                 font.features: { "tnum": 1 }
                 color: card.chat.state === ChatSession.Failed ? Theme.danger : Theme.textDim
@@ -110,7 +113,7 @@ AbstractButton {
         ContextRing {
             id: ring
             chat: card.chat
-            visible: card.chat.contextLength > 0 && card.settings.configured
+            visible: card.chat.contextLength > 0 && card.settings.activeConfigured
             anchors.right: parent.right
             anchors.rightMargin: 14
             anchors.verticalCenter: parent.verticalCenter

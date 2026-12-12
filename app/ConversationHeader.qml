@@ -28,7 +28,10 @@ RowLayout {
     signal engineSettingsRequested()
 
     function statusText() {
-        if (!header.settings.configured)
+        if (header.settings.remoteEngine && !header.settings.activeConfigured)
+            return !header.settings.remotePaired ? qsTr("Not paired with the other computer yet. Open Settings › Engine and model.")
+                                                 : qsTr("Choose a model of %1 in Settings › Engine and model.").arg(header.settings.remoteName)
+        if (!header.settings.activeConfigured)
             return header.pendingSetup !== "" ? header.pendingSetup : qsTr("No engine or model chosen. Open Settings.")
         switch (header.chat.state) {
         case ChatSession.Loading: return qsTr("Loading the model…")
@@ -119,10 +122,15 @@ RowLayout {
                         text: modelData.label
                         chosen: Helpers.samePath(modelData.path, header.chat.modelPath)
                         // A media respuesta no se recarga.
-                        enabled: header.chat.state !== ChatSession.Generating && header.settings.runtimePath !== ""
+                        enabled: header.chat.state !== ChatSession.Generating
+                                 && (header.settings.remoteEngine || header.settings.runtimePath !== "")
                         onClicked: {
                             modelMenu.close()
-                            if (!chosen)
+                            if (chosen)
+                                return
+                            if (header.settings.remoteEngine)
+                                header.settings.setRemoteModel(modelData.path)
+                            else
                                 header.settings.setEngine(header.settings.runtimePath, modelData.path,
                                                           header.settings.contextTokens)
                         }
@@ -139,7 +147,7 @@ RowLayout {
                 }
                 ColumnLayout {
                     id: imageChoices
-                    visible: header.imageModels.length > 0 || header.settings.imageModelPath !== ""
+                    visible: header.imageModels.length > 0 || header.settings.activeImageModel !== ""
                     Layout.fillWidth: true
                     spacing: 2
                     Label {
@@ -157,13 +165,16 @@ RowLayout {
                             objectName: "imageModelChoice"
                             Layout.fillWidth: true
                             text: modelData.label
-                            chosen: modelData.path === "" ? header.settings.imageModelPath === ""
-                                                          : Helpers.samePath(modelData.path, header.settings.imageModelPath)
+                            chosen: modelData.path === "" ? header.settings.activeImageModel === ""
+                                                          : Helpers.samePath(modelData.path, header.settings.activeImageModel)
                             // Mientras pinta no se cambia.
                             enabled: !header.chat.imageWorking
                             onClicked: {
                                 modelMenu.close()
-                                header.settings.imageModelPath = modelData.path
+                                if (header.settings.remoteEngine)
+                                    header.settings.setRemoteImageModel(modelData.path)
+                                else
+                                    header.settings.imageModelPath = modelData.path
                             }
                         }
                     }
@@ -190,7 +201,7 @@ RowLayout {
     Label {
         objectName: "status"
         // Listo no hace falta decirlo: lo dice el icono.
-        visible: header.chat.state !== ChatSession.Ready || header.chat.asleep || !header.settings.configured
+        visible: header.chat.state !== ChatSession.Ready || header.chat.asleep || !header.settings.activeConfigured
         text: header.statusText()
         font.pixelSize: Theme.fontSmall
         color: header.chat.state === ChatSession.Failed ? Theme.danger : Theme.textDim
@@ -210,7 +221,7 @@ RowLayout {
     // Volver a lanzar el motor con lo mismo, tras cerrar lo que ocupaba la tarjeta.
     HxButton {
         objectName: "retryEngine"
-        visible: header.chat.state === ChatSession.Failed && header.settings.configured
+        visible: header.chat.state === ChatSession.Failed && header.settings.activeConfigured
         kind: "plain"
         cornerRadius: height / 2
         edge: Theme.hairline
@@ -219,7 +230,7 @@ RowLayout {
         leftPadding: 12
         rightPadding: 12
         text: qsTr("Retry")
-        onClicked: header.chat.restart(header.settings.runtimePath, header.settings.modelPath,
+        onClicked: header.chat.restart(header.settings.activeRuntime, header.settings.activeModel,
                                        header.settings.engineArguments())
     }
     Item { Layout.fillWidth: true }

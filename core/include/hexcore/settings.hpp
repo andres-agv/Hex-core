@@ -49,6 +49,17 @@ class Settings : public QObject {
     Q_PROPERTY(QString catalogUrl READ catalogUrl WRITE setCatalogUrl NOTIFY modelsChanged)
     Q_PROPERTY(QString engineFolder READ engineFolder NOTIFY dataFolderChanged)
     Q_PROPERTY(QString engineManifest READ engineManifest WRITE setEngineManifest NOTIFY engineSourceChanged)
+    // El motor de otro equipo (settings_remote.cpp).
+    Q_PROPERTY(bool remoteEngine READ remoteEngine NOTIFY engineChanged)
+    Q_PROPERTY(QString remoteName READ remoteName NOTIFY remoteServerChanged)
+    Q_PROPERTY(bool remotePaired READ remotePaired NOTIFY remoteServerChanged)
+    Q_PROPERTY(QString remoteModel READ remoteModel NOTIFY engineChanged)
+    Q_PROPERTY(QString remoteImageModel READ remoteImageModel NOTIFY imageModelChanged)
+    Q_PROPERTY(QString activeModel READ activeModel NOTIFY engineChanged)
+    Q_PROPERTY(QString activeRuntime READ activeRuntime NOTIFY engineChanged)
+    Q_PROPERTY(bool activeConfigured READ activeConfigured NOTIFY engineChanged)
+    Q_PROPERTY(QString activeImageModel READ activeImageModel NOTIFY imageModelChanged)
+    Q_PROPERTY(bool lendEngine READ lendEngine WRITE setLendEngine NOTIFY lendEngineChanged)
     Q_PROPERTY(bool setupDone READ setupDone WRITE setSetupDone NOTIFY setupChanged)
     Q_PROPERTY(int setupStep READ setupStep WRITE setSetupStep NOTIFY setupChanged)
 public:
@@ -207,6 +218,38 @@ public:
     int setupStep() const { return m_setupStep; }
     void setSetupStep(int step);
 
+    // El motor puede ser el de otro equipo de casa, que lo presta
+    // (`EngineServer`). Con `remoteEngine`, el motor y los modelos activos son
+    // los de ese equipo: `activeRuntime` es su dirección
+    // (`RuntimeClient::remoteAddress`: la de casa y luego la de Tailscale) y
+    // los modelos se nombran por su fichero. Lo de este equipo (`runtimePath`,
+    // `modelPath`, `imageModelPath`) se queda guardado para cuando se vuelva.
+    // La clave va aparte, en `engine-link.ini`.
+    bool remoteEngine() const { return m_remote.use; }
+    Q_INVOKABLE void setRemoteEngine(bool use);
+    QString remoteName() const { return m_remote.name; }
+    bool remotePaired() const { return !m_remote.key.isEmpty(); }
+    QString remoteKey() const { return m_remote.key; }
+    QStringList remoteHosts() const;
+    // Lo que da el otro equipo al emparejar.
+    void setRemoteServer(const QString& name, const QString& lanAddress, const QString& tailscaleAddress, int port,
+                         const QString& key);
+    // La dirección de Tailscale cambia poco, pero se sabe cada vez que se le habla.
+    void setRemoteTailscale(const QString& address);
+    Q_INVOKABLE void forgetRemoteServer();
+    QString remoteModel() const { return m_remote.model; }
+    Q_INVOKABLE void setRemoteModel(const QString& file);
+    QString remoteImageModel() const { return m_remote.imageModel; }
+    Q_INVOKABLE void setRemoteImageModel(const QString& file);
+    // Lo que se usa ahora, de este equipo o del otro.
+    QString activeRuntime() const;
+    QString activeModel() const { return m_remote.use ? m_remote.model : m_model; }
+    QString activeImageModel() const { return m_remote.use ? m_remote.imageModel : m_imageModel; }
+    bool activeConfigured() const;
+    // Prestar el motor de este equipo a otro (`remote/lend_engine`).
+    bool lendEngine() const { return m_lendEngine; }
+    void setLendEngine(bool lend);
+
     // La ruta de un fichero elegido en un diálogo, que llega como URL.
     Q_INVOKABLE static QString localPath(const QUrl& url);
 
@@ -232,8 +275,12 @@ signals:
     void modelsChanged();
     void engineSourceChanged();
     void setupChanged();
+    void remoteServerChanged();
+    void lendEngineChanged();
 
 private:
+    void openRemote();
+    void storeRemote();
     void store(const QString& key, const QVariant& value);
 
     std::unique_ptr<QSettings> m_file;
@@ -267,6 +314,12 @@ private:
     QString m_engineManifest;
     bool m_setupDone = false;
     int m_setupStep = 0;
+    struct Remote {
+        bool use = false;
+        QString name, lan, tailscale, key, model, imageModel;
+        int port = 0;
+    } m_remote;
+    bool m_lendEngine = false;
 };
 
 }

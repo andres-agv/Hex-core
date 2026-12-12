@@ -119,7 +119,7 @@ int main(int argc, char* argv[]) {
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     hexui::loadMainWindow(engine, chat, settings, storageError, memoryStore.isOpen() ? &memory : nullptr, &remote);
-    if (settings.configured())
-        chat.start(settings.runtimePath(), settings.modelPath(), settings.engineArguments());
+    if (settings.activeConfigured())
+        chat.start(settings.activeRuntime(), settings.activeModel(), settings.engineArguments());
     return app.exec();
 }

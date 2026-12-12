@@ -35,16 +35,22 @@ ApplicationWindow {
     }
     // Los modelos de texto de la carpeta, con su nombre, para cambiar de
     // modelo desde la píldora de la cabecera.
-    readonly property var textModelChoices: models.installed.filter(m => m.kind !== "image")
-        .map(m => ({ path: m.path, label: modelName(m.path) }))
-    readonly property var imageModelChoices: models.installed.filter(m => m.kind === "image")
-        .map(m => ({ path: m.path, label: modelName(m.path) }))
+    // Con el motor de otro equipo, los de aquel (por el nombre del fichero).
+    readonly property var textModelChoices: settings.remoteEngine
+        ? (engineLink ? engineLink.models.filter(m => m.kind !== "image").map(m => ({ path: m.file, label: modelName(m.file) })) : [])
+        : models.installed.filter(m => m.kind !== "image").map(m => ({ path: m.path, label: modelName(m.path) }))
+    readonly property var imageModelChoices: settings.remoteEngine
+        ? (engineLink ? engineLink.models.filter(m => m.kind === "image").map(m => ({ path: m.file, label: modelName(m.file) })) : [])
+        : models.installed.filter(m => m.kind === "image").map(m => ({ path: m.path, label: modelName(m.path) }))
     required property EngineManager engines
     required property AppUpdater updater
     // La memoria entre conversaciones; null si no se pudo abrir memory.db.
     property MemoryService memory: null
     // El acceso desde el móvil; null si no lo hay (pruebas).
     property RemoteServer remote: null
+    // El motor entre equipos: el de este prestado y el de otro usado aquí.
+    property EngineServer lender: null
+    property EngineLink engineLink: null
     // Por qué no se guardan las conversaciones, si no se pudo abrir el fichero.
     required property string storageError
     // Las imágenes que acompañarán al mensaje siguiente (URL), en su orden.
@@ -99,7 +105,7 @@ ApplicationWindow {
     Component.onCompleted: {
         paintFrame()
         // La bienvenida sale sola una vez: sin motor ni modelo y sin haberse hecho.
-        if (!settings.setupDone && !settings.configured)
+        if (!settings.setupDone && !settings.configured && !settings.remoteEngine)
             welcome.open(false)
     }
 
@@ -143,7 +149,7 @@ ApplicationWindow {
     // Sin motor o sin modelo, lo que se está bajando para tenerlos (lo pidió la
     // bienvenida o Ajustes), para decirlo en vez de «no hay motor ni modelo».
     readonly property string pendingSetup: {
-        if (settings.configured)
+        if (settings.configured || settings.remoteEngine)
             return ""
         if (settings.runtimePath === "" && (engines.state === "downloading" || engines.state === "verifying"))
             return qsTr("Downloading the Héctor engine… %1 %").arg(Math.floor(100 * engines.received / Math.max(1, engines.total)))
@@ -294,11 +300,14 @@ ApplicationWindow {
                             settings: window.settings
                             models: window.models
                             loadedModelName: window.loadedModelName
-                            imageModelName: window.modelName(window.settings.imageModelPath)
+                            imageModelName: window.modelName(window.settings.activeImageModel)
                             engineManager: window.engines
                             updater: window.updater
                             memory: window.memory
                             remote: window.remote
+                            lender: window.lender
+                            engineLink: window.engineLink
+                            nameOf: window.modelName
                             section: window.settingsSection
                             onSectionRequested: page => window.settingsSection = page
                             onWelcomeRequested: welcome.open(true)
@@ -331,7 +340,7 @@ ApplicationWindow {
                             storageError: window.storageError
                             pendingSetup: window.pendingSetup
                             loadedModelName: window.loadedModelName
-                            imageModelName: window.modelName(window.settings.imageModelPath)
+                            imageModelName: window.modelName(window.settings.activeImageModel)
                             textModels: window.textModelChoices
                             imageModels: window.imageModelChoices
                             onEngineSettingsRequested: {

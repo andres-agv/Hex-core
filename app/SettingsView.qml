@@ -23,6 +23,9 @@ Item {
     // La memoria entre conversaciones; null si no se pudo abrir memory.db.
     property MemoryService memory: null
     property RemoteServer remote: null
+    property EngineServer lender: null
+    property EngineLink engineLink: null
+    property var nameOf: file => file
     // El nombre del modelo cargado, como lo enseña la cabecera del chat.
     property string loadedModelName: ""
     // Y el de imagen elegido.
@@ -115,6 +118,8 @@ Item {
             settings: view.settings
             models: view.models
             engineManager: view.engineManager
+            engineLink: view.engineLink
+            nameOf: view.nameOf
             loadedModelName: view.loadedModelName
             imageModelName: view.imageModelName
             dialogParent: view
@@ -165,6 +170,7 @@ Item {
         RemotePage {
             settings: view.settings
             remote: view.remote
+            lender: view.lender
         }
         // 9 y 10
         PersonalityPage {

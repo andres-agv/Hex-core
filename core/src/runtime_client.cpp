@@ -59,6 +59,15 @@ RuntimeClient::RuntimeClient(QObject* parent) : QObject(parent) {
 }
 
 RuntimeClient::~RuntimeClient() {
+    if (m_socket) {
+        m_socket->disconnect(this);
+        if (m_socket->state() == QAbstractSocket::ConnectedState) {
+            m_socket->write("{\"type\":\"shutdown\",\"request_id\":\"bye\"}\n");
+            m_socket->flush();
+            m_socket->disconnectFromHost();
+        }
+        return;
+    }
     if (m_process.state() == QProcess::NotRunning)
         return;
     // Sin señales hacia un objeto a medio destruir.
@@ -71,8 +80,23 @@ RuntimeClient::~RuntimeClient() {
     }
 }
 
+bool RuntimeClient::running() const {
+    if (m_remote)
+        return m_remoteOpen;
+    return m_process.state() != QProcess::NotRunning;
+}
+
+void RuntimeClient::write(const QByteArray& bytes) {
+    if (m_remote) {
+        if (m_socket)
+            m_socket->write(bytes);
+        return;
+    }
+    m_process.write(bytes);
+}
+
 void RuntimeClient::start(const QString& program, const QStringList& arguments) {
-    if (m_process.state() != QProcess::NotRunning)
+    if (running())
         return;
     m_stdout.clear();
     m_stderr.clear();
@@ -81,6 +105,11 @@ void RuntimeClient::start(const QString& program, const QStringList& arguments) 
     m_loadError.clear();
     m_model = {};
     m_state = State::Starting;
+    m_remote = isRemote(program);
+    if (m_remote) {
+        startRemote(program, arguments);
+        return;
+    }
     // Un motor que se instaló sin permiso de ejecución (Hex 0.5.3 en Linux): se le pone ahora.
     if (!ensureExecutable(program)) {
         m_process.setProgram(program);
@@ -95,7 +124,7 @@ QString RuntimeClient::send(QJsonObject request) {
         return {};
     const QString id = QStringLiteral("h%1").arg(m_nextId++);
     request.insert(QStringLiteral("request_id"), id);
-    m_process.write(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n');
+    write(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n');
     return id;
 }
 
@@ -115,7 +144,7 @@ QString RuntimeClient::sendImage(const QByteArray& rgb, int width, int height, i
                              {QStringLiteral("stride"), stride},
                              {QStringLiteral("bytes"), rgb.size()}};
     // Los bytes van pegados a su cabecera, sin nada entre medias.
-    m_process.write(QJsonDocument(header).toJson(QJsonDocument::Compact) + '\n' + rgb + '\n');
+    write(QJsonDocument(header).toJson(QJsonDocument::Compact) + '\n' + rgb + '\n');
     return id;
 }
 
@@ -146,18 +175,25 @@ QString RuntimeClient::cancel(const QString& turnId) {
 }
 
 void RuntimeClient::shutdown() {
-    if (m_process.state() == QProcess::NotRunning)
+    if (!running())
         return;
     if (m_state == State::Ready) {
         send({{QStringLiteral("type"), QStringLiteral("shutdown")}});
         return;
     }
     // Aún cargando el modelo: no lee stdin, así que no hay cierre ordenado posible.
+    if (m_remote) {
+        // Al otro lado, cortar la conexión cierra su motor.
+        if (m_socket)
+            m_socket->abort();
+        remoteEnded();
+        return;
+    }
     m_process.kill();
 }
 
 void RuntimeClient::readEvents() {
-    m_stdout += m_process.readAllStandardOutput();
+    m_stdout += m_remote ? (m_socket ? m_socket->readAll() : QByteArray()) : m_process.readAllStandardOutput();
     for (;;) {
         // Tras un `image_result` vienen sus bytes tal cual, y luego un salto de línea.
         if (m_binaryLeft > 0) {
@@ -218,15 +254,18 @@ void RuntimeClient::readDiagnostics() {
     while ((end = m_stderr.indexOf('\n')) >= 0) {
         const QByteArray line = m_stderr.left(end).trimmed();
         m_stderr.remove(0, end + 1);
-        if (line.isEmpty())
-            continue;
-        // El motor explica así por qué no carga: «[runtime] no pude cargar el modelo: …».
-        static const QByteArray kLoadError = "no pude cargar el modelo: ";
-        const qsizetype at = line.indexOf(kLoadError);
-        if (m_state == State::Starting && line.startsWith("[runtime]") && at >= 0)
-            m_loadError = QString::fromUtf8(line.mid(at + kLoadError.size())).trimmed();
-        emit diagnostic(QString::fromUtf8(line));
+        if (!line.isEmpty())
+            diagnosticLine(line);
     }
+}
+
+void RuntimeClient::diagnosticLine(const QByteArray& line) {
+    // El motor explica así por qué no carga: «[runtime] no pude cargar el modelo: …».
+    static const QByteArray kLoadError = "no pude cargar el modelo: ";
+    const qsizetype at = line.indexOf(kLoadError);
+    if (m_state == State::Starting && line.startsWith("[runtime]") && at >= 0)
+        m_loadError = QString::fromUtf8(line.mid(at + kLoadError.size())).trimmed();
+    emit diagnostic(QString::fromUtf8(line));
 }
 
 void RuntimeClient::handle(const QJsonObject& event) {
@@ -234,14 +273,20 @@ void RuntimeClient::handle(const QJsonObject& event) {
     const QString type = event.value(QStringLiteral("type")).toString();
     const QString id = event.value(QStringLiteral("request_id")).toString();
 
-    if (type == QLatin1String("ready")) {
+    if (type == QLatin1String("diagnostic")) {
+        // El stderr del motor de otro equipo, que llega por la conexión.
+        diagnosticLine(event.value(QStringLiteral("line")).toString().toUtf8());
+    } else if (type == QLatin1String("ready")) {
         if (m_state != State::Starting)
             return;
         const int protocol = event.value(QStringLiteral("protocol")).toInt();
         if (protocol != kProtocol) {
             fail(tr("The engine speaks protocol %1 and this client speaks %2.")
                      .arg(protocol).arg(kProtocol));
-            m_process.kill();
+            if (m_remote && m_socket)
+                m_socket->abort();
+            else
+                m_process.kill();
             return;
         }
         const QJsonObject m = event.value(QStringLiteral("model")).toObject();
@@ -289,8 +334,17 @@ void RuntimeClient::handle(const QJsonObject& event) {
         const QString code = event.value(QStringLiteral("code")).toString();
         const QString message = event.value(QStringLiteral("message")).toString();
         if (m_state == State::Starting) {
-            // Un error antes de `ready` es un arranque fallido (modelo que no carga).
-            fail(message.isEmpty() ? code : message);
+            // Un error antes de `ready` es un arranque fallido (modelo que no
+            // carga, o el otro equipo que no presta su motor).
+            if (code.startsWith(QLatin1String("hex_")))
+                m_remoteError = refusal(code, message);
+            fail(code.startsWith(QLatin1String("hex_")) ? m_remoteError : message.isEmpty() ? code : message);
+            // El otro equipo cierra tras decirlo; aquí no se espera a que lo haga.
+            if (m_remote) {
+                if (m_socket)
+                    m_socket->abort();
+                remoteEnded();
+            }
             return;
         }
         emit requestFailed(id, code, message, event);

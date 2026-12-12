@@ -1,4 +1,5 @@
 #include "backend.hpp"
+#include "engine_sharing.hpp"
 
 #include "markdown.hpp"
 #include "title_bar.hpp"
@@ -211,9 +212,10 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     QObject::connect(&settings, &hexcore::Settings::unloadMinutesChanged, &chat,
                      [&chat, &settings] { chat.setUnloadAfter(settings.unloadMinutes()); });
     // El modelo de imagen se carga cuando el de texto pide una imagen.
-    chat.setImageModel(settings.imageModelPath());
+    // Con el motor de otro equipo, el modelo de imagen es también suyo (por su nombre).
+    chat.setImageModel(settings.activeImageModel());
     QObject::connect(&settings, &hexcore::Settings::imageModelChanged, &chat,
-                     [&chat, &settings] { chat.setImageModel(settings.imageModelPath()); });
+                     [&chat, &settings] { chat.setImageModel(settings.activeImageModel()); });
     // Con un modelo de chat que el catálogo marca `image_chat: false`, sin imágenes.
     const auto followImageChat = [&chat, models] { chat.setImageChat(models->imageChatOf(chat.modelPath())); };
     followImageChat();
@@ -228,18 +230,23 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     QObject::connect(&chat, &hexcore::ChatSession::modelChanged, models, followAgentProfile);
     QObject::connect(models, &hexcore::ModelLibrary::catalogChanged, &chat, followAgentProfile);
     QObject::connect(&settings, &hexcore::Settings::agentOverridesChanged, &chat, followAgentProfile);
-    chat.setVramGb(models->vramGb());
-    QObject::connect(models, &hexcore::ModelLibrary::gpuChanged, &chat,
-                     [&chat, models] { chat.setVramGb(models->vramGb()); });
+    // La tarjeta de este equipo. Con el motor de otro no se sabe cuánta tiene
+    // aquel: sin ella, para una imagen se suelta siempre el modelo de texto.
+    const auto followVram = [&chat, models, &settings] { chat.setVramGb(settings.remoteEngine() ? 0 : models->vramGb()); };
+    followVram();
+    QObject::connect(models, &hexcore::ModelLibrary::gpuChanged, &chat, followVram);
+    QObject::connect(&settings, &hexcore::Settings::engineChanged, &chat, followVram);
     chat.setThinkingLevel(settings.thinking());
     QObject::connect(&settings, &hexcore::Settings::thinkingChanged, &chat,
                      [&chat, &settings] { chat.setThinkingLevel(settings.thinking()); });
     QObject::connect(&settings, &hexcore::Settings::engineChanged, &chat, [&chat, &settings, models] {
         // Un modelo de imagen no se carga para conversar (la pantalla ya no lo deja).
-        if (models->kindOf(settings.modelPath()) == QLatin1String("image"))
+        if (models->kindOf(settings.activeModel()) == QLatin1String("image"))
             return;
-        if (settings.configured())
-            chat.restart(settings.runtimePath(), settings.modelPath(), settings.engineArguments());
+        if (settings.activeConfigured())
+            chat.restart(settings.activeRuntime(), settings.activeModel(), settings.engineArguments());
+        else if (settings.remoteEngine())
+            chat.releaseEngine();
     });
     // La personalidad va al principio del prompt; vale desde la conversación siguiente.
     chat.setPersonality(hexcore::personalityBlock(settings.personality()));
@@ -278,6 +285,7 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
         installTranslation(settings.language().isEmpty() ? QLocale() : QLocale(settings.language()));
         engine.retranslate();
     });
+    const EngineSharing sharing = wireEngineSharing(engine, chat, settings, models);
     static NoNetworkFactory offline;
     engine.setNetworkAccessManagerFactory(&offline);
     engine.setInitialProperties({{QStringLiteral("chat"), QVariant::fromValue(&chat)},
@@ -287,6 +295,8 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
                                  {QStringLiteral("updater"), QVariant::fromValue(updater)},
                                  {QStringLiteral("memory"), QVariant::fromValue(memory)},
                                  {QStringLiteral("remote"), QVariant::fromValue(remote)},
+                                 {QStringLiteral("lender"), QVariant::fromValue(sharing.lender)},
+                                 {QStringLiteral("engineLink"), QVariant::fromValue(sharing.link)},
                                  {QStringLiteral("storageError"), storageError}});
     engine.loadFromModule("HexCore", "Main");
 }

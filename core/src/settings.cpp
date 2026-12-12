@@ -130,6 +130,7 @@ void Settings::open(const QString& file) {
         m_searchEngine = QStringLiteral("duckduckgo");
     m_setupDone = m_file->value(kSetupDone, false).toBool();
     m_setupStep = qBound(0, m_file->value(kSetupStep, 0).toInt(), 3);
+    openRemote();
     // Quien ya usaba Hex antes de que hubiera bienvenida no la ve: ya tiene motor y modelo.
     if (!m_setupDone && configured())
         store(kSetupDone, m_setupDone = true);
@@ -151,6 +152,8 @@ void Settings::open(const QString& file) {
     emit modelsChanged();
     emit engineSourceChanged();
     emit setupChanged();
+    emit remoteServerChanged();
+    emit lendEngineChanged();
 }
 
 QString Settings::engineFolder() const {

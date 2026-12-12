@@ -929,6 +929,40 @@ lleva esa dirección y la misma clave de un solo uso que el de la red local.
 Sin hacer de lo que decía el diseño: bajar el instalador desde Hex y escuchar
 solo en la dirección de Tailscale.
 
+**Motor en otro equipo** (rama `motor-remoto`, 2026-12-12; diseño en la
+documentación privada, `motor-remoto`). Un Hex puede usar el modelo de la
+tarjeta de otro equipo de casa: herramientas, conversaciones y memoria se
+quedan en el que escribe, y solo el motor corre en el otro. Es un modo de
+Ajustes › Motor y modelo («Este equipo / Otro equipo»,
+`Settings::remoteEngine`); con él, `activeRuntime`, `activeModel`,
+`activeImageModel` y `activeConfigured` dicen lo que se lanza, y el runtime es
+`hex-engine:<host:puerto>,…` (`RuntimeClient::remoteAddress`): en vez de un
+proceso abre un `QTcpSocket`, manda un saludo de una línea
+(`{"hex_engine":1,"op":"engine","key","device","model","ctx"}`) y luego habla
+el mismo NDJSON que con `helios_runtime`, `image_result` en binario incluido
+(`runtime_client_remote.cpp`). Lo prestado es solo el motor: el modelo se
+nombra por el fichero, sin rutas, y la carpeta es la del otro. Con el motor de
+otro equipo no se sabe su VRAM: para una imagen se suelta siempre el de texto.
+Quien presta es `EngineServer` (`hexcore/remote/`), con su interruptor en
+Acceso externo («Prestar el motor», `remote/lend_engine`, apagado de entrada):
+escucha en `kPort` (47870, TCP) y contesta a la búsqueda por difusión en
+`kDiscoveryPort` (47871, UDP); solo atiende a la red de casa y a Tailscale.
+El primer equipo que se empareja desde casa se queda con él (`op: pair`, con
+`RemoteDevices` en `engine-devices.json`); para otro, se abre el
+emparejamiento diez minutos desde un equipo ya emparejado. Por Tailscale no se
+empareja: se usa la clave que se dio en casa (`engine-link.ini` en quien la
+usa). Para cada uso lanza su propio `helios_runtime` y le pasa los bytes tal
+cual; lo que el motor dice por stderr antes de `ready` va como eventos
+`diagnostic`. Un solo equipo a la vez: el que llega echa al anterior. Antes
+del primer motor prestado, este Hex suelta el suyo (`ChatSession::releaseEngine`,
+`app/engine_sharing.cpp`). Quien lo usa es `EngineLink`: busca (`discover`),
+empareja (`pair`) y pregunta qué modelos hay (`refreshModels`, por casa o por
+Tailscale). Las negativas llevan código `hex_*` y un texto para la persona
+(`RuntimeClient::refusal`, `EngineLink::describe`). Pruebas: `EngineServerTest`
+(los dos lados en este equipo) y `MainWindowSharingTest`. Sin hacer: bajar
+modelos del otro desde el que lo usa, `hex-server` sin ventana para Ubuntu
+Server y el paso de la bienvenida. Sin probar con dos equipos de verdad.
+
 La app de la pantalla de inicio del iPhone no comparte lo guardado con Safari,
 así que se empareja aparte: la pantalla de emparejar admite el enlace o la
 clave pegados, y un móvil ya emparejado pide una clave nueva desde su menú

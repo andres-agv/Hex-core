@@ -7,6 +7,10 @@
 #include <QProcess>
 #include <QString>
 #include <QStringList>
+#include <QTcpSocket>
+#include <QTimer>
+
+#include <memory>
 
 #include "hexcore/tool_calls.hpp"
 
@@ -57,6 +61,13 @@ struct ModelInfo {
 // (una petición por línea en stdin, un evento por línea en stdout).
 // Contrato: tools/RUNTIME_PROTOCOL.md del motor, protocolo 2.
 //
+// El motor puede estar también en otro equipo (`EngineServer`): con un
+// `program` que es una dirección (`remoteAddress`, «hex-engine:192.168.1.5:47870,
+// 100.64.0.2:47870») se conecta a ella en vez de lanzar nada, probando cada
+// dirección en su orden, y habla el mismo protocolo por la red. Del modelo
+// solo manda el nombre del fichero y del contexto lo pedido; el resto de
+// argumentos no salen de este equipo. La clave es `setRemoteKey`.
+//
 // No formatea prompts ni interpreta el texto: solo transporta.
 class RuntimeClient : public QObject {
     Q_OBJECT
@@ -71,8 +82,16 @@ public:
     void start(const QString& program, const QStringList& arguments);
 
     State state() const { return m_state; }
-    // El proceso del runtime sigue vivo, esté listo o no.
-    bool running() const { return m_process.state() != QProcess::NotRunning; }
+    // El proceso del runtime sigue vivo (o la conexión abierta), esté listo o no.
+    bool running() const;
+    // El motor es de otro equipo (o lo será, con este `program`).
+    bool remote() const { return m_remote; }
+    static bool isRemote(const QString& program);
+    // «hex-engine:» y las direcciones (host:puerto) a probar en su orden.
+    static QString remoteAddress(const QStringList& hostPorts);
+    // La clave con que este equipo se presenta al que le presta el motor.
+    static void setRemoteKey(const QString& key);
+    static QString remoteKey();
     const ModelInfo& model() const { return m_model; }
 
     // Cada petición devuelve el `request_id` que se le asignó, o vacío si el
@@ -121,10 +140,27 @@ signals:
 private:
     void readEvents();
     void readDiagnostics();
+    void diagnosticLine(const QByteArray& line);
+    void write(const QByteArray& bytes);
+    // runtime_client_remote.cpp: el motor de otro equipo.
+    void startRemote(const QString& program, const QStringList& arguments);
+    void connectNext();
+    void remoteEnded();
+    QString refusal(const QString& code, const QString& message) const;
     void handle(const QJsonObject& event);
     void fail(const QString& reason);
 
     QProcess m_process;
+    // Con el motor en otro equipo, la conexión, las direcciones que quedan por
+    // probar y la petición con que se presenta.
+    bool m_remote = false;
+    std::unique_ptr<QTcpSocket> m_socket;
+    QStringList m_hosts;
+    QByteArray m_hello;
+    QTimer m_connectTimer;
+    bool m_remoteOpen = false;
+    bool m_remoteConnected = false;
+    QString m_remoteError;
     QByteArray m_stdout;
     // Los bytes de una imagen que aún faltan por llegar tras su `image_result`,
     // lo recibido y la línea que los anunció.

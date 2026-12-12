@@ -1,0 +1,263 @@
+// Prestar el motor a otro equipo: `EngineServer` en este, `EngineLink` y
+// `RuntimeClient` como si fueran el otro, por la red de verdad (127.0.0.1) y
+// con el motor de mentira.
+
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include "hexcore/remote/engine_link.hpp"
+#include "hexcore/remote/engine_server.hpp"
+#include "hexcore/runtime_client.hpp"
+#include "hexcore/settings.hpp"
+
+using namespace hexcore;
+
+namespace {
+
+QJsonArray userMessage(const QString& text) {
+    return {QJsonObject{{"role", "user"}, {"content", text}}};
+}
+
+// Un equipo que presta su motor: el de mentira, con dos modelos en su carpeta.
+struct Lender {
+    QTemporaryDir folder;
+    EngineServer server;
+    Lender() {
+        for (const char* name : {"modelo.hnf", "flux-imagen.hnf"}) {
+            QFile file(folder.filePath(QString::fromLatin1(name)));
+            if (file.open(QIODevice::WriteOnly))
+                file.write("hnf");
+        }
+        server.setRuntime(QStringLiteral(FAKE_RUNTIME));
+        server.setModelsFolder(folder.path());
+        server.setKindOf([](const QString& file) {
+            return file.contains(QLatin1String("flux")) ? QStringLiteral("image") : QStringLiteral("text");
+        });
+        server.setAnyPeerForTests(true);
+        server.setPortsForTests(0, 0);
+        server.setEnabled(true);
+    }
+};
+
+// Un equipo que usa el motor de otro: sus ajustes y su enlace.
+struct Borrower {
+    QTemporaryDir folder;
+    Settings settings;
+    EngineLink link{&settings};
+    Borrower() { settings.open(folder.filePath(QStringLiteral("settings.ini"))); }
+    bool pairWith(const EngineServer& server) {
+        QSignalSpy paired(&link, &EngineLink::paired);
+        link.pair(QStringLiteral("127.0.0.1"), server.port());
+        return paired.wait(5000);
+    }
+    QStringList arguments(const QString& model = QStringLiteral("modelo.hnf")) const {
+        return {QStringLiteral("--model"), model, QStringLiteral("--ctx"), QStringLiteral("auto")};
+    }
+};
+
+bool startReady(RuntimeClient& client, const QString& address, const QStringList& arguments) {
+    QSignalSpy ready(&client, &RuntimeClient::ready);
+    client.start(address, arguments);
+    return ready.wait(8000);
+}
+
+}
+
+class EngineServerTest : public QObject {
+    Q_OBJECT
+private slots:
+    void elPrimeroSeEmparejaYUsaElMotor() {
+        Lender lender;
+        QVERIFY(lender.server.listening());
+        Borrower borrower;
+        QVERIFY(borrower.pairWith(lender.server));
+        QVERIFY(borrower.settings.remotePaired());
+        QCOMPARE(lender.server.devices().size(), 1);
+
+        borrower.settings.setRemoteModel(QStringLiteral("modelo.hnf"));
+        borrower.settings.setRemoteEngine(true);
+        QVERIFY(borrower.settings.activeConfigured());
+        const QString address = borrower.settings.activeRuntime();
+        QVERIFY(RuntimeClient::isRemote(address));
+
+        RuntimeClient client;
+        QVERIFY(startReady(client, address, borrower.arguments()));
+        QVERIFY(client.remote());
+        QCOMPARE(client.model().architecture, QStringLiteral("fake"));
+        QTRY_VERIFY(!lender.server.lentTo().isEmpty());
+
+        // Un turno de ida y vuelta, como con el motor en este equipo.
+        QSignalSpy completed(&client, &RuntimeClient::turnCompleted);
+        QString text;
+        connect(&client, &RuntimeClient::textDelta, this, [&text](const QString&, const QString& piece) { text += piece; });
+        QVERIFY(!client.sendTurn(userMessage(QStringLiteral("hola por la red"))).isEmpty());
+        QVERIFY(completed.wait(5000));
+        QVERIFY(text.contains(QStringLiteral("hola por la red")));
+
+        // Cerrarlo lo cierra también al otro lado.
+        QSignalSpy stopped(&client, &RuntimeClient::stopped);
+        client.shutdown();
+        QVERIFY(stopped.wait(5000));
+        QTRY_VERIFY(lender.server.lentTo().isEmpty());
+    }
+
+    void lasImagenesLleganEnteras() {
+        Lender lender;
+        Borrower borrower;
+        QVERIFY(borrower.pairWith(lender.server));
+        RuntimeClient client;
+        QVERIFY(startReady(client, RuntimeClient::remoteAddress(borrower.settings.remoteHosts()),
+                           {QStringLiteral("--model"), QStringLiteral("flux-imagen.hnf")}));
+        QCOMPARE(client.model().kind, QStringLiteral("image"));
+        QSignalSpy received(&client, &RuntimeClient::imageReceived);
+        client.requestImage({{"prompt", "un caballo"}, {"width", 512}, {"height", 256}});
+        QVERIFY(received.wait(8000));
+        QCOMPARE(received.first().at(2).toByteArray().size(), 512 * 256 * 3);
+        // Y la conexión sigue sirviendo tras los bytes de la imagen.
+        QSignalSpy again(&client, &RuntimeClient::imageReceived);
+        client.requestImage({{"prompt", "otro caballo"}, {"width", 256}, {"height", 256}});
+        QVERIFY(again.wait(8000));
+        QCOMPARE(again.first().at(2).toByteArray().size(), 256 * 256 * 3);
+    }
+
+    void elSegundoNecesitaQueSeAbraElEmparejamiento() {
+        Lender lender;
+        Borrower first, second;
+        QVERIFY(first.pairWith(lender.server));
+        QSignalSpy refused(&second.link, &EngineLink::pairingChanged);
+        second.link.pair(QStringLiteral("127.0.0.1"), lender.server.port());
+        QTRY_VERIFY_WITH_TIMEOUT(!second.link.pairing(), 5000);
+        QVERIFY(!second.link.pairError().isEmpty());
+        QVERIFY(!second.settings.remotePaired());
+
+        lender.server.openPairing();
+        QVERIFY(lender.server.pairingOpen());
+        QVERIFY(second.pairWith(lender.server));
+        // Y se vuelve a cerrar.
+        QVERIFY(!lender.server.pairingOpen());
+        QCOMPARE(lender.server.devices().size(), 2);
+    }
+
+    void sinClaveBuenaNoHayMotor() {
+        Lender lender;
+        Borrower borrower;
+        QVERIFY(borrower.pairWith(lender.server));
+        RuntimeClient::setRemoteKey(QStringLiteral("una clave inventada"));
+        RuntimeClient client;
+        QSignalSpy failed(&client, &RuntimeClient::failed);
+        client.start(RuntimeClient::remoteAddress(borrower.settings.remoteHosts()), borrower.arguments());
+        QVERIFY(failed.wait(5000));
+        QVERIFY(failed.first().first().toString().contains(QStringLiteral("does not know this one")));
+        QVERIFY(!client.running());
+        RuntimeClient::setRemoteKey(borrower.settings.remoteKey());
+    }
+
+    void soloModelosDeSuCarpeta() {
+        Lender lender;
+        Borrower borrower;
+        QVERIFY(borrower.pairWith(lender.server));
+        RuntimeClient client;
+        QSignalSpy failed(&client, &RuntimeClient::failed);
+        // Una ruta de este equipo: al otro solo le llega el nombre, que allí no está.
+        client.start(RuntimeClient::remoteAddress(borrower.settings.remoteHosts()),
+                     borrower.arguments(QStringLiteral("C:/en/este/equipo/otro.hnf")));
+        QVERIFY(failed.wait(5000));
+        QVERIFY(failed.first().first().toString().contains(QStringLiteral("otro.hnf")));
+    }
+
+    void diceQueModelosTiene() {
+        Lender lender;
+        Borrower borrower;
+        QVERIFY(borrower.pairWith(lender.server));
+        QTRY_COMPARE_WITH_TIMEOUT(borrower.link.modelsState(), QStringLiteral("ok"), 5000);
+        QCOMPARE(borrower.link.models().size(), 2);
+        QVERIFY(borrower.link.serverHasEngine());
+        QCOMPARE(borrower.link.via(), QStringLiteral("lan"));
+        QStringList kinds;
+        for (const QVariant& model : borrower.link.models())
+            kinds.append(model.toMap().value(QStringLiteral("kind")).toString());
+        kinds.sort();
+        QCOMPARE(kinds, (QStringList{QStringLiteral("image"), QStringLiteral("text")}));
+    }
+
+    void seEncuentraEnLaRed() {
+        Lender lender;
+        QVERIFY(lender.server.discoveryPort() > 0);
+        Borrower borrower;
+        borrower.link.setDiscoveryTargetsForTests({{QHostAddress::LocalHost, lender.server.discoveryPort()}});
+        borrower.link.discover();
+        QTRY_COMPARE_WITH_TIMEOUT(borrower.link.servers().size(), 1, 3000);
+        const QVariantMap found = borrower.link.servers().first().toMap();
+        QCOMPARE(found.value(QStringLiteral("port")).toInt(), lender.server.port());
+        QVERIFY(!found.value(QStringLiteral("owned")).toBool());
+        QTRY_VERIFY(!borrower.link.searching());
+    }
+
+    void otroEquipoSeQuedaElMotor() {
+        Lender lender;
+        Borrower first, second;
+        QVERIFY(first.pairWith(lender.server));
+        lender.server.openPairing();
+        QVERIFY(second.pairWith(lender.server));
+
+        RuntimeClient::setRemoteKey(first.settings.remoteKey());
+        RuntimeClient one;
+        QVERIFY(startReady(one, RuntimeClient::remoteAddress(first.settings.remoteHosts()), first.arguments()));
+        QSignalSpy cut(&one, &RuntimeClient::stopped);
+        RuntimeClient::setRemoteKey(second.settings.remoteKey());
+        RuntimeClient two;
+        QVERIFY(startReady(two, RuntimeClient::remoteAddress(second.settings.remoteHosts()), second.arguments()));
+        QTRY_VERIFY_WITH_TIMEOUT(!cut.isEmpty(), 5000);
+        QVERIFY(two.running());
+    }
+
+    void siUnaDireccionNoContestaPruebaLaSiguiente() {
+        Lender lender;
+        Borrower borrower;
+        QVERIFY(borrower.pairWith(lender.server));
+        RuntimeClient client;
+        // La primera, un puerto donde no escucha nadie.
+        QVERIFY(startReady(client,
+                           RuntimeClient::remoteAddress({QStringLiteral("127.0.0.1:1"),
+                                                         QStringLiteral("127.0.0.1:%1").arg(lender.server.port())}),
+                           borrower.arguments()));
+    }
+
+    void antesDelPrimerMotorSeHaceSitio() {
+        Lender lender;
+        bool asked = false;
+        std::function<void()> pending;
+        lender.server.setMakeRoom([&asked, &pending](std::function<void()> done) {
+            asked = true;
+            pending = std::move(done);
+        });
+        Borrower borrower;
+        QVERIFY(borrower.pairWith(lender.server));
+        RuntimeClient client;
+        QSignalSpy ready(&client, &RuntimeClient::ready);
+        client.start(RuntimeClient::remoteAddress(borrower.settings.remoteHosts()), borrower.arguments());
+        QTRY_VERIFY(asked);
+        QTest::qWait(300);
+        QCOMPARE(ready.size(), 0);
+        pending();
+        QVERIFY(ready.wait(5000));
+    }
+
+    void quitarElEquipoLeCortaElMotor() {
+        Lender lender;
+        Borrower borrower;
+        QVERIFY(borrower.pairWith(lender.server));
+        RuntimeClient client;
+        QVERIFY(startReady(client, RuntimeClient::remoteAddress(borrower.settings.remoteHosts()), borrower.arguments()));
+        QSignalSpy stopped(&client, &RuntimeClient::stopped);
+        lender.server.removeDevice(lender.server.devices().first().toMap().value(QStringLiteral("id")).toString());
+        QVERIFY(stopped.wait(5000));
+    }
+};
+
+QTEST_GUILESS_MAIN(EngineServerTest)
+#include "test_engine_server.moc"

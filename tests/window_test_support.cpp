@@ -95,4 +95,7 @@ void WindowTestBase::resetSettings() {
     m_settings.setCatalogUrl(QString());
     m_settings.setEngineManifest(QString());
     m_settings.setImageModelPath(QString());
+    m_settings.setRemoteEngine(false);
+    m_settings.forgetRemoteServer();
+    m_settings.setLendEngine(false);
 }

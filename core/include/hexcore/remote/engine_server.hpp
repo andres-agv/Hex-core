@@ -1,0 +1,155 @@
+#pragma once
+
+#include <QDateTime>
+#include <QHash>
+#include <QJsonObject>
+#include <QObject>
+#include <QStringList>
+#include <QTimer>
+#include <QVariantList>
+
+#include <functional>
+#include <memory>
+
+#include "hexcore/remote/remote_devices.hpp"
+
+class QProcess;
+class QTcpServer;
+class QTcpSocket;
+class QUdpSocket;
+
+namespace hexcore {
+
+// Prestar el motor a otro equipo de casa: el Hex de ese equipo (o de un
+// portátil) usa el modelo que corre en la tarjeta de este, y todo lo demás
+// (plantilla, herramientas, conversaciones) se queda allí. Ver
+// `RuntimeClient::isRemote` para el otro lado.
+//
+// Escucha en un puerto fijo (`kPort`) y contesta en la red de casa a quien
+// pregunta quién presta un motor (`kDiscoveryPort`, por UDP). Emparejar no
+// pide QR, para que valga en un servidor sin pantalla: mientras no hay ningún
+// equipo emparejado, el primero que lo pide desde la red de casa se queda
+// emparejado; después, solo si alguien abre el emparejamiento un rato
+// (`openPairing`). Por Tailscale nunca se empareja: solo entran los ya
+// emparejados, con la clave que recibieron en casa.
+//
+// Cada conexión lleva una primera línea JSON con lo que pide
+// (`{"hex_engine":1,"op":…}`):
+//   pair {device}                → {key, name, tailscale}
+//   models {key}                 → {name, models:[{file, kind, size}]}
+//   engine {key, model, ctx, device}
+//       lanza `helios_runtime --model <carpeta>/<model> --ctx <ctx>` para esa
+//       conexión y a partir de ahí pasa los bytes de un lado a otro sin
+//       mirarlos. Antes de que el motor esté listo, lo que dice por stderr va
+//       por la conexión como `{"type":"diagnostic","line":…}`. Si no puede,
+//       contesta un `error` con código `hex_…` y cierra.
+// El modelo se busca por su nombre en la carpeta de los modelos: nunca rutas
+// ni opciones del motor que vengan de fuera.
+//
+// Un equipo a la vez: si otro pide el motor, las conexiones del anterior se
+// cortan. Antes del primer motor se le pide sitio a este equipo
+// (`setMakeRoom`: soltar su propio modelo).
+class EngineServer : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool enabled READ enabled NOTIFY listeningChanged)
+    Q_PROPERTY(bool listening READ listening NOTIFY listeningChanged)
+    Q_PROPERTY(QString error READ error NOTIFY listeningChanged)
+    Q_PROPERTY(QString name READ name CONSTANT)
+    Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)
+    Q_PROPERTY(bool pairingOpen READ pairingOpen NOTIFY pairingChanged)
+    // El equipo que tiene el motor ahora, o vacío.
+    Q_PROPERTY(QString lentTo READ lentTo NOTIFY lendingChanged)
+public:
+    static constexpr int kPort = 47870;
+    static constexpr int kDiscoveryPort = 47871;
+
+    explicit EngineServer(QObject* parent = nullptr);
+    ~EngineServer() override;
+
+    // Dónde se guardan los equipos emparejados; vacío, solo en memoria.
+    void openDevices(const QString& file);
+    void setEnabled(bool enabled);
+    bool enabled() const { return m_enabled; }
+    // El motor y la carpeta de los modelos de este equipo.
+    void setRuntime(const QString& path) { m_runtime = path; }
+    void setModelsFolder(const QString& folder) { m_modelsFolder = folder; }
+    // De qué tipo es un modelo («text» o «image»), por el nombre de su fichero.
+    void setKindOf(std::function<QString(const QString&)> kindOf) { m_kindOf = std::move(kindOf); }
+    // Se le pide sitio a este equipo antes de lanzar el primer motor
+    // prestado; `done` cuando lo hay.
+    void setMakeRoom(std::function<void(std::function<void()> done)> makeRoom) { m_makeRoom = std::move(makeRoom); }
+
+    // Para pruebas: otro puerto (0, el que dé el sistema; y sin buscar por
+    // UDP), argumentos de más para el motor y atender a cualquiera.
+    void setPortsForTests(int port, int discoveryPort) { m_port = port; m_discoveryPort = discoveryPort; }
+    void setExtraArgumentsForTests(const QStringList& arguments) { m_extraArguments = arguments; }
+    void setAnyPeerForTests(bool any) { m_anyPeer = any; }
+
+    bool listening() const;
+    int port() const;
+    int discoveryPort() const;
+    QString error() const { return m_error; }
+    QString name() const;
+    QVariantList devices() const;
+    bool pairingOpen() const;
+    QString lentTo() const;
+    RemoteDevices& pairedDevices() { return m_devices; }
+
+    // Deja emparejar otro equipo desde la red de casa durante diez minutos.
+    Q_INVOKABLE void openPairing();
+    Q_INVOKABLE void closePairing();
+    Q_INVOKABLE void removeDevice(const QString& id);
+
+signals:
+    void listeningChanged();
+    void devicesChanged();
+    void pairingChanged();
+    void lendingChanged();
+
+private:
+    struct Link {
+        QByteArray buffer;
+        bool hello = false;
+        bool tailscale = false;
+        QString device;          // el id del equipo, ya comprobada su clave
+        QProcess* process = nullptr;
+        bool ready = false;      // el motor ya dijo `ready`: se pasa todo tal cual
+        QByteArray out;          // lo que el motor ha dicho antes de `ready`, sin línea entera aún
+        QByteArray err;
+    };
+
+    void listen();
+    void close();
+    void accept();
+    void readFrom(QTcpSocket* socket);
+    void handleHello(QTcpSocket* socket, const QJsonObject& hello);
+    void replyAndClose(QTcpSocket* socket, const QJsonObject& reply);
+    void refuse(QTcpSocket* socket, const QString& code, const QString& message = {});
+    void lend(QTcpSocket* socket, const QString& model, const QString& context);
+    void launch(QTcpSocket* socket, const QString& modelPath, const QString& context);
+    void relayOut(QTcpSocket* socket);
+    void relayErr(QTcpSocket* socket);
+    void drop(QTcpSocket* socket);
+    void dropDevice(const QString& id);
+    void answerDiscovery();
+    bool anyEngine() const;
+
+    RemoteDevices m_devices;
+    std::unique_ptr<QTcpServer> m_server;
+    std::unique_ptr<QUdpSocket> m_discovery;
+    QHash<QTcpSocket*, Link> m_links;
+    bool m_enabled = false;
+    bool m_anyPeer = false;
+    int m_port = kPort;
+    int m_discoveryPort = kDiscoveryPort;
+    QString m_error;
+    QString m_runtime;
+    QString m_modelsFolder;
+    QStringList m_extraArguments;
+    std::function<QString(const QString&)> m_kindOf;
+    std::function<void(std::function<void()>)> m_makeRoom;
+    QDateTime m_pairingUntil;
+    QTimer m_pairingTimer;
+};
+
+}

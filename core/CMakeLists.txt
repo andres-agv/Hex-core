@@ -7,6 +7,7 @@ qt_add_library(hexcore STATIC
     src/version.cpp
     include/hexcore/runtime_client.hpp
     src/runtime_client.cpp
+    src/runtime_client_remote.cpp
     include/hexcore/chat_template.hpp
     src/chat_template.cpp
     include/hexcore/thinking.hpp
@@ -65,6 +66,7 @@ qt_add_library(hexcore STATIC
     src/gpu_info.cpp
     include/hexcore/settings.hpp
     src/settings.cpp
+    src/settings_remote.cpp
     include/hexcore/background_turns.hpp
     src/background_turns.cpp
     include/hexcore/system_prompt.hpp
@@ -109,6 +111,10 @@ qt_add_library(hexcore STATIC
     include/hexcore/personality.hpp
     src/personality.cpp
     # El acceso desde el móvil: servidor HTTP propio sobre QTcpServer y su página.
+    include/hexcore/remote/engine_link.hpp
+    src/remote/engine_link.cpp
+    include/hexcore/remote/engine_server.hpp
+    src/remote/engine_server.cpp
     include/hexcore/remote/http_message.hpp
     src/remote/http_message.cpp
     include/hexcore/remote/remote_devices.hpp

@@ -14,6 +14,7 @@ SettingsPage {
     required property AppSettings settings
     // null si la aplicación no lo creó (pruebas).
     property RemoteServer remote: null
+    property EngineServer lender: null
 
     readonly property bool lanOn: settings.lanAccess && remote !== null
     readonly property bool tailscaleOn: settings.tailscaleAccess && remote !== null
@@ -304,5 +305,11 @@ SettingsPage {
             visible: page.remote !== null && page.remote.devices.length > 0
             description: qsTr("A removed phone stops working at once and needs a new code to come back. Turning off the network does not remove them.")
         }
+    }
+
+    LendEngineGroup {
+        Layout.fillWidth: true
+        settings: page.settings
+        lender: page.lender
     }
 }

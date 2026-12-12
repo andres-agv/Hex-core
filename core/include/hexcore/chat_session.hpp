@@ -227,6 +227,10 @@ public:
     // respuesta.
     Q_INVOKABLE void restart(const QString& runtimePath, const QString& modelPath,
                              const QStringList& extraArguments = {});
+    // Cierra el motor para soltar la tarjeta (otro equipo va a usarla), como
+    // tras un rato sin uso: el mensaje siguiente lo vuelve a cargar. Solo si
+    // está listo y no trabaja.
+    Q_INVOKABLE void releaseEngine() { unload(); }
     // Tras cuántos minutos sin uso se cierra el motor para soltar la VRAM y la
     // RAM; 0, nunca. Cuenta desde que la sesión queda lista (al cargar o al
     // acabar una respuesta). La conversación se queda en pantalla y el mensaje

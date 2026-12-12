@@ -18,10 +18,10 @@ Rectangle {
 
     readonly property bool loaded: chat.architecture !== ""
     readonly property color stateColor: chat.state === ChatSession.Failed ? Theme.danger
-        : !settings.configured || chat.asleep || chat.state === ChatSession.Loading ? Theme.textSoft : Theme.accent
+        : !settings.activeConfigured || chat.asleep || chat.state === ChatSession.Loading ? Theme.textSoft : Theme.accent
 
     function stateText() {
-        if (!hero.settings.configured)
+        if (!hero.settings.activeConfigured)
             return qsTr("Not set up")
         switch (hero.chat.state) {
         case ChatSession.Loading: return qsTr("Loading…")
@@ -35,7 +35,7 @@ Rectangle {
     function detailText() {
         if (hero.chat.state === ChatSession.Failed && hero.chat.error !== "")
             return hero.chat.error
-        if (!hero.settings.configured)
+        if (!hero.settings.activeConfigured)
             return qsTr("Choose the engine and a chat model below.")
         const installed = hero.engineManager.installedVersion !== ""
             && Helpers.samePath(hero.engineManager.installedRuntime, hero.settings.runtimePath)

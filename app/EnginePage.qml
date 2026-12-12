@@ -15,6 +15,11 @@ SettingsPage {
     required property AppSettings settings
     required property ModelLibrary models
     required property EngineManager engineManager
+    // El motor de otro equipo; null si la aplicación no lo creó (pruebas).
+    property EngineLink engineLink: null
+    readonly property bool remoteMode: settings.remoteEngine
+    // El nombre de un modelo, como en la cabecera del chat.
+    property var nameOf: file => file
     // El nombre del modelo cargado, como lo enseña la cabecera del chat.
     property string loadedModelName: ""
     // Y el de imagen elegido, para la tarjeta de arriba.
@@ -140,14 +145,53 @@ SettingsPage {
         onAccepted: modelField.text = page.settings.localPath(selectedFile)
     }
 
+    // Dónde corre el modelo: en la tarjeta de este equipo o en la de otro de casa.
+    SettingsGroup {
+        title: qsTr("Where the model runs")
+        SettingRow {
+            title: page.remoteMode ? qsTr("On another computer") : qsTr("On this computer")
+            descriptionName: "engineWhereNote"
+            description: page.remoteMode
+                ? qsTr("The model thinks on the graphics card of another computer at home. Tools, conversations and memory stay here.")
+                : qsTr("The model runs on the graphics card of this computer.")
+            SegmentBar {
+                objectName: "engineWhere"
+                Segment {
+                    objectName: "engineWhereHere"
+                    text: qsTr("This computer")
+                    checked: !page.remoteMode
+                    enabled: page.chat.state !== ChatSession.Generating
+                    onClicked: page.settings.setRemoteEngine(false)
+                }
+                Segment {
+                    objectName: "engineWhereRemote"
+                    text: qsTr("Another computer")
+                    checked: page.remoteMode
+                    enabled: page.chat.state !== ChatSession.Generating
+                    onClicked: page.settings.setRemoteEngine(true)
+                }
+            }
+        }
+    }
+
+    RemoteEngineGroup {
+        visible: page.remoteMode
+        Layout.fillWidth: true
+        settings: page.settings
+        chat: page.chat
+        link: page.engineLink
+        fieldWidth: Math.min(380, page.columnWidth * 0.45)
+        nameOf: page.nameOf
+    }
+
     // Sin motor instalado, aquí se instala; las actualizaciones, en Actualizaciones.
     EngineGroup {
         objectName: "engineInstall"
         chat: page.chat
         settings: page.settings
         engineManager: page.engineManager
-        visible: page.engineManager.installedVersion === ""
-                 || (page.engineManager.installedRuntime !== "" && !Helpers.samePath(page.engineManager.installedRuntime, page.settings.runtimePath))
+        visible: !page.remoteMode && (page.engineManager.installedVersion === ""
+                 || (page.engineManager.installedRuntime !== "" && !Helpers.samePath(page.engineManager.installedRuntime, page.settings.runtimePath)))
     }
 
     EngineHero {
@@ -161,6 +205,7 @@ SettingsPage {
     }
 
     SettingsGroup {
+        visible: !page.remoteMode
         title: qsTr("What is loaded")
         SettingRow {
             title: qsTr("Engine")
@@ -302,7 +347,7 @@ SettingsPage {
     // barra, con lo que falta y el botón que lo guarda y recarga el modelo.
     Rectangle {
         objectName: "saveBar"
-        visible: page.engineUnsaved || page.chatModelError !== ""
+        visible: !page.remoteMode && (page.engineUnsaved || page.chatModelError !== "")
         Layout.fillWidth: true
         Layout.topMargin: 4
         implicitHeight: saveRow.implicitHeight + 24
@@ -353,6 +398,7 @@ SettingsPage {
     // Los modelos bajados: aquí se elige cuál se usa para texto y cuál
     // para imagen. Bajarlos es cosa de Modelos (el catálogo).
     SettingsGroup {
+        visible: !page.remoteMode
         title: qsTr("Models on this computer")
         actions: SegmentBar {
             Segment {
