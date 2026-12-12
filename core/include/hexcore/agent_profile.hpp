@@ -4,6 +4,7 @@
 #include <QJsonValue>
 #include <QString>
 #include <QStringList>
+#include <QVariantMap>
 
 namespace hexcore {
 
@@ -35,6 +36,13 @@ struct AgentProfile {
     // Del bloque del catálogo. Lo que no tiene el tipo o está fuera de rango se
     // ignora, como si no lo dijera.
     static AgentProfile fromJson(const QJsonValue& value);
+    // Encima, lo que la persona cambió en su equipo (Settings::agentOverride),
+    // con las mismas claves: la que no está sigue como venga; la que vale null
+    // vuelve a lo de cualquier modelo (sin mínimo, la temperatura de la app,
+    // todas las herramientas).
+    AgentProfile overriddenBy(const QJsonObject& local) const;
+    // Para la interfaz: las mismas claves del bloque, solo las que dicen algo.
+    QVariantMap toVariantMap() const;
 
     // El nivel de razonamiento del turno, partiendo del que eligió la persona.
     int thinkingLevel(int chosen) const;

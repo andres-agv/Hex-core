@@ -6,6 +6,7 @@
 #include <QFile>
 #include <QRegularExpression>
 #include <QFileInfo>
+#include <QJsonDocument>
 #include <QSettings>
 
 namespace hexcore {
@@ -28,6 +29,7 @@ const QStringList kAccents = {QStringLiteral("mint"), QStringLiteral("blue"), QS
                               QStringLiteral("amber"), QStringLiteral("rose"), QStringLiteral("neutral")};
 const QLatin1String kWebAllowed("web/allowed");
 const QLatin1String kAgentTools("agent/tools");
+const QLatin1String kAgentOverrides("agent/profiles");
 const QLatin1String kMemoryEnabled("memory/enabled");
 const QLatin1String kLanAccess("remote/lan");
 const QLatin1String kTailscaleAccess("remote/tailscale");
@@ -99,6 +101,7 @@ void Settings::open(const QString& file) {
     m_agentToolsChosen = m_file->contains(kAgentTools);
     // Como texto: una lista vacía también es una elección.
     m_agentTools = m_file->value(kAgentTools).toString().split(QLatin1Char(','), Qt::SkipEmptyParts);
+    m_agentOverrides = QJsonDocument::fromJson(m_file->value(kAgentOverrides).toString().toUtf8()).object();
     m_memoryEnabled = m_file->value(kMemoryEnabled, true).toBool();
     m_lanAccess = m_file->value(kLanAccess, false).toBool();
     m_tailscaleAccess = m_file->value(kTailscaleAccess, false).toBool();
@@ -287,6 +290,42 @@ void Settings::forgetAgentTools() {
     m_agentTools.clear();
     if (m_file)
         m_file->remove(kAgentTools);
+}
+
+QJsonObject Settings::agentOverride(const QString& modelPath) const {
+    return m_agentOverrides.value(QFileInfo(modelPath).fileName()).toObject();
+}
+
+void Settings::setAgentOverride(const QString& modelPath, const QString& key, const QVariant& value) {
+    const QString file = QFileInfo(modelPath).fileName();
+    if (file.isEmpty() || key.isEmpty())
+        return;
+    QJsonObject block = m_agentOverrides.value(file).toObject();
+    // QVariant() es quitarla; un null de QML llega como QVariant de tipo nullptr.
+    if (!value.isValid())
+        block.remove(key);
+    else
+        block.insert(key, QJsonValue::fromVariant(value));
+    if (block == m_agentOverrides.value(file).toObject())
+        return;
+    if (block.isEmpty())
+        m_agentOverrides.remove(file);
+    else
+        m_agentOverrides.insert(file, block);
+    storeAgentOverrides();
+}
+
+void Settings::forgetAgentOverride(const QString& modelPath) {
+    const QString file = QFileInfo(modelPath).fileName();
+    if (!m_agentOverrides.contains(file))
+        return;
+    m_agentOverrides.remove(file);
+    storeAgentOverrides();
+}
+
+void Settings::storeAgentOverrides() {
+    store(kAgentOverrides, QString::fromUtf8(QJsonDocument(m_agentOverrides).toJson(QJsonDocument::Compact)));
+    emit agentOverridesChanged();
 }
 
 void Settings::setWebAllowed(bool allowed) {

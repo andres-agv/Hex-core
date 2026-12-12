@@ -220,10 +220,14 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     QObject::connect(&chat, &hexcore::ChatSession::modelChanged, models, followImageChat);
     QObject::connect(models, &hexcore::ModelLibrary::catalogChanged, &chat, followImageChat);
     // Lo que el modelo pide en el modo agente, del bloque `agent` del catálogo.
-    const auto followAgentProfile = [&chat, models] { chat.setAgentProfile(models->agentProfileOf(chat.modelPath())); };
+    // Encima, lo que la persona cambió en su equipo para ese modelo.
+    const auto followAgentProfile = [&chat, models, &settings] {
+        chat.setAgentProfile(models->agentProfileOf(chat.modelPath()), settings.agentOverride(chat.modelPath()));
+    };
     followAgentProfile();
     QObject::connect(&chat, &hexcore::ChatSession::modelChanged, models, followAgentProfile);
     QObject::connect(models, &hexcore::ModelLibrary::catalogChanged, &chat, followAgentProfile);
+    QObject::connect(&settings, &hexcore::Settings::agentOverridesChanged, &chat, followAgentProfile);
     chat.setVramGb(models->vramGb());
     QObject::connect(models, &hexcore::ModelLibrary::gpuChanged, &chat,
                      [&chat, models] { chat.setVramGb(models->vramGb()); });

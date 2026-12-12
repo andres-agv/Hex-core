@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QHash>
+#include <QJsonObject>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -119,6 +120,15 @@ public:
     void setAgentTools(const QStringList& tools);
     // Como si no se hubiera elegido nunca: vuelven a ir las de entrada.
     void forgetAgentTools();
+    // Lo que la persona cambió del perfil de agente de un modelo (por el nombre
+    // de su fichero), con las claves del bloque `agent` del catálogo: lo que no
+    // está sigue al catálogo y null es «lo de cualquier modelo»
+    // (AgentProfile::overriddenBy). Vacío: todo como diga el catálogo.
+    QJsonObject agentOverride(const QString& modelPath) const;
+    Q_INVOKABLE QVariantMap agentOverrideMap(const QString& modelPath) const { return agentOverride(modelPath).toVariantMap(); }
+    // Cambia o quita (con `value` sin valor) una clave.
+    Q_INVOKABLE void setAgentOverride(const QString& modelPath, const QString& key, const QVariant& value);
+    Q_INVOKABLE void forgetAgentOverride(const QString& modelPath);
 
     // La memoria entre conversaciones (Configuración › Memoria). Encendida de entrada.
     bool memoryEnabled() const { return m_memoryEnabled; }
@@ -210,6 +220,7 @@ signals:
     void themeChanged();
     void accentChanged();
     void webAllowedChanged();
+    void agentOverridesChanged();
     void memoryEnabledChanged();
     void lanAccessChanged();
     void tailscaleAccessChanged();
@@ -241,6 +252,8 @@ private:
     bool m_webAllowed = true;
     bool m_agentToolsChosen = false;
     QStringList m_agentTools;
+    QJsonObject m_agentOverrides;    // nombre del fichero → bloque
+    void storeAgentOverrides();
     bool m_memoryEnabled = true;
     bool m_lanAccess = false;
     bool m_tailscaleAccess = false;

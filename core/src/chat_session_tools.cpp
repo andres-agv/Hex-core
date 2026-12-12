@@ -114,6 +114,15 @@ QVariantList ChatSession::agentCatalog() const {
     return catalog;
 }
 
+void ChatSession::setAgentProfile(const AgentProfile& catalog, const QJsonObject& local) {
+    const AgentProfile profile = catalog.overriddenBy(local);
+    if (profile == m_agentProfile && catalog == m_agentModelProfile)
+        return;
+    m_agentProfile = profile;
+    m_agentModelProfile = catalog;
+    emit agentProfileChanged();
+}
+
 void ChatSession::setAgentTools(const QStringList& tools) {
     if (m_state == State::Generating)
         return;

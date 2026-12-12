@@ -102,6 +102,11 @@ class ChatSession : public QObject {
     // Las que la persona tiene encendidas (sus `id`): valen para todas las
     // conversaciones de agente, y la aplicación las guarda en los ajustes.
     Q_PROPERTY(QStringList agentTools READ agentTools WRITE setAgentTools NOTIFY agentToolsChanged)
+    // El perfil de agente del modelo cargado (agent_profile.hpp), con las claves
+    // del bloque del catálogo: el que vale (catálogo y lo cambiado aquí) y el del
+    // catálogo solo.
+    Q_PROPERTY(QVariantMap agentProfile READ agentProfileMap NOTIFY agentProfileChanged)
+    Q_PROPERTY(QVariantMap agentModelProfile READ agentModelProfileMap NOTIFY agentProfileChanged)
     // Una herramienta va a cambiar algo y espera el permiso de la persona:
     // `tool` (su id), `title` (la pregunta), `text`, `accept` y `decline` (los
     // botones), `items` (de cada cosa `path`, `size`, `folder`
@@ -199,10 +204,13 @@ public:
     QString imageModel() const { return m_images.model(); }
     void setImageChat(bool allowed);
     bool imageChat() const { return m_imageChat; }
-    // Lo que el modelo cargado pide en el modo agente (agent_profile.hpp). Vale
-    // desde el mensaje siguiente.
-    void setAgentProfile(const AgentProfile& profile) { m_agentProfile = profile; }
+    // Lo que el modelo cargado pide en el modo agente (agent_profile.hpp): lo del
+    // catálogo y, encima, lo que la persona cambió en su equipo. Vale desde el
+    // mensaje siguiente.
+    void setAgentProfile(const AgentProfile& catalog, const QJsonObject& local = {});
     const AgentProfile& agentProfile() const { return m_agentProfile; }
+    QVariantMap agentProfileMap() const { return m_agentProfile.toVariantMap(); }
+    QVariantMap agentModelProfileMap() const { return m_agentModelProfile.toVariantMap(); }
     bool imageWorking() const { return m_images.busy(); }
     // La VRAM de la gráfica, en GB, para decidir si caben los dos modelos a la vez.
     // 0: no se sabe, y se cambia de uno a otro.
@@ -292,6 +300,7 @@ signals:
     void conversationFilterChanged();
     void modeChanged();
     void agentToolsChanged();
+    void agentProfileChanged();
     void permissionChanged();
     void thinkingLevelChanged();
     void webChanged();
@@ -418,6 +427,7 @@ private:
     ImageMaker m_images;
     bool m_imageChat = true;
     AgentProfile m_agentProfile;
+    AgentProfile m_agentModelProfile;
     double m_vramGb = 0;
     bool m_restoringText = false;    // se vuelve a cargar el de texto tras una imagen
     ToolResult m_imageResult;        // lo que se le dará al modelo cuando vuelva

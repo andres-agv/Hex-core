@@ -2,6 +2,8 @@
 // La ventana de verdad sobre el runtime de mentira; lo común, en window_test_support.
 #include "window_test_support.hpp"
 
+#include <functional>
+
 class MainWindowSettingsTest : public WindowTestBase {
     Q_OBJECT
 
@@ -441,6 +443,66 @@ private slots:
         m_settings.setTheme(QStringLiteral("light"));
         QTRY_VERIFY(message->property("text").toString().contains(QStringLiteral("#7350c8")));
         shot(QStringLiteral("hex-core_acento_violeta_claro.png"));
+    }
+
+    // El agente con el modelo cargado: lo cambiado en Conversación se guarda para
+    // ese modelo y vale en la sesión; en el «+», el tema que el perfil deja fuera
+    // sigue elegido y lo dice.
+    void elAgenteConEsteModelo() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QObject* topK = window->findChild<QObject*>("agentTopK");
+        QObject* reset = window->findChild<QObject*>("agentProfileReset");
+        QObject* group = window->findChild<QObject*>("agentProfileGroup");
+        QVERIFY(topK && reset && group);
+        const auto changedHere = [&] { return group->property("overrides").toMap().size(); };
+        QCOMPARE(changedHere(), 0);
+        topK->setProperty("text", QStringLiteral("30"));
+        QVERIFY(QMetaObject::invokeMethod(topK, "editingFinished"));
+        QCOMPARE(m_settings.agentOverride(chat.modelPath()).value("top_k").toInt(), 30);
+        QCOMPARE(chat.agentProfile().topK, 30);
+        // Lo que no vale no se guarda; vacío vuelve a seguir al modelo.
+        topK->setProperty("text", QStringLiteral("500"));
+        QVERIFY(QMetaObject::invokeMethod(topK, "editingFinished"));
+        QCOMPARE(chat.agentProfile().topK, 30);
+        topK->setProperty("text", QString());
+        QVERIFY(QMetaObject::invokeMethod(topK, "editingFinished"));
+        QCOMPARE(chat.agentProfile().topK, 0);
+        QVERIFY(m_settings.agentOverride(chat.modelPath()).isEmpty());
+
+        m_settings.setAgentOverride(chat.modelPath(), QStringLiteral("tools"), QStringList{"files"});
+        QVERIFY(chat.agentProfile().limitsTools);
+        QTRY_COMPARE(changedHere(), 1);
+        chat.setMode(QStringLiteral("agent"));
+        QObject* dialog = window->findChild<QObject*>("agentToolsDialog");
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("agentToolsChoose"), "clicked"));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        auto* content = qobject_cast<QQuickItem*>(dialog->property("contentItem").value<QObject*>());
+        // Lo que hace un Repeater no sale en findChildren: se recorre lo que se pinta.
+        int notOffered = 0;
+        const std::function<void(QQuickItem*)> count = [&](QQuickItem* item) {
+            if (item->objectName() == QLatin1String("agentToolNotOffered") && item->isVisible())
+                ++notOffered;
+            for (QQuickItem* child : item->childItems())
+                count(child);
+        };
+        count(content);
+        // Disco, Cambiar ficheros… todos los temas menos Ficheros.
+        const QVariantList catalog = chat.agentCatalog();
+        const int topics = int(std::count_if(catalog.cbegin(), catalog.cend(),
+            [](const QVariant& tool) { return tool.toMap().value("within").toString().isEmpty(); }));
+        QCOMPARE(notOffered, topics - 1);
+        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "files"}));
+
+        QVERIFY(QMetaObject::invokeMethod(reset, "clicked"));
+        QVERIFY(m_settings.agentOverride(chat.modelPath()).isEmpty());
+        QVERIFY(!chat.agentProfile().limitsTools);
     }
 };
 

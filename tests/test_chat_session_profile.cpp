@@ -4,12 +4,16 @@
 #include "chat_session_fixture.hpp"
 
 #include <QJsonDocument>
+#include <QSignalSpy>
+#include <QTemporaryDir>
 
 #include "hexcore/agent_profile.hpp"
 #include "hexcore/model_library.hpp"
+#include "hexcore/settings.hpp"
 
 using hexcore::AgentProfile;
 using hexcore::CatalogModel;
+using hexcore::Settings;
 
 namespace {
 
@@ -58,6 +62,61 @@ private slots:
         QVERIFY(p.allows(QStringLiteral("trash"), {}));
         QVERIFY(p.allows(QStringLiteral("trash_forever"), QStringLiteral("trash")));
         QVERIFY(!p.allows(QStringLiteral("files"), {}));
+    }
+
+    // Lo cambiado en el equipo va encima: lo que no dice sigue al catálogo, null
+    // vuelve a lo de cualquier modelo y lo que no vale no cambia nada.
+    void loLocalVaEncimaDelCatalogo() {
+        const AgentProfile catalog = profile("{\"min_thinking\": 2, \"temperature\": 0.6, \"top_k\": 20, \"tools\": [\"files\"]}");
+        const AgentProfile p = catalog.overriddenBy(
+            QJsonDocument::fromJson("{\"min_thinking\": null, \"top_k\": 40, \"top_p\": 0.9, \"tools\": null, \"temperature\": 9}").object());
+        QCOMPARE(p.minThinking, 0);
+        QCOMPARE(p.temperature, 0.6);
+        QCOMPARE(p.topK, 40);
+        QCOMPARE(p.topP, 0.9);
+        QVERIFY(!p.limitsTools);
+        QVERIFY(p.allows(QStringLiteral("trash"), {}));
+        QCOMPARE(catalog.overriddenBy({}), catalog);
+        QCOMPARE(p.toVariantMap(), (QVariantMap{{"temperature", 0.6}, {"top_k", 40}, {"top_p", 0.9}}));
+    }
+
+    // Se guarda por el nombre del fichero del modelo, y quitar la última clave lo olvida.
+    void losAjustesLoGuardanPorModelo() {
+        QTemporaryDir dir;
+        const QString file = dir.filePath("settings.ini");
+        {
+            Settings settings;
+            settings.open(file);
+            QSignalSpy changed(&settings, &Settings::agentOverridesChanged);
+            settings.setAgentOverride(QStringLiteral("C:/modelos/mini.hnf"), QStringLiteral("top_k"), 30);
+            settings.setAgentOverride(QStringLiteral("C:/otra/mini.hnf"), QStringLiteral("min_thinking"),
+                                      QVariant::fromValue(nullptr));
+            settings.setAgentOverride(QStringLiteral("C:/otra/mini.hnf"), QStringLiteral("top_k"), 30);
+            QCOMPARE(changed.count(), 2);
+            settings.setAgentOverride(QStringLiteral("D:/x/otro.hnf"), QStringLiteral("top_p"), 0.5);
+            settings.forgetAgentOverride(QStringLiteral("D:/x/otro.hnf"));
+        }
+        Settings settings;
+        settings.open(file);
+        const QJsonObject mini = settings.agentOverride(QStringLiteral("E:/mini.hnf"));
+        QCOMPARE(mini.value("top_k").toInt(), 30);
+        QVERIFY(mini.value("min_thinking").isNull());
+        QVERIFY(settings.agentOverride(QStringLiteral("D:/x/otro.hnf")).isEmpty());
+        settings.setAgentOverride(QStringLiteral("mini.hnf"), QStringLiteral("top_k"), QVariant());
+        settings.setAgentOverride(QStringLiteral("mini.hnf"), QStringLiteral("min_thinking"), QVariant());
+        QVERIFY(settings.agentOverride(QStringLiteral("mini.hnf")).isEmpty());
+    }
+
+    // La sesión avisa al cambiar y enseña los dos: el que vale y el del catálogo.
+    void laSesionTieneLosDos() {
+        ChatSession chat;
+        QSignalSpy changed(&chat, &ChatSession::agentProfileChanged);
+        const AgentProfile catalog = profile("{\"min_thinking\": 2}");
+        chat.setAgentProfile(catalog, QJsonDocument::fromJson("{\"min_thinking\": 3}").object());
+        chat.setAgentProfile(catalog, QJsonDocument::fromJson("{\"min_thinking\": 3}").object());
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(chat.agentProfile().minThinking, 3);
+        QCOMPARE(chat.agentModelProfileMap().value("min_thinking").toInt(), 2);
     }
 
     // El catálogo lo trae con cada modelo de texto; uno de imagen no tiene agente.

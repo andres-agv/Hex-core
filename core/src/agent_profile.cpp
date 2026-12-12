@@ -4,38 +4,51 @@
 
 namespace hexcore {
 
-namespace {
-
-// El número de `key` si lo es y está entre `low` y `high`; si no, `fallback`.
-double number(const QJsonObject& object, const char* key, double low, double high, double fallback) {
-    const QJsonValue value = object.value(QLatin1String(key));
-    if (!value.isDouble())
-        return fallback;
-    const double n = value.toDouble();
-    return n >= low && n <= high ? n : fallback;
-}
-
-}
-
 AgentProfile AgentProfile::fromJson(const QJsonValue& value) {
-    AgentProfile profile;
-    const QJsonObject object = value.toObject();
-    if (object.isEmpty())
-        return profile;
-    profile.minThinking = int(number(object, "min_thinking", 0, 3, 0));
-    profile.temperature = number(object, "temperature", 0, 2, -1);
+    return AgentProfile().overriddenBy(value.toObject());
+}
+
+AgentProfile AgentProfile::overriddenBy(const QJsonObject& object) const {
+    AgentProfile profile = *this;
+    const AgentProfile none;
+    // Si la clave está: su valor si vale, lo de cualquier modelo si es null y,
+    // si no vale, como estaba.
+    const auto field = [&](const char* key, auto& target, auto noneValue, double low, double high) {
+        const QJsonValue value = object.value(QLatin1String(key));
+        if (value.isNull())
+            target = noneValue;
+        else if (value.isDouble() && value.toDouble() >= low && value.toDouble() <= high)
+            target = decltype(noneValue)(value.toDouble());
+    };
+    field("min_thinking", profile.minThinking, none.minThinking, 0, 3);
+    field("temperature", profile.temperature, none.temperature, 0, 2);
     // El motor recorta top_k a 64: es el tamaño de su lista de candidatos.
-    profile.topK = int(number(object, "top_k", 1, 64, 0));
-    profile.topP = number(object, "top_p", 0.01, 1, 0);
-    profile.repetitionPenalty = number(object, "repetition_penalty", 1, 2, 0);
+    field("top_k", profile.topK, none.topK, 1, 64);
+    field("top_p", profile.topP, none.topP, 0.01, 1);
+    field("repetition_penalty", profile.repetitionPenalty, none.repetitionPenalty, 1, 2);
     const QJsonValue tools = object.value(QLatin1String("tools"));
-    if (tools.isArray()) {
+    if (tools.isNull()) {
+        profile.limitsTools = false;
+        profile.tools.clear();
+    } else if (tools.isArray()) {
         profile.limitsTools = true;
+        profile.tools.clear();
         for (const QJsonValue& tool : tools.toArray())
             if (tool.isString() && !tool.toString().isEmpty())
                 profile.tools.append(tool.toString());
     }
     return profile;
+}
+
+QVariantMap AgentProfile::toVariantMap() const {
+    QVariantMap out = sampling().toVariantMap();
+    if (minThinking > 0)
+        out.insert(QStringLiteral("min_thinking"), minThinking);
+    if (temperature >= 0)
+        out.insert(QStringLiteral("temperature"), temperature);
+    if (limitsTools)
+        out.insert(QStringLiteral("tools"), tools);
+    return out;
 }
 
 int AgentProfile::thinkingLevel(int chosen) const { return qMax(chosen, minThinking); }

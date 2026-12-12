@@ -11,7 +11,7 @@ qt_add_qml_module(hexui
               SettingsButton.qml SettingsField.qml SettingsNote.qml SettingsCombo.qml SettingsSpin.qml HxDialog.qml HomeIntro.qml RoundAction.qml EngineCard.qml ContextRing.qml
               PersonalityPage.qml MemoryPage.qml RemotePage.qml PermissionDialog.qml AgentToolsDialog.qml HxSwitch.qml
               Helpers.qml EnginePage.qml EngineGroup.qml EngineHero.qml ModelsPage.qml ModelTile.qml AbilityIcon.qml
-              CopyablePath.qml DownloadProgress.qml ConversationSettingsPage.qml WebPage.qml
+              CopyablePath.qml DownloadProgress.qml ConversationSettingsPage.qml AgentProfileGroup.qml WebPage.qml
               InterfacePage.qml DataPage.qml UpdatesPage.qml
               Sidebar.qml ConversationRow.qml SidebarButton.qml GearIcon.qml UpdateBanner.qml
               ConversationView.qml ConversationHeader.qml MessageItem.qml ThinkingBlock.qml

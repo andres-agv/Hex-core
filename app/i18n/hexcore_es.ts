@@ -2,6 +2,95 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="es" sourcelanguage="en">
 <context>
+    <name>AgentProfileGroup</name>
+    <message>
+        <location filename="../AgentProfileGroup.qml" line="51"/>
+        <source>None</source>
+        <translation>Ninguno</translation>
+    </message>
+    <message>
+        <location filename="../AgentProfileGroup.qml" line="51"/>
+        <source>Light</source>
+        <translation>Ligero</translation>
+    </message>
+    <message>
+        <location filename="../AgentProfileGroup.qml" line="51"/>
+        <source>Moderate</source>
+        <translation>Moderado</translation>
+    </message>
+    <message>
+        <location filename="../AgentProfileGroup.qml" line="51"/>
+        <source>High</source>
+        <translation>Alto</translation>
+    </message>
+    <message>
+        <location filename="../AgentProfileGroup.qml" line="55"/>
+        <source>Agent with %1</source>
+        <translation>El agente con %1</translation>
+    </message>
+    <message>
+        <location filename="../AgentProfileGroup.qml" line="59"/>
+        <source>Minimum reasoning</source>
+        <translation>Razonamiento mínimo</translation>
+    </message>
+    <message>
+        <location filename="../AgentProfileGroup.qml" line="60"/>
+        <source>In agent mode it reasons at least this much. The model&apos;s: %1.</source>
+        <translation>En el modo agente razona por lo menos esto. El del modelo: %1.</translation>
+    </message>
+    <message>
+        <location filename="../AgentProfileGroup.qml" line="65"/>
+        <source>The model&apos;s</source>
+        <translation>El del modelo</translation>
+    </message>
+    <message>
+        <location filename="../AgentProfileGroup.qml" line="84"/>
+        <source>Temperature</source>
+        <translation>Temperatura</translation>
+    </message>
+    <message>
+        <location filename="../AgentProfileGroup.qml" line="85"/>
+        <source>Empty: the model&apos;s (%1). In chat the one above still applies.</source>
+        <translation>Vacío: la del modelo (%1). En el chat sigue valiendo la de arriba.</translation>
+    </message>
+    <message>
+        <location filename="../AgentProfileGroup.qml" line="86"/>
+        <source>the app&apos;s</source>
+        <translation>la de la aplicación</translation>
+    </message>
+    <message>
+        <location filename="../AgentProfileGroup.qml" line="90"/>
+        <source>0 to 2</source>
+        <translation>0 a 2</translation>
+    </message>
+    <message>
+        <location filename="../AgentProfileGroup.qml" line="97"/>
+        <source>Top-k and top-p</source>
+        <translation>Top-k y top-p</translation>
+    </message>
+    <message>
+        <location filename="../AgentProfileGroup.qml" line="98"/>
+        <source>How many candidate words it picks from (1 to 64) and how much of their weight (0 to 1). Empty: the model&apos;s, or the engine&apos;s. Needs the engine from 2026.12.12.</source>
+        <translation>Entre cuántas palabras candidatas elige (de 1 a 64) y qué parte de su peso (de 0 a 1). Vacío: lo del modelo o, si no dice nada, lo del motor. Hace falta el motor de 2026.12.12.</translation>
+    </message>
+    <message>
+        <location filename="../AgentProfileGroup.qml" line="119"/>
+        <location filename="../AgentProfileGroup.qml" line="123"/>
+        <source>Only the tools this model handles</source>
+        <translation>Solo las herramientas que maneja este modelo</translation>
+    </message>
+    <message>
+        <location filename="../AgentProfileGroup.qml" line="120"/>
+        <source>Its catalog entry leaves some out: they stay chosen, but are not offered to it.</source>
+        <translation>Su ficha del catálogo deja algunas fuera: siguen elegidas, pero no se le ofrecen.</translation>
+    </message>
+    <message>
+        <location filename="../AgentProfileGroup.qml" line="132"/>
+        <source>Back to the model&apos;s</source>
+        <translation>Volver a lo del modelo</translation>
+    </message>
+</context>
+<context>
     <name>AgentToolGroup</name>
     <message>
         <source>It asks you before changing anything.</source>
@@ -16,12 +105,17 @@
         <translation>Herramientas del agente</translation>
     </message>
     <message>
-        <location filename="../AgentToolsDialog.qml" line="83"/>
+        <location filename="../AgentToolsDialog.qml" line="79"/>
+        <source>Not offered to the model loaded now: its profile leaves it out.</source>
+        <translation>No se le ofrece al modelo cargado ahora: su perfil la deja fuera.</translation>
+    </message>
+    <message>
+        <location filename="../AgentToolsDialog.qml" line="101"/>
         <source>What the agent can use. It stays like this for every agent conversation. Anything that changes something on this computer asks you first, every time.</source>
         <translation>Lo que el agente puede usar. Se queda así para todas las conversaciones de agente. Lo que cambie algo en este equipo te pregunta antes, cada vez.</translation>
     </message>
     <message>
-        <location filename="../AgentToolsDialog.qml" line="117"/>
+        <location filename="../AgentToolsDialog.qml" line="135"/>
         <source>Close</source>
         <translation>Cerrar</translation>
     </message>
@@ -301,33 +395,33 @@
 <context>
     <name>ConversationSettingsPage</name>
     <message>
-        <location filename="../ConversationSettingsPage.qml" line="29"/>
+        <location filename="../ConversationSettingsPage.qml" line="31"/>
         <source>Answers</source>
         <translation>Respuestas</translation>
     </message>
     <message>
-        <location filename="../ConversationSettingsPage.qml" line="31"/>
+        <location filename="../ConversationSettingsPage.qml" line="33"/>
         <source>Temperature</source>
         <translation>Temperatura</translation>
     </message>
     <message>
-        <location filename="../ConversationSettingsPage.qml" line="32"/>
+        <location filename="../ConversationSettingsPage.qml" line="34"/>
         <source>Lower is more predictable, higher more varied. It applies from the next message.</source>
         <translation>Más baja, más previsible; más alta, más variada. Se aplica desde el mensaje siguiente.</translation>
     </message>
     <message>
-        <location filename="../ConversationSettingsPage.qml" line="37"/>
-        <location filename="../ConversationSettingsPage.qml" line="54"/>
+        <location filename="../ConversationSettingsPage.qml" line="39"/>
+        <location filename="../ConversationSettingsPage.qml" line="56"/>
         <source>0 to 2</source>
         <translation>de 0 a 2</translation>
     </message>
     <message>
-        <location filename="../ConversationSettingsPage.qml" line="47"/>
+        <location filename="../ConversationSettingsPage.qml" line="49"/>
         <source>The engine&apos;s</source>
         <translation>La del motor</translation>
     </message>
     <message>
-        <location filename="../ConversationSettingsPage.qml" line="53"/>
+        <location filename="../ConversationSettingsPage.qml" line="55"/>
         <source>Custom</source>
         <translation>Propia</translation>
     </message>
@@ -3473,42 +3567,42 @@
         <translation>Vacía la papelera, que es lo que libera el sitio de lo que se mandó a ella. Antes te enseña cuánto hay y no hace nada hasta que aceptas.</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="224"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="226"/>
         <source>Looking at the recycle bin…</source>
         <translation>Mirando la papelera…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="232"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="234"/>
         <source>Writing the answer…</source>
         <translation>Escribiendo la respuesta…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="254"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="256"/>
         <source>Recycle bin of %1</source>
         <translation>Papelera de %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="265"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="267"/>
         <source>Empty the recycle bin?</source>
         <translation>¿Vaciar la papelera?</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="266"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="268"/>
         <source>The agent wants to empty the recycle bin. Everything in it is deleted for good and cannot be restored.</source>
         <translation>El agente quiere vaciar la papelera. Todo lo que hay dentro se borra del todo y no se puede recuperar.</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="268"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="270"/>
         <source>Empty it</source>
         <translation>Vaciarla</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="269"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="271"/>
         <source>Do not empty it</source>
         <translation>No vaciarla</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="274"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="276"/>
         <source>Emptying the recycle bin…</source>
         <translation>Vaciando la papelera…</translation>
     </message>
@@ -3547,7 +3641,7 @@
         <translation type="vanished">Haciendo sitio al modelo de imagen…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="95"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="96"/>
         <source>Image</source>
         <translation>Imagen</translation>
     </message>
@@ -3605,7 +3699,7 @@
         <translation>no se pudo copiar la imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="455"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="463"/>
         <source>The model tried to use a tool but wrote the call wrong.</source>
         <translation>El modelo intentó usar una herramienta pero escribió mal la llamada.</translation>
     </message>
@@ -3641,52 +3735,52 @@
         <translation type="vanished">Explorar el disco</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="336"/>
+        <location filename="../../core/src/disk_tools.cpp" line="354"/>
         <source>Disk</source>
         <translation>Disco</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="337"/>
+        <location filename="../../core/src/disk_tools.cpp" line="355"/>
         <source>Sees the drives, what takes up space in a folder and finds files by name, size or age. It only reads names and sizes.</source>
         <translation>Ve los discos, qué ocupa sitio en una carpeta y busca ficheros por nombre, tamaño o antigüedad. Solo lee nombres y tamaños.</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="405"/>
+        <location filename="../../core/src/disk_tools.cpp" line="424"/>
         <source>Looking at the disk…</source>
         <translation>Mirando el disco…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="411"/>
+        <location filename="../../core/src/disk_tools.cpp" line="430"/>
         <source>Measuring %1…</source>
         <translation>Midiendo %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="413"/>
+        <location filename="../../core/src/disk_tools.cpp" line="432"/>
         <source>Searching in %1…</source>
         <translation>Buscando en %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="415"/>
+        <location filename="../../core/src/disk_tools.cpp" line="434"/>
         <source>Looking for identical files in %1…</source>
         <translation>Buscando ficheros repetidos en %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="417"/>
+        <location filename="../../core/src/disk_tools.cpp" line="436"/>
         <source>Measuring what could be cleaned…</source>
         <translation>Midiendo lo que se podría limpiar…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="422"/>
+        <location filename="../../core/src/disk_tools.cpp" line="441"/>
         <source>Reading what was found…</source>
         <translation>Leyendo lo encontrado…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="439"/>
+        <location filename="../../core/src/disk_tools.cpp" line="458"/>
         <source>Measuring… %L1 files</source>
         <translation>Midiendo… %L1 ficheros</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="440"/>
+        <location filename="../../core/src/disk_tools.cpp" line="459"/>
         <source>Looking in %1… %L2 files</source>
         <translation>Mirando en %1… %L2 ficheros</translation>
     </message>
@@ -3776,37 +3870,37 @@
 <context>
     <name>hexcore::FileReader</name>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="271"/>
+        <location filename="../../core/src/file_tools.cpp" line="272"/>
         <source>Files</source>
         <translation>Ficheros</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="272"/>
+        <location filename="../../core/src/file_tools.cpp" line="273"/>
         <source>Reads text files on this computer and finds in which files a text appears. It only reads: it changes nothing.</source>
         <translation>Lee ficheros de texto de este equipo y encuentra en cuáles sale un texto. Solo lee: no cambia nada.</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="312"/>
+        <location filename="../../core/src/file_tools.cpp" line="314"/>
         <source>Looking at the files…</source>
         <translation>Mirando los ficheros…</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="318"/>
+        <location filename="../../core/src/file_tools.cpp" line="320"/>
         <source>Searching inside the files of %1…</source>
         <translation>Buscando dentro de los ficheros de %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="320"/>
+        <location filename="../../core/src/file_tools.cpp" line="322"/>
         <source>Reading %1…</source>
         <translation>Leyendo %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="325"/>
+        <location filename="../../core/src/file_tools.cpp" line="327"/>
         <source>Reading what was found…</source>
         <translation>Leyendo lo encontrado…</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="342"/>
+        <location filename="../../core/src/file_tools.cpp" line="344"/>
         <source>Searching in %1… %L2 files</source>
         <translation>Buscando en %1… %L2 ficheros</translation>
     </message>
@@ -3873,87 +3967,87 @@
 <context>
     <name>hexcore::ItemMover</name>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="292"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="294"/>
         <source>Move and create folders</source>
         <translation>Mover y crear carpetas</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="293"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="295"/>
         <source>Moves the files and folders you approve to another folder, on this or another drive, and creates folders. It never overwrites anything, and asks you first.</source>
         <translation>Mueve los ficheros y carpetas que apruebes a otra carpeta, de este disco o de otro, y crea carpetas. Nunca pisa nada, y te pregunta antes.</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="325"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="330"/>
         <source>Preparing what to move…</source>
         <translation>Preparando lo que se movería…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="329"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="334"/>
         <source>Measuring what would be moved…</source>
         <translation>Midiendo lo que se movería…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="333"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="338"/>
         <source>Writing the answer…</source>
         <translation>Escribiendo la respuesta…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="359"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="364"/>
         <source>Create this folder?</source>
         <translation>¿Crear esta carpeta?</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="360"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="365"/>
         <source>The agent wants to create this folder.</source>
         <translation>El agente quiere crear esta carpeta.</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="361"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="366"/>
         <source>Create it</source>
         <translation>Crearla</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="362"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="367"/>
         <source>Do not create it</source>
         <translation>No crearla</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="436"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="441"/>
         <source>Move this?</source>
         <translation>¿Mover esto?</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="437"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="442"/>
         <source>The agent wants to move this to %1. Nothing there is overwritten.</source>
         <translation>El agente quiere mover esto a %1. No se pisa nada de lo que haya allí.</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="438"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="443"/>
         <source>The agent wants to move this to %1, a folder that will be created.</source>
         <translation>El agente quiere mover esto a %1, una carpeta que se creará.</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="440"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="445"/>
         <source>It goes to another drive, so it is copied first: it can take a while.</source>
         <translation>Va a otro disco, así que primero se copia: puede tardar un rato.</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="442"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="447"/>
         <source>Move</source>
         <translation>Mover</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="443"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="448"/>
         <source>Do not move anything</source>
         <translation>No mover nada</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="454"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="459"/>
         <source>Moving…</source>
         <translation>Moviendo…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="463"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="468"/>
         <source>Moving… %1 of %2</source>
         <translation>Moviendo… %1 de %2</translation>
     </message>
@@ -3986,72 +4080,72 @@
         <translation>No se pudo leer el catálogo: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="333"/>
+        <location filename="../../core/src/model_library.cpp" line="338"/>
         <source>The models folder cannot be used.</source>
         <translation>No se puede usar la carpeta de modelos.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="348"/>
+        <location filename="../../core/src/model_library.cpp" line="353"/>
         <source>There is not enough free space: it needs %1 GB and there are %2 GB free.</source>
         <translation>No hay sitio suficiente: hacen falta %1 GB y hay %2 GB libres.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="355"/>
+        <location filename="../../core/src/model_library.cpp" line="360"/>
         <source>Could not write in the models folder: %1</source>
         <translation>No se pudo escribir en la carpeta de modelos: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="377"/>
+        <location filename="../../core/src/model_library.cpp" line="382"/>
         <source>Could not read what was already downloaded.</source>
         <translation>No se pudo leer lo que ya estaba bajado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="428"/>
+        <location filename="../../core/src/model_library.cpp" line="433"/>
         <source>Could not write the model: %1</source>
         <translation>No se pudo escribir el modelo: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="434"/>
+        <location filename="../../core/src/model_library.cpp" line="439"/>
         <source>The file is bigger than the catalog says; it was thrown away.</source>
         <translation>El archivo es más grande de lo que dice el catálogo; se ha tirado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="452"/>
+        <location filename="../../core/src/model_library.cpp" line="457"/>
         <source>the server answered %1</source>
         <translation>el servidor contestó %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="453"/>
+        <location filename="../../core/src/model_library.cpp" line="458"/>
         <source>The download stopped (%1). What was downloaded is kept; it can go on later.</source>
         <translation>La descarga se cortó (%1). Lo bajado se guarda; se puede seguir luego.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="458"/>
+        <location filename="../../core/src/model_library.cpp" line="463"/>
         <source>The download ended early. What was downloaded is kept; it can go on later.</source>
         <translation>La descarga acabó antes de tiempo. Lo bajado se guarda; se puede seguir luego.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="473"/>
+        <location filename="../../core/src/model_library.cpp" line="478"/>
         <source>The downloaded file does not match the catalog, so it was thrown away. Try again.</source>
         <translation>Lo bajado no coincide con el catálogo, así que se ha tirado. Prueba otra vez.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="479"/>
+        <location filename="../../core/src/model_library.cpp" line="484"/>
         <source>Could not put the model in its place: %1</source>
         <translation>No se pudo dejar el modelo en su sitio: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="534"/>
+        <location filename="../../core/src/model_library.cpp" line="539"/>
         <source>That is not a model of this folder.</source>
         <translation>Eso no es un modelo de esta carpeta.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="537"/>
+        <location filename="../../core/src/model_library.cpp" line="542"/>
         <source>It is not there any more.</source>
         <translation>Ya no está.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="539"/>
+        <location filename="../../core/src/model_library.cpp" line="544"/>
         <source>Could not delete it: %1</source>
         <translation>No se pudo borrar: %1</translation>
     </message>
@@ -4097,27 +4191,27 @@
 <context>
     <name>hexcore::Settings</name>
     <message>
-        <location filename="../../core/src/settings.cpp" line="390"/>
+        <location filename="../../core/src/settings.cpp" line="429"/>
         <source>Unknown search engine.</source>
         <translation>Buscador desconocido.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="399"/>
+        <location filename="../../core/src/settings.cpp" line="438"/>
         <source>That is not a server address: it should look like https://searx.example.org or http://192.168.1.20:8888.</source>
         <translation>Eso no es la dirección de un servidor: tiene que ser como https://searx.example.org o http://192.168.1.20:8888.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="407"/>
+        <location filename="../../core/src/settings.cpp" line="446"/>
         <source>That does not look like a key: between 8 and 512 characters, without spaces.</source>
         <translation>Eso no parece una clave: entre 8 y 512 caracteres, sin espacios.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="410"/>
+        <location filename="../../core/src/settings.cpp" line="449"/>
         <source>That does not look like a %1 key: theirs start with “%2”. It was not saved.</source>
         <translation>Eso no parece una clave de %1: las suyas empiezan por «%2». No se ha guardado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="428"/>
+        <location filename="../../core/src/settings.cpp" line="467"/>
         <source>There is nothing saved for it yet.</source>
         <translation>Todavía no hay nada guardado para él.</translation>
     </message>
@@ -4126,7 +4220,7 @@
     <name>hexcore::TrashTool</name>
     <message>
         <location filename="../../core/src/trash_tool.cpp" line="181"/>
-        <location filename="../../core/src/trash_tool.cpp" line="313"/>
+        <location filename="../../core/src/trash_tool.cpp" line="316"/>
         <source>Delete for good</source>
         <translation>Borrar del todo</translation>
     </message>
@@ -4137,7 +4231,7 @@
     </message>
     <message>
         <location filename="../../core/src/trash_tool.cpp" line="185"/>
-        <location filename="../../core/src/trash_tool.cpp" line="313"/>
+        <location filename="../../core/src/trash_tool.cpp" line="316"/>
         <source>Move to the recycle bin</source>
         <translation>Mandar a la papelera</translation>
     </message>
@@ -4147,67 +4241,67 @@
         <translation>Manda a la papelera los ficheros y carpetas que apruebes. Antes te enseña la lista y no hace nada hasta que aceptas.</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="234"/>
+        <location filename="../../core/src/trash_tool.cpp" line="237"/>
         <source>Preparing what to move to the recycle bin…</source>
         <translation>Preparando lo que iría a la papelera…</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="234"/>
+        <location filename="../../core/src/trash_tool.cpp" line="237"/>
         <source>Preparing what to delete…</source>
         <translation>Preparando lo que se borraría…</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="239"/>
+        <location filename="../../core/src/trash_tool.cpp" line="242"/>
         <source>Measuring what would go to the recycle bin…</source>
         <translation>Midiendo lo que iría a la papelera…</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="239"/>
+        <location filename="../../core/src/trash_tool.cpp" line="242"/>
         <source>Measuring what would be deleted…</source>
         <translation>Midiendo lo que se borraría…</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="244"/>
+        <location filename="../../core/src/trash_tool.cpp" line="247"/>
         <source>Writing the answer…</source>
         <translation>Escribiendo la respuesta…</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="309"/>
+        <location filename="../../core/src/trash_tool.cpp" line="312"/>
         <source>Delete for good?</source>
         <translation>¿Borrar del todo?</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="309"/>
+        <location filename="../../core/src/trash_tool.cpp" line="312"/>
         <source>Move to the recycle bin?</source>
         <translation>¿Mandar a la papelera?</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="310"/>
+        <location filename="../../core/src/trash_tool.cpp" line="313"/>
         <source>The agent wants to delete this for good. It does not go to the recycle bin and cannot be restored.</source>
         <translation>El agente quiere borrar esto del todo. No va a la papelera y no se puede recuperar.</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="312"/>
+        <location filename="../../core/src/trash_tool.cpp" line="315"/>
         <source>The agent wants to send this to the recycle bin. You can restore it from there.</source>
         <translation>El agente quiere mandar esto a la papelera. Desde ahí se puede recuperar.</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="314"/>
+        <location filename="../../core/src/trash_tool.cpp" line="317"/>
         <source>Do not delete anything</source>
         <translation>No borrar nada</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="314"/>
+        <location filename="../../core/src/trash_tool.cpp" line="317"/>
         <source>Do not move anything</source>
         <translation>No mover nada</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="397"/>
+        <location filename="../../core/src/trash_tool.cpp" line="400"/>
         <source>Moving to the recycle bin…</source>
         <translation>Mandando a la papelera…</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="397"/>
+        <location filename="../../core/src/trash_tool.cpp" line="400"/>
         <source>Deleting…</source>
         <translation>Borrando…</translation>
     </message>

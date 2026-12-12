@@ -346,7 +346,7 @@ void ImageMaker::done(const QString& id, const QJsonObject& event, const QByteAr
             ? QStringLiteral(" The background did not come out transparent: if the person needs it, offer to try "
                              "again with \"isolated on a transparent background\" in the prompt.")
             : QStringLiteral(" This image model cannot make transparent backgrounds, so it has a normal background: "
-                             "tell the person, and that the hex-image model can do it.");
+                             "tell the person.");
     const bool enlarges = m_runtime.model().image.references;
     if (m_capped && enlarges)
         result.text += QStringLiteral(" It was made at %1x%2 and not larger: in one go the image model repeats the "

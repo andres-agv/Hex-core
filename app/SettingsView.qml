@@ -137,6 +137,7 @@ Item {
         ConversationSettingsPage {
             id: conversationPage
             settings: view.settings
+            chat: view.chat
         }
         // 3
         WebPage {

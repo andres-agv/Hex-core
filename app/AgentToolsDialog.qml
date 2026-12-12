@@ -19,6 +19,12 @@ HxDialog {
     title: qsTr("Agent tools")
 
     function has(id) { return chat.agentTools.indexOf(id) >= 0 }
+    // Si el perfil del modelo cargado se la ofrece (agent_profile.hpp: lo que
+    // cuelga de un tema vale si vale el tema).
+    function offered(tool) {
+        const tools = chat.agentProfile.tools
+        return tools === undefined || tools.indexOf(tool.id) >= 0 || (tool.within !== "" && tools.indexOf(tool.within) >= 0)
+    }
     // Enciende o apaga una; al apagar un tema se apaga lo que cuelga de él.
     function toggle(id) {
         const tools = chat.agentTools.filter(other => other !== id)
@@ -62,6 +68,18 @@ HxDialog {
                 text: row.tool.summary
                 font.pixelSize: Theme.fontSmall
                 color: Theme.textDim
+                wrapMode: Text.Wrap
+            }
+            // Un tema que el modelo cargado no usa: sigue elegido, pero no se le
+            // ofrece. Solo en los temas, no en lo que cuelga de ellos.
+            Label {
+                objectName: "agentToolNotOffered"
+                Layout.fillWidth: true
+                visible: !row.sub && !dialog.offered(row.tool)
+                text: qsTr("Not offered to the model loaded now: its profile leaves it out.")
+                font.pixelSize: Theme.fontSmall
+                color: Theme.textSoft
+                font.italic: true
                 wrapMode: Text.Wrap
             }
         }

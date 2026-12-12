@@ -481,7 +481,7 @@ private slots:
     void fondoTransparente() {
         QTemporaryDir dir;
         ChatSession chat;
-        chat.setImageModel(file(dir, QStringLiteral("hex-image-prueba.hnf"), "x"));
+        chat.setImageModel(file(dir, QStringLiteral("alpha-image-prueba.hnf"), "x"));
         chat.setVramGb(100);
         QVERIFY(startReady(chat, withTools(
             "[{\"name\":\"create_image\",\"arguments\":{\"prompt\":\"a fox logo isolated on a transparent "

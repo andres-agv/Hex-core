@@ -112,6 +112,15 @@ que portar.
     `backend.cpp`, como `image_chat`. Los valores salen de medir cada modelo
     con el banco del motor, no a ojo. El fake runtime pone
     «{muestreo t= k= p= r=}» en la cabecera del eco si le llega muestreo.
+    Encima va lo que la persona cambie en su equipo (`Settings::agentOverride`,
+    `agent/profiles` en el ini, por el nombre del fichero del modelo, así que
+    vale también fuera del catálogo; `AgentProfile::overriddenBy`: la clave que
+    no está sigue al catálogo y null es «lo de cualquier modelo»). Se cambia en
+    Configuración › Conversación, en el grupo «El agente con <fichero>»
+    (`AgentProfileGroup.qml`: razonamiento mínimo, temperatura, top-k y top-p,
+    y el límite de herramientas si el catálogo lo pone); un campo vacío sigue
+    al modelo. En el «+», un tema que el perfil deja fuera lo dice debajo
+    (`agentToolNotOffered`); no hay tarjetas ni avisos aparte.
   - `ConfirmedTool`: la base de las que preguntan. Lleva el vaivén (preparar
     en un hilo, preguntar, hacer en un hilo, cancelar); quien hereda dice qué
     se pregunta (`prepare`, con los textos del diálogo: `ToolPermission::title`,
@@ -737,8 +746,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   referencia, y un modelo sin referencias (el Qwen-Image 2512) no amplía; el
   resultado le dice al modelo de texto a qué tamaño salió y por qué
   (`m_capped`). Lo que cabe depende del modelo y de
-  la tarjeta (en 8 GB, FLUX llega a ~3,7 MP y hex-image del motor 2026.12.06.2,
-  con el VAE sin teselas, a ~1,7 MP): si el motor contesta `insufficient_vram`
+  la tarjeta (en 8 GB, FLUX llega a ~3,7 MP): si el motor contesta `insufficient_vram`
   con una imagen mayor de la normal, se pide otra vez con un 20 % menos de
   píxeles (`m_shrink` de `ImageMaker`) hasta que quepa o llegue a la normal, y al modelo
   se le dice el tamaño con que salió. Si ni la normal cabe, la herramienta le
@@ -746,14 +754,14 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   `resolution: low`; si tampoco cabe a ~0,5 MP, que no lo intente más y
   sugiera cerrar lo que use la tarjeta. **Fondo transparente**: `transparent`
   en la herramienta (y «isolated on a transparent background» en el prompt);
-  si el modelo lo admite (`ready.model.image.alpha`, hex-image desde el motor
+  si el modelo lo admite (`ready.model.image.alpha`, desde el motor
   2026.12.06.3) se pide `alpha: true` y vuelve RGBA8; con
   `image_result.transparent` se guarda el PNG con alfa y la imagen lleva
   `transparent` (se ve sobre cuadros, en el chat y en el visor). Al cambiar
   una imagen transparente se pide alfa otra vez y la referencia va como
   adjunto `rgba8` (`loadRgbImage(..., keepAlpha)`); los adjuntos del chat
   siguen en RGB8, con lo transparente sobre blanco. Con FLUX (sin alfa) sale
-  con fondo y al modelo se le dice que hex-image sí puede. La respuesta
+  con fondo y al modelo se le dice que este modelo no puede. La respuesta
   `image_result` trae detrás sus bytes RGB8 (o RGBA8) en crudo: `RuntimeClient::readEvents`
   los lee en binario y emite `imageReceived`; el progreso, `imageProgress`.
   **Cambio de modelo**: si los dos no caben (`imageNeedsSwap`: pesos de los dos

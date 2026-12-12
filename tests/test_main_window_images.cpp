@@ -122,7 +122,7 @@ private slots:
     void laImagenTransparenteSobreCuadros() {
         hexui::installTranslation(QLocale("es"));
         QTemporaryDir dir;
-        const QString model = dir.filePath(QStringLiteral("hex-image-prueba.hnf"));
+        const QString model = dir.filePath(QStringLiteral("alpha-image-prueba.hnf"));
         {
             QFile file(model);
             QVERIFY(file.open(QIODevice::WriteOnly) && file.write("x") == 1);

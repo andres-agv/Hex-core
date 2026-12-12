@@ -3,10 +3,12 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import HexCore.Backend
 
-// Configuración › Conversación: cómo responde el modelo (la temperatura).
+// Configuración › Conversación: cómo responde el modelo (la temperatura) y, en
+// el modo agente, lo que se cambie del perfil del modelo cargado.
 SettingsPage {
     id: page
     required property AppSettings settings
+    required property ChatSession chat
     // Mientras se pone lo guardado en el campo, escribirlo no lo vuelve a guardar.
     property bool loading: false
 
@@ -57,5 +59,9 @@ SettingsPage {
                 }
             }
         }
+    }
+    AgentProfileGroup {
+        settings: page.settings
+        chat: page.chat
     }
 }

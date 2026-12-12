@@ -143,8 +143,8 @@ int main(int argc, char* argv[]) {
 #endif
     const QStringList args = app.arguments();
     const int modelAt = args.indexOf("--model");
-    // Un modelo de imagen: FLUX (sin alfa) o hex-image (con fondo transparente).
-    const bool alphaModel = modelAt >= 0 && args.value(modelAt + 1).contains(QLatin1String("hex-image"), Qt::CaseInsensitive);
+    // Un modelo de imagen: FLUX (sin alfa) o alpha-image (con fondo transparente).
+    const bool alphaModel = modelAt >= 0 && args.value(modelAt + 1).contains(QLatin1String("alpha-image"), Qt::CaseInsensitive);
     const bool qwenModel = modelAt >= 0 && args.value(modelAt + 1).contains(QLatin1String("qwen-image"), Qt::CaseInsensitive);
     const bool imageModel = alphaModel || qwenModel ||
         (modelAt >= 0 && args.value(modelAt + 1).contains(QLatin1String("flux"), Qt::CaseInsensitive));
