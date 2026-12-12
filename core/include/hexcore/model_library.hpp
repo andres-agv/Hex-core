@@ -14,6 +14,8 @@
 
 #include <memory>
 
+#include "hexcore/agent_profile.hpp"
+
 class QNetworkReply;
 
 namespace hexcore {
@@ -53,6 +55,8 @@ struct CatalogModel {
     // `image_chat: false`: no conviene para pedirle imágenes (se lía con la
     // herramienta). Si el catálogo no lo dice, vale.
     bool imageChat = true;
+    // Lo que pide en el modo agente (bloque `agent`); vacío si no dice nada.
+    AgentProfile agent;
     QList<CatalogVariant> variants;
 };
 
@@ -155,6 +159,9 @@ public:
     // Si el modelo de chat de esa ruta sirve para pedirle imágenes: false solo si
     // el catálogo lo marca con `image_chat: false`.
     Q_INVOKABLE bool imageChatOf(const QString& path) const;
+    // Lo que pide en el modo agente el modelo de esa ruta; sin perfil si el catálogo
+    // no lo tiene o no dice nada.
+    AgentProfile agentProfileOf(const QString& path) const;
 
     // Solo para las pruebas: cada cuánto, como poco, se avisa del progreso.
     void setProgressInterval(int ms) { m_progressMs = ms; }

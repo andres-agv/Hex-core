@@ -12,6 +12,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include "hexcore/agent_profile.hpp"
 #include "hexcore/background_turns.hpp"
 #include "hexcore/chat_template.hpp"
 #include "hexcore/chat_tool.hpp"
@@ -198,6 +199,10 @@ public:
     QString imageModel() const { return m_images.model(); }
     void setImageChat(bool allowed);
     bool imageChat() const { return m_imageChat; }
+    // Lo que el modelo cargado pide en el modo agente (agent_profile.hpp). Vale
+    // desde el mensaje siguiente.
+    void setAgentProfile(const AgentProfile& profile) { m_agentProfile = profile; }
+    const AgentProfile& agentProfile() const { return m_agentProfile; }
     bool imageWorking() const { return m_images.busy(); }
     // La VRAM de la gráfica, en GB, para decidir si caben los dos modelos a la vez.
     // 0: no se sabe, y se cambia de uno a otro.
@@ -340,6 +345,8 @@ private:
     void chooseTools(bool web);
     // Si en este mensaje tiene herramientas, la web o las imágenes.
     bool turnTools() const { return m_toolBox.any(); }
+    // La temperatura de este turno: en el agente, la del perfil del modelo si la dice.
+    double turnTemperature() const { return agent() ? m_agentProfile.turnTemperature(m_temperature) : m_temperature; }
     bool turnWeb() const { return m_toolBox.isActive(&m_webTools); }
     bool turnImages() const { return m_toolBox.isActive(m_imageTool); }
     // chat_session_images.cpp: dijo que la imagen estaba hecha sin pedirla.
@@ -410,6 +417,7 @@ private:
     // resultado mientras vuelve el modelo de texto.
     ImageMaker m_images;
     bool m_imageChat = true;
+    AgentProfile m_agentProfile;
     double m_vramGb = 0;
     bool m_restoringText = false;    // se vuelve a cargar el de texto tras una imagen
     ToolResult m_imageResult;        // lo que se le dará al modelo cuando vuelva

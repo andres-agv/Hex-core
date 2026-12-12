@@ -82,12 +82,14 @@ QString ChatSession::previewDocument(const QVariantMap& file) {
 void ChatSession::chooseTools(bool web) {
     QList<ChatTool*> tools;
     if (agent()) {
-        // Las del catálogo que la persona eligió para esta conversación; las
-        // del chat no entran.
+        // Las del catálogo que la persona eligió para esta conversación y que el
+        // perfil del modelo admite; las del chat no entran.
         if (canUseTools())
-            for (ChatTool* tool : std::as_const(m_agentCatalog))
-                if (m_agentTools.contains(tool->info().id))
+            for (ChatTool* tool : std::as_const(m_agentCatalog)) {
+                const ToolInfo info = tool->info();
+                if (m_agentTools.contains(info.id) && m_agentProfile.allows(info.id, info.within))
                     tools.append(tool);
+            }
     } else if (canUseTools()) {
         if (web && webAvailable())
             tools.append(&m_webTools);

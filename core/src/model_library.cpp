@@ -318,6 +318,11 @@ bool ModelLibrary::imageChatOf(const QString& path) const {
     return !model || model->imageChat;
 }
 
+AgentProfile ModelLibrary::agentProfileOf(const QString& path) const {
+    const CatalogModel* model = modelOf(path);
+    return model ? model->agent : AgentProfile();
+}
+
 void ModelLibrary::download(const QString& key) {
     const CatalogVariant* model = find(key);
     if (!model)

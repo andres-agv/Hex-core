@@ -83,7 +83,8 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
         started.documents = documentLabels(papers);
         tell(started);
     }
-    m_turn.level = canThink() ? m_thinkingLevel : 0;
+    // En el agente, como poco lo que pide el modelo (su perfil).
+    m_turn.level = !canThink() ? 0 : agent() ? m_agentProfile.thinkingLevel(m_thinkingLevel) : m_thinkingLevel;
     resetTools();
     chooseTools(web);
     if (persistent()) {
@@ -239,7 +240,7 @@ void ChatSession::dispatchTurn() {
     }
     m_turn.rawBlock.clear();
     m_turn.startsOpen = false;
-    QJsonObject generation = turnGeneration(m_turn.level, contextLength(), m_blockTokens, m_temperature,
+    QJsonObject generation = turnGeneration(m_turn.level, contextLength(), m_blockTokens, turnTemperature(),
                                             m_turn.thinkingSpent);
     const auto reject = [this](const QString& why) {
         dropAttachments();
@@ -326,7 +327,7 @@ void ChatSession::dispatchTurn() {
         parts.thinkingLevel = m_turn.level;
         parts.thinkingSpent = m_turn.thinkingSpent;
         parts.blockTokens = m_blockTokens;
-        parts.temperature = m_temperature;
+        parts.temperature = turnTemperature();
         TurnPrompt prompt;
         QString renderError;
         if (!buildTurnPrompt(m_engine.chatTemplate(), m_runtime.model(), parts, &prompt, &renderError)) {
@@ -345,6 +346,13 @@ void ChatSession::dispatchTurn() {
         resetEngine();
         payload = forEngine(m_history);
         payload.append(forEngine({m_turn.user}).first());
+    }
+    // El resto del muestreo que pide el modelo en el agente. Un motor anterior a
+    // 2026.12.12 no lo lee y sigue con el suyo, sin error.
+    if (agent()) {
+        const QJsonObject sampling = m_agentProfile.sampling();
+        for (auto it = sampling.begin(); it != sampling.end(); ++it)
+            generation.insert(it.key(), it.value());
     }
     m_turn.id = m_runtime.sendTurn(payload, generation, QStringLiteral("0"), m_attachments);
     m_turn.phase = TurnState::Phase::Generating;

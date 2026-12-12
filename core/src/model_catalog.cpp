@@ -123,9 +123,12 @@ QList<CatalogModel> parseCatalog(const QByteArray& json, const QUrl& base, QStri
         model.tools = entry.value(QLatin1String("tools")).toBool();
         model.thinking = entry.value(QLatin1String("thinking")).toBool();
         model.imageChat = entry.value(QLatin1String("image_chat")).toBool(true);
+        model.agent = AgentProfile::fromJson(entry.value(QLatin1String("agent")));
         // Ver imágenes, usar herramientas o pensar es cosa de los de chat.
         if (kind == QLatin1String("image"))
             model.vision = model.tools = model.thinking = false;
+        if (kind == QLatin1String("image"))
+            model.agent = {};
         if (model.id.isEmpty() || model.id.contains(QLatin1Char('/')) || ids.contains(model.id)
             || model.name.isEmpty()) {
             ++bad;

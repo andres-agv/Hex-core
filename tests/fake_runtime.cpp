@@ -20,7 +20,8 @@
 // abierto el pensamiento («<think>» al final del prompt) y la respuesta empieza dentro de él;
 // con --think-inline lo abre el propio modelo. En los dos casos razona
 // «cavilo{tope=N abierto=si|no}» con lo que recibió en `generation`, y luego contesta lo de
-// siempre. La marca que cierra sale partida en dos trozos. Un turno con «se repite» cierra el
+// siempre. Si `generation` trae top_k, top_p o repetition_penalty, la cabecera del eco lleva
+// «{muestreo t=T k=K p=P r=R}» (-1 o 0: no llegó). La marca que cierra sale partida en dos trozos. Un turno con «se repite» cierra el
 // razonamiento, contesta «una respuesta», vuelve a escribir la marca de cierre y espera a que lo corten. En el eco «<think>» sale «(think)».
 // Herramientas: con --tools anuncia la sintaxis `json` con las marcas «<tool_call>» y
 // «<tool_response>», y la plantilla declara las herramientas que se le den («<tools>nombre;…»),
@@ -539,6 +540,14 @@ int main(int argc, char* argv[]) {
                                : QStringLiteral("eco");
                 if (!attached.isEmpty())
                     head += QLatin1Char('{') + attached.join(QStringLiteral(", ")) + QLatin1Char('}');
+                // El muestreo, si llega algo más que la temperatura.
+                if (generation.contains("top_k") || generation.contains("top_p") ||
+                    generation.contains("repetition_penalty"))
+                    head += QStringLiteral("{muestreo t=%1 k=%2 p=%3 r=%4}")
+                                .arg(generation.value("temperature").toDouble(-1))
+                                .arg(generation.value("top_k").toInt())
+                                .arg(generation.value("top_p").toDouble())
+                                .arg(generation.value("repetition_penalty").toDouble());
                 head += QStringLiteral(": ");
                 QStringList pieces;
                 // Si se le pidió pensar, razona antes de contestar.

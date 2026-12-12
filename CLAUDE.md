@@ -100,6 +100,18 @@ que portar.
     vuelta (`thinking`). Al historial pasa sin ello, que es lo que hacen las
     plantillas con los mensajes anteriores a la última pregunta. Lo recomienda
     openbmb para MiniCPM5; la mejora medida es corta (9B 17→18 de 19).
+  - **Perfil por modelo** (`hexcore/agent_profile.hpp`, 2026-12-12): el bloque
+    `agent` de cada modelo del catálogo, `{"min_thinking", "temperature",
+    "top_k", "top_p", "repetition_penalty", "tools"}`, todo opcional. Solo en
+    el modo agente: sube el razonamiento hasta `min_thinking` (si el modelo
+    razona), pone su muestreo en `generation` (`top_k` hasta 64, que es lo que
+    el motor admite; uno anterior a 2026.12.12 no lo lee y sigue con el suyo) y
+    de los temas que la persona tiene puestos solo le ofrece los de `tools`
+    (lo elegido no cambia, por si se carga otro modelo). Un modelo fuera del
+    catálogo, o sin bloque, va como antes. Lo pone `followAgentProfile` en
+    `backend.cpp`, como `image_chat`. Los valores salen de medir cada modelo
+    con el banco del motor, no a ojo. El fake runtime pone
+    «{muestreo t= k= p= r=}» en la cabecera del eco si le llega muestreo.
   - `ConfirmedTool`: la base de las que preguntan. Lleva el vaivén (preparar
     en un hilo, preguntar, hacer en un hilo, cancelar); quien hereda dice qué
     se pregunta (`prepare`, con los textos del diálogo: `ToolPermission::title`,
@@ -449,7 +461,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   El catálogo es un JSON:
   `{"format": "hex-catalog", "version": 1, "models": [{"id", "name", "family",
   "about": {"en", "es"} (o un texto), "parameters", "quantization", "recipe",
-  "vram_gb", "vision", "tools", "thinking", "memory_gb", "min_engine", "file",
+  "vram_gb", "vision", "tools", "thinking", "image_chat", "agent", "memory_gb", "min_engine", "file",
   "size", "sha256", "url", "variants"}]}`. Obligatorios: `id` (único, sin `/`),
   `name` y, sin `variants`, `file` (un nombre `.hnf` sin carpetas), `size` y
   `sha256`. `url` es opcional y relativa al catálogo, así que en un repositorio
