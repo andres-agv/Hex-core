@@ -267,6 +267,48 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QTRY_VERIFY_WITH_TIMEOUT(lastEvent(events.drain(), "state").value(QLatin1String("waiting")) == QJsonValue(false), 3000);
     }
+
+    // Entrar o crear la cuenta lo pide la página de este Hex, en JSON. Un
+    // formulario de otra web abierta en casa no crea la cuenta.
+    void otraWebNoCreaLaCuenta() {
+        ChatSession chat;
+        QVERIFY(startReady(chat));
+        RemoteAccount account;
+        account.setIterationsForTests(1000);
+        RemoteServer server(&chat, nullptr);
+        server.setPreferredPort(0);
+        server.setAnyPeerForTests(true);
+        server.setAccount(&account);
+        server.setLanEnabled(true);
+        const int port = server.port();
+        const QByteArray host = "127.0.0.1:" + QByteArray::number(port);
+        const QByteArray body = R"({"name":"x","user":"andres","password":"secreta-123","create":true})";
+        const auto pair = [&](const QByteArray& type, const QByteArray& origin) {
+            auto peer = std::make_unique<Peer>(port);
+            QByteArray head = "POST /api/pair HTTP/1.1\r\nHost: " + host + "\r\nContent-Type: " + type + "\r\n";
+            if (!origin.isEmpty())
+                head += "Origin: " + origin + "\r\n";
+            peer->sendRaw(head + "Content-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+            peer->read();
+            return peer;
+        };
+        // Lo que puede mandar un formulario desde otra página.
+        QCOMPARE(pair("text/plain", "http://mala.example")->status(), 415);
+        QCOMPARE(pair("application/x-www-form-urlencoded", {})->status(), 415);
+        // JSON desde otra página (aunque el navegador ya lo pararía antes).
+        const auto foreign = pair("application/json", "http://mala.example");
+        QCOMPARE(foreign->status(), 403);
+        QCOMPARE(foreign->json().value(QLatin1String("error")).toString(), QStringLiteral("origin"));
+        QCOMPARE(pair("application/json", "null")->status(), 403);
+        QVERIFY(!account.exists());
+        // La página propia, y quien no es un navegador.
+        QCOMPARE(pair("application/json; charset=utf-8", "http://" + host)->status(), 200);
+        QVERIFY(account.exists());
+        QByteArray login = body;
+        login.replace(",\"create\":true", "");
+        std::unique_ptr<Peer> plain(ask(port, "POST", "/api/pair", {}, login));
+        QCOMPARE(plain->status(), 200);
+    }
 };
 
 QTEST_MAIN(RemoteLimitsTest)

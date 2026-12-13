@@ -329,6 +329,33 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QCOMPARE(textAt(chat, 5), QStringLiteral("eco[3]: sigue"));
     }
+
+    // Si un mensaje no se puede guardar, se conversa igual y la sesión dice
+    // por qué; se le pasa cuando uno vuelve a guardarse.
+    void siNoSeGuardaLoDice() {
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        chat.send(QStringLiteral("uno"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(chat.saveError().isEmpty());
+        // La conversación desaparece del fichero por debajo: el siguiente no entra.
+        QSignalSpy changed(&chat, &ChatSession::saveErrorChanged);
+        store.removeConversation(chat.currentConversation());
+        chat.send(QStringLiteral("dos"));
+        QVERIFY(!chat.saveError().isEmpty());
+        QCOMPARE(changed.count(), 1);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(textAt(chat, 3).contains(QStringLiteral("dos")));   // contestó igual
+        QVERIFY(!chat.saveError().isEmpty());                       // y sigue dicho al acabar
+        chat.newConversation();
+        chat.send(QStringLiteral("tres"));
+        QVERIFY(chat.saveError().isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(store.messages(chat.currentConversation()).size(), 2);
+    }
 };
 
 QTEST_MAIN(ChatSessionConversationsTest)

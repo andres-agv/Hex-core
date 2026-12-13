@@ -1,5 +1,6 @@
 #include "markdown.hpp"
 
+#include <QCache>
 #include <QClipboard>
 #include <QColor>
 #include <QFile>
@@ -12,6 +13,8 @@
 #include <QTextDocument>
 #include <QTextList>
 #include <QTextTable>
+
+#include <functional>
 
 namespace hexui {
 
@@ -231,16 +234,46 @@ QString Markdown::settled(const QString& markdown) {
     return markdown.left(start);
 }
 
+namespace {
+
+int g_rendered = 0;
+
+// Lo ya pintado de los trozos cerrados, por lo que ocupa (unos 8 MB de letras).
+QString remembered(const QString& key, const std::function<QString()>& paint) {
+    static QCache<QString, QString> cache(4 * 1024 * 1024);
+    if (const QString* known = cache.object(key))
+        return *known;
+    ++g_rendered;
+    const QString html = paint();
+    cache.insert(key, new QString(html), qMax<qsizetype>(1, key.size() + html.size()));
+    return html;
+}
+
+}
+
+int Markdown::rendered() {
+    return g_rendered;
+}
+
 QVariantList Markdown::pieces(const QString& markdown, bool light, const QString& link, const QString& fade) {
     static const QRegularExpression open(QStringLiteral("^([ \\t]*)(`{3,}|~{3,})[ \\t]*([^`\\s]*)"));
     QVariantList out;
     QStringList text;
+    const QString look = (light ? QStringLiteral("L") : QStringLiteral("D")) + link + QLatin1Char('\n');
     auto flushText = [&](bool last = false) {
         const QString joined = text.join(QLatin1Char('\n'));
         text.clear();
         if (joined.trimmed().isEmpty())
             return;
-        out.append(QVariantMap{{QStringLiteral("code"), false}, {QStringLiteral("html"), toHtml(joined, light, link, last ? fade : QString())}});
+        // El último, mientras sale desvanecido, cambia con cada letra: no se guarda.
+        QString html;
+        if (last && !fade.isEmpty()) {
+            ++g_rendered;
+            html = toHtml(joined, light, link, fade);
+        } else {
+            html = remembered(QLatin1Char('t') + look + joined, [&] { return toHtml(joined, light, link); });
+        }
+        out.append(QVariantMap{{QStringLiteral("code"), false}, {QStringLiteral("html"), html}});
     };
     const QStringList lines = markdown.split(QLatin1Char('\n'));
     for (qsizetype i = 0; i < lines.size(); ++i) {
@@ -278,11 +311,20 @@ QVariantList Markdown::pieces(const QString& markdown, bool light, const QString
         qsizetype columns = 0;
         for (const QString& line : code)
             columns = qMax(columns, line.size() + 3 * line.count(QLatin1Char('\t')));
+        // Sin su valla de cierre aún está llegando y cambia con cada línea.
+        QString html;
+        if (j == lines.size()) {
+            ++g_rendered;
+            html = highlight(source, language, light);
+        } else {
+            html = remembered(QLatin1Char('c') + look + language + QLatin1Char('\n') + source,
+                              [&] { return highlight(source, language, light); });
+        }
         out.append(QVariantMap{{QStringLiteral("code"), true},
                                {QStringLiteral("text"), source},
                                {QStringLiteral("language"), language},
                                {QStringLiteral("columns"), columns},
-                               {QStringLiteral("html"), highlight(source, language, light)}});
+                               {QStringLiteral("html"), html}});
         i = j;
     }
     flushText(true);

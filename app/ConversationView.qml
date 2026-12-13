@@ -96,8 +96,11 @@ Item {
         }
         Label {
             objectName: "storageError"
-            visible: conversation.storageError !== ""
-            text: qsTr("Conversations are not being saved: %1").arg(conversation.storageError)
+            // No se pudo abrir el fichero, o ha dejado de poderse escribir en él.
+            readonly property string why: conversation.storageError !== "" ? conversation.storageError
+                                                                           : conversation.chat.saveError
+            visible: why !== ""
+            text: qsTr("Conversations are not being saved: %1").arg(why)
             font.pixelSize: Theme.fontSmall
             color: Theme.danger
             wrapMode: Text.Wrap

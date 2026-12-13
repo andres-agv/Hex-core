@@ -104,6 +104,8 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
         saved.id = m_turn.userMessage;
         tell(saved);
         m_turn.answerMessage = m_store->appendMessage(m_conversation, QStringLiteral("assistant"), {});
+        // Si no entraron, se conversa igual y la pantalla lo dice.
+        setSaveError(m_store->takeWriteError());
         reloadConversations();
     }
     // Un documento que no se pudo leer: el mensaje se queda en pantalla con el

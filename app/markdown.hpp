@@ -43,6 +43,13 @@ public:
     // tiene contenido o cuando se cierra.
     Q_INVOKABLE static QString settled(const QString& markdown);
 
+    // Los trozos que `pieces` ha tenido que pintar de verdad. Los ya cerrados
+    // (el texto de antes de un bloque, un bloque de código con su valla de
+    // cierre) se guardan: mientras llega la respuesta se pide una y otra vez
+    // el texto entero, y sin eso cada vez se coloreaba todo el código otra
+    // vez. Para las pruebas.
+    static int rendered();
+
     // El código con sus colores, listo para pintar.
     Q_INVOKABLE static QString highlight(const QString& code, const QString& language, bool light = false);
 

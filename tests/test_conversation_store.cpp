@@ -448,6 +448,48 @@ private slots:
         store.removeConversation(id);
         QVERIFY(store.messages(id).isEmpty());
     }
+
+    // Un mensaje entra entero o no entra, y un fallo al escribir no se pierde
+    // en silencio: queda dicho por qué. (El fallo lo provoca un disparador,
+    // como lo haría el disco lleno a media escritura.)
+    void unMensajeEntraEnteroONoEntra() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("conversations.db");
+        ConversationStore store;
+        QVERIFY(store.open(path));
+        const qint64 conversation = store.createConversation("a", "m");
+        const auto sql = [&](const char* statement) {
+            bool ok = false;
+            {
+                QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "aparte");
+                db.setDatabaseName(path);
+                ok = db.open() && QSqlQuery(db).exec(QLatin1String(statement));
+            }
+            QSqlDatabase::removeDatabase("aparte");
+            return ok;
+        };
+        QVERIFY(sql("CREATE TRIGGER lleno BEFORE INSERT ON message_documents"
+                    " BEGIN SELECT RAISE(ABORT, 'disco lleno'); END"));
+        QCOMPARE(store.appendMessage(conversation, "user", "con un documento", {}, {{"notas.txt", "texto", false, {}}}), 0);
+        QVERIFY(store.messages(conversation).isEmpty());   // ni el mensaje sin su documento
+        QVERIFY(store.takeWriteError().contains(QStringLiteral("disco lleno")));
+        QVERIFY(store.takeWriteError().isEmpty());   // preguntar lo deja a cero
+        // Sin documentos sí entra, y añadirle uno después falla diciéndolo.
+        const qint64 message = store.appendMessage(conversation, "user", "sin nada");
+        QVERIFY(message > 0);
+        QVERIFY(store.takeWriteError().isEmpty());
+        QVERIFY(!store.addDocuments(message, {{"notas.txt", "texto", false, {}}}));
+        QVERIFY(!store.takeWriteError().isEmpty());
+        QVERIFY(sql("DROP TRIGGER lleno"));
+        QVERIFY(sql("CREATE TRIGGER lleno BEFORE UPDATE ON messages BEGIN SELECT RAISE(ABORT, 'disco lleno'); END"));
+        QVERIFY(!store.updateMessage(message, "otro texto", {}, true));
+        QVERIFY(!store.setTools(message, "[]"));
+        QVERIFY(store.takeWriteError().contains(QStringLiteral("disco lleno")));
+        QCOMPARE(store.messages(conversation).first().text, QStringLiteral("sin nada"));
+        QVERIFY(sql("DROP TRIGGER lleno"));
+        QVERIFY(store.updateMessage(message, "otro texto", {}, true));
+        QVERIFY(store.takeWriteError().isEmpty());
+    }
 };
 
 QTEST_GUILESS_MAIN(ConversationStoreTest)

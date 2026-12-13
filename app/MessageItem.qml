@@ -307,8 +307,19 @@ Item {
             id: answer
             objectName: "answerText"
             readonly property string source: body.lead > 0 ? entry.text.slice(body.lead).trim() : entry.text
+            // Mientras llega, se pinta lo que había hace como mucho 50 ms: con
+            // un repintado por letra, una respuesta larga con código iba a
+            // tirones (cada vez se rehace el texto entero).
+            property string shown: ""
+            onSourceChanged: if (entry.generating && !repaint.running) repaint.start()
+            Component.onCompleted: shown = source
+            Timer {
+                id: repaint
+                interval: 50
+                onTriggered: answer.shown = answer.source
+            }
             readonly property var pieces: body.mine ? []
-                : Markdown.pieces(entry.generating ? Markdown.settled(answer.source) : answer.source,
+                : Markdown.pieces(entry.generating ? Markdown.settled(answer.shown) : answer.source,
                                   Theme.light, String(Theme.accent),
                                   // Solo mientras llega texto: con una herramienta en
                                   // marcha no llega nada y el final se quedaría a medio ver.

@@ -174,6 +174,13 @@ void ChatSession::clearConversation() {
     }
 }
 
+void ChatSession::setSaveError(const QString& error) {
+    if (error == m_saveError)
+        return;
+    m_saveError = error;
+    emit saveErrorChanged();
+}
+
 // Cierra en disco el turno en curso. `accepted` false: el modelo no llegó a
 // procesarlo, así que ni la pregunta ni la respuesta se le volverán a enviar.
 void ChatSession::saveTurn(const QString& answer, const QString& note, bool accepted) {
@@ -185,6 +192,11 @@ void ChatSession::saveTurn(const QString& answer, const QString& note, bool acce
         if (!accepted && m_turn.userMessage != 0)
             m_store->updateMessage(m_turn.userMessage, m_turn.user.value(QStringLiteral("content")).toString(),
                                    {}, false);
+        // Un fallo se dice; que esto fuera bien no borra el de antes (el
+        // mensaje que no entró): eso lo hace el siguiente que entre.
+        const QString failed = m_store->takeWriteError();
+        if (!failed.isEmpty())
+            setSaveError(failed);
     }
     m_turn.userMessage = 0;
     m_turn.answerMessage = 0;

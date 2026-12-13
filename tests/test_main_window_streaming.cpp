@@ -228,6 +228,47 @@ private slots:
         QTest::qWait(300);
         QVERIFY2(gap() >= 0 && gap() <= 12, qPrintable(QString::number(gap())));
     }
+
+    // Mientras llega, la respuesta no se repinta con cada letra sino cada
+    // 50 ms; al acabar se ve entera.
+    void mientrasLlegaSeRepintaAPocos() {
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        chat.send(QStringLiteral("lento"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Generating, 5000);
+        auto* list = window->findChild<QQuickItem*>("messages");
+        QVERIFY(list);
+        const int row = chat.messages()->rowCount() - 1;
+        QTest::qWait(300);
+        QQuickItem* item = nullptr;
+        QVERIFY(QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, row)));
+        QVERIFY(item);
+        auto* answer = item->findChild<QQuickItem*>("answerText");
+        QVERIFY(answer);
+        QSignalSpy repaints(answer, SIGNAL(piecesChanged()));
+        QVERIFY(repaints.isValid());
+        QElapsedTimer clock;
+        clock.start();
+        const qsizetype letters = 400;
+        for (qsizetype n = 1; n <= letters; ++n) {
+            chat.messages()->setText(row, kAnswer.left(n));
+            QCoreApplication::processEvents();
+        }
+        // Como mucho uno cada 50 ms (y alguno de margen), no uno por letra.
+        QVERIFY2(repaints.count() <= clock.elapsed() / 50 + 3,
+                 qPrintable(QStringLiteral("%1 repintados en %2 ms").arg(repaints.count()).arg(clock.elapsed())));
+        QVERIFY(repaints.count() < letters / 4);
+        // Lo último llega enseguida aunque no venga nada más detrás.
+        QTRY_VERIFY_WITH_TIMEOUT(answer->property("shown").toString() == kAnswer.left(letters), 1000);
+        chat.stop();
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+    }
 };
 
 QTEST_MAIN(MainWindowStreamingTest)

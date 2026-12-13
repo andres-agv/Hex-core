@@ -98,14 +98,20 @@ public:
 
     // Devuelve el id del mensaje, o 0 si no se pudo guardar. `images` son nombres
     // devueltos por `importImage`.
+    // El mensaje entra entero (con sus imágenes y documentos) o no entra.
     qint64 appendMessage(qint64 conversation, const QString& role, const QString& text,
                          const QStringList& images = {}, const QList<StoredDocument>& documents = {});
-    void updateMessage(qint64 message, const QString& text, const QString& note, bool inContext);
+    bool updateMessage(qint64 message, const QString& text, const QString& note, bool inContext);
     // Guarda las vueltas de herramientas de una respuesta (JSON).
-    void setTools(qint64 message, const QString& tools);
+    bool setTools(qint64 message, const QString& tools);
     // Añade documentos a un mensaje ya guardado, detrás de los que tenga: las
     // fuentes de la web llegan después de escribirlo.
-    void addDocuments(qint64 message, const QList<StoredDocument>& documents);
+    bool addDocuments(qint64 message, const QList<StoredDocument>& documents);
+    // Por qué falló la primera de esas escrituras desde la última vez que se
+    // preguntó (el disco lleno, el fichero bloqueado); vacío si fueron bien.
+    // Preguntar lo deja a cero. Quien guarda lo mira para decírselo a la
+    // persona: un mensaje que no se guarda no se puede perder en silencio.
+    QString takeWriteError();
 
     // Copia una imagen al almacén y devuelve el nombre con el que queda, o vacío
     // si no se pudo.
@@ -114,6 +120,10 @@ public:
     QString imagePath(const QString& name) const;
 
 private:
+    bool wrote(bool ok, const QString& why);
+    bool insertDocuments(qint64 message, const QList<StoredDocument>& documents, QString* why);
+
+    QString m_writeError;
     QString m_connection;
     QString m_files;                          // carpeta de las imágenes
     std::unique_ptr<QTemporaryDir> m_temporary;   // con `:memory:`

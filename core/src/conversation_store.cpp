@@ -17,6 +17,8 @@
 #include <QUuid>
 #include <QVariant>
 
+#include <utility>
+
 namespace hexcore {
 
 namespace {
@@ -474,11 +476,29 @@ void ConversationStore::removeConversation(qint64 conversation) {
     }
 }
 
+bool ConversationStore::wrote(bool ok, const QString& why) {
+    if (!ok && m_writeError.isEmpty())
+        m_writeError = why.isEmpty() ? QStringLiteral("no se pudo escribir en el fichero de conversaciones") : why;
+    return ok;
+}
+
+QString ConversationStore::takeWriteError() {
+    return std::exchange(m_writeError, {});
+}
+
 qint64 ConversationStore::appendMessage(qint64 conversation, const QString& role, const QString& text,
                                         const QStringList& images, const QList<StoredDocument>& documents) {
     if (!isOpen())
         return 0;
     QSqlDatabase db = QSqlDatabase::database(m_connection, false);
+    // Todo o nada: un mensaje con la mitad de sus adjuntos sería otro mensaje.
+    if (!db.transaction())
+        return wrote(false, db.lastError().text()), 0;
+    const auto fail = [&](const QString& why) {
+        db.rollback();
+        wrote(false, why);
+        return 0;
+    };
     const QString stamp = now();
     QSqlQuery query(db);
     query.prepare(QStringLiteral(
@@ -488,27 +508,34 @@ qint64 ConversationStore::appendMessage(qint64 conversation, const QString& role
     query.addBindValue(hexcore::text(text));
     query.addBindValue(stamp);
     if (!query.exec())
-        return 0;   // p. ej. la conversación no existe
+        return fail(query.lastError().text());   // p. ej. la conversación no existe
     const qint64 id = query.lastInsertId().toLongLong();
     for (qsizetype i = 0; i < images.size(); ++i) {
         query.prepare(QStringLiteral("INSERT INTO message_images(message_id, position, name) VALUES (?, ?, ?)"));
         query.addBindValue(id);
         query.addBindValue(i);
         query.addBindValue(images.at(i));
-        query.exec();
+        if (!query.exec())
+            return fail(query.lastError().text());
     }
-    addDocuments(id, documents);
+    QString why;
+    if (!insertDocuments(id, documents, &why))
+        return fail(why);
     // La conversación sube a lo alto de la lista.
     query.prepare(QStringLiteral("UPDATE conversations SET updated_at = ? WHERE id = ?"));
     query.addBindValue(stamp);
     query.addBindValue(conversation);
-    query.exec();
+    if (!query.exec())
+        return fail(query.lastError().text());
+    query.finish();
+    if (!db.commit())
+        return fail(db.lastError().text());
     return id;
 }
 
-void ConversationStore::addDocuments(qint64 message, const QList<StoredDocument>& documents) {
-    if (!isOpen() || documents.isEmpty())
-        return;
+bool ConversationStore::insertDocuments(qint64 message, const QList<StoredDocument>& documents, QString* why) {
+    if (documents.isEmpty())
+        return true;
     QSqlQuery query(QSqlDatabase::database(m_connection, false));
     query.prepare(QStringLiteral("SELECT COALESCE(MAX(position) + 1, 0) FROM message_documents WHERE message_id = ?"));
     query.addBindValue(message);
@@ -523,30 +550,53 @@ void ConversationStore::addDocuments(qint64 message, const QList<StoredDocument>
         query.addBindValue(hexcore::text(documents.at(i).text));
         query.addBindValue(documents.at(i).truncated);
         query.addBindValue(hexcore::text(documents.at(i).url));
-        query.exec();
+        if (!query.exec()) {
+            *why = query.lastError().text();
+            return false;
+        }
     }
+    return true;
 }
 
-void ConversationStore::updateMessage(qint64 message, const QString& text, const QString& note, bool inContext) {
+bool ConversationStore::addDocuments(qint64 message, const QList<StoredDocument>& documents) {
     if (!isOpen())
-        return;
+        return false;
+    if (documents.isEmpty())
+        return true;
+    QSqlDatabase db = QSqlDatabase::database(m_connection, false);
+    if (!db.transaction())
+        return wrote(false, db.lastError().text());
+    QString why;
+    if (!insertDocuments(message, documents, &why)) {
+        db.rollback();
+        return wrote(false, why);
+    }
+    const bool ok = db.commit();
+    return wrote(ok, db.lastError().text());
+}
+
+bool ConversationStore::updateMessage(qint64 message, const QString& text, const QString& note, bool inContext) {
+    if (!isOpen())
+        return false;
     QSqlQuery query(QSqlDatabase::database(m_connection, false));
     query.prepare(QStringLiteral("UPDATE messages SET text = ?, note = ?, in_context = ? WHERE id = ?"));
     query.addBindValue(hexcore::text(text));
     query.addBindValue(hexcore::text(note));
     query.addBindValue(inContext);
     query.addBindValue(message);
-    query.exec();
+    const bool ok = query.exec();
+    return wrote(ok, query.lastError().text());
 }
 
-void ConversationStore::setTools(qint64 message, const QString& tools) {
+bool ConversationStore::setTools(qint64 message, const QString& tools) {
     if (!isOpen())
-        return;
+        return false;
     QSqlQuery query(QSqlDatabase::database(m_connection, false));
     query.prepare(QStringLiteral("UPDATE messages SET tools = ? WHERE id = ?"));
     query.addBindValue(hexcore::text(tools));
     query.addBindValue(message);
-    query.exec();
+    const bool ok = query.exec();
+    return wrote(ok, query.lastError().text());
 }
 
 }

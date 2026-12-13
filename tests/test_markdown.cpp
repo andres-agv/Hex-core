@@ -130,6 +130,33 @@ private slots:
         QVERIFY(!at(code, 0).value("html").toString().contains(QLatin1String("rgba(")));
     }
 
+    // Mientras llega la respuesta se pide una y otra vez el texto entero: lo
+    // ya cerrado (el texto de antes y el bloque con su valla) no se vuelve a
+    // pintar, solo lo último.
+    void loCerradoNoSeVuelveAPintar() {
+        const QString closed = QStringLiteral("Un programa de la prueba 7f3a:\n\n```cpp\nint unico_7f3a = 1;\n```\n\n");
+        const QString fade = QStringLiteral("#e8e8e8");
+        const QVariantList first = Markdown::pieces(closed + QStringLiteral("Y sigue"), false, {}, fade);
+        QCOMPARE(first.size(), 3);
+        const int before = Markdown::rendered();
+        const QVariantList second = Markdown::pieces(closed + QStringLiteral("Y sigue con más"), false, {}, fade);
+        QCOMPARE(Markdown::rendered() - before, 1);   // solo el final
+        QCOMPARE(at(second, 0), at(first, 0));
+        QCOMPARE(at(second, 1), at(first, 1));
+        QVERIFY(at(second, 2).value("html") != at(first, 2).value("html"));
+        // Otro tema son otros colores: no vale lo guardado.
+        const int themed = Markdown::rendered();
+        const QVariantList light = Markdown::pieces(closed + QStringLiteral("Y sigue con más"), true, {}, fade);
+        QCOMPARE(Markdown::rendered() - themed, 3);
+        QVERIFY(at(light, 1).value("html") != at(first, 1).value("html"));
+        // Un bloque aún sin cerrar cambia con cada línea: se pinta cada vez.
+        const QString open = QStringLiteral("```cpp\nint a_7f3a;");
+        Markdown::pieces(open, false);
+        const int again = Markdown::rendered();
+        Markdown::pieces(open, false);
+        QCOMPARE(Markdown::rendered() - again, 1);
+    }
+
     // Sin texto alrededor, solo el código; sin lenguaje, vacío.
     void soloCodigoSinLenguaje() {
         const QVariantList pieces = Markdown::pieces(QStringLiteral("```\nint x = 1;\n```"));

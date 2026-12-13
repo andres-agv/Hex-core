@@ -92,6 +92,10 @@ class ChatSession : public QObject {
     Q_PROPERTY(QAbstractItemModel* messages READ messages CONSTANT)
     Q_PROPERTY(bool webAvailable READ webAvailable NOTIFY webChanged)
     Q_PROPERTY(bool persistent READ persistent NOTIFY storeChanged)
+    // Por qué no se pudo guardar el último mensaje o su respuesta (el disco
+    // lleno, el fichero bloqueado); vacío si se guardan. Se conversa igual, y
+    // la pantalla lo dice. Se va cuando un mensaje vuelve a guardarse.
+    Q_PROPERTY(QString saveError READ saveError NOTIFY saveErrorChanged)
     Q_PROPERTY(QAbstractItemModel* conversations READ conversations CONSTANT)
     Q_PROPERTY(qint64 currentConversation READ currentConversation NOTIFY conversationChanged)
     Q_PROPERTY(QString conversationFilter READ conversationFilter WRITE setConversationFilter
@@ -163,6 +167,7 @@ public:
     // vivir más que la sesión. nullptr: no se guarda nada.
     void setStore(ConversationStore* store);
     bool persistent() const { return m_store && m_store->isOpen(); }
+    QString saveError() const { return m_saveError; }
     ConversationListModel* conversations() { return &m_conversations; }
     // De dónde se busca y se lee en la web. Es de quien llama y debe vivir más
     // que la sesión. nullptr: no hay web.
@@ -304,6 +309,7 @@ signals:
     void modelChanged();
     void imageChatChanged();
     void imageWorkingChanged();
+    void saveErrorChanged();
     void waitingChanged();
     void statsChanged();
     // Lo que va pasando en la conversación (ver ChatEvent). La lista de
@@ -393,6 +399,8 @@ private:
     void clearConversation();
     void reloadConversations();
     void saveTurn(const QString& answer, const QString& note, bool accepted);
+    void setSaveError(const QString& error);
+    QString m_saveError;
 
 
     // El motor de texto y su ciclo de vida; `m_runtime` es su cliente, por

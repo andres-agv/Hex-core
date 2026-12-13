@@ -42,6 +42,21 @@ QString stateName(ChatSession::State state) {
     return {};
 }
 
+// `origin` (la cabecera Origin de un navegador) es la página servida desde
+// `host`. Sin ella no es un navegador mandando desde otra página: vale.
+bool ownOrigin(const QByteArray& origin, const QByteArray& host) {
+    if (origin.isEmpty())
+        return true;
+    QByteArray from = origin.trimmed().toLower();
+    if (from.startsWith("http://"))
+        from.remove(0, 7);
+    else if (from.startsWith("https://"))
+        from.remove(0, 8);
+    else
+        return false;   // «null», una extensión, un fichero
+    return !host.isEmpty() && from == host.trimmed().toLower();
+}
+
 QByteArray imageType(const QString& path) {
     const QString suffix = QFileInfo(path).suffix().toLower();
     if (suffix == QLatin1String("png"))
@@ -266,6 +281,14 @@ void RemoteServer::handlePair(QTcpSocket* socket, const HttpRequest& request) {
             body.insert(QStringLiteral("seconds"), seconds);
         replyJson(socket, status, body);
     };
+    // Entrar o crear la cuenta solo lo pide la página de este Hex. Otra web
+    // abierta en un navegador de casa podría mandar un formulario aquí (y
+    // crear ella la cuenta mientras no existe): un formulario no puede venir
+    // como JSON, y lo que mande un navegador dice de qué página sale.
+    if (!request.header("content-type").trimmed().toLower().startsWith("application/json"))
+        return refuse(socket, 415, QStringLiteral("type"));
+    if (!ownOrigin(request.header("origin"), request.header("host")))
+        return refuse(socket, 403, QStringLiteral("origin"));
     if (m_account && !m_account->exists()) {
         // Sin cuenta: la crea el primero que llega, y solo desde casa.
         if (!o.value(QLatin1String("create")).toBool())
