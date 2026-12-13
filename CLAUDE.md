@@ -75,8 +75,7 @@ que portar.
     Lo contestado se guarda con la llamada (`permission` en `messages.tools`:
     si lo dio, el botón que pulsó, las rutas, cuántas y el total), para la
     memoria; en pantalla no se enseña (se probó una línea «✓ …» y sobraba). Desde
-    el móvil no se puede contestar: se ve «Esperando tu permiso…» y se
-    contesta en el PC.
+    el móvil se contesta igual (ver «Modo agente y ajustes en el móvil»).
   - Segunda entrada, `trash` (`TrashTool`): `move_to_trash`, a la papelera
     del sistema (`QFile::moveToTrash`), nunca borrado definitivo. Sin
     preguntar siquiera rechaza (`TrashTool::refusal`) la raíz de un disco, el
@@ -900,22 +899,32 @@ entrada): apagado, no escucha nada; encendido, escucha en `kDefaultPort`
 Tailscale no) y a peticiones cuyo `Host` es una dirección, no un nombre. El
 QR (`makeQr`, con `qrcodegen` de Nayuki en `third_party/`, pintado con un
 Shape) lleva la dirección elegida (`lanAddresses`, sin las de máquinas
-virtuales, WSL ni Tailscale) y nada más. **Sin emparejar** (2026-12-13: con
-códigos de un solo uso el iPhone no había manera, y en casa o por Tailscale
-todo es de la persona): la página, sin clave, se da de alta sola en
-`POST /api/pair` (`RemoteDevices::join`) y recibe la suya (la guarda en
-`localStorage.hexKey` y la manda como `Authorization: Bearer`); de ella
-`remote-devices.json` guarda solo la huella. Sirve para la lista de aparatos
-conectados de Ajustes: quitar uno le corta los eventos al momento, pero vuelve
-a entrar si abre Hex otra vez; para que no entre nadie, se apaga el acceso.
-Apagar el interruptor corta todo pero no olvida los aparatos. Las fotos llegan reducidas por el móvil (1600 px, JPEG), se
+virtuales, WSL ni Tailscale) y nada más. **Se entra con la cuenta de este
+Hex** (`RemoteAccount`, `remote-account.json`, 2026-12-13; antes eran códigos
+de un solo uso y en el iPhone no había manera): un usuario y una contraseña
+por Hex, los mismos para el móvil y para los equipos que usan su motor. De la
+contraseña solo se guarda PBKDF2-SHA256 con sal; tras cinco fallos desde una
+dirección, esa dirección espera (5 s, 10, 20… hasta 5 min). Un Hex recién
+instalado no tiene cuenta: el primero que llega **desde casa** la crea (por
+Tailscale no), y así se configura un servidor sin pantalla desde otro equipo;
+también se crea, cambia o borra en Ajustes › Acceso externo › Cuenta
+(`AccountForm.qml`). Sin cuenta nadie entra. Cambiarla o borrarla echa a todos
+(`replaced`), y lo que entró antes de haber cuenta no vale. Si se olvida en un
+equipo sin pantalla, `hex-core --reset-account` la borra. La página pregunta
+`GET /api/account` y enseña crear o entrar (un `<form>` de verdad, para que el
+móvil ofrezca guardar la contraseña); `POST /api/pair {name, user, password,
+create}` da la clave del aparato (la guarda en `localStorage.hexKey` y la
+manda como `Authorization: Bearer`); de ella `remote-devices.json` guarda solo
+la huella. Quitar un aparato le corta los eventos al momento; vuelve con la
+contraseña. Sin `setAccount` (pruebas) se entra sin nada. Apagar el interruptor corta todo pero no olvida los aparatos. Las fotos llegan reducidas por el móvil (1600 px, JPEG), se
 comprueban con `QImage` y se mandan como un adjunto de la ventana; las
 imágenes de un mensaje se piden por su posición (`/api/image?row=&i=` o
 `&gen=`), nunca por ruta. Va sin cifrar, y la página de ajustes lo dice.
 `RemoteTest` lo prueba sin red de verdad (con `setAnyPeerForTests`), y con
 `HEXCORE_REMOTE_DEMO=<segundos>` deja la página en `127.0.0.1:47999` sobre el
 motor de mentira, con la clave en `hex-remote-demo-key.txt` de la carpeta
-temporal, para mirarla en un navegador.
+temporal, para mirarla en un navegador (con `HEXCORE_REMOTE_DEMO_ACCOUNT=1`,
+sin cuenta: para ver crearla y entrar).
 
 **Acceso desde el móvil, Tailscale** (2026-12-11). El mismo `RemoteServer` y
 la misma página, con su propio interruptor (`remote/tailscale` en
@@ -951,10 +960,12 @@ Quien presta es `EngineServer` (`hexcore/remote/`), con su interruptor en
 Acceso externo («Prestar el motor», `remote/lend_engine`, apagado de entrada):
 escucha en `kPort` (47870, TCP) y contesta a la búsqueda por difusión en
 `kDiscoveryPort` (47871, UDP); solo atiende a la red de casa y a Tailscale.
-Emparejar no pide nada (2026-12-13): cualquier equipo de casa o de Tailscale
-que lo pide (`op: pair`, «Usar» en la lista de encontrados) recibe su clave
-(`RemoteDevices::join`, en `engine-devices.json`; en quien la usa,
-`engine-link.ini`), que sirve para la lista de equipos y para quitarlos. Para cada uso lanza su propio `helios_runtime` y le pasa los bytes tal
+Se entra con la cuenta de ese Hex, la misma que la del móvil (`setAccount`):
+la búsqueda dice si ya tiene (`account`); «Usar» en un equipo encontrado, o
+«Por su dirección» (para Tailscale), pide usuario y contraseña, o crearla si
+aún no tiene (`op: pair` con `create`, solo desde casa). La clave que recibe
+(`engine-devices.json`; en quien la usa, `engine-link.ini`) sirve para la
+lista de equipos y para quitarlos. Para cada uso lanza su propio `helios_runtime` y le pasa los bytes tal
 cual; lo que el motor dice por stderr antes de `ready` va como eventos
 `diagnostic`. Un solo equipo a la vez: el que llega echa al anterior. Antes
 del primer motor prestado, este Hex suelta el suyo (`ChatSession::releaseEngine`,
@@ -976,7 +987,7 @@ Probado con dos equipos el 2026-12-12 (Windows usando el de un Linux con una
 enrutador) que el motor solo no repite; sin aclarar.
 
 La app de la pantalla de inicio del iPhone no comparte lo guardado con Safari:
-cuenta como otro aparato y entra sola igual. Los archivos ofrecidos
+cuenta como otro aparato y pide la contraseña otra vez (el llavero la rellena). Los archivos ofrecidos
 salen como en la ventana, con Ver y Descargar: el de la red lleva su dirección
 y lo baja el móvil de su página; el documento creado por el modelo se pide por
 su posición (`/api/file?row=&i=`). Cada respuesta lleva también las
@@ -984,6 +995,23 @@ herramientas que usó (`tools`), con la misma línea que la ventana, y las
 últimas letras de la que está saliendo se desvanecen (`fadeTail`). «Descargar»
 un archivo de la red lo baja este equipo (`saveSource`, a la carpeta temporal,
 una vez por dirección) y se lo pasa al móvil; «Ver» abre su página.
+
+**Modo agente y ajustes en el móvil** (2026-12-13). En el menú de la página,
+HexChat / HexAgent (`/api/mode`; a media respuesta no se cambia), y en modo
+agente «Herramientas»: los temas del catálogo con sus interruptores, como en
+`AgentToolsDialog` (`/api/tools`, solo ids del catálogo; lo que el perfil del
+modelo no ofrece va con `offered: false`). El permiso de una herramienta sale
+encima de la caja de escritura, como en el PC, y se contesta desde el móvil
+(`/api/permission {tool, allow}`: solo si ese permiso sigue esperando; vale lo
+que se conteste antes, en el PC o en el móvil). «Ajustes»: modelo de chat y
+de imagen (por el nombre del fichero, nunca rutas; los del otro equipo si el
+motor es prestado), razonamiento, «Usar la web», tema y acento (la página
+coge los colores de `Theme.qml`, copiados en `phone-agent.js`). Son los
+ajustes de Hex: cambiarlos allí los cambia aquí. Qué se ve y cómo se aplica lo
+dice la aplicación (`app/phone_options.cpp`, con `RemoteServer::setOptions`),
+con las mismas reglas que la cabecera de la ventana; el núcleo solo lo lleva
+(`remote_options.cpp`). Motor, contexto, carpetas, descargas, la cuenta y el
+acceso externo se quedan en el PC.
 
 El servidor no escucha los eventos de `ChatSession` por su cuenta: sigue la
 lista de mensajes, como la ventana, y esa lista ya la rellenan los eventos

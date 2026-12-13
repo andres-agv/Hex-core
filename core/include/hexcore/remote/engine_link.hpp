@@ -24,8 +24,8 @@ class Settings;
 // es cosa de `RuntimeClient`.
 class EngineLink : public QObject {
     Q_OBJECT
-    // Los equipos que contestaron a la última búsqueda: {name, address, port,
-    // owned (ya tiene un equipo emparejado), open (deja emparejar otro)}.
+    // Los equipos que contestaron a la última búsqueda: {id, name, address,
+    // port, account (ya tiene cuenta; si no, hay que crearla)}.
     Q_PROPERTY(QVariantList servers READ servers NOTIFY serversChanged)
     Q_PROPERTY(bool searching READ searching NOTIFY serversChanged)
     Q_PROPERTY(bool pairing READ pairing NOTIFY pairingChanged)
@@ -56,8 +56,10 @@ public:
     // Pregunta en la red de casa quién presta un motor; contestan durante un
     // segundo y medio.
     Q_INVOKABLE void discover();
-    // Se empareja con ese equipo y, si acepta, queda guardado en los ajustes.
-    Q_INVOKABLE void pair(const QString& address, int port);
+    // Entra en ese equipo con su cuenta (o la crea, con `create`, si aún no
+    // tiene) y, si acepta, queda guardado en los ajustes.
+    Q_INVOKABLE void pair(const QString& address, int port, const QString& user = QString(),
+                          const QString& password = QString(), bool create = false);
     // Los modelos del equipo emparejado.
     Q_INVOKABLE void refreshModels();
 
@@ -81,7 +83,7 @@ signals:
 
 private:
     void readDiscovery();
-    QString describe(const QString& code) const;
+    QString describe(const QString& code, const QString& message = QString()) const;
 
     Settings* m_settings;
     std::unique_ptr<QUdpSocket> m_discovery;

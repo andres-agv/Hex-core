@@ -6,8 +6,8 @@ import HexCore.Backend
 
 // Configuración › Acceso externo: usar Hex desde el móvil. Cada forma de
 // llegar (la red local y Tailscale) tiene su interruptor; al encenderla sale
-// su QR para emparejar el móvil. Debajo, los aparatos
-// emparejados, para quitarlos.
+// su QR con la dirección. Arriba, la cuenta con la que se entra (la del móvil
+// y la de los equipos que usan el motor); debajo, los aparatos conectados.
 SettingsPage {
     id: page
     objectName: "remotePage"
@@ -20,11 +20,73 @@ SettingsPage {
     readonly property bool tailscaleOn: settings.tailscaleAccess && remote !== null
     readonly property bool qrValid: page.remote !== null && page.remote.qrPath !== ""
     readonly property bool tailscaleQrValid: page.remote !== null && page.remote.tailscaleQrPath !== ""
+    readonly property RemoteAccount account: remote ? remote.account : null
+    property bool changingAccount: false
+    property bool confirmDelete: false
 
     SettingsNote {
         Layout.fillWidth: true
         leftPadding: 2
         text: qsTr("From your phone: your conversations, writing, the answer as it comes and photos from the camera. The model keeps running on this computer, so Hex has to be open here.")
+    }
+
+    SettingsGroup {
+        title: qsTr("Account")
+        visible: page.account !== null
+        SettingRow {
+            title: page.account && page.account.exists ? page.account.user : qsTr("No account yet")
+            descriptionName: "remoteAccountState"
+            description: page.account && page.account.exists
+                ? qsTr("Your phone and your other computers sign in with it, at home and through Tailscale.")
+                : qsTr("Create it here, or from the first phone or computer that connects from home. Until then nobody can sign in.")
+            SettingsButton {
+                objectName: "remoteAccountChange"
+                visible: page.account !== null && page.account.exists
+                text: page.changingAccount ? qsTr("Cancel") : qsTr("Change")
+                onClicked: {
+                    page.changingAccount = !page.changingAccount
+                    page.confirmDelete = false
+                }
+            }
+            SettingsButton {
+                objectName: "remoteAccountDelete"
+                visible: page.account !== null && page.account.exists
+                kind: page.confirmDelete ? "accent" : "quiet"
+                text: page.confirmDelete ? qsTr("Yes, delete it") : qsTr("Delete")
+                onClicked: {
+                    if (!page.confirmDelete) {
+                        page.confirmDelete = true
+                        return
+                    }
+                    page.confirmDelete = false
+                    page.changingAccount = false
+                    page.account.reset()
+                }
+            }
+            below: AccountForm {
+                id: accountForm
+                objectName: "remoteAccountForm"
+                visible: page.account !== null && (!page.account.exists || page.changingAccount)
+                Layout.topMargin: 6
+                creating: true
+                buttonText: page.account && page.account.exists ? qsTr("Change the account") : qsTr("Create the account")
+                presetUser: page.account ? page.account.user : ""
+                onSubmitted: (user, password) => {
+                    const ok = page.account.exists ? page.account.change(user, password) : page.account.create(user, password)
+                    if (ok) {
+                        page.changingAccount = false
+                        clear()
+                    }
+                }
+            }
+        }
+        SettingRow {
+            visible: page.confirmDelete || page.changingAccount
+            descriptionName: "remoteAccountWarning"
+            description: page.confirmDelete
+                ? qsTr("Deleting it signs everyone out, and the first one to arrive from home will create a new one.")
+                : qsTr("Changing it signs out every phone and computer: they will have to sign in again.")
+        }
     }
 
     SettingsGroup {

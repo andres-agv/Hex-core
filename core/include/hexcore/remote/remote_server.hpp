@@ -10,9 +10,11 @@
 #include <QTimer>
 #include <QVariantList>
 
+#include <functional>
 #include <memory>
 
 #include "hexcore/remote/http_message.hpp"
+#include "hexcore/remote/remote_account.hpp"
 #include "hexcore/remote/remote_devices.hpp"
 
 class QTcpServer;
@@ -33,20 +35,31 @@ class ConversationStore;
 //
 // Solo atiende a quien llega por una forma encendida: direcciones de la red de
 // casa (`isLanPeer`) o de Tailscale (`isTailscalePeer`); apagar una corta al
-// momento a los que entraron por ella. No hay emparejamiento con códigos
-// (decisión del 2026-12-13: en casa y por Tailscale ya es todo de la persona):
-// la página, al abrirse sin clave, se da de alta sola (`/api/pair`) y recibe
-// la suya, que solo sirve para ver en Ajustes quién se conecta y echarlo. Cada
-// forma de llegar tiene su QR, con su dirección y nada más.
+// momento a los que entraron por ella. Sin códigos de emparejar: se entra con
+// la cuenta de este Hex (`setAccount`, `RemoteAccount`). Sin cuenta todavía,
+// la página ofrece crearla (solo desde casa); con cuenta, pide usuario y
+// contraseña una vez y recibe su propia clave, que manda en cada petición y
+// sale en la lista de aparatos de Ajustes. Cambiar la contraseña echa a todos.
+// Sin `setAccount` (pruebas) se entra sin nada. Cada forma de llegar tiene su
+// QR, con su dirección y nada más.
 //
 // La API, toda en JSON y con `Authorization: Bearer <clave>`:
-//   POST /api/pair {name}               → {key}
+//   GET  /api/account                   → {exists}: si hay que crearla
+//   POST /api/pair {name, user, password, create}
+//                                       → {key}, o {error: setup | setup_home |
+//                                         user | password | wrong | wait, seconds}
 //   GET  /api/events                    eventos: snapshot, state, message,
 //                                       messages, conversations
 //   POST /api/send {text, images:[b64]} POST /api/stop  POST /api/new
 //   GET  /api/file?row=&i=              → un archivo ofrecido: el documento del
 //                                         modelo, o el de la red bajado aquí
 //   POST /api/open {id}                 GET  /api/image?row=&i= (o &gen=)
+//   POST /api/mode {mode}               "chat" o "agent"
+//   POST /api/tools {tools:[id]}        las del agente encendidas
+//   POST /api/permission {allow}        contestar al permiso que se espera
+//   POST /api/option {key, value}       un ajuste del día a día (`setOptions`)
+// El estado (`state` y `snapshot`) lleva además el modo, el catálogo del
+// agente, lo encendido, el permiso que se espera y los ajustes (`options`).
 // Va sin cifrar: en la red de casa lo puede leer quien esté en ella. Por
 // Tailscale lo cifra Tailscale.
 class RemoteServer : public QObject {
@@ -70,6 +83,7 @@ class RemoteServer : public QObject {
     Q_PROPERTY(QString tailscaleQrPath READ tailscaleQrPath NOTIFY pairingChanged)
     Q_PROPERTY(int tailscaleQrSize READ tailscaleQrSize NOTIFY pairingChanged)
     Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)
+    Q_PROPERTY(hexcore::RemoteAccount* account READ account CONSTANT)
 public:
     static constexpr int kDefaultPort = 47860;
 
@@ -95,6 +109,17 @@ public:
     void setLanguage(const QString& language) { m_language = language; }
     // Solo para pruebas: atender también a quien no es de la red de casa.
     void setAnyPeerForTests(bool any) { m_anyPeer = any; }
+    // Los ajustes del día a día que se ven y se cambian desde el móvil (modelo,
+    // razonamiento, web, tema): los da y los aplica quien monta la aplicación,
+    // que es quien tiene los ajustes y la carpeta de modelos. `set` dice si lo
+    // aplicó. Cuando cambien por otro lado, `optionsChanged`.
+    using OptionsGetter = std::function<QJsonObject()>;
+    using OptionSetter = std::function<bool(const QString& key, const QJsonValue& value)>;
+    void setOptions(OptionsGetter get, OptionSetter set);
+    Q_INVOKABLE void optionsChanged();
+    // La cuenta con la que se entra; sin ella, se entra sin nada.
+    void setAccount(RemoteAccount* account);
+    RemoteAccount* account() const { return m_account; }
 
     bool listening() const;
     int port() const;
@@ -150,6 +175,9 @@ private:
     QJsonArray messagesJson() const;
     QJsonObject conversationsJson() const;
     void handlePair(QTcpSocket* socket, const HttpRequest& request);
+    // remote_options.cpp: el modo agente y los ajustes desde el móvil.
+    QJsonObject agentJson() const;
+    bool routeOptions(QTcpSocket* socket, const QString& path, const HttpRequest& request);
     void handleSend(QTcpSocket* socket, const HttpRequest& request);
     void handleImage(QTcpSocket* socket, const HttpRequest& request);
     void handleFile(QTcpSocket* socket, const HttpRequest& request);
@@ -158,6 +186,10 @@ private:
     ChatSession* m_chat;
     ConversationStore* m_store;
     RemoteDevices m_devices;
+    RemoteAccount* m_account = nullptr;
+    OptionsGetter m_getOptions;
+    OptionSetter m_setOption;
+    bool m_hadAccount = false;
     std::unique_ptr<QTcpServer> m_server;
     QHash<QTcpSocket*, Client> m_clients;
     bool m_lanEnabled = false;

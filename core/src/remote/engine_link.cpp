@@ -106,7 +106,8 @@ void EngineLink::readDiscovery() {
         m_servers.append(QVariantMap{{QStringLiteral("id"), id},
                                      {QStringLiteral("name"), reply.value(QStringLiteral("name")).toString()},
                                      {QStringLiteral("address"), address},
-                                     {QStringLiteral("port"), reply.value(QStringLiteral("port")).toInt()}});
+                                     {QStringLiteral("port"), reply.value(QStringLiteral("port")).toInt()},
+                                     {QStringLiteral("account"), reply.value(QStringLiteral("account")).toBool(true)}});
         emit serversChanged();
     }
 }
@@ -158,7 +159,8 @@ void EngineLink::ask(const QStringList& hosts, const QJsonObject& request, Answe
     socket->connectToHost(url.host(), quint16(url.port(EngineServer::kPort)));
 }
 
-void EngineLink::pair(const QString& address, int port) {
+void EngineLink::pair(const QString& address, int port, const QString& user, const QString& password,
+                      bool create) {
     if (m_pairing)
         return;
     m_pairing = true;
@@ -168,13 +170,17 @@ void EngineLink::pair(const QString& address, int port) {
                          + QLatin1Char(':') + QString::number(port > 0 ? port : EngineServer::kPort);
     ask({host},
         {{QStringLiteral("hex_engine"), 1}, {QStringLiteral("op"), QStringLiteral("pair")},
-         {QStringLiteral("device"), QHostInfo::localHostName()}},
+         {QStringLiteral("device"), QHostInfo::localHostName()},
+         {QStringLiteral("user"), user},
+         {QStringLiteral("password"), password},
+         {QStringLiteral("create"), create}},
         [this, address, port](const QJsonObject& reply, const QString&) {
             m_pairing = false;
             const QString key = reply.value(QStringLiteral("key")).toString();
             if (key.isEmpty()) {
                 m_pairError = describe(reply.isEmpty() ? QStringLiteral("hex_unreachable")
-                                                       : reply.value(QStringLiteral("code")).toString());
+                                                       : reply.value(QStringLiteral("code")).toString(),
+                                       reply.value(QStringLiteral("message")).toString());
                 emit pairingChanged();
                 return;
             }
@@ -224,7 +230,19 @@ void EngineLink::refreshModels() {
         });
 }
 
-QString EngineLink::describe(const QString& code) const {
+QString EngineLink::describe(const QString& code, const QString& message) const {
+    if (code == QLatin1String("hex_setup"))
+        return tr("That computer has no account yet: create it.");
+    if (code == QLatin1String("hex_setup_home"))
+        return tr("The account is created from the home network. Through Tailscale you can only sign in with one that already exists.");
+    if (code == QLatin1String("hex_bad_user"))
+        return tr("Choose a user name (up to 40 characters).");
+    if (code == QLatin1String("hex_bad_password"))
+        return tr("The password needs at least 6 characters.");
+    if (code == QLatin1String("hex_wrong_login"))
+        return tr("Wrong user or password.");
+    if (code == QLatin1String("hex_wait"))
+        return tr("Too many tries. Wait %1 s and try again.").arg(message.toInt() > 0 ? message.toInt() : 5);
     if (code == QLatin1String("hex_owned"))
         return tr("That computer is already paired with another one. On it, open Settings › External access and allow "
                   "pairing another computer.");

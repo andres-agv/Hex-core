@@ -1,6 +1,6 @@
 # La interfaz es una biblioteca aparte del ejecutable para que las pruebas puedan
 # cargar las mismas pantallas.
-qt_add_library(hexui STATIC backend.hpp backend.cpp engine_sharing.hpp engine_sharing.cpp markdown.hpp markdown.cpp markdown_highlight.cpp title_bar.hpp title_bar.cpp
+qt_add_library(hexui STATIC backend.hpp backend.cpp engine_sharing.hpp engine_sharing.cpp phone_options.hpp phone_options.cpp markdown.hpp markdown.cpp markdown_highlight.cpp title_bar.hpp title_bar.cpp
                desktop_entry.hpp desktop_entry.cpp)
 set_source_files_properties(Theme.qml Helpers.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(hexui
@@ -9,7 +9,7 @@ qt_add_qml_module(hexui
     QML_FILES Main.qml SettingsView.qml HxButton.qml HxField.qml HxIcon.qml Theme.qml
               SettingsPage.qml SettingsGroup.qml SettingRow.qml SegmentBar.qml Segment.qml
               SettingsButton.qml SettingsField.qml SettingsNote.qml SettingsCombo.qml SettingsSpin.qml HxDialog.qml HomeIntro.qml RoundAction.qml EngineCard.qml ContextRing.qml
-              PersonalityPage.qml MemoryPage.qml RemotePage.qml LendEngineGroup.qml RemoteEngineGroup.qml PairingLink.qml PermissionCard.qml AgentToolsDialog.qml HxSwitch.qml
+              PersonalityPage.qml MemoryPage.qml RemotePage.qml LendEngineGroup.qml RemoteEngineGroup.qml PairingLink.qml AccountForm.qml PermissionCard.qml AgentToolsDialog.qml HxSwitch.qml
               Helpers.qml EnginePage.qml EngineGroup.qml EngineHero.qml ModelsPage.qml ModelTile.qml AbilityIcon.qml
               CopyablePath.qml DownloadProgress.qml ConversationSettingsPage.qml AgentProfileGroup.qml WebPage.qml
               InterfacePage.qml DataPage.qml UpdatesPage.qml

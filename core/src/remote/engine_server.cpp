@@ -45,6 +45,25 @@ EngineServer::~EngineServer() {
     close();
 }
 
+void EngineServer::setAccount(RemoteAccount* account) {
+    if (m_account)
+        disconnect(m_account, nullptr, this, nullptr);
+    m_account = account;
+    m_hadAccount = account && account->exists();
+    if (!account)
+        return;
+    // Lo que entró sin cuenta, o con otra contraseña, ya no vale.
+    if (!m_hadAccount)
+        m_devices.clear();
+    connect(account, &RemoteAccount::replaced, this, [this] { m_devices.clear(); });
+    connect(account, &RemoteAccount::changed, this, [this] {
+        const bool now = m_account->exists();
+        if (now && !m_hadAccount)
+            m_devices.clear();
+        m_hadAccount = now;
+    });
+}
+
 void EngineServer::openDevices(const QString& file) {
     m_devices.open(file);
 }
@@ -165,7 +184,8 @@ void EngineServer::answerDiscovery() {
                                 {QStringLiteral("id"), machineId()},
                                 {QStringLiteral("addresses"), QJsonArray::fromStringList(lanAddresses())},
                                 {QStringLiteral("name"), name()},
-                                {QStringLiteral("port"), port()}};
+                                {QStringLiteral("port"), port()},
+                                {QStringLiteral("account"), !m_account || m_account->exists()}};
         m_discovery->writeDatagram(QJsonDocument(reply).toJson(QJsonDocument::Compact), datagram.senderAddress(),
                                    quint16(datagram.senderPort()));
     }
@@ -216,8 +236,26 @@ void EngineServer::handleHello(QTcpSocket* socket, const QJsonObject& hello) {
     Link& link = m_links[socket];
     const QString op = hello.value(QStringLiteral("op")).toString();
     if (op == QLatin1String("pair")) {
-        // Sin códigos ni turnos: quien llega aquí es de casa o de Tailscale
-        // (`accept`), con el interruptor encendido.
+        // Quien llega aquí es de casa o de Tailscale (`accept`). Ahora, la cuenta.
+        const QString user = hello.value(QStringLiteral("user")).toString();
+        const QString password = hello.value(QStringLiteral("password")).toString();
+        if (m_account && !m_account->exists()) {
+            if (!hello.value(QStringLiteral("create")).toBool())
+                return refuse(socket, QStringLiteral("hex_setup"));
+            if (link.tailscale)
+                return refuse(socket, QStringLiteral("hex_setup_home"));
+            const QString problem = RemoteAccount::problem(user, password);
+            if (!problem.isEmpty())
+                return refuse(socket, QStringLiteral("hex_bad_") + problem);
+            m_account->create(user, password);
+        } else if (m_account) {
+            int seconds = 0;
+            const auto result = m_account->check(user, password, socket->peerAddress().toString(), &seconds);
+            if (result == RemoteAccount::Result::Wait)
+                return refuse(socket, QStringLiteral("hex_wait"), QString::number(seconds));
+            if (result == RemoteAccount::Result::Wrong)
+                return refuse(socket, QStringLiteral("hex_wrong_login"));
+        }
         QString device = hello.value(QStringLiteral("device")).toString().trimmed().left(60);
         if (device.isEmpty())
             device = tr("Computer");

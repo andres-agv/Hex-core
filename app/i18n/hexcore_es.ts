@@ -2,6 +2,49 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="es" sourcelanguage="en">
 <context>
+    <name>AccountForm</name>
+    <message>
+        <location filename="../AccountForm.qml" line="11"/>
+        <source>Create the account</source>
+        <translation>Crear la cuenta</translation>
+    </message>
+    <message>
+        <location filename="../AccountForm.qml" line="11"/>
+        <source>Sign in</source>
+        <translation>Entrar</translation>
+    </message>
+    <message>
+        <location filename="../AccountForm.qml" line="25"/>
+        <source>Choose a user name (up to 40 characters).</source>
+        <translation>Elige un nombre de usuario (hasta 40 caracteres).</translation>
+    </message>
+    <message>
+        <location filename="../AccountForm.qml" line="29"/>
+        <source>The password needs at least 6 characters.</source>
+        <translation>La contraseña necesita al menos 6 caracteres.</translation>
+    </message>
+    <message>
+        <location filename="../AccountForm.qml" line="33"/>
+        <source>The two passwords do not match.</source>
+        <translation>Las dos contraseñas no coinciden.</translation>
+    </message>
+    <message>
+        <location filename="../AccountForm.qml" line="49"/>
+        <source>User</source>
+        <translation>Usuario</translation>
+    </message>
+    <message>
+        <location filename="../AccountForm.qml" line="58"/>
+        <source>Password</source>
+        <translation>Contraseña</translation>
+    </message>
+    <message>
+        <location filename="../AccountForm.qml" line="67"/>
+        <source>Repeat the password</source>
+        <translation>Repite la contraseña</translation>
+    </message>
+</context>
+<context>
     <name>AgentProfileGroup</name>
     <message>
         <location filename="../AgentProfileGroup.qml" line="51"/>
@@ -2496,71 +2539,92 @@
 <context>
     <name>RemoteEngineGroup</name>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="41"/>
+        <location filename="../RemoteEngineGroup.qml" line="51"/>
         <source>The other computer</source>
         <translation>El otro equipo</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="48"/>
+        <location filename="../RemoteEngineGroup.qml" line="58"/>
         <source>Asking…</source>
         <translation>Preguntando…</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="50"/>
+        <location filename="../RemoteEngineGroup.qml" line="60"/>
         <source>Reached through Tailscale.</source>
         <translation>Se llega por Tailscale.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="51"/>
+        <location filename="../RemoteEngineGroup.qml" line="61"/>
         <source>Reached through the home network.</source>
         <translation>Se llega por la red de casa.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="56"/>
+        <location filename="../RemoteEngineGroup.qml" line="66"/>
         <source>Check again</source>
         <translation>Volver a mirar</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="63"/>
+        <location filename="../RemoteEngineGroup.qml" line="73"/>
         <source>Forget</source>
         <translation>Olvidar</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="70"/>
+        <location filename="../RemoteEngineGroup.qml" line="80"/>
         <source>Computers at home</source>
         <translation>Equipos de casa</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="72"/>
+        <location filename="../RemoteEngineGroup.qml" line="82"/>
         <source>Not available in this window.</source>
         <translation>No está disponible en esta ventana.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="73"/>
+        <location filename="../RemoteEngineGroup.qml" line="83"/>
         <source>Looking on the home network…</source>
         <translation>Buscando en la red de casa…</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="74"/>
+        <location filename="../RemoteEngineGroup.qml" line="84"/>
         <source>None found. On the computer with the graphics card, turn on Settings › External access › Lend the engine, and look again.</source>
         <translation>No se encontró ninguno. En el equipo de la tarjeta gráfica, enciende Configuración › Acceso externo › Prestar el motor, y vuelve a buscar.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="75"/>
+        <location filename="../RemoteEngineGroup.qml" line="85"/>
         <source>Choose the one to use.</source>
         <translation>Elige el que vas a usar.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="93"/>
+        <location filename="../RemoteEngineGroup.qml" line="103"/>
+        <location filename="../RemoteEngineGroup.qml" line="124"/>
         <source>Use</source>
         <translation>Usar</translation>
+    </message>
+    <message>
+        <location filename="../RemoteEngineGroup.qml" line="112"/>
+        <source>By its address</source>
+        <translation>Por su dirección</translation>
+    </message>
+    <message>
+        <location filename="../RemoteEngineGroup.qml" line="113"/>
+        <source>Through Tailscale, or if it does not show up: its address, for example 100.64.1.2.</source>
+        <translation>Por Tailscale, o si no sale en la búsqueda: su dirección, por ejemplo 100.64.1.2.</translation>
+    </message>
+    <message>
+        <location filename="../RemoteEngineGroup.qml" line="138"/>
+        <source>Sign in with the account of that Hex.</source>
+        <translation>Entra con la cuenta de ese Hex.</translation>
+    </message>
+    <message>
+        <location filename="../RemoteEngineGroup.qml" line="139"/>
+        <source>That Hex has no account yet. Create it here: your phone and your other computers will sign in with it.</source>
+        <translation>Ese Hex aún no tiene cuenta. Créala aquí: con ella entrarán tu móvil y tus otros equipos.</translation>
     </message>
     <message>
         <source>Choose the one to use. The first computer that pairs keeps it; for another one, allow it on that computer first.</source>
         <translation type="vanished">Elige el que quieres usar. El primer equipo que se empareja se lo queda; para otro, permítelo antes en ese equipo.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="78"/>
+        <location filename="../RemoteEngineGroup.qml" line="88"/>
         <source>Look again</source>
         <translation>Volver a buscar</translation>
     </message>
@@ -2573,47 +2637,47 @@
         <translation type="vanished">Emparejar</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="110"/>
+        <location filename="../RemoteEngineGroup.qml" line="162"/>
         <source>Its models</source>
         <translation>Sus modelos</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="112"/>
+        <location filename="../RemoteEngineGroup.qml" line="164"/>
         <source>Chat model</source>
         <translation>Modelo de chat</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="115"/>
+        <location filename="../RemoteEngineGroup.qml" line="167"/>
         <source>That computer has no engine installed.</source>
         <translation>Ese equipo no tiene el motor instalado.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="116"/>
+        <location filename="../RemoteEngineGroup.qml" line="168"/>
         <source>It has no chat models, or it has not answered yet.</source>
         <translation>No tiene modelos de chat, o aún no ha contestado.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="117"/>
+        <location filename="../RemoteEngineGroup.qml" line="169"/>
         <source>Changing it reloads the model on the other computer.</source>
         <translation>Cambiarlo recarga el modelo en el otro equipo.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="125"/>
+        <location filename="../RemoteEngineGroup.qml" line="177"/>
         <source>Choose a model</source>
         <translation>Elige un modelo</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="135"/>
+        <location filename="../RemoteEngineGroup.qml" line="187"/>
         <source>Image model</source>
         <translation>Modelo de imagen</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="136"/>
+        <location filename="../RemoteEngineGroup.qml" line="188"/>
         <source>Also on the other computer. To create an image, the chat model is released there first and loaded again afterwards.</source>
         <translation>También en el otro equipo. Para crear una imagen, allí se suelta antes el modelo de chat y se vuelve a cargar después.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="140"/>
+        <location filename="../RemoteEngineGroup.qml" line="192"/>
         <source>None</source>
         <translation>Ninguno</translation>
     </message>
@@ -2621,85 +2685,145 @@
 <context>
     <name>RemotePage</name>
     <message>
-        <location filename="../RemotePage.qml" line="27"/>
+        <location filename="../RemotePage.qml" line="30"/>
         <source>From your phone: your conversations, writing, the answer as it comes and photos from the camera. The model keeps running on this computer, so Hex has to be open here.</source>
         <translation>Desde el móvil: tus conversaciones, escribir, la respuesta según sale y fotos de la cámara. El modelo sigue funcionando en este ordenador, así que Hex tiene que estar abierto aquí.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="31"/>
-        <location filename="../RemotePage.qml" line="33"/>
+        <location filename="../RemotePage.qml" line="34"/>
+        <source>Account</source>
+        <translation>Cuenta</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="37"/>
+        <source>No account yet</source>
+        <translation>Sin cuenta todavía</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="40"/>
+        <source>Your phone and your other computers sign in with it, at home and through Tailscale.</source>
+        <translation>Con ella entran tu móvil y tus otros equipos, en casa y por Tailscale.</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="41"/>
+        <source>Create it here, or from the first phone or computer that connects from home. Until then nobody can sign in.</source>
+        <translation>Créala aquí, o desde el primer móvil o equipo que se conecte desde casa. Hasta entonces no puede entrar nadie.</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="45"/>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="45"/>
+        <source>Change</source>
+        <translation>Cambiar</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="55"/>
+        <source>Yes, delete it</source>
+        <translation>Sí, borrarla</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="55"/>
+        <source>Delete</source>
+        <translation>Borrar</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="72"/>
+        <source>Change the account</source>
+        <translation>Cambiar la cuenta</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="72"/>
+        <source>Create the account</source>
+        <translation>Crear la cuenta</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="87"/>
+        <source>Deleting it signs everyone out, and the first one to arrive from home will create a new one.</source>
+        <translation>Borrarla echa a todos, y el primero que llegue desde casa creará una nueva.</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="88"/>
+        <source>Changing it signs out every phone and computer: they will have to sign in again.</source>
+        <translation>Cambiarla echa a todos los móviles y equipos: tendrán que volver a entrar.</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="93"/>
+        <location filename="../RemotePage.qml" line="95"/>
         <source>Local network</source>
         <translation>Red local</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="35"/>
-        <location filename="../RemotePage.qml" line="144"/>
+        <location filename="../RemotePage.qml" line="97"/>
+        <location filename="../RemotePage.qml" line="206"/>
         <source>Not available in this window.</source>
         <translation>No está disponible en esta ventana.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="36"/>
+        <location filename="../RemotePage.qml" line="98"/>
         <source>At home, on the same Wi-Fi, without installing anything. Hex listens to nothing while it is off.</source>
         <translation>En casa, en la misma wifi, sin instalar nada. Mientras está apagada, Hex no escucha nada.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="37"/>
-        <location filename="../RemotePage.qml" line="148"/>
+        <location filename="../RemotePage.qml" line="99"/>
+        <location filename="../RemotePage.qml" line="210"/>
         <source>Listening at %1</source>
         <translation>Escuchando en %1</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="37"/>
+        <location filename="../RemotePage.qml" line="99"/>
         <source>(no local network address)</source>
         <translation>(sin dirección en la red local)</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="38"/>
-        <location filename="../RemotePage.qml" line="146"/>
+        <location filename="../RemotePage.qml" line="100"/>
+        <location filename="../RemotePage.qml" line="208"/>
         <source>It could not listen: %1</source>
         <translation>No pudo escuchar: %1</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="45"/>
-        <location filename="../RemotePage.qml" line="155"/>
+        <location filename="../RemotePage.qml" line="107"/>
+        <location filename="../RemotePage.qml" line="217"/>
         <source>On</source>
         <translation>Encendida</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="51"/>
-        <location filename="../RemotePage.qml" line="161"/>
+        <location filename="../RemotePage.qml" line="113"/>
+        <location filename="../RemotePage.qml" line="223"/>
         <source>Turned off</source>
         <translation>Apagada</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="59"/>
+        <location filename="../RemotePage.qml" line="121"/>
         <source>Network</source>
         <translation>Red</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="60"/>
+        <location filename="../RemotePage.qml" line="122"/>
         <source>This computer is on more than one network. Choose the one your phone is on.</source>
         <translation>Este ordenador está en más de una red. Elige en la que está el móvil.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="71"/>
+        <location filename="../RemotePage.qml" line="133"/>
         <source>This computer does not seem to be connected to a local network.</source>
         <translation>Este ordenador no parece estar conectado a una red local.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="74"/>
-        <location filename="../RemotePage.qml" line="183"/>
+        <location filename="../RemotePage.qml" line="136"/>
+        <location filename="../RemotePage.qml" line="245"/>
         <source>Look again</source>
         <translation>Volver a mirar</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="80"/>
-        <location filename="../RemotePage.qml" line="190"/>
+        <location filename="../RemotePage.qml" line="142"/>
+        <location filename="../RemotePage.qml" line="252"/>
         <source>Connect a phone</source>
         <translation>Conectar un móvil</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="120"/>
+        <location filename="../RemotePage.qml" line="182"/>
         <source>1. Connect the phone to the same Wi-Fi as this computer.
 2. Scan the code with the phone&apos;s camera, or type the address below in its browser.
 3. Hex opens, with nothing to pair. From the browser&apos;s menu you can add it to the home screen.</source>
@@ -2708,7 +2832,7 @@
 3. Se abre Hex, sin emparejar nada. Desde el menú del navegador puedes añadirlo a la pantalla de inicio.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="229"/>
+        <location filename="../RemotePage.qml" line="291"/>
         <source>1. Install Tailscale on the phone and sign in with the same account as on this computer.
 2. With Tailscale connected on the phone, scan the code with its camera, or type the address below in its browser.
 3. Hex opens, with nothing to pair. From the browser&apos;s menu you can add it to the home screen.</source>
@@ -2717,27 +2841,27 @@
 3. Se abre Hex, sin emparejar nada. Desde el menú del navegador puedes añadirlo a la pantalla de inicio.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="244"/>
+        <location filename="../RemotePage.qml" line="306"/>
         <source>Tailscale encrypts the connection, so it also works away from home. Only the devices of your Tailscale account can reach this computer.</source>
         <translation>Tailscale cifra la conexión, así que también vale fuera de casa. Solo los aparatos de tu cuenta de Tailscale llegan a este equipo.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="249"/>
+        <location filename="../RemotePage.qml" line="311"/>
         <source>Connected devices</source>
         <translation>Aparatos conectados</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="263"/>
+        <location filename="../RemotePage.qml" line="325"/>
         <source>First seen on %1 · connected now</source>
         <translation>Desde el %1 · conectado ahora</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="264"/>
+        <location filename="../RemotePage.qml" line="326"/>
         <source>First seen on %1 · last seen %2</source>
         <translation>Desde el %1 · visto por última vez %2</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="277"/>
+        <location filename="../RemotePage.qml" line="339"/>
         <source>Removing one disconnects it; it comes back if it opens Hex again from the home network or Tailscale. To keep everyone out, turn the access off.</source>
         <translation>Quitarlo lo desconecta; vuelve si abre Hex otra vez desde la red de casa o Tailscale. Para que no entre nadie, apaga el acceso.</translation>
     </message>
@@ -2766,33 +2890,33 @@
         <translation type="vanished">Código nuevo</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="135"/>
+        <location filename="../RemotePage.qml" line="197"/>
         <source>On the local network the connection is not encrypted: someone on the same network could read what is sent. Use it at home, not on a shared or public Wi-Fi. The first time, Windows may ask whether Hex can use the network: allow it on private networks.</source>
         <translation>En la red local la conexión no va cifrada: alguien en la misma red podría leer lo que se manda. Úsalo en casa, no en una wifi compartida o pública. La primera vez, Windows puede preguntar si Hex puede usar la red: permítelo en redes privadas.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="140"/>
-        <location filename="../RemotePage.qml" line="142"/>
+        <location filename="../RemotePage.qml" line="202"/>
+        <location filename="../RemotePage.qml" line="204"/>
         <source>Tailscale</source>
         <translation>Tailscale</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="145"/>
+        <location filename="../RemotePage.qml" line="207"/>
         <source>From anywhere, encrypted, with the Tailscale app on this computer and on the phone, both signed in to the same account.</source>
         <translation>Desde cualquier sitio, cifrado, con la app de Tailscale en este ordenador y en el móvil, los dos con la misma cuenta.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="147"/>
+        <location filename="../RemotePage.qml" line="209"/>
         <source>Tailscale is not connected on this computer.</source>
         <translation>Tailscale no está conectado en este ordenador.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="172"/>
+        <location filename="../RemotePage.qml" line="234"/>
         <source>Install Tailscale on this computer, or open it and connect, and look again.</source>
         <translation>Instala Tailscale en este ordenador, o ábrelo y conéctalo, y vuelve a mirar.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="178"/>
+        <location filename="../RemotePage.qml" line="240"/>
         <source>Get Tailscale</source>
         <translation>Conseguir Tailscale</translation>
     </message>
@@ -2813,7 +2937,7 @@
         <translation type="vanished">Aparatos emparejados</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="253"/>
+        <location filename="../RemotePage.qml" line="315"/>
         <source>None yet.</source>
         <translation>Ninguno todavía.</translation>
     </message>
@@ -2826,7 +2950,7 @@
         <translation type="vanished">Emparejado el %1 · visto por última vez el %2</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="270"/>
+        <location filename="../RemotePage.qml" line="332"/>
         <source>Remove</source>
         <translation>Quitar</translation>
     </message>
@@ -4143,32 +4267,62 @@
 <context>
     <name>hexcore::EngineLink</name>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="213"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="219"/>
         <source>That is this same computer. Forget it and pair with the computer that has the graphics card.</source>
         <translation>Ese es este mismo equipo. Olvídalo y empareja con el equipo que tiene la tarjeta gráfica.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="229"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="235"/>
+        <source>That computer has no account yet: create it.</source>
+        <translation>Ese equipo aún no tiene cuenta: créala.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/remote/engine_link.cpp" line="237"/>
+        <source>The account is created from the home network. Through Tailscale you can only sign in with one that already exists.</source>
+        <translation>La cuenta se crea desde la red de casa. Por Tailscale solo se entra con una que ya existe.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/remote/engine_link.cpp" line="239"/>
+        <source>Choose a user name (up to 40 characters).</source>
+        <translation>Elige un nombre de usuario (hasta 40 caracteres).</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/remote/engine_link.cpp" line="241"/>
+        <source>The password needs at least 6 characters.</source>
+        <translation>La contraseña necesita al menos 6 caracteres.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/remote/engine_link.cpp" line="243"/>
+        <source>Wrong user or password.</source>
+        <translation>Usuario o contraseña incorrectos.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/remote/engine_link.cpp" line="245"/>
+        <source>Too many tries. Wait %1 s and try again.</source>
+        <translation>Demasiados intentos. Espera %1 s y vuelve a probar.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/remote/engine_link.cpp" line="247"/>
         <source>That computer is already paired with another one. On it, open Settings › External access and allow pairing another computer.</source>
         <translation>Ese equipo ya está emparejado con otro. En él, abre Configuración › Acceso externo y permite emparejar otro equipo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="232"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="250"/>
         <source>Pairing is only possible from the home network.</source>
         <translation>Solo se puede emparejar desde la red de casa.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="234"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="252"/>
         <source>That computer does not know this one any more: pair them again.</source>
         <translation>Ese equipo ya no conoce a este: vuelve a emparejarlos.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="236"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="254"/>
         <source>No answer. Check that the other computer is on, lends its engine and is on this network.</source>
         <translation>No contesta. Comprueba que el otro equipo está encendido, presta su motor y está en esta red.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="237"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="255"/>
         <source>The other computer refused (%1).</source>
         <translation>El otro equipo no ha querido (%1).</translation>
     </message>
@@ -4209,7 +4363,7 @@
 <context>
     <name>hexcore::EngineServer</name>
     <message>
-        <location filename="../../core/src/remote/engine_server.cpp" line="223"/>
+        <location filename="../../core/src/remote/engine_server.cpp" line="261"/>
         <source>Computer</source>
         <translation>Equipo</translation>
     </message>

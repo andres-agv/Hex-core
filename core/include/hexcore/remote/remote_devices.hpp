@@ -52,6 +52,8 @@ public:
     // El id del aparato con esa clave, o vacío. Apunta cuándo se le vio.
     QString check(const QString& key);
     bool remove(const QString& id);
+    // Los quita todos (la cuenta cambió): a cada uno se le corta lo abierto.
+    void clear();
 
 signals:
     void changed();

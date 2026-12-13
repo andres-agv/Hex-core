@@ -51,6 +51,25 @@ void RemoteServer::openDevices(const QString& file) {
     m_devices.open(file);
 }
 
+void RemoteServer::setAccount(RemoteAccount* account) {
+    if (m_account)
+        disconnect(m_account, nullptr, this, nullptr);
+    m_account = account;
+    m_hadAccount = account && account->exists();
+    if (!account)
+        return;
+    // Lo que entró sin cuenta, o con otra contraseña, ya no vale.
+    if (!m_hadAccount)
+        m_devices.clear();
+    connect(account, &RemoteAccount::replaced, this, [this] { m_devices.clear(); });
+    connect(account, &RemoteAccount::changed, this, [this] {
+        const bool now = m_account->exists();
+        if (now && !m_hadAccount)
+            m_devices.clear();
+        m_hadAccount = now;
+    });
+}
+
 bool RemoteServer::listening() const {
     return m_server && m_server->isListening();
 }
@@ -292,7 +311,7 @@ void RemoteServer::route(QTcpSocket* socket, const HttpRequest& request) {
         return;
     }
     if (get && (path == QLatin1String("/phone.js") || path == QLatin1String("/phone-markdown.js") ||
-                path == QLatin1String("/phone-text.js"))) {
+                path == QLatin1String("/phone-text.js") || path == QLatin1String("/phone-agent.js"))) {
         reply(socket, 200, "text/javascript; charset=utf-8", resource(path.mid(1)));
         return;
     }
@@ -302,6 +321,10 @@ void RemoteServer::route(QTcpSocket* socket, const HttpRequest& request) {
     }
     if (get && path == QLatin1String("/icon.png")) {
         reply(socket, 200, "image/png", resource(QStringLiteral("icon.png")));
+        return;
+    }
+    if (get && path == QLatin1String("/api/account")) {
+        replyJson(socket, 200, {{QStringLiteral("exists"), !m_account || m_account->exists()}});
         return;
     }
     if (post && path == QLatin1String("/api/pair")) {
@@ -315,7 +338,7 @@ void RemoteServer::route(QTcpSocket* socket, const HttpRequest& request) {
     // Todo lo demás, solo con la clave de un aparato emparejado.
     const QByteArray auth = request.header("authorization");
     const QString key = auth.startsWith("Bearer ") ? QString::fromLatin1(auth.mid(7).trimmed()) : QString();
-    const QString device = m_devices.check(key);
+    const QString device = m_account && !m_account->exists() ? QString() : m_devices.check(key);
     if (device.isEmpty()) {
         replyJson(socket, 401, {{QStringLiteral("error"), QStringLiteral("unpaired")}});
         return;
@@ -332,6 +355,7 @@ void RemoteServer::route(QTcpSocket* socket, const HttpRequest& request) {
     else if (post && path == QLatin1String("/api/stop")) {
         m_chat->stop();
         replyJson(socket, 200, {{QStringLiteral("ok"), true}});
+    } else if (post && routeOptions(socket, path, request)) {
     } else if (post && path == QLatin1String("/api/new")) {
         m_chat->newConversation();
         replyJson(socket, 200, {{QStringLiteral("ok"), true}});

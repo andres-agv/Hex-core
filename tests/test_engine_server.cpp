@@ -11,6 +11,7 @@
 
 #include "hexcore/remote/engine_link.hpp"
 #include "hexcore/remote/engine_server.hpp"
+#include "hexcore/remote/remote_account.hpp"
 #include "hexcore/remote/remote_network.hpp"
 #include "hexcore/runtime_client.hpp"
 #include "hexcore/settings.hpp"
@@ -128,7 +129,46 @@ private slots:
         QCOMPARE(again.first().at(2).toByteArray().size(), 256 * 256 * 3);
     }
 
-    // Sin turnos ni ventana de emparejar: el segundo entra igual que el primero.
+    // Con cuenta: el primero de casa la crea al entrar; los demás, con la
+    // contraseña. Por Tailscale no se crea (aquí no se puede fingir).
+    void seEntraConLaCuenta() {
+        Lender lender;
+        RemoteAccount account;
+        account.setIterationsForTests(1000);
+        lender.server.setAccount(&account);
+        Borrower first, second;
+        // La búsqueda dice que aún no tiene cuenta.
+        first.link.setDiscoveryTargetsForTests({{QHostAddress::LocalHost, lender.server.discoveryPort()}});
+        first.link.discover();
+        QTRY_COMPARE_WITH_TIMEOUT(first.link.servers().size(), 1, 3000);
+        QCOMPARE(first.link.servers().first().toMap().value(QStringLiteral("account")).toBool(), false);
+
+        // Sin crearla, no; creándola, sí.
+        first.link.pair(QStringLiteral("127.0.0.1"), lender.server.port(), QStringLiteral("andres"), QStringLiteral("secreta1"));
+        QTRY_VERIFY_WITH_TIMEOUT(!first.link.pairing(), 5000);
+        QVERIFY(!first.link.pairError().isEmpty());
+        QSignalSpy paired(&first.link, &EngineLink::paired);
+        first.link.pair(QStringLiteral("127.0.0.1"), lender.server.port(), QStringLiteral("andres"),
+                        QStringLiteral("secreta1"), true);
+        QVERIFY(paired.wait(5000));
+        QVERIFY(account.exists());
+
+        // El segundo, con la contraseña mala no; con la buena, sí.
+        second.link.pair(QStringLiteral("127.0.0.1"), lender.server.port(), QStringLiteral("andres"), QStringLiteral("mala-mala"));
+        QTRY_VERIFY_WITH_TIMEOUT(!second.link.pairing(), 5000);
+        QVERIFY(second.link.pairError().contains(QStringLiteral("password")));
+        QVERIFY(!second.settings.remotePaired());
+        QSignalSpy secondPaired(&second.link, &EngineLink::paired);
+        second.link.pair(QStringLiteral("127.0.0.1"), lender.server.port(), QStringLiteral("andres"), QStringLiteral("secreta1"));
+        QVERIFY(secondPaired.wait(5000));
+        QCOMPARE(lender.server.devices().size(), 2);
+
+        // Cambiar la contraseña los echa a los dos.
+        QVERIFY(account.change(QStringLiteral("andres"), QStringLiteral("nueva-123")));
+        QVERIFY(lender.server.devices().isEmpty());
+    }
+
+    // Sin cuenta (pruebas): el segundo entra igual que el primero.
     void elSegundoEntraSinPedirNada() {
         Lender lender;
         Borrower first, second;

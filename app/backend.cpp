@@ -1,5 +1,6 @@
 #include "backend.hpp"
 #include "engine_sharing.hpp"
+#include "phone_options.hpp"
 
 #include "markdown.hpp"
 #include "title_bar.hpp"
@@ -268,6 +269,8 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
                      [&chat, &settings] { settings.setAgentTools(chat.agentTools()); });
     qmlRegisterUncreatableType<hexcore::RemoteServer>("HexCore.Backend", 1, 0, "RemoteServer",
                                                       QStringLiteral("lo crea la aplicación"));
+    qmlRegisterUncreatableType<hexcore::RemoteAccount>("HexCore.Backend", 1, 0, "RemoteAccount",
+                                                       QStringLiteral("lo crea la aplicación"));
     if (remote) {
         const auto followRemote = [remote, &settings] {
             remote->setWebAllowed(settings.webAllowed());
@@ -285,7 +288,9 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
         installTranslation(settings.language().isEmpty() ? QLocale() : QLocale(settings.language()));
         engine.retranslate();
     });
-    const EngineSharing sharing = wireEngineSharing(engine, chat, settings, models);
+    const EngineSharing sharing = wireEngineSharing(engine, chat, settings, models, remote ? remote->account() : nullptr);
+    if (remote)
+        wirePhoneOptions(*remote, chat, settings, models, sharing.link);
     static NoNetworkFactory offline;
     engine.setNetworkAccessManagerFactory(&offline);
     engine.setInitialProperties({{QStringLiteral("chat"), QVariant::fromValue(&chat)},

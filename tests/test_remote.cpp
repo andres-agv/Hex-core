@@ -9,6 +9,7 @@
 #include "canned_web.hpp"
 #include "chat_session_fixture.hpp"
 #include "hexcore/remote/http_message.hpp"
+#include "hexcore/remote/remote_account.hpp"
 #include "hexcore/remote/remote_devices.hpp"
 #include "hexcore/remote/remote_network.hpp"
 #include "hexcore/remote/remote_server.hpp"
@@ -366,6 +367,23 @@ private slots:
         RemoteServer server(&chat, &store);
         server.setPreferredPort(47999);
         server.setLanEnabled(true);
+        // Con HEXCORE_REMOTE_DEMO_ACCOUNT=1, sin cuenta: la página pide crearla.
+        RemoteAccount account;
+        if (qEnvironmentVariableIntValue("HEXCORE_REMOTE_DEMO_ACCOUNT") == 1)
+            server.setAccount(&account);
+        // Unos ajustes de mentira, para ver la hoja de Ajustes.
+        QJsonObject options{{"web", true}, {"webAvailable", true}, {"theme", "graphite"}, {"accent", "mint"},
+                            {"chatModel", "gemma.hnf"}, {"imageModel", ""},
+                            {"textModels", QJsonArray{QJsonObject{{"file", "gemma.hnf"}, {"label", "Gemma 4 12B"}},
+                                                      QJsonObject{{"file", "qwen.hnf"}, {"label", "Qwen 3.5 9B"}}}},
+                            {"imageModels", QJsonArray{QJsonObject{{"file", "flux.hnf"}, {"label", "FLUX.2 klein"}}}}};
+        server.setOptions([&options] { return options; }, [&options, &chat](const QString& k, const QJsonValue& v) {
+            if (k == QLatin1String("thinking"))
+                chat.setThinkingLevel(v.toInt());
+            else
+                options.insert(k, v);
+            return true;
+        });
         const QString key = server.pairedDevices().join(QStringLiteral("demo"));
         QFile keyFile(QDir::temp().filePath(QStringLiteral("hex-remote-demo-key.txt")));
         QVERIFY(keyFile.open(QIODevice::WriteOnly));
@@ -456,6 +474,154 @@ private slots:
         const QByteArray junk = R"({"text":"x","images":["aG9sYQ=="]})";
         std::unique_ptr<Peer> bad(ask(port, "POST", "/api/send", key.toUtf8(), junk));
         QCOMPARE(bad->status(), 400);
+    }
+    // La cuenta: se guarda sin la contraseña, se comprueba y, tras varios
+    // fallos desde una dirección, esa dirección espera.
+    void laCuentaGuardaSoloLaDerivacion() {
+        QTemporaryDir dir;
+        const QString file = dir.filePath(QStringLiteral("remote-account.json"));
+        RemoteAccount account;
+        account.setIterationsForTests(1000);
+        account.open(file);
+        QVERIFY(!account.exists());
+        QVERIFY(!account.create(QStringLiteral(""), QStringLiteral("secreta1")));
+        QVERIFY(!account.create(QStringLiteral("andres"), QStringLiteral("corta")));
+        QVERIFY(account.create(QStringLiteral(" Andres "), QStringLiteral("secreta1")));
+        QVERIFY(!account.create(QStringLiteral("otro"), QStringLiteral("secreta2")));   // ya hay una
+        QCOMPARE(account.user(), QStringLiteral("Andres"));
+        QFile saved(file);
+        QVERIFY(saved.open(QIODevice::ReadOnly));
+        QVERIFY(!saved.readAll().contains("secreta1"));
+        saved.close();
+
+        RemoteAccount again;
+        again.open(file);
+        QVERIFY(again.exists());
+        QCOMPARE(again.check(QStringLiteral("andres"), QStringLiteral("secreta1"), QStringLiteral("a")),
+                 RemoteAccount::Result::Ok);
+        for (int i = 0; i < 5; ++i)
+            QCOMPARE(again.check(QStringLiteral("andres"), QStringLiteral("mala"), QStringLiteral("a")),
+                     RemoteAccount::Result::Wrong);
+        int seconds = 0;
+        QCOMPARE(again.check(QStringLiteral("andres"), QStringLiteral("secreta1"), QStringLiteral("a"), &seconds),
+                 RemoteAccount::Result::Wait);
+        QVERIFY(seconds > 0);
+        // Otra dirección no espera.
+        QCOMPARE(again.check(QStringLiteral("andres"), QStringLiteral("secreta1"), QStringLiteral("b")),
+                 RemoteAccount::Result::Ok);
+
+        QSignalSpy replaced(&again, &RemoteAccount::replaced);
+        again.reset();
+        QVERIFY(!again.exists());
+        QVERIFY(!QFile::exists(file));
+        QCOMPARE(replaced.count(), 1);
+    }
+
+    // Por HTTP: sin cuenta, la página la crea; con ella, se entra con usuario
+    // y contraseña; cambiarla echa a todos.
+    void seEntraConLaCuenta() {
+        ChatSession chat;
+        QVERIFY(startReady(chat));
+        RemoteAccount account;
+        account.setIterationsForTests(1000);
+        RemoteServer server(&chat, nullptr);
+        server.setPreferredPort(0);
+        server.setAnyPeerForTests(true);
+        // Lo que entró antes de haber cuenta ya no vale.
+        const QString old = server.pairedDevices().join(QStringLiteral("viejo"));
+        server.setAccount(&account);
+        QVERIFY(server.pairedDevices().devices().isEmpty());
+        server.setLanEnabled(true);
+        const int port = server.port();
+
+        std::unique_ptr<Peer> status(ask(port, "GET", "/api/account"));
+        QCOMPARE(status->status(), 200);
+        QCOMPARE(status->json().value(QLatin1String("exists")).toBool(), false);
+        QCOMPARE(std::unique_ptr<Peer>(ask(port, "GET", "/api/events", old.toUtf8()))->status(), 401);
+        std::unique_ptr<Peer> noCreate(ask(port, "POST", "/api/pair", {}, R"({"name":"iPhone","user":"a","password":"secreta1"})"));
+        QCOMPARE(noCreate->status(), 403);
+        QCOMPARE(noCreate->json().value(QLatin1String("error")).toString(), QStringLiteral("setup"));
+        std::unique_ptr<Peer> shortPw(ask(port, "POST", "/api/pair", {}, R"({"name":"iPhone","user":"a","password":"x","create":true})"));
+        QCOMPARE(shortPw->status(), 400);
+        QCOMPARE(shortPw->json().value(QLatin1String("error")).toString(), QStringLiteral("password"));
+        std::unique_ptr<Peer> created(ask(port, "POST", "/api/pair", {}, R"({"name":"iPhone","user":"andres","password":"secreta1","create":true})"));
+        QCOMPARE(created->status(), 200);
+        QVERIFY(account.exists());
+        const QByteArray key = created->json().value(QLatin1String("key")).toString().toUtf8();
+        QCOMPARE(std::unique_ptr<Peer>(ask(port, "GET", "/api/account"))->json().value(QLatin1String("exists")).toBool(), true);
+
+        // Ya con cuenta: crear otra no se puede, y sin la contraseña no se entra.
+        std::unique_ptr<Peer> wrong(ask(port, "POST", "/api/pair", {}, R"({"name":"Pixel","user":"andres","password":"otra-cosa","create":true})"));
+        QCOMPARE(wrong->status(), 403);
+        QCOMPARE(wrong->json().value(QLatin1String("error")).toString(), QStringLiteral("wrong"));
+        std::unique_ptr<Peer> right(ask(port, "POST", "/api/pair", {}, R"({"name":"Pixel","user":"ANDRES","password":"secreta1"})"));
+        QCOMPARE(right->status(), 200);
+        QCOMPARE(server.devices().size(), 2);
+        Peer events(port);
+        QVERIFY(events.send("GET", "/api/events", key));
+        QVERIFY(events.read("event: snapshot").contains("event: snapshot"));
+
+        // Cambiar la contraseña echa a todos.
+        QVERIFY(account.change(QStringLiteral("andres"), QStringLiteral("nueva-123")));
+        QVERIFY(server.devices().isEmpty());
+        QTRY_VERIFY_WITH_TIMEOUT((events.drain(), events.closed()), 3000);
+        QCOMPARE(std::unique_ptr<Peer>(ask(port, "GET", "/api/events", key))->status(), 401);
+
+        // Muchos intentos malos desde una dirección: a esperar.
+        for (int i = 0; i < 5; ++i)
+            std::unique_ptr<Peer>(ask(port, "POST", "/api/pair", {}, R"({"name":"x","user":"andres","password":"mala-mala"})"));
+        std::unique_ptr<Peer> waiting(ask(port, "POST", "/api/pair", {}, R"({"name":"x","user":"andres","password":"nueva-123"})"));
+        QCOMPARE(waiting->status(), 429);
+        QVERIFY(waiting->json().value(QLatin1String("seconds")).toInt() > 0);
+    }
+    // El modo agente y los ajustes desde el móvil.
+    void modoAgenteYAjustesDesdeElMovil() {
+        ChatSession chat;
+        QVERIFY(startReady(chat));
+        RemoteServer server(&chat, nullptr);
+        server.setPreferredPort(0);
+        server.setAnyPeerForTests(true);
+        int thinking = 0;
+        server.setOptions([&thinking] { return QJsonObject{{"theme", "graphite"}, {"thinkingSet", thinking}}; },
+                          [&thinking](const QString& key, const QJsonValue& value) {
+                              if (key != QLatin1String("thinking"))
+                                  return false;
+                              thinking = value.toInt();
+                              return true;
+                          });
+        server.setLanEnabled(true);
+        const int port = server.port();
+        const QByteArray key = server.pairedDevices().join(QStringLiteral("Pixel")).toUtf8();
+
+        Peer events(port);
+        QVERIFY(events.send("GET", "/api/events", key));
+        const QJsonObject first = lastEvent(events.read("event: snapshot"), "snapshot");
+        QCOMPARE(first.value(QLatin1String("mode")).toString(), QStringLiteral("chat"));
+        QVERIFY(!first.value(QLatin1String("catalog")).toArray().isEmpty());
+        QCOMPARE(first.value(QLatin1String("options")).toObject().value(QLatin1String("theme")).toString(), QStringLiteral("graphite"));
+        QVERIFY(first.value(QLatin1String("permission")).toObject().isEmpty());
+
+        // El modo: solo chat o agent.
+        QCOMPARE(std::unique_ptr<Peer>(ask(port, "POST", "/api/mode", key, R"({"mode":"otro"})"))->status(), 400);
+        QCOMPARE(std::unique_ptr<Peer>(ask(port, "POST", "/api/mode", key, R"({"mode":"agent"})"))->status(), 200);
+        QCOMPARE(chat.mode(), QStringLiteral("agent"));
+        // Las herramientas: solo ids del catálogo.
+        const QString topic = first.value(QLatin1String("catalog")).toArray().first().toObject().value(QLatin1String("id")).toString();
+        const QByteArray tools = "{\"tools\":[\"" + topic.toUtf8() + "\",\"inventada\"]}";
+        QCOMPARE(std::unique_ptr<Peer>(ask(port, "POST", "/api/tools", key, tools))->status(), 200);
+        QCOMPARE(chat.agentTools(), QStringList{topic});
+        // Sin permiso que contestar, no se contesta nada.
+        QCOMPARE(std::unique_ptr<Peer>(ask(port, "POST", "/api/permission", key, R"({"tool":"trash","allow":true})"))->status(), 409);
+        // Un ajuste: lo aplica quien monta la aplicación.
+        QCOMPARE(std::unique_ptr<Peer>(ask(port, "POST", "/api/option", key, R"({"key":"thinking","value":2})"))->status(), 200);
+        QCOMPARE(thinking, 2);
+        QCOMPARE(std::unique_ptr<Peer>(ask(port, "POST", "/api/option", key, R"({"key":"motor","value":"x"})"))->status(), 400);
+        // Y el estado nuevo llega por los eventos.
+        const QJsonObject now = lastEvent(events.read("\"thinkingSet\":2"), "state");
+        QCOMPARE(now.value(QLatin1String("options")).toObject().value(QLatin1String("thinkingSet")).toInt(), 2);
+        QCOMPARE(now.value(QLatin1String("mode")).toString(), QStringLiteral("agent"));
+        // Sin clave, nada de esto.
+        QCOMPARE(std::unique_ptr<Peer>(ask(port, "POST", "/api/mode", {}, R"({"mode":"chat"})"))->status(), 401);
     }
 };
 

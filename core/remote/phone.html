@@ -20,6 +20,15 @@
   <img src="/icon.png" alt="">
   <h1 data-t="pairTitle"></h1>
   <p id="pairText"></p>
+  <!-- La cuenta de este Hex: crearla (la primera vez, desde casa) o entrar.
+       Es un formulario de verdad para que el móvil ofrezca guardar la
+       contraseña; se envía con fetch, no navegando. -->
+  <form id="login" class="login hidden" autocomplete="on">
+    <input id="loginUser" name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+    <input id="loginPassword" name="password" type="password" autocomplete="current-password" required>
+    <input id="loginConfirm" name="confirm" type="password" autocomplete="new-password" class="hidden">
+    <button id="loginGo" type="submit"></button>
+  </form>
   <p id="pairError" class="err"></p>
   <div class="paste">
     <button id="pairGo" class="hidden" data-t="pairGo"></button>
@@ -42,6 +51,16 @@
   <div id="banner" class="banner hidden"></div>
   <main id="list"></main>
   <footer>
+    <!-- Una herramienta del agente pide permiso: se contesta aquí o en el PC. -->
+    <div id="permission" class="permission hidden">
+      <b id="permTitle"></b>
+      <p id="permText"></p>
+      <ul id="permItems"></ul>
+      <div class="perm-buttons">
+        <button id="permDecline"></button>
+        <button id="permAccept" class="accept"></button>
+      </div>
+    </div>
     <div class="composer">
       <div class="attach-row hidden" id="attachRow"></div>
       <div class="composer-row">
@@ -65,14 +84,40 @@
       <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
     </button>
   </div>
+  <div class="segments" id="modeBar">
+    <button data-mode="chat">HexChat</button><button data-mode="agent">HexAgent</button>
+  </div>
   <button class="new-btn" id="drawerNew">
     <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span data-t="newChat"></span>
   </button>
   <div class="conv-list" id="convList"></div>
+  <div class="drawer-foot">
+    <button class="foot-btn hidden" id="toolsBtn">
+      <svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      <span data-t="tools"></span>
+    </button>
+    <button class="foot-btn" id="settingsBtn">
+      <svg viewBox="0 0 24 24"><path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>
+      <span data-t="settings"></span>
+    </button>
+  </div>
 </nav>
+
+<!-- Hojas a pantalla completa: las herramientas del agente y los ajustes. -->
+<section id="sheet" class="sheet hidden">
+  <header>
+    <button class="icon-btn" id="sheetBack" aria-label="back">
+      <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+    <div class="head-mid"><div class="head-title" id="sheetTitle"></div></div>
+    <span class="icon-btn"></span>
+  </header>
+  <div class="sheet-body" id="sheetBody"></div>
+</section>
 
 <script src="/phone-text.js"></script>
 <script src="/phone-markdown.js"></script>
 <script src="/phone.js"></script>
+<script src="/phone-agent.js"></script>
 </body>
 </html>

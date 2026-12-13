@@ -1,0 +1,231 @@
+"use strict";
+// La página del móvil: el modo (HexChat / HexAgent), las herramientas del
+// agente, el permiso que pide una de ellas y los ajustes del día a día. Va
+// detrás de phone.js y usa lo suyo (`state`, `post`, `t`, `el`, `$`); phone.js
+// la llama con cada estado nuevo (`applyAgent`).
+
+// Los mismos temas y acentos que la ventana (Theme.qml).
+const PALETTES = {
+  graphite: { light: false, sidebar: "#111214", window: "#17181b", surface: "#22242a", hover: "#2b2e35", hairline: "#24262b",
+    code: "#0f1012", card: "#1d1f23", text: "#e6e6e3", soft: "#a9aaa6", muted: "#8b8c88", dim: "#6f706c", danger: "#e58a7a" },
+  black: { light: false, sidebar: "#050505", window: "#0b0b0b", surface: "#171717", hover: "#222222", hairline: "#1c1c1c",
+    code: "#000000", card: "#131313", text: "#ececec", soft: "#a8a8a8", muted: "#8a8a8a", dim: "#6a6a6a", danger: "#e58a7a" },
+  light: { light: true, sidebar: "#efefed", window: "#fafaf9", surface: "#e4e4e0", hover: "#dadad6", hairline: "#dcdcd8",
+    code: "#f0f0ee", card: "#ffffff", text: "#141517", soft: "#3a3b3f", muted: "#55565b", dim: "#77787d", danger: "#c2513f" }
+};
+const ACCENTS = {
+  mint: { dark: ["#7fd1b9", "#0f2b24"], light: ["#1f8f72", "#ffffff"] },
+  blue: { dark: ["#8ab4f0", "#0f1f38"], light: ["#2f6fd0", "#ffffff"] },
+  violet: { dark: ["#b9a3ec", "#241a3d"], light: ["#7350c8", "#ffffff"] },
+  amber: { dark: ["#e6b86a", "#33240a"], light: ["#a86a0a", "#ffffff"] },
+  rose: { dark: ["#ec9ab4", "#3a1522"], light: ["#c03a68", "#ffffff"] },
+  neutral: { dark: ["#d4d4d0", "#1a1a1a"], light: ["#3d3e41", "#ffffff"] }
+};
+
+let sheet = "";        // la hoja abierta: "", "tools" o "settings"
+let lastLook = "";
+
+function applyLook(theme, accent) {
+  const look = theme + "/" + accent;
+  if (look === lastLook) return;
+  lastLook = look;
+  const p = PALETTES[theme] || PALETTES.graphite;
+  const a = (ACCENTS[accent] || ACCENTS.mint)[p.light ? "light" : "dark"];
+  const root = document.documentElement.style;
+  for (const k of ["sidebar", "window", "surface", "hover", "hairline", "code", "card", "text", "soft", "muted", "dim", "danger"])
+    root.setProperty("--" + k, p[k]);
+  root.setProperty("--accent", a[0]);
+  root.setProperty("--accent-text", a[1]);
+  document.documentElement.style.colorScheme = p.light ? "light" : "dark";
+  // La barra del sistema del móvil, del color de arriba; y para la próxima
+  // vez que se abra, que no salga un momento con el tema de siempre.
+  const bar = document.querySelector('meta[name="theme-color"]');
+  if (bar) bar.setAttribute("content", p.sidebar);
+  localStorage.setItem("hexLook", look);
+}
+{
+  const saved = (localStorage.getItem("hexLook") || "").split("/");
+  if (saved.length === 2) applyLook(saved[0], saved[1]);
+}
+
+// Con cada estado: el modo, el permiso, el aspecto y la hoja abierta.
+function applyAgent(s) {
+  const agent = s.mode === "agent";
+  document.querySelectorAll("#modeBar button").forEach(b => {
+    b.classList.toggle("on", b.dataset.mode === s.mode);
+    b.disabled = s.state === "generating" && b.dataset.mode !== s.mode;
+  });
+  $("toolsBtn").classList.toggle("hidden", !agent);
+  if (s.options) applyLook(s.options.theme, s.options.accent);
+  showPermission(s.permission || {});
+  if (sheet === "tools" && !agent) closeSheet();
+  else if (sheet) renderSheet();
+}
+
+// ---- El permiso ----
+function showPermission(p) {
+  const box = $("permission");
+  if (!p.tool) { box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  $("permTitle").textContent = p.title || "";
+  $("permText").textContent = p.text || "";
+  const items = $("permItems");
+  items.innerHTML = "";
+  for (const it of p.items || []) {
+    const li = el("li", "", it.path + (it.size ? " · " + sizeText(it.size) : ""));
+    items.appendChild(li);
+  }
+  $("permAccept").textContent = p.accept || t("allow");
+  $("permDecline").textContent = p.decline || t("deny");
+  $("permAccept").onclick = () => answer(p.tool, true);
+  $("permDecline").onclick = () => answer(p.tool, false);
+}
+
+async function answer(tool, allow) {
+  $("permAccept").disabled = $("permDecline").disabled = true;
+  await post("/api/permission", { tool, allow });
+  $("permAccept").disabled = $("permDecline").disabled = false;
+}
+
+// ---- Las hojas ----
+function openSheet(which) {
+  sheet = which;
+  closeDrawer();
+  $("sheet").classList.remove("hidden");
+  renderSheet();
+}
+function closeSheet() {
+  sheet = "";
+  $("sheet").classList.add("hidden");
+}
+
+function renderSheet() {
+  const body = $("sheetBody");
+  const top = body.scrollTop;
+  body.innerHTML = "";
+  $("sheetTitle").textContent = t(sheet === "tools" ? "tools" : "settings");
+  if (sheet === "tools") renderTools(body); else renderSettings(body);
+  body.scrollTop = top;
+}
+
+function switchButton(on, onClick, disabled) {
+  const b = el("button", "switch" + (on ? " on" : ""));
+  b.disabled = !!disabled;
+  b.onclick = onClick;
+  return b;
+}
+
+function row(name, about, control, cls) {
+  const r = el("div", "row" + (cls ? " " + cls : ""));
+  const text = el("div", "row-text");
+  text.appendChild(el("div", "row-name", name));
+  if (about) text.appendChild(el("div", "row-about", about));
+  r.appendChild(text);
+  if (control) r.appendChild(control);
+  return r;
+}
+
+function card(title, parent) {
+  if (title) parent.appendChild(el("div", "card-title", title));
+  const c = el("div", "card");
+  parent.appendChild(c);
+  return c;
+}
+
+// Como en la ventana: al apagar un tema, lo que cuelga de él deja de servir.
+function toggleTool(id) {
+  const tools = (state.agentTools || []).filter(other => other !== id);
+  if (!(state.agentTools || []).includes(id)) tools.push(id);
+  post("/api/tools", { tools });
+}
+
+function renderTools(body) {
+  body.appendChild(el("p", "sheet-note", t("toolsHow")));
+  const catalog = state.catalog || [];
+  const on = id => (state.agentTools || []).includes(id);
+  for (const topic of catalog.filter(c => !c.within)) {
+    const c = card("", body);
+    c.appendChild(row(topic.title, topic.offered === false ? t("notOffered") : topic.summary,
+                      switchButton(on(topic.id), () => toggleTool(topic.id)), topic.offered === false ? "off" : ""));
+    for (const tool of catalog.filter(x => x.within === topic.id)) {
+      const about = tool.summary;
+      c.appendChild(row(tool.title, about, switchButton(on(tool.id), () => toggleTool(tool.id), !on(topic.id)),
+                        "sub" + (on(topic.id) ? "" : " off")));
+    }
+  }
+}
+
+function setOption(key, value) { post("/api/option", { key, value }); }
+
+function choiceList(parent, items, current, onPick, disabled) {
+  for (const it of items) {
+    const b = el("button", "choice" + (it.file === current ? " on" : ""), it.label);
+    b.disabled = !!disabled;
+    b.onclick = () => { if (it.file !== current) onPick(it.file); };
+    parent.appendChild(b);
+  }
+}
+
+function renderSettings(body) {
+  const o = state.options || {};
+  const busy = state.state === "generating";
+  // Los modelos: los de este equipo, o los del otro si el motor es prestado.
+  const models = card(t("chatModel"), body);
+  if (!(o.textModels || []).length) models.appendChild(row(t("noModels")));
+  choiceList(models, o.textModels || [], o.chatModel, f => setOption("chatModel", f), busy);
+  if ((o.imageModels || []).length || o.imageModel) {
+    const images = card(t("imageModel"), body);
+    choiceList(images, [{ file: "", label: t("none") }].concat(o.imageModels || []), o.imageModel || "",
+               f => setOption("imageModel", f), state.imageWorking);
+  }
+  if (busy) body.appendChild(el("p", "sheet-note", t("modelBusy")));
+
+  const answer = card(t("answers"), body);
+  if (state.canThink) {
+    const seg = el("div", "segments");
+    seg.style.margin = "10px 12px";
+    ["thinkNo", "thinkLight", "thinkMedium", "thinkHigh"].forEach((k, i) => {
+      const b = el("button", state.thinking === i ? "on" : "", t(k));
+      b.onclick = () => setOption("thinking", i);
+      seg.appendChild(b);
+    });
+    answer.appendChild(row(t("thinkLevel"), t("thinkingHow")));
+    answer.appendChild(seg);
+  }
+  answer.appendChild(row(t("useWeb"), o.webAvailable === false ? t("webUnavailable") : t("useWebHow"),
+                         switchButton(!!o.web, () => setOption("web", !o.web))));
+
+  const look = card(t("look"), body);
+  const themes = el("div", "swatches");
+  for (const [id, name] of [["graphite", "themeGraphite"], ["black", "themeBlack"], ["light", "themeLight"]]) {
+    const p = PALETTES[id];
+    const b = el("button", "theme-chip" + (o.theme === id ? " on" : ""), t(name));
+    b.style.background = p.window; b.style.color = p.text;
+    b.onclick = () => setOption("theme", id);
+    themes.appendChild(b);
+  }
+  look.appendChild(themes);
+  const accents = el("div", "swatches");
+  const light = (PALETTES[o.theme] || PALETTES.graphite).light;
+  for (const id of Object.keys(ACCENTS)) {
+    const b = el("button", "swatch" + (o.accent === id ? " on" : ""));
+    b.style.background = ACCENTS[id][light ? "light" : "dark"][0];
+    b.setAttribute("aria-label", id);
+    b.onclick = () => setOption("accent", id);
+    accents.appendChild(b);
+  }
+  look.appendChild(accents);
+  body.appendChild(el("p", "sheet-note", t("onPcToo")));
+}
+
+// ---- Botones ----
+document.querySelectorAll("#modeBar button").forEach(b => {
+  b.onclick = async () => {
+    if (b.dataset.mode === state.mode) return;
+    const r = await post("/api/mode", { mode: b.dataset.mode });
+    if (r && r.ok) closeDrawer();
+  };
+});
+$("toolsBtn").onclick = () => openSheet("tools");
+$("settingsBtn").onclick = () => openSheet("settings");
+$("sheetBack").onclick = closeSheet;

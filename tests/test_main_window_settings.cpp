@@ -281,8 +281,11 @@ private slots:
     void accesoDesdeElMovil() {
         hexui::installTranslation(QLocale("es"));
         ChatSession chat;
+        hexcore::RemoteAccount account;
+        account.setIterationsForTests(1000);
         hexcore::RemoteServer remote(&chat, nullptr);
         remote.setPreferredPort(0);
+        remote.setAccount(&account);
         QQmlApplicationEngine engine;
         hexui::loadMainWindow(engine, chat, m_settings, {}, nullptr, &remote);
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
@@ -294,6 +297,20 @@ private slots:
         QTRY_VERIFY((on = shown(window->contentItem(), QStringLiteral("remoteLanOn"))));
         QVERIFY(shown(window->contentItem(), QStringLiteral("remoteNoDevices")));
         QVERIFY(!remote.listening());
+
+        // La cuenta se crea aquí mismo: con las contraseñas distintas, no.
+        QVERIFY(shown(window->contentItem(), QStringLiteral("remoteAccountForm")));
+        shown(window->contentItem(), QStringLiteral("accountUser"))->setProperty("text", QStringLiteral("andres"));
+        shown(window->contentItem(), QStringLiteral("accountPassword"))->setProperty("text", QStringLiteral("secreta1"));
+        shown(window->contentItem(), QStringLiteral("accountConfirm"))->setProperty("text", QStringLiteral("secreta2"));
+        QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("accountGo")), "clicked"));
+        QVERIFY(!account.exists());
+        QVERIFY(shown(window->contentItem(), QStringLiteral("accountError"))->property("text").toString().contains(QStringLiteral("no coinciden")));
+        shown(window->contentItem(), QStringLiteral("accountConfirm"))->setProperty("text", QStringLiteral("secreta1"));
+        QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("accountGo")), "clicked"));
+        QVERIFY(account.exists());
+        QTRY_VERIFY(!shown(window->contentItem(), QStringLiteral("remoteAccountForm")));
+        QVERIFY(shown(window->contentItem(), QStringLiteral("remoteAccountChange")));
 
         QVERIFY(QMetaObject::invokeMethod(on, "clicked"));
         QVERIFY(m_settings.lanAccess());

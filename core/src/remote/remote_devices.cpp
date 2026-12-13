@@ -158,6 +158,17 @@ QString RemoteDevices::check(const QString& key) {
     return {};
 }
 
+void RemoteDevices::clear() {
+    if (m_devices.isEmpty())
+        return;
+    const QList<Device> gone = m_devices;
+    m_devices.clear();
+    save();
+    emit changed();
+    for (const Device& d : gone)
+        emit removed(d.id);
+}
+
 bool RemoteDevices::remove(const QString& id) {
     for (qsizetype i = 0; i < m_devices.size(); ++i) {
         if (m_devices.at(i).id != id)

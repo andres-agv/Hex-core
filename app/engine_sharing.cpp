@@ -12,7 +12,8 @@ constexpr int kRoomMs = 20000;
 }
 
 EngineSharing wireEngineSharing(QQmlApplicationEngine& engine, hexcore::ChatSession& chat,
-                                hexcore::Settings& settings, hexcore::ModelLibrary* models) {
+                                hexcore::Settings& settings, hexcore::ModelLibrary* models,
+                                hexcore::RemoteAccount* account) {
     qmlRegisterUncreatableType<hexcore::EngineServer>("HexCore.Backend", 1, 0, "EngineServer",
                                                       QStringLiteral("lo crea la aplicación"));
     qmlRegisterUncreatableType<hexcore::EngineLink>("HexCore.Backend", 1, 0, "EngineLink",
@@ -24,6 +25,8 @@ EngineSharing wireEngineSharing(QQmlApplicationEngine& engine, hexcore::ChatSess
     sharing.lender = lender;
     if (!settings.dataFolder().isEmpty())
         lender->openDevices(QDir(settings.dataFolder()).filePath(QStringLiteral("engine-devices.json")));
+    // La misma cuenta que la del móvil.
+    lender->setAccount(account);
     const auto followLocal = [lender, &settings, models] {
         lender->setRuntime(settings.runtimePath());
         lender->setModelsFolder(models->folder());

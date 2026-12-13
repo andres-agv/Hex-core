@@ -5,7 +5,8 @@ import HexCore.Backend
 
 // Motor y modelo › Otro equipo: el modelo corre en la tarjeta de otro equipo
 // de casa que presta su motor (`EngineLink`). Sin emparejar, buscarlo en la
-// red y emparejarse; emparejado, cómo se llega a él y qué modelos suyos se usan.
+// red (o dar su dirección, por Tailscale) y entrar con su cuenta, o crearla si
+// aún no tiene; emparejado, cómo se llega a él y qué modelos suyos se usan.
 ColumnLayout {
     id: group
     objectName: "remoteEngineGroup"
@@ -17,6 +18,15 @@ ColumnLayout {
     // El nombre de un modelo del otro equipo: el del catálogo, o el fichero.
     property var nameOf: file => file
     spacing: 14
+    // El equipo elegido para entrar: {name, address, port, account}.
+    property var chosen: null
+    Connections {
+        target: group.link
+        function onPaired() {
+            group.chosen = null
+            accountForm.clear()
+        }
+    }
 
     readonly property var textModels: link ? link.models.filter(m => m.kind !== "image") : []
     readonly property var imageModels: link ? link.models.filter(m => m.kind === "image") : []
@@ -89,15 +99,57 @@ ColumnLayout {
                 description: modelData.address
                 SettingsButton {
                     objectName: "remoteEnginePair"
-                    kind: "accent"
+                    kind: group.chosen && group.chosen.address === modelData.address ? "plain" : "accent"
                     text: qsTr("Use")
                     enabled: !group.link.pairing
-                    onClicked: group.link.pair(modelData.address, modelData.port)
+                    onClicked: group.chosen = modelData
                 }
             }
         }
+        // Por Tailscale (o si la búsqueda no lo encuentra): su dirección a mano.
         SettingRow {
-            visible: group.link !== null && group.link.pairError !== "" && !group.settings.remotePaired
+            visible: !group.settings.remotePaired && group.link !== null
+            title: qsTr("By its address")
+            description: qsTr("Through Tailscale, or if it does not show up: its address, for example 100.64.1.2.")
+            SettingsField {
+                id: manualAddress
+                objectName: "remoteEngineAddress"
+                Layout.preferredWidth: 200
+                placeholderText: "100.64.1.2"
+                onAccepted: manualUse.clicked()
+            }
+            SettingsButton {
+                id: manualUse
+                objectName: "remoteEngineAddressUse"
+                text: qsTr("Use")
+                enabled: manualAddress.text.trim() !== ""
+                onClicked: {
+                    const address = manualAddress.text.trim()
+                    group.chosen = { name: address, address: address, port: 0, account: true }
+                }
+            }
+        }
+        // Entrar en el elegido con su cuenta, o crearla si aún no tiene.
+        SettingRow {
+            visible: !group.settings.remotePaired && group.chosen !== null
+            title: group.chosen ? group.chosen.name : ""
+            descriptionName: "remoteEngineLoginNote"
+            description: !group.chosen ? ""
+                : group.chosen.account ? qsTr("Sign in with the account of that Hex.")
+                : qsTr("That Hex has no account yet. Create it here: your phone and your other computers will sign in with it.")
+            below: AccountForm {
+                id: accountForm
+                objectName: "remoteEngineLogin"
+                Layout.topMargin: 6
+                creating: group.chosen !== null && !group.chosen.account
+                busy: group.link !== null && group.link.pairing
+                error: group.link ? group.link.pairError : ""
+                onSubmitted: (user, password) => group.link.pair(group.chosen.address, group.chosen.port,
+                                                                 user, password, creating)
+            }
+        }
+        SettingRow {
+            visible: group.link !== null && group.link.pairError !== "" && !group.settings.remotePaired && group.chosen === null
             descriptionName: "remoteEnginePairError"
             description: group.link ? group.link.pairError : ""
             descriptionColor: Theme.danger

@@ -11,6 +11,7 @@
 #include <functional>
 #include <memory>
 
+#include "hexcore/remote/remote_account.hpp"
 #include "hexcore/remote/remote_devices.hpp"
 
 class QProcess;
@@ -27,13 +28,17 @@ namespace hexcore {
 //
 // Escucha en un puerto fijo (`kPort`) y contesta en la red de casa a quien
 // pregunta quién presta un motor (`kDiscoveryPort`, por UDP). Emparejar no
-// pide nada (decisión del 2026-12-13): cualquier equipo de casa o de Tailscale
-// que lo pide recibe su clave, que sirve para ver en Ajustes quién lo usa y
-// poder quitarlo.
+// pide QR ni códigos, para que valga en un servidor sin pantalla: se entra con
+// la cuenta de este Hex (`setAccount`, la misma que la del móvil). Sin cuenta
+// todavía, el primer equipo que llega desde casa la crea; con cuenta, quien
+// da usuario y contraseña recibe su clave, que sale en la lista de equipos.
+// Sin `setAccount` (pruebas) se entra sin nada.
 //
 // Cada conexión lleva una primera línea JSON con lo que pide
 // (`{"hex_engine":1,"op":…}`):
-//   pair {device}                → {key, name, tailscale}
+//   pair {device, user, password, create} → {key, name, tailscale}, o un error
+//       hex_setup (no hay cuenta: hay que crearla), hex_setup_home (se crea
+//       desde casa), hex_bad_user, hex_bad_password, hex_wrong_login, hex_wait
 //   models {key}                 → {name, models:[{file, kind, size}]}
 //   engine {key, model, ctx, device}
 //       lanza `helios_runtime --model <carpeta>/<model> --ctx <ctx>` para esa
@@ -65,6 +70,8 @@ public:
 
     // Dónde se guardan los equipos emparejados; vacío, solo en memoria.
     void openDevices(const QString& file);
+    // La cuenta con la que se entra; sin ella, se entra sin nada.
+    void setAccount(RemoteAccount* account);
     void setEnabled(bool enabled);
     bool enabled() const { return m_enabled; }
     // El motor y la carpeta de los modelos de este equipo.
@@ -133,6 +140,8 @@ private:
     bool anyEngine() const;
 
     RemoteDevices m_devices;
+    RemoteAccount* m_account = nullptr;
+    bool m_hadAccount = false;
     std::unique_ptr<QTcpServer> m_server;
     std::unique_ptr<QUdpSocket> m_discovery;
     QHash<QTcpSocket*, Link> m_links;

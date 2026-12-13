@@ -51,6 +51,8 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("lang"), QStringLiteral("Interface language for this run: en or es."), QStringLiteral("code")},
         {QStringLiteral("data"), QStringLiteral("Folder where conversations and settings are kept."),
          QStringLiteral("folder"), QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)},
+        {QStringLiteral("reset-account"),
+         QStringLiteral("Delete the account used from the phone and other computers; the first one to arrive from home creates a new one.")},
     });
     parser.process(app);
 
@@ -112,9 +114,19 @@ int main(int argc, char* argv[]) {
         qInfo().noquote() << "mensaje" << first << chat.messages()->index(first).data(hexcore::MessageModel::RoleRole).toString();
     });
     // El acceso desde el móvil: no escucha nada hasta que se enciende en Ajustes.
+    // Con la cuenta de este Hex (la misma para el motor prestado). Si se
+    // olvida la contraseña de un equipo sin pantalla, `--reset-account`.
+    hexcore::RemoteAccount account;
     hexcore::RemoteServer remote(&chat, &store);
-    if (data.exists())
+    if (data.exists()) {
+        account.open(data.filePath(QStringLiteral("remote-account.json")));
+        if (parser.isSet(QStringLiteral("reset-account"))) {
+            account.reset();
+            qInfo().noquote() << "acceso externo: cuenta borrada (--reset-account)";
+        }
         remote.openDevices(data.filePath(QStringLiteral("remote-devices.json")));
+    }
+    remote.setAccount(&account);
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);

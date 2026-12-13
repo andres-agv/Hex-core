@@ -18,6 +18,7 @@ struct EngineSharing {
     hexcore::EngineLink* link = nullptr;
 };
 EngineSharing wireEngineSharing(QQmlApplicationEngine& engine, hexcore::ChatSession& chat,
-                                hexcore::Settings& settings, hexcore::ModelLibrary* models);
+                                hexcore::Settings& settings, hexcore::ModelLibrary* models,
+                                hexcore::RemoteAccount* account = nullptr);
 
 }

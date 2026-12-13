@@ -30,29 +30,73 @@ function deviceName() {
   return "Navegador";
 }
 
-// Sin códigos: la página se da de alta sola. Hex solo la sirve a la red de
-// casa o a Tailscale, con su interruptor encendido.
+// Se entra con la cuenta de este Hex. Sin cuenta todavía, la página ofrece
+// crearla. `creating` dice cuál de las dos se enseña.
+let creating = false;
+
+// Sin formulario: «Conectando…», o un error con Reintentar.
 function showPair(message, error) {
   $("app").classList.add("hidden");
   $("pair").classList.remove("hidden");
+  $("login").classList.add("hidden");
   $("pairText").textContent = message || "";
   $("pairError").textContent = error || "";
   $("pairGo").classList.toggle("hidden", !error);
   applyText();
 }
 
+function showLogin(error) {
+  showPair(t(creating ? "setupHow" : "loginHow"), error);
+  $("pairGo").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  $("loginUser").placeholder = t("loginUser");
+  $("loginPassword").placeholder = t("loginPassword");
+  $("loginPassword").autocomplete = creating ? "new-password" : "current-password";
+  $("loginConfirm").placeholder = t("loginConfirm");
+  $("loginConfirm").classList.toggle("hidden", !creating);
+  $("loginConfirm").required = creating;
+  $("loginGo").textContent = t(creating ? "setupGo" : "loginGo");
+  if (!$("loginUser").value) $("loginUser").focus(); else $("loginPassword").focus();
+}
+
+// Pregunta a Hex si ya tiene cuenta y enseña el formulario que toca.
 async function join() {
   showPair(t("pairBusy"));
   try {
-    const r = await fetch("/api/pair", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: deviceName() }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.key) { showPair("", t("pairNet")); return; }
-    key = j.key;
-    localStorage.setItem("hexKey", key);
-    start();
+    const r = await fetch("/api/account");
+    const j = await r.json();
+    creating = !j.exists;
+    showLogin();
   } catch (e) {
     showPair("", t("pairNet"));
+  }
+}
+
+const LOGIN_ERRORS = { setup: "setupNeeded", setup_home: "setupHome", user: "badUser", password: "badPassword", wrong: "wrongLogin" };
+
+async function login() {
+  const user = $("loginUser").value.trim(), password = $("loginPassword").value;
+  if (creating && password !== $("loginConfirm").value) { showLogin(t("mismatch")); return; }
+  $("loginGo").disabled = true;
+  try {
+    const r = await fetch("/api/pair", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: deviceName(), user, password, create: creating }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.key) {
+      key = j.key;
+      localStorage.setItem("hexKey", key);
+      $("loginPassword").value = ""; $("loginConfirm").value = "";
+      start();
+      return;
+    }
+    // Otro creó la cuenta mientras tanto: ahora toca entrar.
+    if (j.error === "setup" || (creating && r.status === 403 && j.error === "wrong")) creating = false;
+    if (j.error === "wait") { showLogin(t("waitLogin").replace("%1", j.seconds || 5)); return; }
+    showLogin(t(LOGIN_ERRORS[j.error] || "pairNet"));
+  } catch (e) {
+    showPair("", t("pairNet"));
+  } finally {
+    $("loginGo").disabled = false;
   }
 }
 
@@ -153,6 +197,8 @@ function setState(s) {
   // mensaje aún es la respuesta anterior, y se quedaría a medio salir.
   if (was === "generating" && s.state !== "generating" && messages.length)
     renderMessage(messages.length - 1);
+  // El modo, el permiso y los ajustes (phone-agent.js).
+  if (typeof applyAgent === "function") applyAgent(s);
 }
 
 function updateComposer() {
@@ -595,6 +641,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 $("pairGo").onclick = () => join();
+$("login").onsubmit = e => { e.preventDefault(); login(); };
 
 // ---- Arranque ----
 applyText();
