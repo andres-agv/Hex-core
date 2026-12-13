@@ -245,13 +245,14 @@ private slots:
             QVERIFY(block.text.contains(QStringLiteral("\"Hecho número %1 con algo de texto para ocupar sitio\"").arg(id)));
     }
 
-    void bloqueOrdenaPorUsoYRecencia() {
+    // Por fecha, y las veces que se enseñó un hecho no lo adelantan.
+    void bloqueOrdenaPorRecencia() {
         const MemoryBlock block = memoryBlock(
             {fact(1, "Uno", FactState::Confirmed, 0, QDateTime::fromSecsSinceEpoch(100)),
              fact(2, "Dos", FactState::Confirmed, 5, QDateTime::fromSecsSinceEpoch(50)),
              fact(3, "Tres", FactState::Confirmed, 0, QDateTime::fromSecsSinceEpoch(200))},
             2000);
-        QCOMPARE(block.used, (QList<qint64>{2, 3, 1}));
+        QCOMPARE(block.used, (QList<qint64>{3, 1, 2}));
     }
 
     void topeDelBloque() {

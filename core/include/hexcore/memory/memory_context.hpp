@@ -16,8 +16,9 @@ struct MemoryBlock {
 };
 
 // Los hechos confirmados que quepan en `maxChars` (solo sus líneas: la
-// cabecera y el pie van aparte), siempre enteros (nunca se corta una frase). Primero los más usados y, a igualdad, los confirmados más
-// recientemente. En tercera persona y atribuidos a la persona: en el
+// cabecera y el pie van aparte), siempre enteros (nunca se corta una frase).
+// Primero los confirmados más recientemente; `Fact::uses` no cuenta para el
+// orden. En tercera persona y atribuidos a la persona: en el
 // experimento antiguo, los hechos en primera persona hacían que el modelo se
 // creyera la persona. Con la orden de no recitarlos y de no decir que ha
 // guardado nada (eso lo hace la persona en Configuración). En inglés, como el

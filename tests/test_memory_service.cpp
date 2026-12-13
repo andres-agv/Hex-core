@@ -1,5 +1,6 @@
 #include <QSignalSpy>
 #include <QTest>
+#include <QTimeZone>
 
 #include "hexcore/chat_session.hpp"
 #include "hexcore/conversation_store.hpp"
@@ -235,6 +236,28 @@ private slots:
         QVERIFY(service.contextFor(1, 8192).isEmpty());
         // Sin recuerdos queda la nota del final, para que «recuerda…» no acabe en un documento.
         QCOMPARE(service.closingNote(), hexcore::memory::rememberNote());
+    }
+
+    // Con más recuerdos de los que caben, uno nuevo entra en el bloque aunque
+    // los de antes ya se le hayan dado al modelo en muchas conversaciones.
+    void unRecuerdoNuevoEntraConLaMemoriaLlena() {
+        MemoryStore store;
+        QVERIFY(store.open(QStringLiteral(":memory:")));
+        MemoryService service(&store);
+        const QDateTime start = QDateTime::fromSecsSinceEpoch(1000, QTimeZone::UTC);
+        for (int i = 0; i < 60; ++i) {
+            const QString text = QStringLiteral("Recuerdo antiguo número %1 con texto para ocupar sitio").arg(i);
+            QVERIFY(store.addManual(QStringLiteral("nota"), QStringLiteral("n%1").arg(i), text, text, start.addSecs(i)));
+        }
+        for (int conversation = 1; conversation <= 5; ++conversation) {
+            const QString block = service.contextFor(conversation, 61440);
+            QVERIFY(!block.isEmpty());
+            QVERIFY2(!block.contains(QStringLiteral("número 0 ")), "tienen que sobrar recuerdos para que la prueba valga");
+        }
+        // Más largo que los demás: no cabe en lo que sobre detrás de ellos.
+        const QString fresh = QStringLiteral("Se muda a Gijón en enero y le deja el piso de Oviedo a su hermana Lucía");
+        QVERIFY(store.addManual(QStringLiteral("nota"), QStringLiteral("nueva"), fresh, fresh, start.addSecs(1000)));
+        QVERIFY2(service.contextFor(6, 61440).contains(fresh), "el recuerdo nuevo no llega al modelo");
     }
 
     // Borrar una conversación no borra lo que se recordó en ella.

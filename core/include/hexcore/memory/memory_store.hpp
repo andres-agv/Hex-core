@@ -87,7 +87,8 @@ public:
     // y pierden el enlace.
     void conversationRemoved(qint64 conversationId);
 
-    // Se le dieron al modelo (orden aproximado de uso).
+    // Se le dieron al modelo: cuenta las veces que entraron en el bloque. No
+    // dice que sirvieran, así que no vale para ordenar (`memoryBlock`).
     void markUsed(const QList<qint64>& ids, const QDateTime& now = {});
 
     // --- Cola ---

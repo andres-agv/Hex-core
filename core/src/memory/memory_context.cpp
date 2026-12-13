@@ -30,11 +30,11 @@ MemoryBlock memoryBlock(const QList<Fact>& facts, int maxChars) {
     for (const Fact& fact : facts)
         if (fact.state == FactState::Confirmed && !fact.sentence.trimmed().isEmpty())
             confirmed.append(fact);
-    std::stable_sort(confirmed.begin(), confirmed.end(), [](const Fact& a, const Fact& b) {
-        if (a.uses != b.uses)
-            return a.uses > b.uses;
-        return a.confirmedAt > b.confirmedAt;
-    });
+    // Solo por fecha. `uses` cuenta las veces que un hecho entró en el bloque,
+    // no las que sirvió: ordenando por él, con la memoria por encima del tope
+    // los que ya estaban sumaban en cada conversación y los nuevos no entraban.
+    std::stable_sort(confirmed.begin(), confirmed.end(),
+                     [](const Fact& a, const Fact& b) { return a.confirmedAt > b.confirmedAt; });
     MemoryBlock block;
     const QString header = QString::fromLatin1(kHeader);
     const QString footer = QString::fromLatin1(kFooter);
