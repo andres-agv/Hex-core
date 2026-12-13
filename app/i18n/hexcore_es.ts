@@ -20,13 +20,18 @@
     </message>
     <message>
         <location filename="../AccountForm.qml" line="29"/>
-        <source>The password needs at least 6 characters.</source>
-        <translation>La contraseña necesita al menos 6 caracteres.</translation>
+        <source>The password needs at least 10 characters.</source>
+        <translation>La contraseña necesita al menos 10 caracteres.</translation>
     </message>
     <message>
         <location filename="../AccountForm.qml" line="33"/>
         <source>The two passwords do not match.</source>
         <translation>Las dos contraseñas no coinciden.</translation>
+    </message>
+    <message>
+        <location filename="../AccountForm.qml" line="30"/>
+        <source>Write the password.</source>
+        <translation>Escribe la contraseña.</translation>
     </message>
     <message>
         <location filename="../AccountForm.qml" line="49"/>
@@ -42,6 +47,24 @@
         <location filename="../AccountForm.qml" line="67"/>
         <source>Repeat the password</source>
         <translation>Repite la contraseña</translation>
+    </message>
+</context>
+<context>
+    <name>AlreadyOpen</name>
+    <message>
+        <location filename="../AlreadyOpen.qml" line="28"/>
+        <source>Hex is already open</source>
+        <translation>Hex ya está abierto</translation>
+    </message>
+    <message>
+        <location filename="../AlreadyOpen.qml" line="37"/>
+        <source>Another Hex is using this data folder: %1. Use that window, or close it before opening Hex again.</source>
+        <translation>Otro Hex está usando esta carpeta de datos: %1. Usa esa ventana, o ciérrala antes de volver a abrir Hex.</translation>
+    </message>
+    <message>
+        <location filename="../AlreadyOpen.qml" line="47"/>
+        <source>Close</source>
+        <translation>Cerrar</translation>
     </message>
 </context>
 <context>
@@ -4288,8 +4311,8 @@
     </message>
     <message>
         <location filename="../../core/src/remote/engine_link.cpp" line="241"/>
-        <source>The password needs at least 6 characters.</source>
-        <translation>La contraseña necesita al menos 6 caracteres.</translation>
+        <source>The password needs at least 10 characters.</source>
+        <translation>La contraseña necesita al menos 10 caracteres.</translation>
     </message>
     <message>
         <location filename="../../core/src/remote/engine_link.cpp" line="243"/>
@@ -4790,6 +4813,11 @@
         <location filename="../../core/src/runtime_client.cpp" line="54"/>
         <source>The engine exited before it was ready (code %1).</source>
         <translation>El motor terminó antes de estar listo (código %1).</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/runtime_client.cpp" line="241"/>
+        <source>The engine announced an image of an impossible size.</source>
+        <translation>El motor anunció una imagen de un tamaño imposible.</translation>
     </message>
     <message>
         <location filename="../../core/src/runtime_client.cpp" line="116"/>

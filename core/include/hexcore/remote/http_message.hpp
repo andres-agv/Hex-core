@@ -7,6 +7,8 @@
 #include <QString>
 #include <QUrlQuery>
 
+#include <functional>
+
 namespace hexcore {
 
 // HTTP/1.1 mínimo para el acceso externo: lo justo para servir la página del
@@ -27,6 +29,11 @@ enum class HttpParse { NeedMore, Done, Bad, TooLarge };
 // Lee una petición del principio de `buffer`. Con `Done` la quita de él.
 // `maxBody`: lo más que se acepta de cuerpo.
 HttpParse parseHttpRequest(QByteArray& buffer, HttpRequest* request, qsizetype maxBody);
+// Lo mismo, con el tope decidido al ver las cabeceras (`head`: la petición sin
+// cuerpo), antes de guardar nada de él: a quien no se ha identificado no se le
+// lee un cuerpo grande.
+using HttpBodyLimit = std::function<qsizetype(const HttpRequest& head)>;
+HttpParse parseHttpRequest(QByteArray& buffer, HttpRequest* request, const HttpBodyLimit& maxBodyFor);
 
 // Una respuesta entera, con `Connection: close`, sin caché y sin que el
 // navegador adivine el tipo.

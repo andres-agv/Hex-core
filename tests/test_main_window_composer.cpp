@@ -288,6 +288,54 @@ private slots:
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_pensamiento.png")));
         }
     }
+
+    // Con el motor soltado por falta de uso, el mensaje espera a que vuelva a
+    // cargarse: mientras tanto se ve Parar (no Enviar), y pararlo lo deja sin
+    // enviar. Si no se para, sale solo y Parar sigue hasta que acaba.
+    void pararMientrasElMotorDespierta() {
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), {"--bos", "<bos>"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QObject* send = window->findChild<QObject*>("send");
+        QObject* stop = window->findChild<QObject*>("stop");
+        QVERIFY(send && stop);
+        QVERIFY(send->property("visible").toBool());
+        QVERIFY(!stop->property("visible").toBool());
+        chat.setUnloadAfterMs(100);
+        QTRY_VERIFY_WITH_TIMEOUT(chat.asleep(), 5000);
+        chat.setUnloadAfterMs(0);
+
+        chat.send(QStringLiteral("uno"));
+        QCOMPARE(chat.state(), ChatSession::State::Loading);
+        QVERIFY(stop->property("visible").toBool());
+        QVERIFY(!send->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(stop, "clicked"));
+        QVERIFY(!stop->property("visible").toBool());
+        QVERIFY(send->property("visible").toBool());
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(chat.messages()->data(chat.messages()->index(1), hexcore::MessageModel::NoteRole).toString(),
+                 QStringLiteral("cancelled"));
+
+        // Sin pararlo: Parar se ve desde que se envía hasta que acaba la respuesta.
+        chat.setUnloadAfterMs(100);
+        QTRY_VERIFY_WITH_TIMEOUT(chat.asleep(), 5000);
+        chat.setUnloadAfterMs(0);
+        bool sendShown = false;
+        chat.send(QStringLiteral("dos"));
+        QVERIFY(stop->property("visible").toBool());
+        while (chat.state() != ChatSession::State::Ready || chat.waiting()) {
+            sendShown = sendShown || send->property("visible").toBool();
+            QTest::qWait(5);
+            QVERIFY(chat.state() != ChatSession::State::Failed);
+        }
+        QVERIFY(!sendShown);
+        QVERIFY(send->property("visible").toBool());
+        QVERIFY(!stop->property("visible").toBool());
+    }
 };
 
 QTEST_MAIN(MainWindowComposerTest)

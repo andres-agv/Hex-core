@@ -203,8 +203,15 @@ function setState(s) {
   if (typeof applyAgent === "function") applyAgent(s);
 }
 
+// Hay un turno en marcha que se puede parar: responde, o el mensaje espera a
+// que el motor vuelva a cargarse (`waiting`, con el estado en "loading").
+function working(s) {
+  s = s || state;
+  return s.state === "generating" || !!s.waiting;
+}
+
 function updateComposer() {
-  const generating = state.state === "generating";
+  const generating = working();
   const btn = $("sendBtn");
   btn.classList.toggle("stop", generating);
   $("sendIcon").innerHTML = generating ? '<rect x="5" y="5" width="14" height="14" rx="2"/>'
@@ -560,7 +567,7 @@ async function post(path, body) {
 }
 
 async function send() {
-  if (state.state === "generating") { post("/api/stop"); return; }
+  if (working()) { post("/api/stop"); return; }
   const text = $("input").value;
   if (!text.trim() && !pending.length) return;
   const images = pending.map(p => p.data);

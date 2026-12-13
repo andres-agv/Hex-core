@@ -20,6 +20,7 @@ public:
     using Closer = std::function<bool(const RunningProgram& program, QString* why)>;
 
     explicit ProgramCloser(QObject* parent = nullptr);
+    ~ProgramCloser() override { stopWork(); }
 
     ToolInfo info() const override;
     QJsonArray declarations() const override;

@@ -1,4 +1,5 @@
 #include <QCoreApplication>
+#include <QDir>
 #include <QFile>
 #include <QSqlDatabase>
 #include <QSqlQuery>
@@ -332,6 +333,72 @@ private slots:
         // Y el modo, de la 6: las de antes son de chat.
         QCOMPARE(store.conversations().first().mode, QStringLiteral("chat"));
         QCOMPARE(store.conversations(QStringLiteral("agent")).size(), 0);
+    }
+
+    // Desde las versiones 4 y 5 solo se dan los pasos que faltan, y antes se
+    // deja una copia del fichero como estaba.
+    void unFicheroDeLaVersion4oLa5SePoneAlDia_data() {
+        QTest::addColumn<int>("version");
+        QTest::newRow("v4") << 4;
+        QTest::newRow("v5") << 5;
+    }
+    void unFicheroDeLaVersion4oLa5SePoneAlDia() {
+        QFETCH(int, version);
+        QTemporaryDir dir;
+        const QString path = dir.filePath("antigua.db");
+        {
+            ConversationStore store;
+            QVERIFY(store.open(path));
+            const qint64 id = store.createConversation("de antes", "m");
+            store.appendMessage(id, "user", "hola");
+            store.setTools(store.appendMessage(id, "assistant", "vale"), "[]");
+        }
+        {
+            // Se deja como lo dejaba esa versión.
+            QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "antigua");
+            db.setDatabaseName(path);
+            QVERIFY(db.open());
+            QSqlQuery query(db);
+            if (version < 5)
+                QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN pinned"));
+            QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN mode"));
+            QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN tools"));
+            QVERIFY(query.exec(QStringLiteral("PRAGMA user_version = %1").arg(version)));
+            db.close();
+        }
+        QSqlDatabase::removeDatabase("antigua");
+        const QString backup = path + QStringLiteral(".v%1.bak").arg(version);
+        QVERIFY(!QFile::exists(backup));
+
+        {
+            ConversationStore store;
+            QString error;
+            QVERIFY2(store.open(path, &error), qPrintable(error));
+            QCOMPARE(store.messages(1).size(), 2);
+            QCOMPARE(store.messages(1).last().tools, QStringLiteral("[]"));
+            QCOMPARE(store.conversations().first().mode, QStringLiteral("chat"));
+            QVERIFY(store.pinConversation(1, true));
+            QVERIFY(store.conversations().first().pinned);
+        }
+        // La copia es el fichero de antes: sigue en su versión.
+        QVERIFY(QFile::exists(backup));
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "copia");
+            db.setDatabaseName(backup);
+            QVERIFY(db.open());
+            QSqlQuery query(db);
+            QVERIFY(query.exec("PRAGMA user_version") && query.next());
+            QCOMPARE(query.value(0).toInt(), version);
+            query.finish();
+            db.close();
+        }
+        QSqlDatabase::removeDatabase("copia");
+        // Ya al día, abrirlo otra vez no repite ningún paso ni deja otra copia.
+        ConversationStore again;
+        QString error;
+        QVERIFY2(again.open(path, &error), qPrintable(error));
+        QVERIFY(again.conversations().first().pinned);
+        QCOMPARE(QDir(dir.path()).entryList({"*.bak"}).size(), 1);
     }
 
     // Una conversación es de chat o de agente, y cada lista enseña las suyas.

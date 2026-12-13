@@ -13,75 +13,9 @@
 #include "hexcore/remote/remote_devices.hpp"
 #include "hexcore/remote/remote_network.hpp"
 #include "hexcore/remote/remote_server.hpp"
+#include "remote_peer.hpp"
 
 using namespace hexcore;
-
-namespace {
-
-// Una conexión que manda una petición entera y va leyendo lo que vuelve.
-class Peer {
-public:
-    explicit Peer(int port) { m_socket.connectToHost(QHostAddress::LocalHost, quint16(port)); }
-    bool send(const QByteArray& method, const QByteArray& path, const QByteArray& key = {},
-              const QByteArray& body = {}, const QByteArray& host = "127.0.0.1") {
-        if (!m_socket.waitForConnected(3000))
-            return false;
-        QByteArray head = method + ' ' + path + " HTTP/1.1\r\nHost: " + host + "\r\n";
-        if (!key.isEmpty())
-            head += "Authorization: Bearer " + key + "\r\n";
-        if (!body.isEmpty() || method == "POST")
-            head += "Content-Type: application/json\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n";
-        m_socket.write(head + "\r\n" + body);
-        return m_socket.waitForBytesWritten(3000);
-    }
-    // Lee hasta que la conexión se cierra o aparece `until`.
-    QByteArray read(const QByteArray& until = {}, int ms = 5000) {
-        QElapsedTimer clock;
-        clock.start();
-        while (clock.elapsed() < ms) {
-            if (!until.isEmpty() && m_got.contains(until))
-                break;
-            if (m_socket.state() != QAbstractSocket::ConnectedState && m_socket.bytesAvailable() == 0)
-                break;
-            if (m_socket.bytesAvailable() > 0 || m_socket.waitForReadyRead(50))
-                m_got += m_socket.readAll();
-            QCoreApplication::processEvents();
-        }
-        return m_got;
-    }
-    // Lo que ha llegado hasta ahora, sin esperar al cierre (para los eventos).
-    QByteArray drain() { return read("never", 100); }
-    bool closed() const { return m_socket.state() == QAbstractSocket::UnconnectedState; }
-    int status() const { return m_got.mid(9, 3).toInt(); }
-    QJsonObject json() const {
-        return QJsonDocument::fromJson(m_got.mid(m_got.indexOf("\r\n\r\n") + 4)).object();
-    }
-
-private:
-    QTcpSocket m_socket;
-    QByteArray m_got;
-};
-
-// Hace la petición y espera la respuesta entera.
-Peer* ask(int port, const QByteArray& method, const QByteArray& path, const QByteArray& key = {},
-          const QByteArray& body = {}, const QByteArray& host = "127.0.0.1") {
-    auto* peer = new Peer(port);
-    peer->send(method, path, key, body, host);
-    peer->read();
-    return peer;
-}
-
-// El JSON del último evento `name` de un flujo.
-QJsonObject lastEvent(const QByteArray& stream, const QByteArray& name) {
-    const qsizetype at = stream.lastIndexOf("event: " + name + "\n");
-    if (at < 0)
-        return {};
-    const qsizetype data = stream.indexOf("data: ", at);
-    const qsizetype end = stream.indexOf('\n', data);
-    return QJsonDocument::fromJson(stream.mid(data + 6, end - data - 6)).object();
-}
-
-}
 
 class RemoteTest : public QObject {
     Q_OBJECT
@@ -484,30 +418,30 @@ private slots:
         account.setIterationsForTests(1000);
         account.open(file);
         QVERIFY(!account.exists());
-        QVERIFY(!account.create(QStringLiteral(""), QStringLiteral("secreta1")));
+        QVERIFY(!account.create(QStringLiteral(""), QStringLiteral("secreta-123")));
         QVERIFY(!account.create(QStringLiteral("andres"), QStringLiteral("corta")));
-        QVERIFY(account.create(QStringLiteral(" Andres "), QStringLiteral("secreta1")));
-        QVERIFY(!account.create(QStringLiteral("otro"), QStringLiteral("secreta2")));   // ya hay una
+        QVERIFY(account.create(QStringLiteral(" Andres "), QStringLiteral("secreta-123")));
+        QVERIFY(!account.create(QStringLiteral("otro"), QStringLiteral("secreta-456")));   // ya hay una
         QCOMPARE(account.user(), QStringLiteral("Andres"));
         QFile saved(file);
         QVERIFY(saved.open(QIODevice::ReadOnly));
-        QVERIFY(!saved.readAll().contains("secreta1"));
+        QVERIFY(!saved.readAll().contains("secreta-123"));
         saved.close();
 
         RemoteAccount again;
         again.open(file);
         QVERIFY(again.exists());
-        QCOMPARE(again.check(QStringLiteral("andres"), QStringLiteral("secreta1"), QStringLiteral("a")),
+        QCOMPARE(again.check(QStringLiteral("andres"), QStringLiteral("secreta-123"), QStringLiteral("a")),
                  RemoteAccount::Result::Ok);
         for (int i = 0; i < 5; ++i)
             QCOMPARE(again.check(QStringLiteral("andres"), QStringLiteral("mala"), QStringLiteral("a")),
                      RemoteAccount::Result::Wrong);
         int seconds = 0;
-        QCOMPARE(again.check(QStringLiteral("andres"), QStringLiteral("secreta1"), QStringLiteral("a"), &seconds),
+        QCOMPARE(again.check(QStringLiteral("andres"), QStringLiteral("secreta-123"), QStringLiteral("a"), &seconds),
                  RemoteAccount::Result::Wait);
         QVERIFY(seconds > 0);
         // Otra dirección no espera.
-        QCOMPARE(again.check(QStringLiteral("andres"), QStringLiteral("secreta1"), QStringLiteral("b")),
+        QCOMPARE(again.check(QStringLiteral("andres"), QStringLiteral("secreta-123"), QStringLiteral("b")),
                  RemoteAccount::Result::Ok);
 
         QSignalSpy replaced(&again, &RemoteAccount::replaced);
@@ -538,13 +472,13 @@ private slots:
         QCOMPARE(status->status(), 200);
         QCOMPARE(status->json().value(QLatin1String("exists")).toBool(), false);
         QCOMPARE(std::unique_ptr<Peer>(ask(port, "GET", "/api/events", old.toUtf8()))->status(), 401);
-        std::unique_ptr<Peer> noCreate(ask(port, "POST", "/api/pair", {}, R"({"name":"iPhone","user":"a","password":"secreta1"})"));
+        std::unique_ptr<Peer> noCreate(ask(port, "POST", "/api/pair", {}, R"({"name":"iPhone","user":"a","password":"secreta-123"})"));
         QCOMPARE(noCreate->status(), 403);
         QCOMPARE(noCreate->json().value(QLatin1String("error")).toString(), QStringLiteral("setup"));
         std::unique_ptr<Peer> shortPw(ask(port, "POST", "/api/pair", {}, R"({"name":"iPhone","user":"a","password":"x","create":true})"));
         QCOMPARE(shortPw->status(), 400);
         QCOMPARE(shortPw->json().value(QLatin1String("error")).toString(), QStringLiteral("password"));
-        std::unique_ptr<Peer> created(ask(port, "POST", "/api/pair", {}, R"({"name":"iPhone","user":"andres","password":"secreta1","create":true})"));
+        std::unique_ptr<Peer> created(ask(port, "POST", "/api/pair", {}, R"({"name":"iPhone","user":"andres","password":"secreta-123","create":true})"));
         QCOMPARE(created->status(), 200);
         QVERIFY(account.exists());
         const QByteArray key = created->json().value(QLatin1String("key")).toString().toUtf8();
@@ -554,7 +488,7 @@ private slots:
         std::unique_ptr<Peer> wrong(ask(port, "POST", "/api/pair", {}, R"({"name":"Pixel","user":"andres","password":"otra-cosa","create":true})"));
         QCOMPARE(wrong->status(), 403);
         QCOMPARE(wrong->json().value(QLatin1String("error")).toString(), QStringLiteral("wrong"));
-        std::unique_ptr<Peer> right(ask(port, "POST", "/api/pair", {}, R"({"name":"Pixel","user":"ANDRES","password":"secreta1"})"));
+        std::unique_ptr<Peer> right(ask(port, "POST", "/api/pair", {}, R"({"name":"Pixel","user":"ANDRES","password":"secreta-123"})"));
         QCOMPARE(right->status(), 200);
         QCOMPARE(server.devices().size(), 2);
         Peer events(port);
@@ -562,7 +496,7 @@ private slots:
         QVERIFY(events.read("event: snapshot").contains("event: snapshot"));
 
         // Cambiar la contraseña echa a todos.
-        QVERIFY(account.change(QStringLiteral("andres"), QStringLiteral("nueva-123")));
+        QVERIFY(account.change(QStringLiteral("andres"), QStringLiteral("nueva-12345")));
         QVERIFY(server.devices().isEmpty());
         QTRY_VERIFY_WITH_TIMEOUT((events.drain(), events.closed()), 3000);
         QCOMPARE(std::unique_ptr<Peer>(ask(port, "GET", "/api/events", key))->status(), 401);
@@ -570,7 +504,7 @@ private slots:
         // Muchos intentos malos desde una dirección: a esperar.
         for (int i = 0; i < 5; ++i)
             std::unique_ptr<Peer>(ask(port, "POST", "/api/pair", {}, R"({"name":"x","user":"andres","password":"mala-mala"})"));
-        std::unique_ptr<Peer> waiting(ask(port, "POST", "/api/pair", {}, R"({"name":"x","user":"andres","password":"nueva-123"})"));
+        std::unique_ptr<Peer> waiting(ask(port, "POST", "/api/pair", {}, R"({"name":"x","user":"andres","password":"nueva-12345"})"));
         QCOMPARE(waiting->status(), 429);
         QVERIFY(waiting->json().value(QLatin1String("seconds")).toInt() > 0);
     }

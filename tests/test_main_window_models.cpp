@@ -373,6 +373,89 @@ private slots:
         m_settings.setImageModelPath(QString());
         QTRY_VERIFY(!paintsIn(root, QStringLiteral("imageModelNote"), QStringLiteral("desactivadas con")));
     }
+
+    // Al abrir Hex, un modelo de imagen puesto como modelo de chat (con
+    // `--model`, o en unos ajustes de antes) no se carga para conversar.
+    void unModeloDeImagenNoSeCargaAlAbrir() {
+        QTemporaryDir dir;
+        ModelSite site;
+        site.files.insert("/c/catalog.json",
+                          "{\"format\": \"hex-catalog\", \"version\": 1, \"models\": [], "
+                          "\"image_models\": [{\"id\": \"flux2-klein-4b\", \"name\": \"FLUX.2 [klein] 4B\", \"parameters\": \"4B\", "
+                          "\"vision\": true, \"about\": {\"en\": \"Images.\", \"es\": \"Imágenes.\"}, \"variants\": [{\"id\": \"hq8\", "
+                          "\"name\": {\"en\": \"HQ8\", \"es\": \"HQ8\"}, \"quantization\": \"hq8\", \"vram_gb\": 12, "
+                          "\"file\": \"flux2-klein-4b-hq8.hnf\", \"size\": 4, \"sha256\": \"" + QByteArray(64, 'f') + "\"}]}]}");
+        QDir().mkpath(dir.filePath(QStringLiteral("modelos")));
+        const QString flux = dir.filePath(QStringLiteral("modelos/flux2-klein-4b-hq8.hnf"));
+        {
+            QFile file(flux);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("flux");
+        }
+        m_settings.setModelsFolder(dir.filePath(QStringLiteral("modelos")));
+        m_settings.setCatalogUrl(site.url(QStringLiteral("/c/catalog.json")));
+        {
+            // Una ejecución anterior: el catálogo llega y queda guardado.
+            ChatSession chat;
+            QQmlApplicationEngine engine;
+            hexui::loadMainWindow(engine, chat, m_settings);
+            auto* library = engine.rootObjects().first()->property("models").value<QObject*>();
+            QVERIFY(library);
+            QVERIFY(QMetaObject::invokeMethod(library, "refreshCatalog"));
+            QTRY_COMPARE_WITH_TIMEOUT(library->property("catalogState").toString(), QStringLiteral("ready"), 5000);
+        }
+        // Y esta, abierta con el modelo de imagen como modelo de chat.
+        m_settings.overrideEngine(QStringLiteral(FAKE_RUNTIME), flux, 0);
+        {
+            ChatSession chat;
+            QQmlApplicationEngine engine;
+            hexui::loadMainWindow(engine, chat, m_settings);
+            QVERIFY(!hexui::startChat(engine, chat, m_settings));
+            QCOMPARE(chat.state(), ChatSession::State::Idle);
+        }
+        // Con uno de texto, como siempre.
+        m_settings.overrideEngine(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), 0);
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        QVERIFY(hexui::startChat(engine, chat, m_settings));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+    }
+
+    // Un solo Hex por carpeta de datos: el segundo no la toca y lo dice.
+    void unSoloHexPorCarpetaDeDatos() {
+        QTemporaryDir dir;
+        const QDir data(dir.path());
+        bool heldByAnother = true;
+        std::unique_ptr<QLockFile> first = hexui::lockDataFolder(data, &heldByAnother);
+        QVERIFY(first);
+        QVERIFY(!heldByAnother);
+        QVERIFY(!hexui::lockDataFolder(data, &heldByAnother));
+        QVERIFY(heldByAnother);
+        // Otra carpeta es de otro.
+        QTemporaryDir other;
+        QVERIFY(hexui::lockDataFolder(QDir(other.path())));
+
+        hexui::installTranslation(QLocale("es"));
+        QQmlApplicationEngine engine;
+        hexui::loadAlreadyOpen(engine, QDir::toNativeSeparators(data.absolutePath()));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        QCOMPARE(textOf(engine.rootObjects().first(), "alreadyOpenTitle"), QStringLiteral("Hex ya está abierto"));
+        QVERIFY(textOf(engine.rootObjects().first(), "alreadyOpenText").contains(QDir::toNativeSeparators(data.absolutePath())));
+        QVERIFY(textOf(engine.rootObjects().first(), "alreadyOpenText").startsWith(QStringLiteral("Otro Hex está usando")));
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!folder.isEmpty()) {
+            auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath(QStringLiteral("hex-core_ya_abierto.png"))));
+        }
+        hexui::installTranslation(QLocale("en"));
+
+        // Al cerrarse el primero, la carpeta queda libre.
+        first.reset();
+        QVERIFY(hexui::lockDataFolder(data, &heldByAnother));
+    }
 };
 
 QTEST_MAIN(MainWindowModelsTest)

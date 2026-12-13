@@ -197,6 +197,28 @@ private slots:
         QVERIFY(failed.last().first().toString().startsWith(QStringLiteral("The engine exited before it was ready")));
     }
 
+    // Una imagen llega como una línea que dice cuántos bytes vienen detrás. Lo
+    // que dice el motor (el de otro equipo puede no ser Hex) no se cree sin
+    // más: si no cuadra con la imagen que anuncia, se corta en vez de apartar
+    // esa memoria y quedarse esperando.
+    void noSeCreeUnaImagenDeTamanoImposible() {
+        RuntimeClient client;
+        QVERIFY(startReady(client, {"--model", "flux2-prueba.hnf"}));
+        QSignalSpy images(&client, &RuntimeClient::imageReceived);
+        QSignalSpy failed(&client, &RuntimeClient::failed);
+        client.requestImage({{"prompt", "un zorro"}, {"width", 256}, {"height", 256}});
+        QVERIFY(images.wait(5000));
+        QCOMPARE(images.first().at(2).toByteArray().size(), 256 * 256 * 3);
+        QCOMPARE(failed.count(), 0);
+
+        client.requestImage({{"prompt", "un zorro enorme"}, {"width", 256}, {"height", 256}});
+        QVERIFY(failed.wait(5000));
+        QVERIFY2(failed.first().first().toString().contains(QStringLiteral("impossible size")),
+                 qPrintable(failed.first().first().toString()));
+        QCOMPARE(client.state(), RuntimeClient::State::Failed);
+        QCOMPARE(images.count(), 1);
+    }
+
     void rechazaOtroProtocolo() {
         RuntimeClient client;
         QSignalSpy failed(&client, &RuntimeClient::failed);

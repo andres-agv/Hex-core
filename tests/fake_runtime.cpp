@@ -1,6 +1,6 @@
 // Runtime de mentira para las pruebas: habla el mismo NDJSON que helios_runtime
 // sin modelo ni GPU. Opciones: --protocol N, --bos TOKEN (o `null`), --ctx N, --reply TEXTO,
-// --block N, --die, --no-fit, --no-template, --no-vision, --noise, --think, --think-inline, --tools, --tools-null, --calls JSON,
+// --block N, --slow-start MS (tarda eso en estar listo), --die, --no-fit, --no-template, --no-vision, --noise, --think, --think-inline, --tools, --tools-null, --calls JSON,
 // --lie TEXTO (contesta eso sin llamar hasta que el prompt diga que no llamó a create_image), --mute (acabado el
 // guion de --calls, no dice nada hasta que el prompt diga que acabó sin contestar). Cada carácter cuenta como un token, y
 // lo que no cabe en el contexto se rechaza con `context_full`. Con --block la respuesta de
@@ -36,7 +36,7 @@
 // peticiones `image` con progreso y un `image_result` de un solo color (sacado del prompt;
 // con referencias, el rojo a 255) y semilla 42 si no se pide otra. Un prompt con «lento»
 // espera la cancelación; con «sin vram» falla con `insufficient_vram`; con «derrame» avisa
-// de `spilled_mib`. Un turno es `not_text_model`. Con «qwen-image» en la ruta, como
+// de `spilled_mib`; con «enorme» anuncia una imagen de 8 GiB que no manda. Un turno es `not_text_model`. Con «qwen-image» en la ruta, como
 // Qwen-Image: sin referencias y con `native_pixels` de 1280x1280.
 // Sesión auxiliar (turnos de fondo, la memoria): `session_open` de «aux» vale, salvo con
 // --no-aux, que contesta `insufficient_vram`. Sus turnos no tocan el KV de la sesión 0 y
@@ -48,6 +48,7 @@
 #include <QHash>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QThread>
 
 #include <iostream>
 #include <string>
@@ -220,6 +221,9 @@ int main(int argc, char* argv[]) {
         model.insert("bos_token", bos == "null" ? QJsonValue() : QJsonValue(bos));
         model.insert("eos_token", "<eos>");
     }
+    const int slowAt = args.indexOf("--slow-start");
+    if (slowAt >= 0)
+        QThread::msleep(args.value(slowAt + 1).toULong());
     emitEvent({{"type", "ready"}, {"protocol", protocol}, {"model", model}});
     emitEvent({{"type", "session_opened"}, {"session", "0"}});
 
@@ -341,6 +345,12 @@ int main(int argc, char* argv[]) {
             if (unknown) {
                 emitEvent({{"type", "error"}, {"request_id", id}, {"code", "unknown_attachment"},
                            {"message", "adjunto inexistente o ya consumido"}, {"model_state", state()}});
+                continue;
+            }
+            // Un motor roto o falso: dice que vienen 8 GiB y no manda nada.
+            if (prompt.contains(QLatin1String("enorme"))) {
+                emitEvent({{"type", "image_result"}, {"request_id", id}, {"width", width}, {"height", height},
+                           {"kind", "rgb8"}, {"stride", width * 3}, {"bytes", qint64(8) << 30}});
                 continue;
             }
             // "tarjeta de 8 gigas": como una de 8 GB, no pasa de 2,5 MP.

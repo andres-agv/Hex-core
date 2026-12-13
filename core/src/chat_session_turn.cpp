@@ -236,7 +236,7 @@ void ChatSession::dispatchTurn() {
     // El motor se soltó por falta de uso (o se está soltando): se vuelve a
     // cargar y el turno sale cuando esté listo.
     if (m_engine.asleep() || m_engine.unloading()) {
-        m_wakeTurn = true;
+        setWakeTurn(true);
         setState(State::Loading);
         m_engine.wake();
         return;
@@ -415,8 +415,14 @@ bool ChatSession::dropOldest() {
 }
 
 void ChatSession::stop() {
-    if (m_state != State::Generating || m_turn.stopRequested)
+    if (!busy() || m_turn.stopRequested)
         return;
+    // El mensaje espera a que el motor despierte y aún no ha salido: se deja
+    // sin enviar. El motor acaba de cargar y queda listo.
+    if (takeWakeTurn()) {
+        abandonTurn(QStringLiteral("cancelled"));
+        return;
+    }
     // Creando una imagen: se cancela si ya está en el motor; si no, se deja de
     // hacer en cuanto se pueda. El modelo de texto vuelve igualmente.
     if (imageBusy()) {

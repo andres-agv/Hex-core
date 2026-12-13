@@ -4,6 +4,7 @@
 #include <QIcon>
 #include <QLocale>
 #include <QQmlApplicationEngine>
+#include <QSettings>
 #include <QStandardPaths>
 
 #include "app_log.hpp"
@@ -65,7 +66,22 @@ int main(int argc, char* argv[]) {
     hexcore::Settings settings;
     QString storageError;
     const QDir data(parser.value(QStringLiteral("data")));
-    if (!data.mkpath(QStringLiteral("."))) {
+    const bool hasData = data.mkpath(QStringLiteral("."));
+    // Un solo Hex por carpeta de datos: el segundo lo dice y no toca nada de ella.
+    bool heldByAnother = false;
+    const std::unique_ptr<QLockFile> dataLock = hasData ? hexui::lockDataFolder(data, &heldByAnother) : nullptr;
+    if (heldByAnother) {
+        // El idioma, mirando los ajustes sin abrirlos (abrirlos los reescribe).
+        const QString chosen = parser.isSet(QStringLiteral("lang"))
+            ? parser.value(QStringLiteral("lang"))
+            : QSettings(data.filePath(QStringLiteral("settings.ini")), QSettings::IniFormat)
+                  .value(QStringLiteral("interface/language")).toString();
+        hexui::installTranslation(chosen.isEmpty() ? QLocale() : QLocale(chosen));
+        QQmlApplicationEngine notice;
+        hexui::loadAlreadyOpen(notice, QDir::toNativeSeparators(data.absolutePath()));
+        return notice.rootObjects().isEmpty() ? 1 : app.exec();
+    }
+    if (!hasData) {
         storageError = QDir::toNativeSeparators(data.absolutePath());
     } else {
         hexui::startLog(data.filePath(QStringLiteral("hex-core.log")));
@@ -131,7 +147,6 @@ int main(int argc, char* argv[]) {
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     hexui::loadMainWindow(engine, chat, settings, storageError, memoryStore.isOpen() ? &memory : nullptr, &remote);
-    if (settings.activeConfigured())
-        chat.start(settings.activeRuntime(), settings.activeModel(), settings.engineArguments());
+    hexui::startChat(engine, chat, settings);
     return app.exec();
 }

@@ -53,7 +53,7 @@ function applyAgent(s) {
   const agent = s.mode === "agent";
   document.querySelectorAll("#modeBar button").forEach(b => {
     b.classList.toggle("on", b.dataset.mode === s.mode);
-    b.disabled = s.state === "generating" && b.dataset.mode !== s.mode;
+    b.disabled = working(s) && b.dataset.mode !== s.mode;
   });
   $("toolsBtn").classList.toggle("hidden", !agent);
   if (s.options) applyLook(s.options.theme, s.options.accent);
@@ -79,13 +79,14 @@ function showPermission(p) {
   }
   $("permAccept").textContent = p.accept || t("allow");
   $("permDecline").textContent = p.decline || t("deny");
-  $("permAccept").onclick = () => answer(p.tool, true);
-  $("permDecline").onclick = () => answer(p.tool, false);
+  $("permAccept").onclick = () => answer(p.tool, p.serial, true);
+  $("permDecline").onclick = () => answer(p.tool, p.serial, false);
 }
 
-async function answer(tool, allow) {
+// `serial`: a qué pregunta se contesta, para que un toque tardío no valga para otra.
+async function answer(tool, serial, allow) {
   $("permAccept").disabled = $("permDecline").disabled = true;
-  await post("/api/permission", { tool, allow });
+  await post("/api/permission", { tool, serial, allow });
   $("permAccept").disabled = $("permDecline").disabled = false;
 }
 
@@ -170,7 +171,7 @@ function choiceList(parent, items, current, onPick, disabled) {
 
 function renderSettings(body) {
   const o = state.options || {};
-  const busy = state.state === "generating";
+  const busy = working();
   // Los modelos: los de este equipo, o los del otro si el motor es prestado.
   const models = card(t("chatModel"), body);
   if (!(o.textModels || []).length) models.appendChild(row(t("noModels")));

@@ -126,6 +126,7 @@ private:
     void accept();
     void readFrom(QTcpSocket* socket);
     void handleHello(QTcpSocket* socket, const QJsonObject& hello);
+    void joinDevice(QTcpSocket* socket, const QJsonObject& hello);
     void replyAndClose(QTcpSocket* socket, const QJsonObject& reply);
     void refuse(QTcpSocket* socket, const QString& code, const QString& message = {});
     void lend(QTcpSocket* socket, const QString& model, const QString& context);

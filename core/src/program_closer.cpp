@@ -44,13 +44,21 @@ QList<qint64> pidsOf(const QJsonValue& given) {
 
 ProgramCloser::ProgramCloser(QObject* parent) : ConfirmedTool(parent) {
     m_finder = programsUsing;
-    // El número de un proceso se reutiliza: si ya es otro programa, no se toca.
+    // Entre la pregunta y el sí pueden pasar minutos, y el número de un proceso
+    // se reutiliza: se mira otra vez qué hay ahora con ese número. Si ya es
+    // otro programa (u otro arranque del mismo), o es de los que no se cierran
+    // nunca, no se toca.
     m_closer = [](const RunningProgram& program, QString* why) {
         RunningProgram now;
         if (!runningProgram(program.pid, &now))
             return true;
-        if (now.name.compare(program.name, Qt::CaseInsensitive) != 0 || now.path != program.path) {
+        if (!sameProgram(program, now)) {
             *why = QStringLiteral("that process number now belongs to another program, so it was left alone");
+            return false;
+        }
+        const QString refusal = closeRefusal(now);
+        if (!refusal.isEmpty()) {
+            *why = refusal + QStringLiteral(", so it was left alone");
             return false;
         }
         return closeProgram(program, why);

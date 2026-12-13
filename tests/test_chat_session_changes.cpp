@@ -6,6 +6,10 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStorageInfo>
+#include <QThread>
+
+#include <atomic>
+#include <memory>
 
 #include "hexcore/disk_change_tools.hpp"
 #include "hexcore/trash_tool.hpp"
@@ -308,6 +312,47 @@ private slots:
         QVERIFY(ends(chat));
         QCOMPARE(asked.count(), 0);
         QVERIFY2(textAt(chat, 1).contains(QStringLiteral("The recycle bin is already empty")), qPrintable(textAt(chat, 1)));
+    }
+
+    // Salir con una de estas trabajando: se espera a que acabe antes de
+    // destruir lo que usa, no después. El testigo va dentro de la función que
+    // la herramienta guarda: se destruye con sus miembros.
+    void salirConLaHerramientaTrabajandoEsperaAntes() {
+        struct Witness {
+            std::shared_ptr<std::atomic_bool> gone;
+            ~Witness() {
+                if (gone)
+                    gone->store(true);
+            }
+        };
+        const auto gone = std::make_shared<std::atomic_bool>(false);
+        const auto working = std::make_shared<std::atomic_bool>(false);
+        const auto goneWhileWorking = std::make_shared<std::atomic_bool>(false);
+        auto* tool = new BinEmptier;
+        tool->setBins([] { return QList<BinEmptier::Bin>{{"C:/", 1LL << 30}}; });
+        {
+            // Uno solo, sin copias: su destructor es el aviso.
+            const auto witness = std::make_shared<Witness>();
+            witness->gone = gone;
+            tool->setEmptier([witness, gone, working, goneWhileWorking](const QString&, QString*) {
+                // Copias en la pila del hilo: valen aunque la función se destruya.
+                const auto destroyed = gone;
+                const auto seen = goneWhileWorking;
+                working->store(true);
+                QThread::msleep(300);
+                seen->store(destroyed->load());
+                return true;
+            });
+        }
+        QSignalSpy asked(tool, &hexcore::ChatTool::permissionNeeded);
+        tool->run({QStringLiteral("1"), QStringLiteral("empty_recycle_bin"), {}}, {});
+        QTRY_COMPARE_WITH_TIMEOUT(asked.count(), 1, 5000);
+        tool->permit(true);
+        QTRY_VERIFY_WITH_TIMEOUT(working->load(), 5000);
+        QVERIFY(!gone->load());
+        delete tool;
+        QVERIFY(gone->load());
+        QVERIFY2(!goneWhileWorking->load(), "sus miembros se destruyeron con el trabajo aún en marcha");
     }
 };
 

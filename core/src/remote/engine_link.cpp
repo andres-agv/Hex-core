@@ -238,7 +238,7 @@ QString EngineLink::describe(const QString& code, const QString& message) const 
     if (code == QLatin1String("hex_bad_user"))
         return tr("Choose a user name (up to 40 characters).");
     if (code == QLatin1String("hex_bad_password"))
-        return tr("The password needs at least 6 characters.");
+        return tr("The password needs at least 10 characters.");
     if (code == QLatin1String("hex_wrong_login"))
         return tr("Wrong user or password.");
     if (code == QLatin1String("hex_wait"))

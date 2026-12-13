@@ -161,6 +161,7 @@ private:
     void accept();
     void readFrom(QTcpSocket* socket);
     void route(QTcpSocket* socket, const HttpRequest& request);
+    QString deviceOf(const HttpRequest& request);
     void reply(QTcpSocket* socket, int status, const QByteArray& type, const QByteArray& body);
     void replyJson(QTcpSocket* socket, int status, const QJsonObject& body);
     void dropDevice(const QString& id);

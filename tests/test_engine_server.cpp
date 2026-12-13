@@ -164,12 +164,12 @@ private slots:
         QCOMPARE(first.link.servers().first().toMap().value(QStringLiteral("account")).toBool(), false);
 
         // Sin crearla, no; creándola, sí.
-        first.link.pair(QStringLiteral("127.0.0.1"), lender.server.port(), QStringLiteral("andres"), QStringLiteral("secreta1"));
+        first.link.pair(QStringLiteral("127.0.0.1"), lender.server.port(), QStringLiteral("andres"), QStringLiteral("secreta-123"));
         QTRY_VERIFY_WITH_TIMEOUT(!first.link.pairing(), 5000);
         QVERIFY(!first.link.pairError().isEmpty());
         QSignalSpy paired(&first.link, &EngineLink::paired);
         first.link.pair(QStringLiteral("127.0.0.1"), lender.server.port(), QStringLiteral("andres"),
-                        QStringLiteral("secreta1"), true);
+                        QStringLiteral("secreta-123"), true);
         QVERIFY(paired.wait(5000));
         QVERIFY(account.exists());
 
@@ -179,12 +179,12 @@ private slots:
         QVERIFY(second.link.pairError().contains(QStringLiteral("password")));
         QVERIFY(!second.settings.remotePaired());
         QSignalSpy secondPaired(&second.link, &EngineLink::paired);
-        second.link.pair(QStringLiteral("127.0.0.1"), lender.server.port(), QStringLiteral("andres"), QStringLiteral("secreta1"));
+        second.link.pair(QStringLiteral("127.0.0.1"), lender.server.port(), QStringLiteral("andres"), QStringLiteral("secreta-123"));
         QVERIFY(secondPaired.wait(5000));
         QCOMPARE(lender.server.devices().size(), 2);
 
         // Cambiar la contraseña los echa a los dos.
-        QVERIFY(account.change(QStringLiteral("andres"), QStringLiteral("nueva-123")));
+        QVERIFY(account.change(QStringLiteral("andres"), QStringLiteral("nueva-12345")));
         QVERIFY(lender.server.devices().isEmpty());
     }
 

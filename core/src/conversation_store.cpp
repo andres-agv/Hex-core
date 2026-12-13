@@ -90,6 +90,16 @@ const char* kFrom4 = "ALTER TABLE conversations ADD COLUMN pinned INTEGER NOT NU
 const char* kFrom5Mode = "ALTER TABLE conversations ADD COLUMN mode TEXT NOT NULL DEFAULT 'chat'";
 const char* kFrom5Tools = "ALTER TABLE conversations ADD COLUMN tools TEXT NOT NULL DEFAULT ''";
 
+// Los pasos, en orden. `from` es la última versión que aún no lo tiene: se
+// aplica a los ficheros de esa versión o de una anterior. Todos llevan la
+// suya: uno sin ella se repetiría en un fichero que ya lo tiene, su
+// `ADD COLUMN` fallaría y el historial no se abriría.
+struct Step {
+    int from;
+    const char* statement;
+};
+const Step kSteps[] = {{1, kFrom1}, {2, kFrom2}, {3, kFrom3}, {4, kFrom4}, {5, kFrom5Mode}, {5, kFrom5Tools}};
+
 QString now() {
     return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
 }
@@ -232,13 +242,15 @@ bool ConversationStore::open(const QString& path, QString* error) {
         if (!query.exec(QStringLiteral("PRAGMA user_version = %1").arg(kSchema)) || !db.commit())
             return fail(db.lastError().text());
     } else if (version < kSchema) {
+        // Antes de tocarlo, una copia del fichero como estaba, junto a él. Si
+        // ya hay una de esa versión (un intento anterior), vale esa.
+        if (path != QLatin1String(":memory:"))
+            QFile::copy(path, path + QStringLiteral(".v%1.bak").arg(version));
         if (!db.transaction())
             return fail(db.lastError().text());
         // Cada paso que falte, en orden.
-        for (const char* step : {version < 2 ? kFrom1 : nullptr, version < 3 ? kFrom2 : nullptr,
-                                  version < 4 ? kFrom3 : nullptr, version < 5 ? kFrom4 : nullptr,
-                                  kFrom5Mode, kFrom5Tools}) {
-            if (step && !query.exec(QString::fromLatin1(step))) {
+        for (const Step& step : kSteps) {
+            if (version <= step.from && !query.exec(QString::fromLatin1(step.statement))) {
                 const QString why = query.lastError().text();
                 db.rollback();
                 return fail(why);

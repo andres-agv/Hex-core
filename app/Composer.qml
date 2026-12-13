@@ -300,10 +300,11 @@ Rectangle {
             }
 
             // Enviar: un círculo con la flecha, claro cuando hay algo que
-            // enviar. Mientras responde, Parar en su sitio, con un cuadrado.
+            // enviar. Mientras responde, Parar en su sitio, con un cuadrado;
+            // también mientras el mensaje espera a que el motor despierte.
             RoundAction {
                 objectName: "send"
-                visible: composerBox.chat.state !== ChatSession.Generating
+                visible: !stopButton.visible
                 text: qsTr("Send")
                 glyph: "arrow-up"
                 enabled: composerBox.chat.state === ChatSession.Ready
@@ -312,8 +313,9 @@ Rectangle {
                 onClicked: composerBox.submit()
             }
             RoundAction {
+                id: stopButton
                 objectName: "stop"
-                visible: composerBox.chat.state === ChatSession.Generating
+                visible: composerBox.chat.state === ChatSession.Generating || composerBox.chat.waiting
                 text: qsTr("Stop")
                 stop: true
                 onClicked: composerBox.chat.stop()

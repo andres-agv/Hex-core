@@ -108,6 +108,73 @@ private slots:
         QCOMPARE(chat.contextLength(), 500);
     }
 
+    // Un mensaje que espera a que el motor despierte es un turno a medias aunque
+    // el estado sea `Loading`: ni cambiar de modo, ni borrar la conversación, ni
+    // cambiar de modelo lo dejan sin sitio donde contestar.
+    void conUnMensajeEsperandoAlMotorNoSeTocaLaConversacion() {
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        QVERIFY(startReady(chat, {"--ctx", "300", "--bos", "<bos>"}));
+        chat.send(QStringLiteral("uno"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(!chat.busy());
+        chat.setUnloadAfterMs(100);
+        QTRY_VERIFY_WITH_TIMEOUT(chat.asleep(), 5000);
+        chat.setUnloadAfterMs(0);
+        const qint64 conversation = chat.currentConversation();
+
+        chat.send(QStringLiteral("dos"));
+        QCOMPARE(chat.state(), ChatSession::State::Loading);
+        QVERIFY(chat.busy());
+        chat.setMode(QStringLiteral("agent"));
+        QCOMPARE(chat.mode(), QStringLiteral("chat"));
+        chat.deleteConversation(conversation);
+        QCOMPARE(chat.currentConversation(), conversation);
+        QCOMPARE(store.messages(conversation).size(), 4);
+        chat.restart(QStringLiteral(FAKE_RUNTIME), QStringLiteral("otro.hnf"), {"--ctx", "500", "--bos", "<bos>"});
+        QCOMPARE(chat.messages()->rowCount(), 4);
+
+        // El turno sale con la conversación entera y se contesta en su fila.
+        QTRY_COMPARE_WITH_TIMEOUT(textAt(chat, 3), QStringLiteral(
+            "pre: <bos><user>uno\n<assistant>pre: <bos><user>uno\nñ\n<user>dos\nñ"), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(!chat.busy());
+        QCOMPARE(chat.contextLength(), 300);
+    }
+
+    // Parar ese mensaje lo deja sin enviar: el motor acaba de cargar, no
+    // contesta, y el mensaje siguiente no lo lleva.
+    void pararUnMensajeQueEsperaAlMotor() {
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        chat.send(QStringLiteral("uno"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        chat.setUnloadAfterMs(100);
+        QTRY_VERIFY_WITH_TIMEOUT(chat.asleep(), 5000);
+        chat.setUnloadAfterMs(0);
+
+        QSignalSpy waiting(&chat, &ChatSession::waitingChanged);
+        chat.send(QStringLiteral("dos"));
+        QCOMPARE(chat.state(), ChatSession::State::Loading);
+        // Quien pinta el botón de parar lo sabe: hay un mensaje esperando.
+        QVERIFY(chat.waiting());
+        QCOMPARE(waiting.count(), 1);
+        chat.stop();
+        QVERIFY(!chat.waiting());
+        QCOMPARE(waiting.count(), 2);
+        QVERIFY(!chat.busy());
+        QCOMPARE(textAt(chat, 3, MessageModel::NoteRole), QStringLiteral("cancelled"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(textAt(chat, 3).isEmpty());
+
+        chat.send(QStringLiteral("tres"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 5), QStringLiteral(
+            "pre: <bos><user>uno\n<assistant>pre: <bos><user>uno\nñ\n<user>tres\nñ"));
+    }
+
     // Cambiar de idea mientras el modelo carga: vale lo último pedido.
     void reiniciarMientrasCarga() {
         ChatSession chat;

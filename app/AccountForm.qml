@@ -25,8 +25,9 @@ ColumnLayout {
             localError = qsTr("Choose a user name (up to 40 characters).")
             return
         }
-        if (password.text.length < 6) {
-            localError = qsTr("The password needs at least 6 characters.")
+        // El mínimo es para una contraseña nueva: para entrar vale la que haya.
+        if (creating ? password.text.length < 10 : password.text === "") {
+            localError = creating ? qsTr("The password needs at least 10 characters.") : qsTr("Write the password.")
             return
         }
         if (creating && password.text !== confirm.text) {

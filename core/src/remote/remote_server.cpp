@@ -15,6 +15,13 @@ namespace {
 
 // Lo más que se acepta en una petición: un mensaje con unas cuantas fotos.
 constexpr qsizetype kMaxBody = 40 * 1024 * 1024;
+// Y a quien aún no ha enseñado la clave de un aparato emparejado: lo que
+// ocupa pedir entrar (nombre, usuario y contraseña), con holgura.
+constexpr qsizetype kMaxUnpairedBody = 16 * 1024;
+// Conexiones abiertas a la vez, desde una dirección y entre todas. Un móvil
+// tiene una de eventos y, de paso, alguna petición suelta.
+constexpr int kMaxPerPeer = 16;
+constexpr int kMaxClients = 128;
 // Cuántos puertos se prueban si el primero está ocupado.
 constexpr int kPortTries = 10;
 
@@ -235,6 +242,15 @@ void RemoteServer::accept() {
             socket->deleteLater();
             continue;
         }
+        // Sin tope, abrir conexiones sin pedir nada agota la memoria.
+        int fromPeer = 0;
+        for (auto it = m_clients.cbegin(); it != m_clients.cend(); ++it)
+            fromPeer += it.key()->peerAddress() == socket->peerAddress();
+        if (fromPeer >= kMaxPerPeer || m_clients.size() >= kMaxClients) {
+            socket->abort();
+            socket->deleteLater();
+            continue;
+        }
         socket->setParent(nullptr);
         Client client;
         client.tailscale = tailscale;
@@ -261,7 +277,12 @@ void RemoteServer::readFrom(QTcpSocket* socket) {
         return;
     it->buffer += socket->readAll();
     HttpRequest request;
-    switch (parseHttpRequest(it->buffer, &request, kMaxBody)) {
+    // El cuerpo grande (un mensaje con fotos), solo con la clave de un aparato
+    // emparejado: se decide con las cabeceras, antes de leerlo.
+    const auto limit = [this](const HttpRequest& head) {
+        return deviceOf(head).isEmpty() ? kMaxUnpairedBody : kMaxBody;
+    };
+    switch (parseHttpRequest(it->buffer, &request, limit)) {
     case HttpParse::NeedMore:
         return;
     case HttpParse::Bad:
@@ -276,6 +297,14 @@ void RemoteServer::readFrom(QTcpSocket* socket) {
         route(socket, request);
         return;
     }
+}
+
+// El aparato emparejado que hace la petición, por su clave; vacío si no lo es.
+QString RemoteServer::deviceOf(const HttpRequest& request) {
+    if (m_account && !m_account->exists())
+        return {};
+    const QByteArray auth = request.header("authorization");
+    return auth.startsWith("Bearer ") ? m_devices.check(QString::fromLatin1(auth.mid(7).trimmed())) : QString();
 }
 
 void RemoteServer::reply(QTcpSocket* socket, int status, const QByteArray& type, const QByteArray& body) {
@@ -336,9 +365,7 @@ void RemoteServer::route(QTcpSocket* socket, const HttpRequest& request) {
         return;
     }
     // Todo lo demás, solo con la clave de un aparato emparejado.
-    const QByteArray auth = request.header("authorization");
-    const QString key = auth.startsWith("Bearer ") ? QString::fromLatin1(auth.mid(7).trimmed()) : QString();
-    const QString device = m_account && !m_account->exists() ? QString() : m_devices.check(key);
+    const QString device = deviceOf(request);
     if (device.isEmpty()) {
         replyJson(socket, 401, {{QStringLiteral("error"), QStringLiteral("unpaired")}});
         return;

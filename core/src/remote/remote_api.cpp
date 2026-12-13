@@ -9,6 +9,7 @@
 #include <QJsonDocument>
 #include <QLocale>
 #include <QMimeDatabase>
+#include <QPointer>
 #include <QStandardPaths>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -83,6 +84,7 @@ void RemoteServer::watchChat() {
             m_flush.start();
     };
     connect(m_chat, &ChatSession::stateChanged, this, dirtyState);
+    connect(m_chat, &ChatSession::waitingChanged, this, dirtyState);
     connect(m_chat, &ChatSession::modelChanged, this, dirtyState);
     connect(m_chat, &ChatSession::asleepChanged, this, dirtyState);
     connect(m_chat, &ChatSession::imageWorkingChanged, this, dirtyState);
@@ -151,6 +153,7 @@ QJsonObject RemoteServer::stateJson() const {
     const QJsonObject base{{QStringLiteral("state"), stateName(m_chat->state())},
             {QStringLiteral("error"), m_chat->error()},
             {QStringLiteral("asleep"), m_chat->asleep()},
+            {QStringLiteral("waiting"), m_chat->waiting()},
             {QStringLiteral("model"), QFileInfo(m_chat->modelPath()).completeBaseName()},
             {QStringLiteral("vision"), m_chat->vision()},
             {QStringLiteral("imageWorking"), m_chat->imageWorking()},
@@ -257,7 +260,7 @@ void RemoteServer::handlePair(QTcpSocket* socket, const HttpRequest& request) {
     const QString name = o.value(QLatin1String("name")).toString();
     const QString user = o.value(QLatin1String("user")).toString();
     const QString password = o.value(QLatin1String("password")).toString();
-    const auto refuse = [&](int status, const QString& why, int seconds = 0) {
+    const auto refuse = [this](QTcpSocket* socket, int status, const QString& why, int seconds = 0) {
         QJsonObject body{{QStringLiteral("error"), why}};
         if (seconds > 0)
             body.insert(QStringLiteral("seconds"), seconds);
@@ -266,23 +269,29 @@ void RemoteServer::handlePair(QTcpSocket* socket, const HttpRequest& request) {
     if (m_account && !m_account->exists()) {
         // Sin cuenta: la crea el primero que llega, y solo desde casa.
         if (!o.value(QLatin1String("create")).toBool())
-            return refuse(403, QStringLiteral("setup"));
+            return refuse(socket, 403, QStringLiteral("setup"));
         if (m_clients.value(socket).tailscale && !m_anyPeer)
-            return refuse(403, QStringLiteral("setup_home"));
+            return refuse(socket, 403, QStringLiteral("setup_home"));
         const QString problem = RemoteAccount::problem(user, password);
         if (!problem.isEmpty())
-            return refuse(400, problem);
+            return refuse(socket, 400, problem);
         m_account->create(user, password);
     } else if (m_account) {
-        int seconds = 0;
-        switch (m_account->check(user, password, socket->peerAddress().toString(), &seconds)) {
-        case RemoteAccount::Result::Wait:
-            return refuse(429, QStringLiteral("wait"), seconds);
-        case RemoteAccount::Result::Wrong:
-            return refuse(403, QStringLiteral("wrong"));
-        case RemoteAccount::Result::Ok:
-            break;
-        }
+        // Comprobar la contraseña tarda: fuera de este hilo, y se contesta al
+        // volver si quien preguntó sigue ahí.
+        const QPointer<QTcpSocket> asker(socket);
+        m_account->checkAsync(user, password, socket->peerAddress().toString(), this,
+                              [this, asker, name, refuse](RemoteAccount::Result result, int seconds) {
+            if (!asker || !m_clients.contains(asker))
+                return;
+            if (result == RemoteAccount::Result::Wait)
+                refuse(asker, 429, QStringLiteral("wait"), seconds);
+            else if (result == RemoteAccount::Result::Wrong)
+                refuse(asker, 403, QStringLiteral("wrong"));
+            else
+                replyJson(asker, 200, {{QStringLiteral("key"), m_devices.join(name)}});
+        });
+        return;
     }
     replyJson(socket, 200, {{QStringLiteral("key"), m_devices.join(name)}});
 }

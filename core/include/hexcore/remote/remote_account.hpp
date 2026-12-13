@@ -5,6 +5,9 @@
 #include <QHash>
 #include <QObject>
 #include <QString>
+#include <QThreadPool>
+
+#include <functional>
 
 namespace hexcore {
 
@@ -19,8 +22,10 @@ namespace hexcore {
 //
 // De la contraseña solo se guarda una derivación PBKDF2-SHA256 con su sal.
 // Tras varios intentos fallidos desde una misma dirección, esa dirección
-// espera cada vez más (`check` devuelve `Wait`). Cambiar la contraseña o
-// borrar la cuenta emite `replaced`: hay que echar a todos los aparatos.
+// espera cada vez más (`check` devuelve `Wait`). Y tras muchos entre todas,
+// esperan todas: en IPv6 sobran direcciones, y cambiando de una a otra el
+// freno por dirección no frena nada. Cambiar la contraseña o borrar la cuenta
+// emite `replaced`: hay que echar a todos los aparatos.
 //
 // Se guarda en un JSON (`open`); sin fichero vive solo en memoria (pruebas).
 class RemoteAccount : public QObject {
@@ -31,6 +36,7 @@ public:
     enum class Result { Ok, Wrong, Wait };
 
     explicit RemoteAccount(QObject* parent = nullptr);
+    ~RemoteAccount() override;
 
     void open(const QString& file);
     bool exists() const { return !m_hash.isEmpty(); }
@@ -50,6 +56,12 @@ public:
     // Comprueba usuario y contraseña de quien llega desde `peer`. Con `Wait`,
     // `seconds` dice cuánto le queda por esperar.
     Result check(const QString& user, const QString& password, const QString& peer, int* seconds = nullptr);
+    // Lo mismo sin parar a quien llama: derivar la contraseña tarda, y hacerlo
+    // en el hilo de la ventana la congelaría con cada intento. `done` llega en
+    // el hilo de `context`, y solo si sigue vivo. Se derivan de una en una; con
+    // demasiadas esperando, las siguientes reciben `Wait` sin comprobarse.
+    using Done = std::function<void(Result result, int seconds)>;
+    void checkAsync(const QString& user, const QString& password, const QString& peer, QObject* context, Done done);
 
     // Para que las pruebas no tarden: menos vueltas de PBKDF2.
     void setIterationsForTests(int iterations) { m_iterations = iterations; }
@@ -60,7 +72,6 @@ signals:
     void replaced();
 
 private:
-    QByteArray derive(const QString& password, const QByteArray& salt, int iterations) const;
     void store(const QString& user, const QString& password);
     void save() const;
 
@@ -68,6 +79,10 @@ private:
         int count = 0;
         QDateTime until;
     };
+    // Si a `peer` le toca esperar, por lo suyo o por lo de todos.
+    bool mustWait(const QString& peer, const QDateTime& now, int* seconds) const;
+    // Con la derivación hecha: si es la contraseña, y la cuenta de fallos.
+    Result settle(const QString& user, const QByteArray& derived, const QString& peer, const QDateTime& now);
 
     QString m_file;
     QString m_user;
@@ -76,6 +91,12 @@ private:
     int m_storedIterations = 0;
     int m_iterations = 120000;
     QHash<QString, Failures> m_failures;
+    // Los fallos de todas las direcciones juntas.
+    Failures m_allFailures;
+    QDateTime m_lastFailure;
+    // Las derivaciones de `checkAsync`: un hilo, y las que esperan turno.
+    QThreadPool m_pool;
+    int m_pending = 0;
 };
 
 }

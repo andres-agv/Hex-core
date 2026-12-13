@@ -22,7 +22,7 @@ void ChatSession::newConversation() {
 
 void ChatSession::setMode(const QString& mode) {
     const QString wanted = mode == QLatin1String("agent") ? mode : QStringLiteral("chat");
-    if (wanted == m_mode || m_state == State::Generating)
+    if (wanted == m_mode || busy())
         return;
     // Lo que hay en pantalla es del otro modo: se quita (en disco se queda).
     clearConversation();
@@ -108,7 +108,7 @@ void ChatSession::deleteConversation(qint64 conversation) {
     if (!persistent())
         return;
     if (conversation == m_conversation) {
-        if (m_state == State::Generating)
+        if (busy())
             return;
         clearConversation();
     }

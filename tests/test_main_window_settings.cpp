@@ -301,12 +301,12 @@ private slots:
         // La cuenta se crea aquí mismo: con las contraseñas distintas, no.
         QVERIFY(shown(window->contentItem(), QStringLiteral("remoteAccountForm")));
         shown(window->contentItem(), QStringLiteral("accountUser"))->setProperty("text", QStringLiteral("andres"));
-        shown(window->contentItem(), QStringLiteral("accountPassword"))->setProperty("text", QStringLiteral("secreta1"));
-        shown(window->contentItem(), QStringLiteral("accountConfirm"))->setProperty("text", QStringLiteral("secreta2"));
+        shown(window->contentItem(), QStringLiteral("accountPassword"))->setProperty("text", QStringLiteral("secreta-123"));
+        shown(window->contentItem(), QStringLiteral("accountConfirm"))->setProperty("text", QStringLiteral("secreta-456"));
         QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("accountGo")), "clicked"));
         QVERIFY(!account.exists());
         QVERIFY(shown(window->contentItem(), QStringLiteral("accountError"))->property("text").toString().contains(QStringLiteral("no coinciden")));
-        shown(window->contentItem(), QStringLiteral("accountConfirm"))->setProperty("text", QStringLiteral("secreta1"));
+        shown(window->contentItem(), QStringLiteral("accountConfirm"))->setProperty("text", QStringLiteral("secreta-123"));
         QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("accountGo")), "clicked"));
         QVERIFY(account.exists());
         QTRY_VERIFY(!shown(window->contentItem(), QStringLiteral("remoteAccountForm")));

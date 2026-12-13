@@ -45,6 +45,60 @@ public:
     QNetworkAccessManager* create(QObject* parent) override { return new NoNetwork(parent); }
 };
 
+// Un estilo fijo, el mismo en Windows y en Linux, que sigue entero el tema
+// claro u oscuro del sistema. El que Qt elige por defecto en Windows mezclaba
+// fondo oscuro con texto negro. Solo se puede elegir antes de cargar QML.
+void applyStyle() {
+    static bool styled = false;
+    if (styled)
+        return;
+    QQuickStyle::setStyle(QStringLiteral("Fusion"));
+    // El texto con el rasterizado del sistema (ClearType/FreeType, con su
+    // ajuste a los píxeles), no con el de Qt Quick por campos de distancia:
+    // ese sale fino y desvaído, sobre todo letra oscura en el tema claro.
+    QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
+    styled = true;
+}
+
+// Un modelo de imagen no se carga para conversar (la pantalla ya no lo deja,
+// pero puede llegar por `--model` o por unos ajustes de antes).
+bool chatModelIsImage(const hexcore::ModelLibrary* models, const hexcore::Settings& settings) {
+    return models && models->kindOf(settings.activeModel()) == QLatin1String("image");
+}
+
+}
+
+std::unique_ptr<QLockFile> lockDataFolder(const QDir& data, bool* heldByAnother) {
+    auto lock = std::make_unique<QLockFile>(data.filePath(QStringLiteral("hex-core.lock")));
+    // Sin caducidad: un Hex abierto varios días sigue siendo el dueño. El de
+    // uno que murió sin soltarlo se reconoce porque ese proceso ya no existe.
+    lock->setStaleLockTime(0);
+    const bool locked = lock->tryLock(0);
+    if (heldByAnother)
+        *heldByAnother = !locked && lock->error() == QLockFile::LockFailedError;
+    if (!locked)
+        lock.reset();
+    return lock;
+}
+
+void loadAlreadyOpen(QQmlApplicationEngine& engine, const QString& folder) {
+    applyStyle();
+    static NoNetworkFactory offline;
+    engine.setNetworkAccessManagerFactory(&offline);
+    engine.setInitialProperties({{QStringLiteral("folder"), folder}});
+    engine.loadFromModule("HexCore", "AlreadyOpen");
+}
+
+bool startChat(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, hexcore::Settings& settings) {
+    if (!settings.activeConfigured())
+        return false;
+    if (chatModelIsImage(engine.findChild<hexcore::ModelLibrary*>(QString(), Qt::FindDirectChildrenOnly), settings)) {
+        qWarning().noquote() << "motor: el modelo de chat es un modelo de imagen y no se carga para conversar:"
+                             << settings.activeModel();
+        return false;
+    }
+    chat.start(settings.activeRuntime(), settings.activeModel(), settings.engineArguments());
+    return true;
 }
 
 bool installTranslation(const QLocale& locale) {
@@ -78,18 +132,7 @@ void connectWebSettings(hexcore::WebClient& web, hexcore::Settings& settings) {
 void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, hexcore::Settings& settings,
                     const QString& storageError, hexcore::memory::MemoryService* memory,
                     hexcore::RemoteServer* remote) {
-    // Un estilo fijo, el mismo en Windows y en Linux, que sigue entero el tema
-    // claro u oscuro del sistema. El que Qt elige por defecto en Windows mezclaba
-    // fondo oscuro con texto negro. Solo se puede elegir antes de cargar QML.
-    static bool styled = false;
-    if (!styled) {
-        QQuickStyle::setStyle(QStringLiteral("Fusion"));
-        // El texto con el rasterizado del sistema (ClearType/FreeType, con su
-        // ajuste a los píxeles), no con el de Qt Quick por campos de distancia:
-        // ese sale fino y desvaído, sobre todo letra oscura en el tema claro.
-        QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
-        styled = true;
-    }
+    applyStyle();
     qmlRegisterUncreatableType<hexcore::ChatSession>("HexCore.Backend", 1, 0, "ChatSession",
                                                      QStringLiteral("la crea la aplicación"));
     qmlRegisterUncreatableType<hexcore::Settings>("HexCore.Backend", 1, 0, "AppSettings",
@@ -241,8 +284,7 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     QObject::connect(&settings, &hexcore::Settings::thinkingChanged, &chat,
                      [&chat, &settings] { chat.setThinkingLevel(settings.thinking()); });
     QObject::connect(&settings, &hexcore::Settings::engineChanged, &chat, [&chat, &settings, models] {
-        // Un modelo de imagen no se carga para conversar (la pantalla ya no lo deja).
-        if (models->kindOf(settings.activeModel()) == QLatin1String("image"))
+        if (chatModelIsImage(models, settings))
             return;
         if (settings.activeConfigured())
             chat.restart(settings.activeRuntime(), settings.activeModel(), settings.engineArguments());

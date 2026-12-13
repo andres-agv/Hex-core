@@ -49,7 +49,7 @@ QJsonObject RemoteServer::agentJson() const {
 
 bool RemoteServer::routeOptions(QTcpSocket* socket, const QString& path, const HttpRequest& request) {
     const QJsonObject o = QJsonDocument::fromJson(request.body).object();
-    const bool busy = m_chat->state() == ChatSession::State::Generating;
+    const bool busy = m_chat->busy();
     if (path == QLatin1String("/api/mode")) {
         const QString mode = o.value(QLatin1String("mode")).toString();
         if (mode != QLatin1String("chat") && mode != QLatin1String("agent")) {
@@ -76,10 +76,14 @@ bool RemoteServer::routeOptions(QTcpSocket* socket, const QString& path, const H
         return true;
     }
     if (path == QLatin1String("/api/permission")) {
-        // Solo si de verdad se espera un permiso: un toque tardío no contesta
-        // al siguiente. `tool` dice a cuál se contesta.
-        const QString tool = m_chat->permission().value(QStringLiteral("tool")).toString();
-        if (tool.isEmpty() || tool != o.value(QLatin1String("tool")).toString()) {
+        // Solo si de verdad se espera un permiso, y ese: un toque tardío no
+        // contesta al siguiente, aunque sea de la misma herramienta. `serial`
+        // es el número de la pregunta que vio quien contesta.
+        const QVariantMap asked = m_chat->permission();
+        const QString tool = asked.value(QStringLiteral("tool")).toString();
+        const QJsonValue serial = o.value(QLatin1String("serial"));
+        if (tool.isEmpty() || tool != o.value(QLatin1String("tool")).toString() || !serial.isDouble() ||
+            qint64(serial.toDouble()) != asked.value(QStringLiteral("serial")).toLongLong()) {
             replyJson(socket, 409, {{QStringLiteral("error"), QStringLiteral("none")}});
             return true;
         }

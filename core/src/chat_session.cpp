@@ -44,6 +44,7 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
             }
             m_permissionTool = tool;
             m_permission = {{QStringLiteral("tool"), tool->info().id},
+                            {QStringLiteral("serial"), ++m_permissionSerial},
                             {QStringLiteral("title"), asked.title.isEmpty() ? tool->info().title : asked.title},
                             {QStringLiteral("text"), asked.text},
                             {QStringLiteral("accept"), asked.accept},
@@ -76,7 +77,7 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
             return;
         }
         // Volvía a cargarse para un mensaje: ese mensaje se queda sin respuesta.
-        if (std::exchange(m_wakeTurn, false))
+        if (takeWakeTurn())
             finishTurn(reason, {}, true);
     });
     connect(&m_engine, &EngineHost::stopped, this, [this] {
@@ -90,10 +91,14 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
         if (m_state == State::Idle || m_state == State::Failed)
             return;
         const bool midTurn = m_state == State::Generating;
+        const bool waking = takeWakeTurn();
         setState(State::Failed, tr("The engine stopped."));
-        // El turno que estaba en curso se cierra con lo que llegó a decir.
+        // El turno que estaba en curso se cierra con lo que llegó a decir; el
+        // que esperaba a que despertara, sin respuesta.
         if (midTurn)
             finishTurn(m_error, m_turn.rawBlock, true);
+        else if (waking)
+            finishTurn(m_error, {}, true);
     });
     connectImages();
     connect(&m_background, &BackgroundTurns::finished, this, [this](const QString& id, const QString& answer) {
@@ -174,10 +179,11 @@ void ChatSession::engineLaunching() {
 
 void ChatSession::restart(const QString& runtimePath, const QString& modelPath,
                           const QStringList& extraArguments) {
-    if (m_state == State::Generating || imageBusy())
+    // Tampoco con un mensaje esperando a que el motor despierte: se quedaría
+    // en pantalla sin respuesta y sin cerrar.
+    if (busy())
         return;
     m_background.drop(true);
-    m_wakeTurn = false;
     m_images.close();
     // Con uno en marcha, el nuevo se lanza cuando el anterior haya soltado la memoria.
     setState(m_engine.running() ? State::Loading : State::Idle);
@@ -197,6 +203,19 @@ void ChatSession::resetEngine() {
         return;   // el motor que se cargue empezará vacío
     m_runtime.send({{QStringLiteral("type"), QStringLiteral("reset")},
                     {QStringLiteral("session"), QStringLiteral("0")}});
+}
+
+void ChatSession::setWakeTurn(bool on) {
+    if (on == m_wakeTurn)
+        return;
+    m_wakeTurn = on;
+    emit waitingChanged();
+}
+
+bool ChatSession::takeWakeTurn() {
+    const bool was = m_wakeTurn;
+    setWakeTurn(false);
+    return was;
 }
 
 void ChatSession::setState(State state, const QString& error) {
@@ -269,7 +288,7 @@ void ChatSession::engineReady() {
     }
     setState(State::Ready);
     // Se volvió a cargar para un mensaje: sale ahora.
-    if (std::exchange(m_wakeTurn, false))
+    if (takeWakeTurn())
         dispatchTurn();
 }
 

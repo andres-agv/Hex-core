@@ -67,6 +67,10 @@ namespace hexcore {
 class ChatSession : public QObject {
     Q_OBJECT
     Q_PROPERTY(State state READ state NOTIFY stateChanged)
+    // Hay un mensaje enviado que espera a que el motor vuelva a cargarse (se
+    // había soltado por falta de uso). El estado es `Loading`, pero es un
+    // turno en marcha: se puede parar, y la pantalla enseña Parar.
+    Q_PROPERTY(bool waiting READ waiting NOTIFY waitingChanged)
     Q_PROPERTY(QString error READ error NOTIFY stateChanged)
     Q_PROPERTY(QString architecture READ architecture NOTIFY modelChanged)
     // El .hnf que se cargó (o se está cargando) con el último arranque.
@@ -124,6 +128,12 @@ public:
     explicit ChatSession(QObject* parent = nullptr);
 
     State state() const { return m_state; }
+    // Hay un turno a medias, aunque el estado no sea `Generating`: el mensaje
+    // que espera a que el motor despierte y la vuelta del modelo de texto tras
+    // una imagen pasan por `Loading`. Lo que vacía o cambia la conversación o
+    // el motor se guarda con esto, no con el estado.
+    bool busy() const { return m_state == State::Generating || m_wakeTurn || imageBusy(); }
+    bool waiting() const { return m_wakeTurn; }
     QString error() const { return m_error; }
     QString architecture() const { return m_runtime.model().architecture; }
     QString modelPath() const { return m_engine.modelPath(); }
@@ -294,6 +304,7 @@ signals:
     void modelChanged();
     void imageChatChanged();
     void imageWorkingChanged();
+    void waitingChanged();
     void statsChanged();
     // Lo que va pasando en la conversación (ver ChatEvent). La lista de
     // `messages()` es uno de los que lo escuchan: se entera por aquí y por
@@ -414,6 +425,9 @@ private:
     QTimer m_idleTimer;
     qint64 m_unloadMs = 0;
     bool m_wakeTurn = false;
+    // Lo pone o lo quita avisando; `takeWakeTurn` lo quita y dice si estaba.
+    void setWakeTurn(bool on);
+    bool takeWakeTurn();
     QStringList m_attachments;   // ids de los adjuntos subidos para el turno en curso
     int m_contextUsed = 0;
     int m_lastPrefillReused = 0;
@@ -452,6 +466,9 @@ private:
     // Lo que espera permiso (ver `permission`) y la herramienta que lo pidió.
     QVariantMap m_permission;
     ChatTool* m_permissionTool = nullptr;
+    // Cada pregunta lleva su número (`serial` en `permission()`): quien
+    // contesta desde fuera dice a cuál, y un sí tardío no aprueba la siguiente.
+    qint64 m_permissionSerial = 0;
     void clearPermission();
     // La memoria de este turno: en modo agente, ninguna.
     memory::MemoryHooks* turnMemory() const { return agent() ? nullptr : m_memory; }

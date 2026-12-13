@@ -16,6 +16,11 @@ namespace hexcore {
 // (`permissionNeeded`); con su sí (`permit`) lo hace, también aparte, y
 // entrega el resultado. Con su no, o al parar el turno, no se hace nada.
 // Quien hereda dice qué se pregunta (`prepare`) y qué se hace (`perform`).
+//
+// Quien hereda llama a `stopWork()` en su destructor: `prepare` y `perform`
+// corren en otro hilo y leen sus miembros, que se destruyen antes de que
+// llegue el destructor de esta clase. Sin eso, salir de Hex con una de estas
+// trabajando la deja leyendo datos ya destruidos.
 class ConfirmedTool : public ChatTool {
     Q_OBJECT
 public:
@@ -27,6 +32,10 @@ public:
     void cancel() override;
 
 protected:
+    // Pide parar al trabajo en curso y espera a que acabe. Lo empezado se
+    // termina o se deshace (lo decide `perform` mirando `Work::stop`).
+    void stopWork();
+
     // Lo que tiene a mano el trabajo mientras corre, en su hilo.
     struct Work {
         // Se pone a true si el turno se para: lo largo debe mirarlo y dejarlo.

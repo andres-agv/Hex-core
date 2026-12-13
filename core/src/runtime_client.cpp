@@ -9,6 +9,8 @@ namespace hexcore {
 
 namespace {
 const int kProtocol = 2;
+// Lo más que puede ocupar una imagen que llega del motor.
+const qint64 kMaxImageBytes = 1024ll * 1024 * 1024;
 }
 
 static bool ensureExecutable(const QString& program) {
@@ -227,6 +229,23 @@ void RuntimeClient::readEvents() {
         if (event.value(QStringLiteral("type")).toString() == QLatin1String("image_result")) {
             emit eventReceived(event);
             const qint64 bytes = event.value(QStringLiteral("bytes")).toInteger();
+            // Lo que dice el otro lado no se cree sin más: un motor prestado
+            // falso tumbaría a Hex anunciando una imagen enorme. Como mucho,
+            // cuatro bytes por píxel de la imagen que dice traer.
+            const qint64 pixels = qMax<qint64>(0, event.value(QStringLiteral("width")).toInteger()) *
+                                  qMax<qint64>(0, event.value(QStringLiteral("height")).toInteger());
+            if (bytes < 0 || bytes > qMin(kMaxImageBytes, pixels * 4)) {
+                m_stdout.clear();
+                fail(tr("The engine announced an image of an impossible size."));
+                if (m_remote) {
+                    if (m_socket)
+                        m_socket->abort();
+                    remoteEnded();
+                } else {
+                    m_process.kill();
+                }
+                return;
+            }
             m_binaryEvent = event;
             m_binary.clear();
             m_binary.reserve(bytes);

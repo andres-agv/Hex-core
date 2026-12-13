@@ -22,6 +22,7 @@ public:
         qint64 used = 0;
     };
     explicit BinEmptier(QObject* parent = nullptr);
+    ~BinEmptier() override { stopWork(); }
 
     ToolInfo info() const override;
     QJsonArray declarations() const override;
@@ -57,6 +58,7 @@ class ItemMover : public ConfirmedTool {
     Q_OBJECT
 public:
     explicit ItemMover(QObject* parent = nullptr);
+    ~ItemMover() override { stopWork(); }
 
     ToolInfo info() const override;
     QJsonArray declarations() const override;

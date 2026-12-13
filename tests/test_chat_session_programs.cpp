@@ -77,12 +77,47 @@ private slots:
         RunningProgram program;
         QVERIFY(hexcore::runningProgram(child.processId(), &program));
         QVERIFY(!program.name.isEmpty());
+        QVERIFY(program.started != 0);
         QCOMPARE(hexcore::closeRefusal(program), QString());
         QVERIFY(hexcore::programList({program}).endsWith(QStringLiteral("(pid %1)").arg(child.processId())));
         QString why;
         QVERIFY2(hexcore::closeProgram(program, &why), qPrintable(why));
         QTRY_COMPARE_WITH_TIMEOUT(child.state(), QProcess::NotRunning, 10000);
         QTRY_VERIFY_WITH_TIMEOUT(QFile::remove(file) || !QFile::exists(file), 10000);
+    }
+
+    // El número de un proceso se reutiliza: si con ese número hay ahora otro
+    // programa, u otro arranque del mismo, ya no es el que se preguntó.
+    void elMismoNumeroPuedeSerOtroPrograma() {
+        const RunningProgram seen{4242, "editor.exe", "C:/apps/editor.exe", 1000};
+        QVERIFY(hexcore::sameProgram(seen, seen));
+        QVERIFY(hexcore::sameProgram(seen, {4242, "EDITOR.EXE", "C:/apps/editor.exe", 1000}));
+        QVERIFY(!hexcore::sameProgram(seen, {4242, "otro.exe", "C:/apps/otro.exe", 1000}));
+        QVERIFY(!hexcore::sameProgram(seen, {4242, "editor.exe", "D:/copia/editor.exe", 1000}));
+        // El mismo programa abierto otra vez, con el número del que se cerró.
+        QVERIFY(!hexcore::sameProgram(seen, {4242, "editor.exe", "C:/apps/editor.exe", 2000}));
+        // Si el arranque no se deja saber, valen el nombre y la ruta.
+        QVERIFY(hexcore::sameProgram(seen, {4242, "editor.exe", "C:/apps/editor.exe", 0}));
+    }
+
+    // Y al cerrar se comprueba sobre el proceso mismo: uno que no arrancó
+    // cuando el que se vio no se toca.
+    void noCierraOtroArranqueConElMismoNumero() {
+        QTemporaryDir dir;
+        const QString file = dir.filePath("archivo.pyd");
+        QVERIFY(write(file));
+        QProcess child;
+        QVERIFY(holdOpen(child, file));
+        RunningProgram program;
+        QVERIFY(hexcore::runningProgram(child.processId(), &program));
+        RunningProgram stale = program;
+        stale.started = program.started - 12345;
+        QString why;
+        QVERIFY(!hexcore::closeProgram(stale, &why));
+        QVERIFY2(why.contains(QStringLiteral("now belongs to another program")), qPrintable(why));
+        QCOMPARE(child.state(), QProcess::Running);
+        child.kill();
+        child.waitForFinished();
     }
 
     // Hex mismo, su motor y lo del sistema no se cierran.

@@ -232,6 +232,17 @@ void EngineServer::readFrom(QTcpSocket* socket) {
     }
 }
 
+// Con la cuenta ya comprobada: el equipo queda emparejado y recibe su clave.
+void EngineServer::joinDevice(QTcpSocket* socket, const QJsonObject& hello) {
+    QString device = hello.value(QStringLiteral("device")).toString().trimmed().left(60);
+    if (device.isEmpty())
+        device = tr("Computer");
+    const QString key = m_devices.join(device);
+    replyAndClose(socket, {{QStringLiteral("key"), key},
+                           {QStringLiteral("name"), name()},
+                           {QStringLiteral("tailscale"), tailscaleAddresses().value(0)}});
+}
+
 void EngineServer::handleHello(QTcpSocket* socket, const QJsonObject& hello) {
     Link& link = m_links[socket];
     const QString op = hello.value(QStringLiteral("op")).toString();
@@ -249,20 +260,23 @@ void EngineServer::handleHello(QTcpSocket* socket, const QJsonObject& hello) {
                 return refuse(socket, QStringLiteral("hex_bad_") + problem);
             m_account->create(user, password);
         } else if (m_account) {
-            int seconds = 0;
-            const auto result = m_account->check(user, password, socket->peerAddress().toString(), &seconds);
-            if (result == RemoteAccount::Result::Wait)
-                return refuse(socket, QStringLiteral("hex_wait"), QString::number(seconds));
-            if (result == RemoteAccount::Result::Wrong)
-                return refuse(socket, QStringLiteral("hex_wrong_login"));
+            // Comprobar la contraseña tarda: fuera de este hilo, y se contesta
+            // al volver si quien preguntó sigue ahí.
+            const QPointer<QTcpSocket> asker(socket);
+            m_account->checkAsync(user, password, socket->peerAddress().toString(), this,
+                                  [this, asker, hello](RemoteAccount::Result result, int seconds) {
+                if (!asker || !m_links.contains(asker))
+                    return;
+                if (result == RemoteAccount::Result::Wait)
+                    refuse(asker, QStringLiteral("hex_wait"), QString::number(seconds));
+                else if (result == RemoteAccount::Result::Wrong)
+                    refuse(asker, QStringLiteral("hex_wrong_login"));
+                else
+                    joinDevice(asker, hello);
+            });
+            return;
         }
-        QString device = hello.value(QStringLiteral("device")).toString().trimmed().left(60);
-        if (device.isEmpty())
-            device = tr("Computer");
-        const QString key = m_devices.join(device);
-        return replyAndClose(socket, {{QStringLiteral("key"), key},
-                                      {QStringLiteral("name"), name()},
-                                      {QStringLiteral("tailscale"), tailscaleAddresses().value(0)}});
+        return joinDevice(socket, hello);
     }
     link.device = m_devices.check(hello.value(QStringLiteral("key")).toString());
     if (link.device.isEmpty())

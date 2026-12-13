@@ -35,6 +35,10 @@ QByteArray commonHeaders() {
 }
 
 HttpParse parseHttpRequest(QByteArray& buffer, HttpRequest* request, qsizetype maxBody) {
+    return parseHttpRequest(buffer, request, [maxBody](const HttpRequest&) { return maxBody; });
+}
+
+HttpParse parseHttpRequest(QByteArray& buffer, HttpRequest* request, const HttpBodyLimit& maxBodyFor) {
     const qsizetype end = buffer.indexOf("\r\n\r\n");
     if (end < 0)
         return buffer.size() > kMaxHead ? HttpParse::TooLarge : HttpParse::NeedMore;
@@ -70,7 +74,7 @@ HttpParse parseHttpRequest(QByteArray& buffer, HttpRequest* request, qsizetype m
         length = r.headers.value("content-length").toLongLong(&ok);
         if (!ok || length < 0)
             return HttpParse::Bad;
-        if (length > maxBody)
+        if (length > maxBodyFor(r))
             return HttpParse::TooLarge;
     }
     const qsizetype bodyStart = end + 4;

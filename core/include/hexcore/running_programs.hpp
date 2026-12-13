@@ -13,6 +13,9 @@ struct RunningProgram {
     QString name;
     // Su ejecutable, si se sabe.
     QString path;
+    // Cuándo arrancó, en la unidad del sistema (solo para comparar); 0 si no
+    // se sabe. Con el número, dice qué proceso es: el número solo se reutiliza.
+    qint64 started = 0;
     bool operator==(const RunningProgram&) const = default;
 };
 
@@ -26,6 +29,12 @@ QList<RunningProgram> programsUsing(const QStringList& paths);
 
 // El programa con ese número, si sigue en marcha.
 bool runningProgram(qint64 pid, RunningProgram* program);
+
+// Si `now`, lo que hay ahora con ese número, sigue siendo el programa que se
+// vio en `seen`: mismo nombre, misma ruta y mismo arranque (si se saben los
+// dos). Entre preguntar y el sí pasan minutos, y el número de un proceso que
+// acabó se le da a otro.
+bool sameProgram(const RunningProgram& seen, const RunningProgram& now);
 
 // Por qué no se debe cerrar: Hex mismo o su motor, lo del sistema operativo o
 // lo de otro usuario. Vacío si se puede.

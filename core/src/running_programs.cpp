@@ -58,6 +58,11 @@ QString programList(const QList<RunningProgram>& programs) {
     return parts.join(QStringLiteral(", "));
 }
 
+bool sameProgram(const RunningProgram& seen, const RunningProgram& now) {
+    return seen.pid == now.pid && sameName(seen.name, now.name) && seen.path == now.path &&
+           (seen.started == 0 || now.started == 0 || seen.started == now.started);
+}
+
 QString closeRefusal(const RunningProgram& program) {
     if (program.pid == QCoreApplication::applicationPid())
         return QStringLiteral("it is Hex itself");
@@ -95,17 +100,25 @@ QString closeRefusal(const RunningProgram& program) {
 
 namespace {
 
-QString imagePath(DWORD pid) {
+// Cuándo arrancó el proceso de ese manejador; 0 si no se deja saber.
+qint64 startOf(HANDLE process) {
+    FILETIME created, exited, kernel, user;
+    if (!GetProcessTimes(process, &created, &exited, &kernel, &user))
+        return 0;
+    return qint64((quint64(created.dwHighDateTime) << 32) | created.dwLowDateTime);
+}
+
+// El ejecutable y el arranque de un proceso, si se dejan saber.
+void describe(DWORD pid, RunningProgram* program) {
     HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     if (!process)
-        return {};
+        return;
     wchar_t buffer[MAX_PATH * 4];
     DWORD size = DWORD(std::size(buffer));
-    QString path;
     if (QueryFullProcessImageNameW(process, 0, buffer, &size))
-        path = QDir::fromNativeSeparators(QString::fromWCharArray(buffer, int(size)));
+        program->path = QDir::fromNativeSeparators(QString::fromWCharArray(buffer, int(size)));
+    program->started = startOf(process);
     CloseHandle(process);
-    return path;
 }
 
 // Los ficheros de unas rutas: la ruta si es un fichero, lo de dentro si es una
@@ -144,7 +157,9 @@ bool runningProgram(qint64 pid, RunningProgram* program) {
             continue;
         program->pid = pid;
         program->name = QString::fromWCharArray(entry.szExeFile);
-        program->path = imagePath(entry.th32ProcessID);
+        program->path.clear();
+        program->started = 0;
+        describe(entry.th32ProcessID, program);
         found = true;
         break;
     }
@@ -206,6 +221,14 @@ bool closeProgram(const RunningProgram& program, QString* why) {
         *why = QStringLiteral("Windows did not allow it (it may need administrator rights)");
         return false;
     }
+    // El manejador ya es de un proceso concreto: si no arrancó cuando el que
+    // se vio, el número es ahora de otro y no se toca.
+    const qint64 started = startOf(process);
+    if (program.started != 0 && started != 0 && started != program.started) {
+        CloseHandle(process);
+        *why = QStringLiteral("that process number now belongs to another program, so it was left alone");
+        return false;
+    }
     // Primero, como si se pulsara la X de sus ventanas.
     struct Windows {
         DWORD pid;
@@ -259,6 +282,17 @@ bool alive(qint64 pid) {
     return close < 0 || line.mid(close + 2, 1) != "Z";
 }
 
+// Cuándo arrancó, en tics desde el arranque del equipo (el campo 22 de
+// /proc/<pid>/stat; tras el nombre entre paréntesis van del 3 en adelante).
+qint64 startOf(qint64 pid) {
+    QFile stat(QStringLiteral("/proc/%1/stat").arg(pid));
+    if (!stat.open(QIODevice::ReadOnly))
+        return 0;
+    const QByteArray line = stat.readAll();
+    const QList<QByteArray> fields = line.mid(line.lastIndexOf(')') + 2).split(' ');
+    return fields.size() > 19 ? fields[19].toLongLong() : 0;
+}
+
 }
 
 bool runningProgram(qint64 pid, RunningProgram* program) {
@@ -271,6 +305,7 @@ bool runningProgram(qint64 pid, RunningProgram* program) {
     program->path = QFileInfo(base + QLatin1String("/exe")).symLinkTarget();
     if (!program->path.isEmpty())
         program->name = QFileInfo(program->path).fileName();
+    program->started = startOf(pid);
     return true;
 }
 
@@ -314,6 +349,12 @@ QList<RunningProgram> programsUsing(const QStringList& paths) {
 bool closeProgram(const RunningProgram& program, QString* why) {
     if (!alive(program.pid))
         return true;
+    // Otro arranque: el número es ahora de otro proceso y no se toca.
+    const qint64 started = startOf(program.pid);
+    if (program.started != 0 && started != 0 && started != program.started) {
+        *why = QStringLiteral("that process number now belongs to another program, so it was left alone");
+        return false;
+    }
     if (::kill(pid_t(program.pid), SIGTERM) != 0 && errno == EPERM) {
         *why = QStringLiteral("the system did not allow it");
         return false;

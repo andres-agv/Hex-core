@@ -6,7 +6,12 @@ ConfirmedTool::ConfirmedTool(QObject* parent) : ChatTool(parent) {
     m_pool.setMaxThreadCount(1);
 }
 
+// Por si quien hereda no lo hizo; a estas alturas sus miembros ya no existen.
 ConfirmedTool::~ConfirmedTool() {
+    stopWork();
+}
+
+void ConfirmedTool::stopWork() {
     cancel();
     m_pool.waitForDone();
 }
