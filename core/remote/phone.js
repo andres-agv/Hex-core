@@ -188,8 +188,10 @@ function setState(s) {
   let text = s.state === "ready" ? (s.asleep ? t("asleep") : t("ready")) : t(s.state);
   if (s.imageWorking) text = t("image");
   if (s.state === "failed" && s.error) text = s.error;
-  $("stateText").textContent = (s.model && s.state === "ready" ? s.model + " · " : "") + text;
-  $("photoBtn").classList.toggle("hidden", !s.vision);
+  // El nombre del modelo, el del catálogo si se sabe (no el del fichero).
+  const known = ((s.options || {}).textModels || []).find(m => m.file.replace(/\.hnf$/i, "") === s.model);
+  const model = known ? known.label : s.model;
+  $("stateText").textContent = (model && s.state === "ready" ? model + " · " : "") + text;
   updateComposer();
   // La última respuesta se pinta distinto mientras se genera (va saliendo
   // poco a poco): si el aviso de que ha terminado llega después de su último
@@ -523,7 +525,7 @@ function periodOf(iso) {
 function renderConversations() {
   const box = $("convList");
   box.innerHTML = "";
-  let group = null, title = "Hex";
+  let group = null, title = "";
   for (const c of conversations.list) {
     const g = c.pinned ? "pinned" : periodOf(c.updated);
     if (g !== group) { box.appendChild(el("div", "group", t(g))); group = g; }
@@ -532,11 +534,20 @@ function renderConversations() {
     box.appendChild(b);
     if (c.id === conversations.current) title = c.title;
   }
+  // Sin conversación no hay título: solo el modelo y su estado.
   $("title").textContent = title;
+  $("title").classList.toggle("hidden", !title);
 }
 
-function openDrawer() { $("drawer").classList.add("open"); $("shade").classList.remove("hidden"); }
-function closeDrawer() { $("drawer").classList.remove("open"); $("shade").classList.add("hidden"); }
+// La barra del sistema, del color de lo que hay debajo: con el menú abierto, el
+// suyo; cerrado, el de la conversación. Si no, el móvil se queda con el
+// oscuro del menú al cerrarlo.
+function barColor(name) {
+  const bar = document.querySelector('meta[name="theme-color"]');
+  if (bar) bar.setAttribute("content", getComputedStyle(document.documentElement).getPropertyValue("--" + name).trim());
+}
+function openDrawer() { $("drawer").classList.add("open"); $("shade").classList.remove("hidden"); barColor("sidebar"); }
+function closeDrawer() { $("drawer").classList.remove("open"); $("shade").classList.add("hidden"); barColor("window"); }
 
 // ---- Enviar ----
 async function post(path, body) {
@@ -621,11 +632,9 @@ function autosize() {
 $("menuBtn").onclick = openDrawer;
 $("closeDrawer").onclick = closeDrawer;
 $("shade").onclick = closeDrawer;
-$("newBtn").onclick = () => post("/api/new");
 $("drawerNew").onclick = () => { post("/api/new"); closeDrawer(); };
 $("sendBtn").onclick = send;
-$("photoBtn").onclick = () => $("fileInput").click();
-$("fileInput").onchange = async e => {
+async function addPhotos(e) {
   for (const f of e.target.files) {
     if (pending.length >= 6) break;
     try { pending.push(await shrink(f)); } catch (err) {}
@@ -633,7 +642,9 @@ $("fileInput").onchange = async e => {
   e.target.value = "";
   renderAttachments();
   updateComposer();
-};
+}
+$("fileInput").onchange = addPhotos;
+$("cameraInput").onchange = addPhotos;
 $("input").addEventListener("input", () => { autosize(); updateComposer(); });
 document.addEventListener("visibilitychange", () => {
   // Al volver a la página tras un rato en segundo plano, se reconecta en el acto.

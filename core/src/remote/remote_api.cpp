@@ -156,6 +156,8 @@ QJsonObject RemoteServer::stateJson() const {
             {QStringLiteral("imageWorking"), m_chat->imageWorking()},
             {QStringLiteral("contextUsed"), m_chat->contextUsed()},
             {QStringLiteral("contextLength"), m_chat->contextLength()},
+            {QStringLiteral("compactions"), m_chat->compactions()},
+            {QStringLiteral("tokensPerSecond"), m_chat->tokensPerSecond()},
             {QStringLiteral("lang"), language}};
     for (auto it = base.begin(); it != base.end(); ++it)
         state.insert(it.key(), it.value());

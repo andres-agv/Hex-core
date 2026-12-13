@@ -95,7 +95,10 @@ void ChatSession::chooseTools(bool web) {
         if (web && webAvailable())
             tools.append(&m_webTools);
         tools.append(m_documentTool);
-        if (m_imageChat && !m_images.model().isEmpty() && QFileInfo::exists(m_images.model()))
+        // Con el motor de otro equipo el modelo de imagen es un nombre de
+        // fichero de allí: aquí no está, y no hay que buscarlo.
+        if (m_imageChat && !m_images.model().isEmpty() &&
+            (m_runtime.remote() || QFileInfo::exists(m_images.model())))
             tools.append(m_imageTool);
     }
     m_toolBox.setActive(tools);

@@ -9,6 +9,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include "hexcore/chat_session.hpp"
 #include "hexcore/remote/engine_link.hpp"
 #include "hexcore/remote/engine_server.hpp"
 #include "hexcore/remote/remote_account.hpp"
@@ -108,6 +109,25 @@ private slots:
         client.shutdown();
         QVERIFY(stopped.wait(5000));
         QTRY_VERIFY(lender.server.lentTo().isEmpty());
+    }
+
+    // Con el motor de otro equipo, el modelo de imagen es un fichero de
+    // allí: aquí no existe, y aun así se le ofrece create_image al modelo.
+    void conMotorPrestadoSeOfrecenImagenes() {
+        Lender lender;
+        lender.server.setExtraArgumentsForTests({QStringLiteral("--bos"), QStringLiteral("<bos>"), QStringLiteral("--tools")});
+        Borrower borrower;
+        QVERIFY(borrower.pairWith(lender.server));
+        ChatSession chat;
+        chat.setImageModel(QStringLiteral("flux-imagen.hnf"));
+        chat.start(RuntimeClient::remoteAddress(borrower.settings.remoteHosts()), QStringLiteral("modelo.hnf"), {});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QVERIFY(chat.canUseTools());
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        const QString answer = chat.messages()->data(chat.messages()->index(chat.messages()->rowCount() - 1),
+                                                     MessageModel::TextRole).toString();
+        QVERIFY2(answer.contains(QStringLiteral("create_image")), qPrintable(answer.left(300)));
     }
 
     void lasImagenesLleganEnteras() {

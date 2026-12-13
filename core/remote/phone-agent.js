@@ -40,7 +40,7 @@ function applyLook(theme, accent) {
   // La barra del sistema del móvil, del color de arriba; y para la próxima
   // vez que se abra, que no salga un momento con el tema de siempre.
   const bar = document.querySelector('meta[name="theme-color"]');
-  if (bar) bar.setAttribute("content", p.sidebar);
+  if (bar) bar.setAttribute("content", p.window);
   localStorage.setItem("hexLook", look);
 }
 {
@@ -58,6 +58,8 @@ function applyAgent(s) {
   $("toolsBtn").classList.toggle("hidden", !agent);
   if (s.options) applyLook(s.options.theme, s.options.accent);
   showPermission(s.permission || {});
+  updatePlus(s);
+  updateRing(s);
   if (sheet === "tools" && !agent) closeSheet();
   else if (sheet) renderSheet();
 }
@@ -217,6 +219,61 @@ function renderSettings(body) {
   look.appendChild(accents);
   body.appendChild(el("p", "sheet-note", t("onPcToo")));
 }
+
+// ---- El + de la caja: hacer o subir una foto y el razonamiento ----
+function updatePlus(s) {
+  $("cameraBtn").classList.toggle("hidden", !s.vision);
+  $("libraryBtn").classList.toggle("hidden", !s.vision);
+  $("thinkRow").classList.toggle("hidden", !s.canThink);
+  $("plusBtn").classList.toggle("hidden", !s.vision && !s.canThink);
+  // Con razonamiento puesto, el + lleva el acento, como el cerebro del PC.
+  $("plusBtn").classList.toggle("thinking", !!s.canThink && s.thinking > 0);
+  const bar = $("thinkBar");
+  bar.innerHTML = "";
+  ["thinkNo", "thinkLight", "thinkMedium", "thinkHigh"].forEach((k, i) => {
+    const b = el("button", s.thinking === i ? "on" : "", t(k));
+    b.onclick = () => { setOption("thinking", i); closePlus(); };
+    bar.appendChild(b);
+  });
+  if ($("plusBtn").classList.contains("hidden")) closePlus();
+}
+function closePlus() { $("plusMenu").classList.add("hidden"); }
+$("plusBtn").onclick = e => { e.stopPropagation(); $("plusMenu").classList.toggle("hidden"); };
+$("cameraBtn").onclick = () => { closePlus(); $("cameraInput").click(); };
+$("libraryBtn").onclick = () => { closePlus(); $("fileInput").click(); };
+document.addEventListener("click", e => {
+  if (!$("plusMenu").contains(e.target)) closePlus();
+});
+
+// ---- El rosco del contexto ----
+const RING = 2 * Math.PI * 8;
+function ringText(s) {
+  const n = x => Number(x).toLocaleString(lang);
+  const used = s.contextLength > 0 ? Math.round(100 * Math.min(1, s.contextUsed / s.contextLength)) : 0;
+  let text = t("contextTip").replace("%1", n(s.contextUsed)).replace("%2", n(s.contextLength)).replace("%3", used);
+  if (s.compactions > 0) text += "\n" + t("trimmedTip").replace("%1", s.compactions);
+  return text;
+}
+function updateRing(s) {
+  const used = s.contextLength > 0 ? Math.min(1, s.contextUsed / s.contextLength) : 0;
+  const fg = $("ringFg");
+  fg.style.strokeDasharray = RING;
+  fg.style.strokeDashoffset = RING * (1 - used);
+  $("ringBtn").classList.toggle("empty", !(s.contextLength > 0));
+  $("ringBtn").classList.toggle("full", used > 0.9);
+  // La velocidad de la última respuesta, como en la tarjeta del motor del PC.
+  const speed = s.tokensPerSecond > 0 && s.state === "ready" && !s.asleep;
+  $("speed").textContent = speed ? s.tokensPerSecond.toLocaleString(lang, { maximumFractionDigits: 1 }) + " tok/s" : "";
+  $("speed").classList.toggle("hidden", !speed);
+  $("ringBtn").style.paddingRight = speed ? "" : "6px";
+  if (!$("ringTip").classList.contains("hidden")) $("ringTip").textContent = ringText(s);
+}
+$("ringBtn").onclick = e => {
+  e.stopPropagation();
+  $("ringTip").textContent = ringText(state);
+  $("ringTip").classList.toggle("hidden");
+};
+document.addEventListener("click", () => $("ringTip").classList.add("hidden"));
 
 // ---- Botones ----
 document.querySelectorAll("#modeBar button").forEach(b => {

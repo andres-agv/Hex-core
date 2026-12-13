@@ -6,7 +6,7 @@
   --danger: #e58a7a; --accent: #7fd1b9; --accent-text: #0f2b24;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: var(--sidebar); color: var(--text);
+html, body { margin: 0; height: 100%; background: var(--window); color: var(--text);
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
@@ -15,18 +15,19 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .hidden { display: none !important; }
 
 header { display: flex; align-items: center; gap: 8px; padding: 10px 12px;
-  padding-top: max(10px, env(safe-area-inset-top)); background: var(--sidebar); }
+  padding-top: max(10px, env(safe-area-inset-top)); background: var(--window); }
 .icon-btn { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--soft); }
 .icon-btn:active { background: var(--surface); }
 .head-mid { flex: 1; min-width: 0; text-align: center; }
 .head-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.head-state { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; justify-content: center; align-items: center; }
-.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
+.head-state { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; justify-content: center; align-items: center; min-width: 0; }
+#stateText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex: none; }
 .dot.ready { background: var(--accent); }
 .dot.busy { background: #e6b86a; }
 .dot.failed { background: var(--danger); }
 
-main { flex: 1; overflow-y: auto; background: var(--window); border-radius: 18px 18px 0 0;
+main { flex: 1; overflow-y: auto; background: var(--window);
   padding: 18px 16px 8px; overscroll-behavior: contain; }
 .empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; color: var(--soft); gap: 10px; padding: 24px; }
@@ -105,8 +106,8 @@ textarea::placeholder { color: var(--dim); }
 .drawer-shade { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 10; }
 .drawer { position: fixed; top: 0; bottom: 0; left: 0; width: min(84vw, 340px); background: var(--sidebar);
   z-index: 11; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top);
-  transform: translateX(-100%); transition: transform .2s ease; }
-.drawer.open { transform: none; }
+  transform: translateX(-100%); transition: transform .2s ease, visibility 0s linear .2s; visibility: hidden; }
+.drawer.open { transform: none; visibility: visible; transition: transform .2s ease; }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; }
 .drawer-head b { font-size: 17px; }
 .new-btn { margin: 0 12px 8px; padding: 10px 14px; border-radius: 12px; background: var(--surface);
@@ -140,8 +141,8 @@ textarea::placeholder { color: var(--dim); }
 .drawer-foot { border-top: 1px solid var(--hairline); padding: 8px 12px max(10px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 2px; }
 .foot-btn { display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 10px; color: var(--soft); }
 .foot-btn:active { background: var(--surface); }
-.sheet { position: fixed; inset: 0; z-index: 20; background: var(--sidebar); display: flex; flex-direction: column; }
-.sheet-body { flex: 1; overflow-y: auto; background: var(--window); border-radius: 18px 18px 0 0; padding: 14px 16px max(24px, env(safe-area-inset-bottom)); }
+.sheet { position: fixed; inset: 0; z-index: 20; background: var(--window); display: flex; flex-direction: column; }
+.sheet-body { flex: 1; overflow-y: auto; background: var(--window); padding: 14px 16px max(24px, env(safe-area-inset-bottom)); }
 .sheet-note { color: var(--muted); font-size: 14px; margin: 4px 2px 14px; }
 .card { background: var(--card); border: 1px solid var(--hairline); border-radius: 14px; margin-bottom: 18px; overflow: hidden; }
 .card-title { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; margin: 0 4px 6px; }
@@ -174,3 +175,28 @@ textarea::placeholder { color: var(--dim); }
 .perm-buttons { display: flex; gap: 8px; justify-content: flex-end; }
 .perm-buttons button { padding: 9px 14px; border-radius: 10px; background: var(--surface); }
 .perm-buttons button.accept { background: var(--accent); color: var(--accent-text); }
+
+/* El + de la caja: hacer o subir una foto y el razonamiento (phone-agent.js). */
+.icon-btn.plus.thinking { color: var(--accent); }
+.plus-menu { background: var(--card); border: 1px solid var(--hairline); border-radius: 18px; padding: 6px; margin-bottom: 8px;
+  display: flex; flex-direction: column; }
+.plus-item { display: flex; gap: 12px; align-items: center; padding: 11px 10px; border-radius: 12px; color: var(--text); text-align: left; }
+.plus-item:active { background: var(--surface); }
+.plus-item svg { width: 20px; height: 20px; }
+.plus-think { padding: 8px 4px 4px; border-top: 1px solid var(--hairline); margin-top: 4px; }
+.plus-think:first-child { border-top: 0; margin-top: 0; }
+.plus-label { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; padding: 0 6px 6px; }
+.plus-think .segments { margin: 0; }
+
+/* El rosco del contexto, arriba a la derecha (phone-agent.js). */
+.ring { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px 0 6px; border-radius: 999px;
+  background: var(--surface); color: var(--soft); font-size: 13px; flex: none; }
+.ring svg { width: 24px; height: 24px; transform: rotate(-90deg); }
+.speed { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ring .ring-bg { stroke: var(--hover); stroke-width: 2.6; }
+.ring .ring-fg { stroke: var(--accent); stroke-width: 2.6; stroke-linecap: round; transition: stroke-dashoffset .3s; }
+.ring.full .ring-fg { stroke: var(--danger); }
+.ring.empty { visibility: hidden; }
+.ring-tip { position: fixed; right: 12px; top: calc(max(10px, env(safe-area-inset-top)) + 52px); z-index: 5;
+  background: var(--card); border: 1px solid var(--hairline); border-radius: 12px; padding: 8px 12px;
+  font-size: 13.5px; color: var(--soft); white-space: pre-line; max-width: 80vw; }

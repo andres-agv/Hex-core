@@ -956,6 +956,8 @@ el mismo NDJSON que con `helios_runtime`, `image_result` en binario incluido
 (`runtime_client_remote.cpp`). Lo prestado es solo el motor: el modelo se
 nombra por el fichero, sin rutas, y la carpeta es la del otro. Con el motor de
 otro equipo no se sabe su VRAM: para una imagen se suelta siempre el de texto.
+El modelo de imagen es un fichero de allí: `create_image` se ofrece sin
+buscarlo en este equipo.
 Quien presta es `EngineServer` (`hexcore/remote/`), con su interruptor en
 Acceso externo («Prestar el motor», `remote/lend_engine`, apagado de entrada):
 escucha en `kPort` (47870, TCP) y contesta a la búsqueda por difusión en
@@ -1012,6 +1014,16 @@ dice la aplicación (`app/phone_options.cpp`, con `RemoteServer::setOptions`),
 con las mismas reglas que la cabecera de la ventana; el núcleo solo lo lleva
 (`remote_options.cpp`). Motor, contexto, carpetas, descargas, la cuenta y el
 acceso externo se quedan en el PC.
+
+En la caja de escritura del móvil, un «+» a la izquierda: hacer una foto,
+subir una y el razonamiento (sale lo que el modelo admite; sin nada, no
+sale). Arriba a la derecha, una píldora con el rosco del contexto y los
+tok/s de la última respuesta, como la tarjeta del motor; pulsada, dice las
+cifras. Conversación nueva, en el menú. La cabecera nombra el modelo como el
+catálogo, en una línea. La página va de un solo color hasta arriba
+(`black-translucent` en el iPhone) y el color de la barra del sistema sigue
+al menú al abrirlo y cerrarlo. La app de la pantalla de inicio del iPhone
+guarda ese color al añadirla: si cambia, hay que quitarla y añadirla otra vez.
 
 El servidor no escucha los eventos de `ChatSession` por su cuenta: sigue la
 lista de mensajes, como la ventana, y esa lista ya la rellenan los eventos
