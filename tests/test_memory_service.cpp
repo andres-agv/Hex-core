@@ -70,6 +70,25 @@ private slots:
         QCOMPARE(rig.service.factsForView().size(), 1);
     }
 
+    // Dos hermanas en un mensaje: se guardan las dos y las dos llegan al modelo.
+    void dosHermanasSeGuardanLasDos() {
+        Rig rig;
+        QVERIFY(rig.start({"--aux-reply",
+                           "{\"facts\":[{\"subject\":\"hermana\",\"attribute\":\"name\",\"value\":\"Lucía\","
+                           "\"quote\":\"mi hermana mayor se llama Lucía\"},"
+                           "{\"subject\":\"hermana\",\"attribute\":\"name\",\"value\":\"Ana\","
+                           "\"quote\":\"mi hermana pequeña se llama Ana\"}]}"}));
+        QSignalSpy remembered(&rig.service, &MemoryService::remembered);
+        rig.chat.send(QStringLiteral("Recuerda que mi hermana mayor se llama Lucía y que mi hermana pequeña se llama Ana."));
+        QVERIFY(rig.idle());
+        QTRY_COMPARE_WITH_TIMEOUT(remembered.count(), 2, 5000);
+        QCOMPARE(rig.memory.facts(FactState::Confirmed).size(), 2);
+        QVERIFY(rig.memory.facts(FactState::Superseded).isEmpty());
+        const QString block = rig.service.contextFor(99, 8192);
+        QVERIFY2(block.contains(QStringLiteral("mi hermana mayor se llama Lucía")), qPrintable(block));
+        QVERIFY2(block.contains(QStringLiteral("mi hermana pequeña se llama Ana")), qPrintable(block));
+    }
+
     // Qué mensajes se quedó la memoria (no hay que crear un documento para
     // ellos) y de cuáles guardó algo (el disquete en el chat).
     void sabeQueMensajesSeQueda() {

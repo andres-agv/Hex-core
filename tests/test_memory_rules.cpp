@@ -135,6 +135,16 @@ private slots:
                                               "ahora soy electricista"),
                                      said),
                  Verdict::Accepted);
+        // También con la frase entera como lo que se guarda (el sujeto no iba
+        // en la cita): se mira el trozo del valor, no el «ya no» del otro.
+        const QString sister = QStringLiteral("mi hermana Ana ya no vive en Oviedo, ahora vive en Vigo");
+        QCOMPARE(checkAgainstMessage(proposal("hermana", "ciudad", "Vigo", sister, "ahora vive en Vigo"), sister),
+                 Verdict::Accepted);
+        QCOMPARE(checkAgainstMessage(proposal("hermana", "ciudad", "Oviedo", sister, "ya no vive en Oviedo"), sister),
+                 Verdict::Accepted);   // negado en los dos lados: es lo que dijo
+        QCOMPARE(checkAgainstMessage(proposal("hermana", "ciudad", "Oviedo", "Su hermana vive en Oviedo",
+                                              "ya no vive en Oviedo"), sister),
+                 Verdict::Polarity);
         // Pero «fontanero» sigue negado en su trozo.
         QCOMPARE(checkAgainstMessage(proposal("yo", "trabajo", "fontanero", "Trabaja de fontanero", "Ya no soy fontanero"),
                                      said),
@@ -204,6 +214,63 @@ private slots:
         QCOMPARE(judge(proposal("perro", "nombre", "Byteazul", "Su perro se llama Byteazul", "mi perro se llama Byteazul"),
                        said, {current}, &id),
                  Verdict::Accepted);
+    }
+
+    // Un valor distinto en la misma clave no sustituye a nada: «hermana» no
+    // es una persona, y quien tiene dos guarda el nombre de cada una.
+    void unValorDistintoConvive() {
+        Fact ana;
+        ana.id = 3;
+        ana.subject = QStringLiteral("hermana");
+        ana.attribute = QStringLiteral("nombre");
+        ana.value = QStringLiteral("Ana");
+        ana.sentence = QStringLiteral("mi hermana se llama Ana");
+        ana.state = FactState::Confirmed;
+        qint64 id = -1;
+        QCOMPARE(judge(proposal("hermana", "nombre", "Lucía", "mi hermana se llama Lucía", "mi hermana se llama Lucía"),
+                       QStringLiteral("recuerda que mi hermana se llama Lucía"), {ana}, &id),
+                 Verdict::Accepted);
+        QCOMPARE(id, qint64(0));
+    }
+
+    // Con varios vigentes en la clave, una corrección sustituye al que el
+    // mensaje señala (por el nombre, o por lo que deja de ser); si no señala
+    // a ninguno, a ninguno.
+    void laCorreccionEligeACualCorrige() {
+        const auto city = [](qint64 id, const QString& value, const QString& sentence) {
+            Fact f;
+            f.id = id;
+            f.subject = QStringLiteral("hermana");
+            f.attribute = QStringLiteral("ciudad");
+            f.value = value;
+            f.sentence = sentence;
+            f.state = FactState::Confirmed;
+            return f;
+        };
+        const QList<Fact> both{city(1, "Oviedo", "mi hermana Ana vive en Oviedo"),
+                               city(2, "Gijón", "mi hermana Lucía vive en Gijón")};
+        Proposal fix = proposal("hermana", "ciudad", "Vigo", "ahora vive en Vigo", "ahora vive en Vigo");
+        fix.correction = true;
+        // Por el nombre.
+        QCOMPARE(correctedFact(fix, QStringLiteral("mi hermana Lucía ahora vive en Vigo"), both), qint64(2));
+        // Por la ciudad que deja.
+        QCOMPARE(correctedFact(fix, QStringLiteral("mi hermana ya no vive en Oviedo, ahora vive en Vigo"), both), qint64(1));
+        // Sin decir cuál: a ninguna.
+        QCOMPARE(correctedFact(fix, QStringLiteral("mi hermana ahora vive en Vigo"), both), qint64(0));
+        // El valor nuevo no señala a nadie: Ana se muda a donde vive Lucía.
+        Proposal move = proposal("hermana", "ciudad", "Avilés", "ahora vive en Avilés", "ahora vive en Avilés");
+        move.correction = true;
+        const QList<Fact> neighbours{city(1, "Oviedo", "mi hermana Ana vive en Oviedo"),
+                                     city(2, "Avilés centro", "mi hermana Lucía vive en Avilés centro")};
+        QCOMPARE(correctedFact(move, QStringLiteral("mi hermana Ana ahora vive en Avilés"), neighbours), qint64(1));
+        // Uno solo: ese, lo señale o no. Ninguno: nada.
+        QCOMPARE(correctedFact(fix, QStringLiteral("mi hermana ahora vive en Vigo"), {both.first()}), qint64(1));
+        QCOMPARE(correctedFact(fix, QStringLiteral("mi hermana ahora vive en Vigo"), {}), qint64(0));
+
+        qint64 id = -1;
+        QCOMPARE(judge(fix, QStringLiteral("mi hermana Lucía ya no vive en Gijón, ahora vive en Vigo"), both, &id),
+                 Verdict::Accepted);
+        QCOMPARE(id, qint64(2));
     }
 
     // --- El bloque para el modelo ---

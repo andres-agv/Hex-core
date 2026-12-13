@@ -207,10 +207,12 @@ que portar.
   cita está tal cual en el mensaje de la persona y, en esa misma frase, el
   sujeto, cada palabra del valor y la misma polaridad (mirando el trozo de la
   frase donde está el valor, para que «ya no soy fontanero, ahora soy
-  electricista» deje guardar la corrección). `MemoryStore`: un solo
-  confirmado por clave sujeto/atributo; lo deducido entra como candidato y
-  solo lo pedido o escrito por la persona entra confirmado; corregir sustituye
-  en una transacción; cola de trabajos idempotente que cede sin gastar
+  electricista» deje guardar la corrección). `MemoryStore`: una clave
+  sujeto/atributo puede tener varios confirmados (dos hermanas, cada una con
+  su nombre): un valor distinto convive y solo una corrección o editar el
+  recuerdo sustituye, en una transacción, al que el mensaje señala
+  (`correctedFact`); lo deducido entra como candidato y solo lo pedido o
+  escrito por la persona entra confirmado; cola de trabajos idempotente que cede sin gastar
   intento. Fase 1: `MemoryService` (los `MemoryHooks` de verdad) solo
   extrae de los mensajes que piden recordar (`asksToRemember`: «recuerda
   que…», «apunta…», «remember that…»), con un turno de fondo

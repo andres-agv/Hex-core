@@ -235,15 +235,6 @@ bool MemoryStore::supersede(qint64 id, const QDateTime& when) {
     return q.exec();
 }
 
-qint64 MemoryStore::currentFor(const QString& subject, const QString& attribute) const {
-    QSqlQuery q(QSqlDatabase::database(m_connection));
-    q.prepare(QStringLiteral("SELECT id FROM facts WHERE subject = ? AND attribute = ? AND state = 'confirmed'"
-                             " ORDER BY id DESC LIMIT 1"));
-    q.addBindValue(subject);
-    q.addBindValue(attribute);
-    return q.exec() && q.next() ? q.value(0).toLongLong() : 0;
-}
-
 qint64 MemoryStore::propose(const Proposal& proposal, const QString& message, qint64 conversationId,
                             qint64 messageId, Verdict* verdict, const QDateTime& now) {
     const auto give = [&](Verdict v) {
@@ -282,7 +273,8 @@ qint64 MemoryStore::propose(const Proposal& proposal, const QString& message, qi
     f.createdAt = when;
     f.origin = proposal.explicitRequest ? FactOrigin::Explicit : FactOrigin::Extracted;
     // Lo deducido es una propuesta, aunque sea una corrección: la persona
-    // decide. Lo pedido por ella sustituye ya al vigente.
+    // decide. Lo pedido por ella entra ya; si corrige (`current`), sustituye
+    // al corregido, y si no, convive con lo que hubiera en su clave.
     if (!proposal.explicitRequest) {
         f.state = FactState::Candidate;
         f.replaces = current;
@@ -308,6 +300,11 @@ qint64 MemoryStore::propose(const Proposal& proposal, const QString& message, qi
 
 qint64 MemoryStore::addManual(const QString& subject, const QString& attribute, const QString& value,
                               const QString& sentence, const QDateTime& now) {
+    return writeManual(subject, attribute, value, sentence, 0, now);
+}
+
+qint64 MemoryStore::writeManual(const QString& subject, const QString& attribute, const QString& value,
+                                const QString& sentence, qint64 replaces, const QDateTime& now) {
     if (!isOpen())
         return 0;
     Fact f;
@@ -327,7 +324,7 @@ qint64 MemoryStore::addManual(const QString& subject, const QString& attribute, 
     QSqlDatabase db = QSqlDatabase::database(m_connection);
     if (!db.transaction())
         return 0;
-    f.replaces = currentFor(f.subject, f.attribute);
+    f.replaces = replaces;
     if (f.replaces && !supersede(f.replaces, when)) {
         db.rollback();
         return 0;
@@ -344,7 +341,8 @@ qint64 MemoryStore::edit(qint64 id, const QString& value, const QString& sentenc
     const Fact old = fact(id);
     if (old.id == 0 || old.state != FactState::Confirmed)
         return 0;
-    return addManual(old.subject, old.attribute, value, sentence, now);
+    // Sustituye a ese, no a otro de su clave.
+    return writeManual(old.subject, old.attribute, value, sentence, id, now);
 }
 
 bool MemoryStore::confirm(qint64 id, const QDateTime& now) {
@@ -355,7 +353,8 @@ bool MemoryStore::confirm(qint64 id, const QDateTime& now) {
     QSqlDatabase db = QSqlDatabase::database(m_connection);
     if (!db.transaction())
         return false;
-    const qint64 current = currentFor(candidate.subject, candidate.attribute);
+    // Solo una corrección sustituye, y a quien corregía (si no lo sustituyó ya otro).
+    const qint64 current = fact(candidate.replaces).state == FactState::Confirmed ? candidate.replaces : 0;
     QSqlQuery q(db);
     q.prepare(QStringLiteral("UPDATE facts SET state = 'confirmed', confirmed_at = ?, replaces = ? WHERE id = ?"));
     q.addBindValue(stamp(when));

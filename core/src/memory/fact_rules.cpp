@@ -1,5 +1,8 @@
 #include "hexcore/memory/fact_rules.hpp"
 
+#include <QHash>
+#include <QSet>
+
 namespace hexcore::memory {
 
 namespace {
@@ -100,8 +103,13 @@ Verdict sentenceSupports(const QString& rawSentence, const Proposal& proposal, c
     // siendo burdo y rechaza de más: un rechazo de más es un dato que la
     // persona puede añadir a mano; uno de menos es guardar lo contrario de lo
     // que dijo.
-    const QString piece = clauseWith(rawSentence, needed.isEmpty() ? words(value) : needed);
-    if (negates(normalize(proposal.sentence)) != negates(piece))
+    // En lo que se guardará se mira el mismo trozo: la frase guardada es la
+    // de la persona, y si el sujeto no iba en la cita es la frase entera («mi
+    // hermana ya no vive en Oviedo, ahora vive en Vigo»), con el «ya no» del
+    // otro trozo.
+    const QStringList valueWords = needed.isEmpty() ? words(value) : needed;
+    const QString piece = clauseWith(rawSentence, valueWords);
+    if (negates(clauseWith(proposal.sentence, valueWords)) != negates(piece))
         return Verdict::Polarity;
     return Verdict::Accepted;
 }
@@ -231,6 +239,38 @@ Verdict checkAgainstMessage(const Proposal& proposal, const QString& message) {
     return sentenceSupports(parts.at(at), proposal, subject);
 }
 
+qint64 correctedFact(const Proposal& proposal, const QString& message, const QList<Fact>& current) {
+    if (current.size() <= 1)
+        return current.isEmpty() ? 0 : current.first().id;
+    // Las palabras de cada uno, y cuántos las usan.
+    QList<QSet<QString>> own;
+    QHash<QString, int> sharedBy;
+    for (const Fact& fact : current) {
+        const QStringList all = words(normalize(fact.value + QLatin1Char(' ') + fact.sentence));
+        own.append(QSet<QString>(all.cbegin(), all.cend()));
+        for (const QString& word : std::as_const(own.last()))
+            ++sharedBy[word];
+    }
+    const QStringList said = words(normalize(message));
+    const QStringList fresh = words(normalize(proposal.value));
+    qint64 best = 0;
+    int bestScore = 0;
+    bool tied = false;
+    for (qsizetype i = 0; i < current.size(); ++i) {
+        int score = 0;
+        for (const QString& word : std::as_const(own[i]))
+            score += sharedBy.value(word) == 1 && said.contains(word) && !fresh.contains(word);
+        if (score > bestScore) {
+            best = current.at(i).id;
+            bestScore = score;
+            tied = false;
+        } else if (score == bestScore) {
+            tied = true;
+        }
+    }
+    return bestScore > 0 && !tied ? best : 0;
+}
+
 Verdict judge(const Proposal& proposal, const QString& message, const QList<Fact>& known, qint64* current) {
     if (current)
         *current = 0;
@@ -240,7 +280,7 @@ Verdict judge(const Proposal& proposal, const QString& message, const QList<Fact
     const QString subject = subjectKey(proposal.subject);
     const QString attribute = normalizeKeyPart(proposal.attribute);
     const QString value = normalize(proposal.value);
-    qint64 vigente = 0;
+    QList<Fact> vigentes;
     for (const Fact& fact : known) {
         if (fact.state != FactState::Confirmed && fact.state != FactState::Candidate)
             continue;
@@ -249,12 +289,14 @@ Verdict judge(const Proposal& proposal, const QString& message, const QList<Fact
         if (normalize(fact.value) == value)
             return Verdict::Duplicate;
         if (fact.state == FactState::Confirmed)
-            vigente = fact.id;
+            vigentes.append(fact);
     }
-    if (current)
-        *current = vigente;
-    if (proposal.correction && vigente == 0)
+    if (!proposal.correction)
+        return Verdict::Accepted;   // convive con lo que haya
+    if (vigentes.isEmpty())
         return Verdict::NoCurrent;
+    if (current)
+        *current = correctedFact(proposal, message, vigentes);
     return Verdict::Accepted;
 }
 

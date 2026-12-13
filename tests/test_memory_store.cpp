@@ -104,7 +104,64 @@ private slots:
         QCOMPARE(store.facts().size(), 1);
     }
 
-    void unSoloVigentePorClaveYCorreccionAtomica() {
+    // Dos hermanas: el segundo nombre no pisa al primero. Y cada una con su
+    // ciudad: corregir la de una deja la de la otra.
+    void dosHermanasConviven() {
+        MemoryStore store;
+        QVERIFY(store.open(":memory:"));
+        const qint64 ana = store.propose(proposal("hermana", "nombre", "Ana", "mi hermana se llama Ana",
+                                                  "mi hermana se llama Ana", true),
+                                         QStringLiteral("recuerda que mi hermana se llama Ana"), 1, 1);
+        const qint64 lucia = store.propose(proposal("hermana", "nombre", "Lucía", "mi otra hermana se llama Lucía",
+                                                    "mi otra hermana se llama Lucía", true),
+                                           QStringLiteral("recuerda que mi otra hermana se llama Lucía"), 1, 3);
+        QVERIFY(ana > 0 && lucia > 0);
+        QCOMPARE(store.fact(ana).state, FactState::Confirmed);
+        QCOMPARE(store.fact(lucia).state, FactState::Confirmed);
+        QCOMPARE(store.fact(lucia).replaces, qint64(0));
+        QCOMPARE(confirmedFor(store, "hermana", "nombre"), 2);
+        // Repetir una sigue siendo un duplicado.
+        Verdict v = Verdict::Accepted;
+        QCOMPARE(store.propose(proposal("hermana", "nombre", "ana", "mi hermana se llama Ana", "mi hermana se llama Ana", true),
+                               QStringLiteral("recuerda que mi hermana se llama Ana"), 2, 1, &v),
+                 qint64(0));
+        QCOMPARE(v, Verdict::Duplicate);
+
+        const qint64 oviedo = store.propose(proposal("hermana", "ciudad", "Oviedo", "mi hermana Ana vive en Oviedo",
+                                                     "mi hermana Ana vive en Oviedo", true),
+                                            QStringLiteral("recuerda que mi hermana Ana vive en Oviedo"), 2, 3);
+        const qint64 gijon = store.propose(proposal("hermana", "ciudad", "Gijón", "mi hermana Lucía vive en Gijón",
+                                                    "mi hermana Lucía vive en Gijón", true),
+                                           QStringLiteral("recuerda que mi hermana Lucía vive en Gijón"), 2, 5);
+        QVERIFY(oviedo > 0 && gijon > 0);
+        const qint64 vigo = store.propose(
+            proposal("hermana", "ciudad", "Vigo", "mi hermana Ana ya no vive en Oviedo, ahora vive en Vigo",
+                     "ahora vive en Vigo", true, true),
+            QStringLiteral("Recuerda: mi hermana Ana ya no vive en Oviedo, ahora vive en Vigo"), 3, 1);
+        QVERIFY(vigo > 0);
+        QCOMPARE(store.fact(oviedo).state, FactState::Superseded);
+        QCOMPARE(store.fact(gijon).state, FactState::Confirmed);
+        QCOMPARE(store.fact(vigo).replaces, oviedo);
+        QCOMPARE(confirmedFor(store, "hermana", "ciudad"), 2);
+    }
+
+    // Editar un recuerdo sustituye a ese, no a otro de su misma clave.
+    void editarSustituyeAlEditado() {
+        MemoryStore store;
+        QVERIFY(store.open(":memory:"));
+        const qint64 ana = store.addManual("hermana", "nombre", "Ana", "Su hermana se llama Ana");
+        const qint64 lucia = store.addManual("hermana", "nombre", "Lucía", "Su otra hermana se llama Lucía");
+        QVERIFY(ana > 0 && lucia > 0);
+        QCOMPARE(store.fact(ana).state, FactState::Confirmed);   // escribir otro no sustituye
+        const qint64 anabel = store.edit(ana, "Anabel", "Su hermana se llama Anabel");
+        QVERIFY(anabel > 0);
+        QCOMPARE(store.fact(ana).state, FactState::Superseded);
+        QCOMPARE(store.fact(lucia).state, FactState::Confirmed);
+        QCOMPARE(store.fact(anabel).replaces, ana);
+        QCOMPARE(confirmedFor(store, "hermana", "nombre"), 2);
+    }
+
+    void corregirSustituyeAlVigente() {
         MemoryStore store;
         QVERIFY(store.open(":memory:"));
         const qint64 old = store.propose(proposal("yo", "trabajo", "fontanero", "Trabaja de fontanero", "soy fontanero", true),

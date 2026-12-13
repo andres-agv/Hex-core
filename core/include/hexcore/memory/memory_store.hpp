@@ -13,9 +13,11 @@
 // `memory.db` deja la memoria a cero sin tocar nada más.
 //
 // Reglas que garantiza este almacén (y prueba `MemoryStoreTest`):
-//  - Como mucho un hecho `Confirmed` por clave (sujeto, atributo).
-//  - Confirmar o corregir sobre una clave con vigente lo pasa a `Superseded`
-//    en la misma transacción.
+//  - Una clave (sujeto, atributo) puede tener varios `Confirmed`: quien tiene
+//    dos hermanas guarda el nombre de cada una. Un valor distinto convive con
+//    lo que hay; uno igual es un duplicado y no entra.
+//  - Solo una corrección («ya no…, ahora…») o editar un recuerdo sustituye: el
+//    corregido pasa a `Superseded` en la misma transacción.
 //  - Lo que propone el modelo entra como `Candidate`; solo lo pedido por la
 //    persona («recuerda que…») o escrito por ella entra `Confirmed`.
 namespace hexcore::memory {
@@ -56,20 +58,21 @@ public:
 
     // Una propuesta del extractor sobre `message` (lo que escribió la persona).
     // La juzga (`judge`) contra lo que ya hay y, si vale, la guarda: pedida por
-    // la persona, confirmada (y si corrige, sustituye al vigente); deducida,
+    // la persona, confirmada (y si corrige, sustituye al que corrige); deducida,
     // como candidato. Devuelve el id nuevo o 0, y el veredicto en `verdict`.
     // `now` es para las pruebas.
     qint64 propose(const Proposal& proposal, const QString& message, qint64 conversationId, qint64 messageId,
                    Verdict* verdict = nullptr, const QDateTime& now = {});
 
-    // Uno escrito o editado por la persona en Configuración: entra confirmado,
-    // con lo que escribió como cita. Si su clave tenía vigente, lo sustituye.
+    // Uno escrito por la persona en Configuración: entra confirmado, con lo
+    // que escribió como cita. No sustituye a nada (para eso, `edit`).
     qint64 addManual(const QString& subject, const QString& attribute, const QString& value,
                      const QString& sentence, const QDateTime& now = {});
     // Cambia uno confirmado: el viejo pasa a sustituido y entra el nuevo, manual.
     qint64 edit(qint64 id, const QString& value, const QString& sentence, const QDateTime& now = {});
 
-    // La persona dice que sí a un candidato. Si su clave tenía vigente, lo sustituye.
+    // La persona dice que sí a un candidato. Si era una corrección, sustituye
+    // al que corregía, si sigue vigente.
     bool confirm(qint64 id, const QDateTime& now = {});
     // La persona lo descarta.
     bool reject(qint64 id);
@@ -109,7 +112,8 @@ public:
 private:
     qint64 insert(const Fact& fact);
     bool supersede(qint64 id, const QDateTime& when);
-    qint64 currentFor(const QString& subject, const QString& attribute) const;
+    qint64 writeManual(const QString& subject, const QString& attribute, const QString& value,
+                       const QString& sentence, qint64 replaces, const QDateTime& now);
     QList<Fact> query(const QString& where, const QVariantList& values) const;
 
     QString m_connection;

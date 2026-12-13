@@ -61,9 +61,20 @@ QString subjectKey(const QString& subject);
 // persona en ese turno. No mira duplicados ni lo vigente: eso es `judge`.
 Verdict checkAgainstMessage(const Proposal& proposal, const QString& message);
 
+// Una corrección sobre una clave con varios vigentes (dos hermanas, cada una
+// con su ciudad): a cuál de ellos corrige. Si solo hay uno, ese. Si hay
+// varios, el que el mensaje señala: aquel del que más palabras propias (las
+// que no comparte con los demás ni con el valor nuevo) aparecen en él, como
+// el nombre de la hermana o la ciudad que deja. Sin uno claro, 0: no se
+// sustituye a ninguno y el nuevo convive con ellos.
+qint64 correctedFact(const Proposal& proposal, const QString& message, const QList<Fact>& current);
+
 // Lo que ya hay guardado y cuenta para decidir: hechos vigentes y candidatos.
-// Devuelve el veredicto final. `current`, si se da, recibe el id del vigente
-// con la misma clave (0 si no hay).
+// Devuelve el veredicto final. Una clave (sujeto, atributo) puede tener
+// varios vigentes: «hermana» no es una persona, y quien tiene dos guarda el
+// nombre de cada una. Un valor distinto convive con lo que hay; solo una
+// corrección sustituye. `current`, si se da, recibe el id del vigente al que
+// sustituye (`correctedFact`; 0 si no sustituye a ninguno).
 Verdict judge(const Proposal& proposal, const QString& message, const QList<Fact>& known,
               qint64* current = nullptr);
 
