@@ -17,7 +17,6 @@ function applyText() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
   $("input").placeholder = t("placeholder");
-  $("pairLink").placeholder = t("pairPaste");
 }
 
 // ---- Emparejar ----
@@ -31,29 +30,29 @@ function deviceName() {
   return "Navegador";
 }
 
+// Sin códigos: la página se da de alta sola. Hex solo la sirve a la red de
+// casa o a Tailscale, con su interruptor encendido.
 function showPair(message, error) {
   $("app").classList.add("hidden");
   $("pair").classList.remove("hidden");
-  $("pairText").textContent = message || t("pairHow");
+  $("pairText").textContent = message || "";
   $("pairError").textContent = error || "";
+  $("pairGo").classList.toggle("hidden", !error);
   applyText();
 }
 
-async function pairWith(code) {
+async function join() {
   showPair(t("pairBusy"));
   try {
     const r = await fetch("/api/pair", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code, name: deviceName() }) });
+      body: JSON.stringify({ name: deviceName() }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.key) {
-      showPair(t("pairHow"), j.error === "wrong" ? t("pairWrong") : t("pairExpired"));
-      return;
-    }
+    if (!r.ok || !j.key) { showPair("", t("pairNet")); return; }
     key = j.key;
     localStorage.setItem("hexKey", key);
     start();
   } catch (e) {
-    showPair(t("pairHow"), t("pairNet"));
+    showPair("", t("pairNet"));
   }
 }
 
@@ -74,8 +73,7 @@ async function connect() {
   } catch (e) { return reconnect(); }
   if (response.status === 401) {
     key = ""; localStorage.removeItem("hexKey");
-    showPair(t("pairHow"), t("pairLost"));
-    return;
+    return join();
   }
   if (!response.ok || !response.body) return reconnect();
   const reader = response.body.getReader();
@@ -499,7 +497,7 @@ async function post(path, body) {
   try {
     const r = await fetch(path, { method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
       body: JSON.stringify(body || {}) });
-    if (r.status === 401) { key = ""; localStorage.removeItem("hexKey"); showPair(t("pairHow"), t("pairLost")); }
+    if (r.status === 401) { key = ""; localStorage.removeItem("hexKey"); join(); }
     return r;
   } catch (e) { return null; }
 }
@@ -596,32 +594,11 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && key && !$("banner").classList.contains("hidden")) { retry = 0; connect(); }
 });
 
-// Un código nuevo para emparejar otro sitio de este mismo móvil.
-$("handoffBtn").onclick = async () => {
-  const r = await post("/api/paircode");
-  const j = r && r.ok ? await r.json().catch(() => ({})) : {};
-  if (!j.code) return;
-  $("handoffCode").value = j.code;
-  $("handoffBox").classList.remove("hidden");
-  $("handoffCode").focus();
-  $("handoffCode").select();
-  try { document.execCommand("copy"); } catch (e) {}
-};
-
-// El enlace pegado a mano (entero, o solo su clave).
-$("pairGo").onclick = () => {
-  const pasted = $("pairLink").value.trim();
-  const code = (pasted.match(/pair=([A-Za-z0-9_-]+)/) || pasted.match(/^([A-Za-z0-9_-]{8,})$/) || [])[1];
-  if (!code) { showPair(t("pairHow"), t("pairWrong")); return; }
-  $("pairLink").value = "";
-  pairWith(code);
-};
+$("pairGo").onclick = () => join();
 
 // ---- Arranque ----
 applyText();
-const code = (location.hash.match(/pair=([A-Za-z0-9_-]+)/) || [])[1];
-if (code) history.replaceState(null, "", location.pathname);
-// Ya emparejado, un código en la dirección no hace falta (y puede estar gastado).
+// Un enlace de antes podía traer `#pair=<código>`: ya no hace falta.
+if (location.hash) history.replaceState(null, "", location.pathname);
 if (key) start();
-else if (code) pairWith(code);
-else showPair();
+else join();

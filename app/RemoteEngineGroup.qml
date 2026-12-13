@@ -72,7 +72,7 @@ ColumnLayout {
             description: !group.link ? qsTr("Not available in this window.")
                 : group.link.searching ? qsTr("Looking on the home network…")
                 : group.link.servers.length === 0 ? qsTr("None found. On the computer with the graphics card, turn on Settings › External access › Lend the engine, and look again.")
-                : qsTr("Choose the one to use. The first computer that pairs keeps it; for another one, allow it on that computer first.")
+                : qsTr("Choose the one to use.")
             SettingsButton {
                 objectName: "remoteEngineDiscover"
                 text: qsTr("Look again")
@@ -84,16 +84,14 @@ ColumnLayout {
             model: !group.settings.remotePaired && group.link ? group.link.servers : []
             SettingRow {
                 required property var modelData
-                readonly property bool closed: modelData.owned && !modelData.open
                 objectName: "remoteServer_" + modelData.address
                 title: modelData.name
-                description: closed ? qsTr("%1 · already paired with another computer").arg(modelData.address)
-                                    : modelData.address
+                description: modelData.address
                 SettingsButton {
                     objectName: "remoteEnginePair"
                     kind: "accent"
-                    text: qsTr("Pair")
-                    enabled: !closed && !group.link.pairing
+                    text: qsTr("Use")
+                    enabled: !group.link.pairing
                     onClicked: group.link.pair(modelData.address, modelData.port)
                 }
             }

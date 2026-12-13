@@ -33,20 +33,19 @@ class ConversationStore;
 //
 // Solo atiende a quien llega por una forma encendida: direcciones de la red de
 // casa (`isLanPeer`) o de Tailscale (`isTailscalePeer`); apagar una corta al
-// momento a los que entraron por ella. Y, salvo la página
-// y el emparejamiento, solo a aparatos emparejados (`RemoteDevices`): el QR
-// lleva la dirección y una clave de un solo uso, y el aparato recibe a cambio
-// la suya. Apagar los interruptores no olvida los aparatos. Cada forma de
-// llegar tiene su QR, con su dirección y la misma clave de un solo uso.
+// momento a los que entraron por ella. No hay emparejamiento con códigos
+// (decisión del 2026-12-13: en casa y por Tailscale ya es todo de la persona):
+// la página, al abrirse sin clave, se da de alta sola (`/api/pair`) y recibe
+// la suya, que solo sirve para ver en Ajustes quién se conecta y echarlo. Cada
+// forma de llegar tiene su QR, con su dirección y nada más.
 //
 // La API, toda en JSON y con `Authorization: Bearer <clave>`:
-//   POST /api/pair {code, name}         → {key}
+//   POST /api/pair {name}               → {key}
 //   GET  /api/events                    eventos: snapshot, state, message,
 //                                       messages, conversations
 //   POST /api/send {text, images:[b64]} POST /api/stop  POST /api/new
 //   GET  /api/file?row=&i=              → un archivo ofrecido: el documento del
 //                                         modelo, o el de la red bajado aquí
-//   POST /api/paircode                  → {code}: para emparejar otro sitio
 //   POST /api/open {id}                 GET  /api/image?row=&i= (o &gen=)
 // Va sin cifrar: en la red de casa lo puede leer quien esté en ella. Por
 // Tailscale lo cifra Tailscale.
@@ -61,16 +60,13 @@ class RemoteServer : public QObject {
     // La dirección de la página, y la misma con la clave de emparejar (vacía
     // si no hay una vigente: usada o caducada).
     Q_PROPERTY(QString baseUrl READ baseUrl NOTIFY pairingChanged)
-    Q_PROPERTY(QString pairingUrl READ pairingUrl NOTIFY pairingChanged)
     Q_PROPERTY(QString qrPath READ qrPath NOTIFY pairingChanged)
     Q_PROPERTY(int qrSize READ qrSize NOTIFY pairingChanged)
-    Q_PROPERTY(QDateTime pairingExpires READ pairingExpires NOTIFY pairingChanged)
     // Lo mismo por Tailscale: la dirección de este equipo allí (vacía si no
     // está conectado) y su QR.
     Q_PROPERTY(bool tailscaleEnabled READ tailscaleEnabled NOTIFY listeningChanged)
     Q_PROPERTY(QString tailscaleAddress READ tailscaleAddress NOTIFY addressesChanged)
     Q_PROPERTY(QString tailscaleUrl READ tailscaleUrl NOTIFY pairingChanged)
-    Q_PROPERTY(QString tailscalePairingUrl READ tailscalePairingUrl NOTIFY pairingChanged)
     Q_PROPERTY(QString tailscaleQrPath READ tailscaleQrPath NOTIFY pairingChanged)
     Q_PROPERTY(int tailscaleQrSize READ tailscaleQrSize NOTIFY pairingChanged)
     Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)
@@ -106,19 +102,14 @@ public:
     QStringList addresses() const { return m_addresses; }
     QString address() const { return m_address; }
     QString baseUrl() const;
-    QString pairingUrl() const;
     QString tailscaleAddress() const { return m_tailscaleAddress; }
     QString tailscaleUrl() const;
-    QString tailscalePairingUrl() const;
     QString tailscaleQrPath() const { return m_tailscaleQrPath; }
     int tailscaleQrSize() const { return m_tailscaleQrSize; }
     QString qrPath() const { return m_qrPath; }
     int qrSize() const { return m_qrSize; }
-    QDateTime pairingExpires() const { return m_devices.pairingExpires(); }
     QVariantList devices() const;
 
-    // Un QR nuevo (el anterior deja de valer).
-    Q_INVOKABLE void newPairing();
     Q_INVOKABLE void setAddress(const QString& address);
     Q_INVOKABLE void refreshAddresses();
     Q_INVOKABLE void removeDevice(const QString& id);

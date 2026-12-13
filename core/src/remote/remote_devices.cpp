@@ -120,6 +120,10 @@ QString RemoteDevices::pair(const QString& code, const QString& name, QString* e
     }
     // De un solo uso: el siguiente aparato necesita otro QR.
     dropPairingCode();
+    return join(name);
+}
+
+QString RemoteDevices::join(const QString& name) {
     Device d;
     d.id = randomKey(6);
     d.name = name.trimmed().left(60);

@@ -240,14 +240,11 @@ QJsonObject RemoteServer::conversationsJson() const {
 }
 
 void RemoteServer::handlePair(QTcpSocket* socket, const HttpRequest& request) {
+    // Sin código: quien llega aquí ya pasó por `accept` (la red de casa o
+    // Tailscale, con su interruptor encendido). La clave que se le da solo sirve
+    // para ver en Ajustes quién se conecta y poder echarlo.
     const QJsonObject o = QJsonDocument::fromJson(request.body).object();
-    QString why;
-    const QString key = m_devices.pair(o.value(QLatin1String("code")).toString(),
-                                       o.value(QLatin1String("name")).toString(), &why);
-    if (key.isEmpty()) {
-        replyJson(socket, 403, {{QStringLiteral("error"), why}});
-        return;
-    }
+    const QString key = m_devices.join(o.value(QLatin1String("name")).toString());
     replyJson(socket, 200, {{QStringLiteral("key"), key}});
 }
 

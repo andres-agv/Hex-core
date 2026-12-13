@@ -21,14 +21,9 @@
   <h1 data-t="pairTitle"></h1>
   <p id="pairText"></p>
   <p id="pairError" class="err"></p>
-  <!-- Sin cámara de por medio: la app de la pantalla de inicio no comparte
-       lo guardado con el navegador, así que se empareja aparte, pegando el
-       enlace de un código nuevo. -->
   <div class="paste">
-    <input id="pairLink" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <button id="pairGo" data-t="pairGo"></button>
+    <button id="pairGo" class="hidden" data-t="pairGo"></button>
   </div>
-  <p class="hint" data-t="pairPasteHow"></p>
 </section>
 
 <div id="app" class="hidden">
@@ -74,15 +69,6 @@
     <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span data-t="newChat"></span>
   </button>
   <div class="conv-list" id="convList"></div>
-  <!-- La app de la pantalla de inicio no comparte lo guardado con el
-       navegador: desde aquí, ya emparejado, se le saca su propio código. -->
-  <div class="handoff">
-    <button class="new-btn" id="handoffBtn"><span data-t="handoff"></span></button>
-    <div id="handoffBox" class="hidden">
-      <input id="handoffCode" type="text" readonly>
-      <p data-t="handoffHow"></p>
-    </div>
-  </div>
 </nav>
 
 <script src="/phone-text.js"></script>

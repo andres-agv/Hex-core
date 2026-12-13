@@ -115,7 +115,7 @@ void RemoteServer::listen() {
         return;
     }
     m_heartbeat.start();
-    newPairing();
+    updateQr();
 }
 
 void RemoteServer::close() {
@@ -127,7 +127,7 @@ void RemoteServer::close() {
         socket->deleteLater();
     }
     m_server.reset();
-    m_devices.dropPairingCode();
+    updateQr();
 }
 
 void RemoteServer::refreshAddresses() {
@@ -163,31 +163,12 @@ QString RemoteServer::tailscaleUrl() const {
     return QStringLiteral("http://%1:%2/").arg(m_tailscaleAddress).arg(port());
 }
 
-QString RemoteServer::tailscalePairingUrl() const {
-    const QString code = m_devices.pairingCode();
-    const QString base = tailscaleUrl();
-    return code.isEmpty() || base.isEmpty() ? QString() : base + QStringLiteral("#pair=") + code;
-}
-
-QString RemoteServer::pairingUrl() const {
-    const QString code = m_devices.pairingCode();
-    const QString base = baseUrl();
-    // La clave va detrás de `#`: el navegador no la manda en la petición, la lee la página.
-    return code.isEmpty() || base.isEmpty() ? QString() : base + QStringLiteral("#pair=") + code;
-}
-
-void RemoteServer::newPairing() {
-    if (!listening())
-        return;
-    m_devices.newPairingCode();
-}
-
 void RemoteServer::updateQr() {
-    const QString url = pairingUrl();
+    const QString url = baseUrl();
     const QrImage qr = url.isEmpty() ? QrImage() : makeQr(url);
     m_qrPath = qr.path;
     m_qrSize = qr.size;
-    const QString tailscale = tailscalePairingUrl();
+    const QString tailscale = tailscaleUrl();
     const QrImage tailscaleQr = tailscale.isEmpty() ? QrImage() : makeQr(tailscale);
     m_tailscaleQrPath = tailscaleQr.path;
     m_tailscaleQrSize = tailscaleQr.size;
@@ -351,11 +332,6 @@ void RemoteServer::route(QTcpSocket* socket, const HttpRequest& request) {
     else if (post && path == QLatin1String("/api/stop")) {
         m_chat->stop();
         replyJson(socket, 200, {{QStringLiteral("ok"), true}});
-    } else if (post && path == QLatin1String("/api/paircode")) {
-        // Un aparato ya emparejado pide un código para emparejar otro sitio
-        // suyo (la app de la pantalla de inicio no comparte lo guardado con
-        // el navegador). Sustituye al que hubiera, también en el QR.
-        replyJson(socket, 200, {{QStringLiteral("code"), m_devices.newPairingCode()}});
     } else if (post && path == QLatin1String("/api/new")) {
         m_chat->newConversation();
         replyJson(socket, 200, {{QStringLiteral("ok"), true}});

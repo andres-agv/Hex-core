@@ -213,14 +213,12 @@ private slots:
         QVERIFY(!server.lanEnabled());
         // La dirección y el QR de la red local no se dan con ella apagada.
         QVERIFY(server.baseUrl().isEmpty());
-        QVERIFY(server.pairingUrl().isEmpty());
         QVERIFY(server.qrPath().isEmpty());
         // Los de Tailscale, si este equipo está en Tailscale.
         QCOMPARE(server.tailscaleUrl().isEmpty(), server.tailscaleAddress().isEmpty());
         QCOMPARE(server.tailscaleQrPath().isEmpty(), server.tailscaleAddress().isEmpty());
         if (!server.tailscaleAddress().isEmpty())
-            QVERIFY(server.tailscalePairingUrl().startsWith(
-                QStringLiteral("http://%1:%2/#pair=").arg(server.tailscaleAddress()).arg(server.port())));
+            QCOMPARE(server.tailscaleUrl(), QStringLiteral("http://%1:%2/").arg(server.tailscaleAddress()).arg(server.port()));
         const int port = server.port();
         {
             Peer local(port);
@@ -229,7 +227,7 @@ private slots:
         }
         server.setLanEnabled(true);
         QCOMPARE(server.port(), port);   // sigue siendo el mismo servidor
-        const QString key = server.pairedDevices().pair(server.pairedDevices().pairingCode(), QStringLiteral("Móvil"));
+        const QString key = server.pairedDevices().join(QStringLiteral("Móvil"));
         Peer page(port);
         QVERIFY(page.send("GET", "/"));
         QVERIFY(page.read().startsWith("HTTP/1.1 200"));
@@ -252,10 +250,8 @@ private slots:
         server.setLanEnabled(true);
         QVERIFY(server.listening());
         QVERIFY(server.port() > 0);
-        QVERIFY(!server.pairedDevices().pairingCode().isEmpty());
         server.setLanEnabled(false);
         QVERIFY(!server.listening());
-        QVERIFY(server.pairedDevices().pairingCode().isEmpty());
     }
 
     void deMovilAPCYAlReves() {
@@ -289,27 +285,14 @@ private slots:
         std::unique_ptr<Peer> named(ask(port, "GET", "/", {}, {}, "hex.example:47860"));
         QCOMPARE(named->status(), 403);
 
-        // Emparejar con el código del QR.
-        const QByteArray code = server.pairedDevices().pairingCode().toUtf8();
-        std::unique_ptr<Peer> wrong(ask(port, "POST", "/api/pair", {}, R"({"code":"nope","name":"Pixel"})"));
-        QCOMPARE(wrong->status(), 403);
-        std::unique_ptr<Peer> paired(ask(port, "POST", "/api/pair", {}, R"({"code":")" + code + R"(","name":"Pixel"})"));
+        // Sin código: la página se da de alta sola y recibe su clave. La app
+        // de la pantalla de inicio, igual, como otro aparato.
+        std::unique_ptr<Peer> paired(ask(port, "POST", "/api/pair", {}, R"({"name":"Pixel"})"));
         QCOMPARE(paired->status(), 200);
         const QByteArray key = paired->json().value(QLatin1String("key")).toString().toUtf8();
         QVERIFY(!key.isEmpty());
         QCOMPARE(server.devices().size(), 1);
-        QVERIFY(server.pairingUrl().isEmpty());   // usado
-
-        // Ya emparejado, pide un código para emparejar otro sitio suyo (la app
-        // de la pantalla de inicio); sin clave, no se le da.
-        std::unique_ptr<Peer> noCode(ask(port, "POST", "/api/paircode"));
-        QCOMPARE(noCode->status(), 401);
-        std::unique_ptr<Peer> handoff(ask(port, "POST", "/api/paircode", key));
-        QCOMPARE(handoff->status(), 200);
-        const QByteArray second = handoff->json().value(QLatin1String("code")).toString().toUtf8();
-        QVERIFY(!second.isEmpty());
-        QCOMPARE(second, server.pairedDevices().pairingCode().toUtf8());
-        std::unique_ptr<Peer> app(ask(port, "POST", "/api/pair", {}, R"({"code":")" + second + R"(","name":"Pixel app"})"));
+        std::unique_ptr<Peer> app(ask(port, "POST", "/api/pair", {}, R"({"name":"Pixel app"})"));
         QCOMPARE(app->status(), 200);
         QCOMPARE(server.devices().size(), 2);
         server.removeDevice(server.pairedDevices().devices().last().id);
@@ -383,7 +366,7 @@ private slots:
         RemoteServer server(&chat, &store);
         server.setPreferredPort(47999);
         server.setLanEnabled(true);
-        const QString key = server.pairedDevices().pair(server.pairedDevices().pairingCode(), QStringLiteral("demo"));
+        const QString key = server.pairedDevices().join(QStringLiteral("demo"));
         QFile keyFile(QDir::temp().filePath(QStringLiteral("hex-remote-demo-key.txt")));
         QVERIFY(keyFile.open(QIODevice::WriteOnly));
         keyFile.write(key.toUtf8());
@@ -404,7 +387,7 @@ private slots:
         server.setAnyPeerForTests(true);
         server.setLanEnabled(true);
         const int port = server.port();
-        const QString key = server.pairedDevices().pair(server.pairedDevices().pairingCode(), QStringLiteral("x"));
+        const QString key = server.pairedDevices().join(QStringLiteral("x"));
 
         QImage image(4, 4, QImage::Format_RGB888);
         image.fill(Qt::red);

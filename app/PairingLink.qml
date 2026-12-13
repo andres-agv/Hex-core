@@ -4,8 +4,8 @@ import QtQuick.Layouts
 import HexCore.Backend
 
 // Debajo del QR, el mismo enlace en texto, para lo que no tiene cámara (un
-// portátil, otro PC): se copia y se abre en su navegador, o se pega en la
-// pantalla de emparejar de una app ya instalada.
+// portátil, otro PC) o para escribirla a mano: se copia y se abre en su
+// navegador. No lleva ninguna clave.
 ColumnLayout {
     id: link
     property string url: ""
@@ -17,7 +17,7 @@ ColumnLayout {
         wrapMode: Text.Wrap
         font.pixelSize: Theme.fontSettings
         color: Theme.textMuted
-        text: qsTr("Without a camera (a laptop, another PC), open this link in its browser:")
+        text: qsTr("Without a camera (a laptop, another PC), open this address in its browser:")
     }
     RowLayout {
         Layout.fillWidth: true

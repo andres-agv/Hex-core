@@ -106,9 +106,7 @@ void EngineLink::readDiscovery() {
         m_servers.append(QVariantMap{{QStringLiteral("id"), id},
                                      {QStringLiteral("name"), reply.value(QStringLiteral("name")).toString()},
                                      {QStringLiteral("address"), address},
-                                     {QStringLiteral("port"), reply.value(QStringLiteral("port")).toInt()},
-                                     {QStringLiteral("owned"), reply.value(QStringLiteral("owned")).toBool()},
-                                     {QStringLiteral("open"), reply.value(QStringLiteral("open")).toBool()}});
+                                     {QStringLiteral("port"), reply.value(QStringLiteral("port")).toInt()}});
         emit serversChanged();
     }
 }

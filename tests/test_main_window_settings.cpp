@@ -304,21 +304,18 @@ private slots:
             QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteNoNetwork")));
         } else {
             QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteQr")));
-            QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteQrState"))->property("text").toString().contains(QStringLiteral("caduca en")));
-            // El enlace en texto, para un equipo sin cámara.
+            // La dirección en texto, para un equipo sin cámara: sin clave.
             QQuickItem* link = shown(window->contentItem(), QStringLiteral("pairingLinkText"));
             QVERIFY(link);
-            QCOMPARE(link->property("text").toString(), remote.pairingUrl());
-            QVERIFY(remote.pairingUrl().contains(QStringLiteral("#pair=")));
+            QCOMPARE(link->property("text").toString(), remote.baseUrl());
+            QVERIFY(!remote.baseUrl().contains(QLatin1Char('#')));
         }
-        const QString key = remote.pairedDevices().pair(remote.pairedDevices().pairingCode(), QStringLiteral("Pixel 8"));
+        // Un móvil entra sin código y sale en la lista.
+        const QString key = remote.pairedDevices().join(QStringLiteral("Pixel 8"));
         QVERIFY(!key.isEmpty());
         QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteDevice_") + remote.pairedDevices().devices().first().id));
-        if (!remote.address().isEmpty())
-            QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteQrState"))->property("text").toString().contains(QStringLiteral("ya se usó")));
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
         if (!folder.isEmpty()) {
-            QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("remoteNewCode")), "clicked"));
             QVERIFY(QTest::qWaitForWindowExposed(window));
             QTest::qWait(300);
             QVERIFY(window->grabWindow().save(QDir(folder).filePath(QStringLiteral("hex-core_acceso_externo.png"))));
@@ -343,7 +340,8 @@ private slots:
             QVERIFY(shown(window->contentItem(), QStringLiteral("remoteGetTailscale")));
         } else {
             QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteTailscaleQr")));
-            QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteTailscaleQrState"))->property("text").toString().contains(QStringLiteral("caduca en")));
+            QCOMPARE(shown(window->contentItem(), QStringLiteral("remoteTailscalePairingLink"))->property("url").toString(),
+                     remote.tailscaleUrl());
         }
         if (!folder.isEmpty()) {
             QTest::qWait(300);

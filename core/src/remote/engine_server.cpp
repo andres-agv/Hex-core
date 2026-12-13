@@ -27,8 +27,6 @@ namespace {
 
 // La primera línea de una conexión no pasa de aquí.
 constexpr qsizetype kMaxHello = 16 * 1024;
-// Lo que se deja emparejar otro equipo tras abrirlo.
-constexpr int kPairingSeconds = 600;
 // Lo que se espera a que un motor se cierre solo antes de terminarlo.
 constexpr int kStopMs = 5000;
 
@@ -41,8 +39,6 @@ QByteArray line(const QJsonObject& object) {
 EngineServer::EngineServer(QObject* parent) : QObject(parent) {
     connect(&m_devices, &RemoteDevices::changed, this, &EngineServer::devicesChanged);
     connect(&m_devices, &RemoteDevices::removed, this, &EngineServer::dropDevice);
-    m_pairingTimer.setSingleShot(true);
-    connect(&m_pairingTimer, &QTimer::timeout, this, &EngineServer::closePairing);
 }
 
 EngineServer::~EngineServer() {
@@ -90,10 +86,6 @@ QVariantList EngineServer::devices() const {
     return list;
 }
 
-bool EngineServer::pairingOpen() const {
-    return m_pairingUntil.isValid() && QDateTime::currentDateTimeUtc() < m_pairingUntil;
-}
-
 QString EngineServer::lentTo() const {
     for (auto it = m_links.cbegin(); it != m_links.cend(); ++it) {
         if (!it->process)
@@ -103,20 +95,6 @@ QString EngineServer::lentTo() const {
                 return device.name;
     }
     return {};
-}
-
-void EngineServer::openPairing() {
-    m_pairingUntil = QDateTime::currentDateTimeUtc().addSecs(kPairingSeconds);
-    m_pairingTimer.start(kPairingSeconds * 1000);
-    emit pairingChanged();
-}
-
-void EngineServer::closePairing() {
-    m_pairingTimer.stop();
-    if (!m_pairingUntil.isValid())
-        return;
-    m_pairingUntil = {};
-    emit pairingChanged();
 }
 
 void EngineServer::removeDevice(const QString& id) {
@@ -187,9 +165,7 @@ void EngineServer::answerDiscovery() {
                                 {QStringLiteral("id"), machineId()},
                                 {QStringLiteral("addresses"), QJsonArray::fromStringList(lanAddresses())},
                                 {QStringLiteral("name"), name()},
-                                {QStringLiteral("port"), port()},
-                                {QStringLiteral("owned"), !m_devices.devices().isEmpty()},
-                                {QStringLiteral("open"), pairingOpen()}};
+                                {QStringLiteral("port"), port()}};
         m_discovery->writeDatagram(QJsonDocument(reply).toJson(QJsonDocument::Compact), datagram.senderAddress(),
                                    quint16(datagram.senderPort()));
     }
@@ -240,19 +216,12 @@ void EngineServer::handleHello(QTcpSocket* socket, const QJsonObject& hello) {
     Link& link = m_links[socket];
     const QString op = hello.value(QStringLiteral("op")).toString();
     if (op == QLatin1String("pair")) {
-        // Solo desde casa, y solo si nadie se lo ha quedado o se ha abierto un rato.
-        if (link.tailscale)
-            return refuse(socket, QStringLiteral("hex_lan_only"));
-        if (!m_devices.devices().isEmpty() && !pairingOpen())
-            return refuse(socket, QStringLiteral("hex_owned"));
+        // Sin códigos ni turnos: quien llega aquí es de casa o de Tailscale
+        // (`accept`), con el interruptor encendido.
         QString device = hello.value(QStringLiteral("device")).toString().trimmed().left(60);
         if (device.isEmpty())
             device = tr("Computer");
-        const QString key = m_devices.pair(m_devices.newPairingCode(60), device);
-        m_devices.dropPairingCode();
-        closePairing();
-        if (key.isEmpty())
-            return refuse(socket, QStringLiteral("hex_refused"));
+        const QString key = m_devices.join(device);
         return replyAndClose(socket, {{QStringLiteral("key"), key},
                                       {QStringLiteral("name"), name()},
                                       {QStringLiteral("tailscale"), tailscaleAddresses().value(0)}});

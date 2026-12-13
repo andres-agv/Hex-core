@@ -900,13 +900,15 @@ entrada): apagado, no escucha nada; encendido, escucha en `kDefaultPort`
 Tailscale no) y a peticiones cuyo `Host` es una dirección, no un nombre. El
 QR (`makeQr`, con `qrcodegen` de Nayuki en `third_party/`, pintado con un
 Shape) lleva la dirección elegida (`lanAddresses`, sin las de máquinas
-virtuales, WSL ni Tailscale) y `#pair=<clave>`, de un solo uso, que caduca a
-los 10 minutos y se retira tras cinco intentos malos (`RemoteDevices`). El
-móvil la cambia en `POST /api/pair` por su propia clave (guarda
+virtuales, WSL ni Tailscale) y nada más. **Sin emparejar** (2026-12-13: con
+códigos de un solo uso el iPhone no había manera, y en casa o por Tailscale
+todo es de la persona): la página, sin clave, se da de alta sola en
+`POST /api/pair` (`RemoteDevices::join`) y recibe la suya (la guarda en
 `localStorage.hexKey` y la manda como `Authorization: Bearer`); de ella
-`remote-devices.json` guarda solo la huella. Quitar un aparato le corta los
-eventos al momento; apagar el interruptor corta todo pero no olvida los
-aparatos. Las fotos llegan reducidas por el móvil (1600 px, JPEG), se
+`remote-devices.json` guarda solo la huella. Sirve para la lista de aparatos
+conectados de Ajustes: quitar uno le corta los eventos al momento, pero vuelve
+a entrar si abre Hex otra vez; para que no entre nadie, se apaga el acceso.
+Apagar el interruptor corta todo pero no olvida los aparatos. Las fotos llegan reducidas por el móvil (1600 px, JPEG), se
 comprueban con `QImage` y se mandan como un adjunto de la ventana; las
 imágenes de un mensaje se piden por su posición (`/api/image?row=&i=` o
 `&gen=`), nunca por ruta. Va sin cifrar, y la página de ajustes lo dice.
@@ -925,8 +927,8 @@ interruptor, las de casa solo con el suyo; apagar uno corta al momento a los
 que entraron por ahí y no toca a los otros. Hex no instala ni conecta
 Tailscale: mira si este equipo tiene una dirección suya (`tailscaleAddresses`)
 y, si no, lo dice y ofrece la página de descarga y «Volver a mirar». Su QR
-lleva esa dirección y la misma clave de un solo uso que el de la red local.
-Debajo de cada QR va el mismo enlace en texto con «Copiar»
+lleva esa dirección, sin nada más.
+Debajo de cada QR va la misma dirección en texto con «Copiar»
 (`PairingLink.qml`), para un portátil o un PC sin cámara.
 Sin hacer de lo que decía el diseño: bajar el instalador desde Hex y escuchar
 solo en la dirección de Tailscale.
@@ -949,11 +951,10 @@ Quien presta es `EngineServer` (`hexcore/remote/`), con su interruptor en
 Acceso externo («Prestar el motor», `remote/lend_engine`, apagado de entrada):
 escucha en `kPort` (47870, TCP) y contesta a la búsqueda por difusión en
 `kDiscoveryPort` (47871, UDP); solo atiende a la red de casa y a Tailscale.
-El primer equipo que se empareja desde casa se queda con él (`op: pair`, con
-`RemoteDevices` en `engine-devices.json`); para otro, se abre el
-emparejamiento diez minutos desde un equipo ya emparejado. Por Tailscale no se
-empareja: se usa la clave que se dio en casa (`engine-link.ini` en quien la
-usa). Para cada uso lanza su propio `helios_runtime` y le pasa los bytes tal
+Emparejar no pide nada (2026-12-13): cualquier equipo de casa o de Tailscale
+que lo pide (`op: pair`, «Usar» en la lista de encontrados) recibe su clave
+(`RemoteDevices::join`, en `engine-devices.json`; en quien la usa,
+`engine-link.ini`), que sirve para la lista de equipos y para quitarlos. Para cada uso lanza su propio `helios_runtime` y le pasa los bytes tal
 cual; lo que el motor dice por stderr antes de `ready` va como eventos
 `diagnostic`. Un solo equipo a la vez: el que llega echa al anterior. Antes
 del primer motor prestado, este Hex suelta el suyo (`ChatSession::releaseEngine`,
@@ -974,10 +975,8 @@ Probado con dos equipos el 2026-12-12 (Windows usando el de un Linux con una
 2080 Ti): Inkling 2 dio «MoE expertos: índice fuera de rango» (un NaN en el
 enrutador) que el motor solo no repite; sin aclarar.
 
-La app de la pantalla de inicio del iPhone no comparte lo guardado con Safari,
-así que se empareja aparte: la pantalla de emparejar admite el enlace o la
-clave pegados, y un móvil ya emparejado pide una clave nueva desde su menú
-(`POST /api/paircode`, que sustituye a la del QR). Los archivos ofrecidos
+La app de la pantalla de inicio del iPhone no comparte lo guardado con Safari:
+cuenta como otro aparato y entra sola igual. Los archivos ofrecidos
 salen como en la ventana, con Ver y Descargar: el de la red lleva su dirección
 y lo baja el móvil de su página; el documento creado por el modelo se pide por
 su posición (`/api/file?row=&i=`). Cada respuesta lleva también las

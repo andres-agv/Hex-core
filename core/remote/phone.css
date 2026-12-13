@@ -123,14 +123,6 @@ textarea::placeholder { color: var(--dim); }
 .pair h1 { margin: 0; font-size: 22px; }
 .pair p { margin: 0; color: var(--soft); max-width: 340px; }
 .pair .err { color: var(--danger); }
-.pair .paste { display: flex; gap: 8px; width: 100%; max-width: 340px; margin-top: 10px; }
-.pair .paste input { flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--surface);
-  border: 0; border-radius: 10px; padding: 10px 12px; outline: none; }
+.pair .paste { display: flex; justify-content: center; margin-top: 10px; }
 .pair .paste button { background: var(--accent); color: var(--accent-text); border-radius: 10px; padding: 10px 14px; }
-.pair .hint { font-size: 14px; }
-.handoff { padding: 10px 12px 16px; }
-.handoff input { width: 100%; box-sizing: border-box; margin-top: 10px; font: inherit; font-size: 18px;
-  text-align: center; letter-spacing: 1px; color: var(--text); background: var(--surface); border: 0;
-  border-radius: 10px; padding: 10px; outline: none; }
-.handoff p { margin: 8px 2px 0; font-size: 13px; color: var(--soft); }
 #app { display: flex; flex-direction: column; flex: 1; min-height: 0; }

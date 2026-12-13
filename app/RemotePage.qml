@@ -18,19 +18,8 @@ SettingsPage {
 
     readonly property bool lanOn: settings.lanAccess && remote !== null
     readonly property bool tailscaleOn: settings.tailscaleAccess && remote !== null
-    // El reloj de la caducidad del QR.
-    property date now: new Date()
-    Timer {
-        interval: 1000
-        repeat: true
-        running: page.visible && (page.lanOn || page.tailscaleOn)
-        onTriggered: page.now = new Date()
-    }
-    // La clave de emparejar es la misma en los dos QR: caducan a la vez.
-    readonly property int secondsLeft: page.remote && (page.remote.qrPath !== "" || page.remote.tailscaleQrPath !== "")
-        ? Math.max(0, Math.round((page.remote.pairingExpires - page.now) / 1000)) : 0
-    readonly property bool qrValid: page.remote !== null && page.remote.qrPath !== "" && secondsLeft > 0
-    readonly property bool tailscaleQrValid: page.remote !== null && page.remote.tailscaleQrPath !== "" && secondsLeft > 0
+    readonly property bool qrValid: page.remote !== null && page.remote.qrPath !== ""
+    readonly property bool tailscaleQrValid: page.remote !== null && page.remote.tailscaleQrPath !== ""
 
     SettingsNote {
         Layout.fillWidth: true
@@ -88,7 +77,7 @@ SettingsPage {
         }
         SettingRow {
             visible: page.lanOn && page.remote.listening && page.remote.address !== ""
-            title: qsTr("Pair a phone")
+            title: qsTr("Connect a phone")
             below: RowLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: 12
@@ -128,29 +117,13 @@ SettingsPage {
                         color: Theme.textSoft
                         font.pixelSize: Theme.fontSettings
                         lineHeight: 1.25
-                        text: qsTr("1. Connect the phone to the same Wi-Fi as this computer.\n2. Scan the code with the phone's camera.\n3. Hex opens in the phone's browser. From its menu you can add it to the home screen.")
-                    }
-                    Label {
-                        objectName: "remoteQrState"
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        font.pixelSize: Theme.fontSettings
-                        color: page.qrValid ? Theme.textDim : Theme.text
-                        text: page.qrValid
-                              ? qsTr("The code works once and expires in %1 min.").arg(Math.max(1, Math.ceil(page.secondsLeft / 60)))
-                              : qsTr("This code has been used or has expired. Make a new one to pair another phone.")
-                    }
-                    SettingsButton {
-                        objectName: "remoteNewCode"
-                        text: qsTr("New code")
-                        kind: page.qrValid ? "plain" : "accent"
-                        onClicked: page.remote.newPairing()
+                        text: qsTr("1. Connect the phone to the same Wi-Fi as this computer.\n2. Scan the code with the phone's camera, or type the address below in its browser.\n3. Hex opens, with nothing to pair. From the browser's menu you can add it to the home screen.")
                     }
                     PairingLink {
                         objectName: "remotePairingLink"
                         Layout.fillWidth: true
                         Layout.topMargin: 4
-                        url: page.remote ? page.remote.pairingUrl : ""
+                        url: page.remote ? page.remote.baseUrl : ""
                         valid: page.qrValid
                     }
                 }
@@ -214,7 +187,7 @@ SettingsPage {
         }
         SettingRow {
             visible: page.tailscaleOn && page.remote.listening && page.remote.tailscaleAddress !== ""
-            title: qsTr("Pair a phone")
+            title: qsTr("Connect a phone")
             below: RowLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: 12
@@ -253,29 +226,13 @@ SettingsPage {
                         color: Theme.textSoft
                         font.pixelSize: Theme.fontSettings
                         lineHeight: 1.25
-                        text: qsTr("1. Install Tailscale on the phone and sign in with the same account as on this computer.\n2. With Tailscale connected on the phone, scan the code with its camera.\n3. Hex opens in the phone's browser. From its menu you can add it to the home screen.")
-                    }
-                    Label {
-                        objectName: "remoteTailscaleQrState"
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        font.pixelSize: Theme.fontSettings
-                        color: page.tailscaleQrValid ? Theme.textDim : Theme.text
-                        text: page.tailscaleQrValid
-                              ? qsTr("The code works once and expires in %1 min.").arg(Math.max(1, Math.ceil(page.secondsLeft / 60)))
-                              : qsTr("This code has been used or has expired. Make a new one to pair another phone.")
-                    }
-                    SettingsButton {
-                        objectName: "remoteTailscaleNewCode"
-                        text: qsTr("New code")
-                        kind: page.tailscaleQrValid ? "plain" : "accent"
-                        onClicked: page.remote.newPairing()
+                        text: qsTr("1. Install Tailscale on the phone and sign in with the same account as on this computer.\n2. With Tailscale connected on the phone, scan the code with its camera, or type the address below in its browser.\n3. Hex opens, with nothing to pair. From the browser's menu you can add it to the home screen.")
                     }
                     PairingLink {
                         objectName: "remoteTailscalePairingLink"
                         Layout.fillWidth: true
                         Layout.topMargin: 4
-                        url: page.remote ? page.remote.tailscalePairingUrl : ""
+                        url: page.remote ? page.remote.tailscaleUrl : ""
                         valid: page.tailscaleQrValid
                     }
                 }
@@ -284,12 +241,12 @@ SettingsPage {
         SettingRow {
             visible: page.tailscaleOn
             descriptionName: "remoteTailscaleNote"
-            description: qsTr("Tailscale encrypts the connection, so it also works away from home. Only the devices of your Tailscale account can reach this computer, and they still need the code to pair.")
+            description: qsTr("Tailscale encrypts the connection, so it also works away from home. Only the devices of your Tailscale account can reach this computer.")
         }
     }
 
     SettingsGroup {
-        title: qsTr("Paired devices")
+        title: qsTr("Connected devices")
         SettingRow {
             visible: !page.remote || page.remote.devices.length === 0
             descriptionName: "remoteNoDevices"
@@ -303,8 +260,8 @@ SettingsPage {
                 objectName: "remoteDevice_" + modelData.id
                 title: modelData.name
                 description: modelData.online
-                    ? qsTr("Paired on %1 · connected now").arg(modelData.paired.toLocaleDateString(Qt.locale(), Locale.ShortFormat))
-                    : qsTr("Paired on %1 · last seen %2")
+                    ? qsTr("First seen on %1 · connected now").arg(modelData.paired.toLocaleDateString(Qt.locale(), Locale.ShortFormat))
+                    : qsTr("First seen on %1 · last seen %2")
                           .arg(modelData.paired.toLocaleDateString(Qt.locale(), Locale.ShortFormat))
                           .arg(modelData.lastSeen.toLocaleString(Qt.locale(), Locale.ShortFormat))
                 SettingsButton {
@@ -317,7 +274,7 @@ SettingsPage {
         }
         SettingRow {
             visible: page.remote !== null && page.remote.devices.length > 0
-            description: qsTr("A removed phone stops working at once and needs a new code to come back. Turning off the network does not remove them.")
+            description: qsTr("Removing one disconnects it; it comes back if it opens Hex again from the home network or Tailscale. To keep everyone out, turn the access off.")
         }
     }
 

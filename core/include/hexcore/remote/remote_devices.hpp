@@ -46,6 +46,9 @@ public:
     // aparato, o vacío si la del QR no vale (y `error` dice por qué). Tras
     // varios intentos fallidos la clave del QR se retira: hay que generar otra.
     QString pair(const QString& code, const QString& name, QString* error = nullptr);
+    // Da de alta un aparato sin clave de emparejamiento: lo que llega de la red
+    // de casa o de Tailscale con su interruptor encendido entra sin más.
+    QString join(const QString& name);
     // El id del aparato con esa clave, o vacío. Apunta cuándo se le vio.
     QString check(const QString& key);
     bool remove(const QString& id);

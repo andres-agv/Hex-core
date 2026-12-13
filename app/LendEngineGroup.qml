@@ -26,7 +26,7 @@ ColumnLayout {
                 : !group.settings.lendEngine ? qsTr("Another Hex at home (a laptop, another PC) uses the model on this graphics card; its tools, conversations and memory stay on that computer.")
                 : !group.lender.listening ? qsTr("It could not listen: %1").arg(group.lender.error)
                 : group.lender.lentTo !== "" ? qsTr("%1 is using the engine now.").arg(group.lender.lentTo)
-                : group.lender.devices.length === 0 ? qsTr("Waiting: the first computer at home that pairs keeps it. In it, Settings › Engine and model › Another computer.")
+                : group.lender.devices.length === 0 ? qsTr("Ready: on the other computer, Settings › Engine and model › Another computer.")
                 : qsTr("Ready. While another computer uses it, this one releases its own model.")
             descriptionColor: group.on && !group.lender.listening ? Theme.danger : Theme.textMuted
             SegmentBar {
@@ -47,21 +47,8 @@ ColumnLayout {
             }
         }
         SettingRow {
-            visible: group.on && group.lender.devices.length > 0
-            title: qsTr("Pair another computer")
-            descriptionName: "lendPairingState"
-            description: group.lender && group.lender.pairingOpen
-                ? qsTr("Open for ten minutes: pair it now from the other computer.")
-                : qsTr("Only the computers already paired can use it. To add another, open pairing for a while.")
-            SettingsButton {
-                objectName: "lendOpenPairing"
-                text: group.lender && group.lender.pairingOpen ? qsTr("Close") : qsTr("Allow for 10 minutes")
-                onClicked: group.lender.pairingOpen ? group.lender.closePairing() : group.lender.openPairing()
-            }
-        }
-        SettingRow {
             visible: group.on
-            description: qsTr("Through the home network it goes unencrypted; through Tailscale, encrypted, and only for computers already paired at home.")
+            description: qsTr("Any computer at home or on your Tailscale can use it, with nothing to pair. Through the home network it goes unencrypted; through Tailscale, encrypted.")
         }
     }
 

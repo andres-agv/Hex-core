@@ -27,11 +27,9 @@ namespace hexcore {
 //
 // Escucha en un puerto fijo (`kPort`) y contesta en la red de casa a quien
 // pregunta quién presta un motor (`kDiscoveryPort`, por UDP). Emparejar no
-// pide QR, para que valga en un servidor sin pantalla: mientras no hay ningún
-// equipo emparejado, el primero que lo pide desde la red de casa se queda
-// emparejado; después, solo si alguien abre el emparejamiento un rato
-// (`openPairing`). Por Tailscale nunca se empareja: solo entran los ya
-// emparejados, con la clave que recibieron en casa.
+// pide nada (decisión del 2026-12-13): cualquier equipo de casa o de Tailscale
+// que lo pide recibe su clave, que sirve para ver en Ajustes quién lo usa y
+// poder quitarlo.
 //
 // Cada conexión lleva una primera línea JSON con lo que pide
 // (`{"hex_engine":1,"op":…}`):
@@ -56,7 +54,6 @@ class EngineServer : public QObject {
     Q_PROPERTY(QString error READ error NOTIFY listeningChanged)
     Q_PROPERTY(QString name READ name CONSTANT)
     Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)
-    Q_PROPERTY(bool pairingOpen READ pairingOpen NOTIFY pairingChanged)
     // El equipo que tiene el motor ahora, o vacío.
     Q_PROPERTY(QString lentTo READ lentTo NOTIFY lendingChanged)
 public:
@@ -94,19 +91,14 @@ public:
     QString error() const { return m_error; }
     QString name() const;
     QVariantList devices() const;
-    bool pairingOpen() const;
     QString lentTo() const;
     RemoteDevices& pairedDevices() { return m_devices; }
 
-    // Deja emparejar otro equipo desde la red de casa durante diez minutos.
-    Q_INVOKABLE void openPairing();
-    Q_INVOKABLE void closePairing();
     Q_INVOKABLE void removeDevice(const QString& id);
 
 signals:
     void listeningChanged();
     void devicesChanged();
-    void pairingChanged();
     void lendingChanged();
 
 private:
@@ -157,8 +149,6 @@ private:
     QStringList m_extraArguments;
     std::function<QString(const QString&)> m_kindOf;
     std::function<void(std::function<void()>)> m_makeRoom;
-    QDateTime m_pairingUntil;
-    QTimer m_pairingTimer;
 };
 
 }

@@ -128,21 +128,12 @@ private slots:
         QCOMPARE(again.first().at(2).toByteArray().size(), 256 * 256 * 3);
     }
 
-    void elSegundoNecesitaQueSeAbraElEmparejamiento() {
+    // Sin turnos ni ventana de emparejar: el segundo entra igual que el primero.
+    void elSegundoEntraSinPedirNada() {
         Lender lender;
         Borrower first, second;
         QVERIFY(first.pairWith(lender.server));
-        QSignalSpy refused(&second.link, &EngineLink::pairingChanged);
-        second.link.pair(QStringLiteral("127.0.0.1"), lender.server.port());
-        QTRY_VERIFY_WITH_TIMEOUT(!second.link.pairing(), 5000);
-        QVERIFY(!second.link.pairError().isEmpty());
-        QVERIFY(!second.settings.remotePaired());
-
-        lender.server.openPairing();
-        QVERIFY(lender.server.pairingOpen());
         QVERIFY(second.pairWith(lender.server));
-        // Y se vuelve a cerrar.
-        QVERIFY(!lender.server.pairingOpen());
         QCOMPARE(lender.server.devices().size(), 2);
     }
 
@@ -265,7 +256,6 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(borrower.link.servers().size(), 1, 3000);
         const QVariantMap found = borrower.link.servers().first().toMap();
         QCOMPARE(found.value(QStringLiteral("port")).toInt(), lender.server.port());
-        QVERIFY(!found.value(QStringLiteral("owned")).toBool());
         QTRY_VERIFY(!borrower.link.searching());
     }
 
@@ -289,7 +279,6 @@ private slots:
         Lender lender;
         Borrower first, second;
         QVERIFY(first.pairWith(lender.server));
-        lender.server.openPairing();
         QVERIFY(second.pairWith(lender.server));
 
         RuntimeClient::setRemoteKey(first.settings.remoteKey());

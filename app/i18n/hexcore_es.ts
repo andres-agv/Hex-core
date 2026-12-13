@@ -1448,8 +1448,17 @@
     </message>
     <message>
         <location filename="../LendEngineGroup.qml" line="29"/>
+        <source>Ready: on the other computer, Settings › Engine and model › Another computer.</source>
+        <translation>Listo: en el otro equipo, Configuración › Motor y modelo › Otro equipo.</translation>
+    </message>
+    <message>
+        <location filename="../LendEngineGroup.qml" line="51"/>
+        <source>Any computer at home or on your Tailscale can use it, with nothing to pair. Through the home network it goes unencrypted; through Tailscale, encrypted.</source>
+        <translation>Lo puede usar cualquier equipo de casa o de tu Tailscale, sin emparejar nada. Por la red de casa va sin cifrar; por Tailscale, cifrado.</translation>
+    </message>
+    <message>
         <source>Waiting: the first computer at home that pairs keeps it. In it, Settings › Engine and model › Another computer.</source>
-        <translation>Esperando: el primer equipo de casa que se empareje se lo queda. En él, Configuración › Motor y modelo › Otro equipo.</translation>
+        <translation type="vanished">Esperando: el primer equipo de casa que se empareje se lo queda. En él, Configuración › Motor y modelo › Otro equipo.</translation>
     </message>
     <message>
         <location filename="../LendEngineGroup.qml" line="30"/>
@@ -1467,47 +1476,41 @@
         <translation>Apagado</translation>
     </message>
     <message>
-        <location filename="../LendEngineGroup.qml" line="51"/>
         <source>Pair another computer</source>
-        <translation>Emparejar otro equipo</translation>
+        <translation type="vanished">Emparejar otro equipo</translation>
     </message>
     <message>
-        <location filename="../LendEngineGroup.qml" line="54"/>
         <source>Open for ten minutes: pair it now from the other computer.</source>
-        <translation>Abierto diez minutos: emparéjalo ahora desde el otro equipo.</translation>
+        <translation type="vanished">Abierto diez minutos: emparéjalo ahora desde el otro equipo.</translation>
     </message>
     <message>
-        <location filename="../LendEngineGroup.qml" line="55"/>
         <source>Only the computers already paired can use it. To add another, open pairing for a while.</source>
-        <translation>Solo lo pueden usar los equipos ya emparejados. Para añadir otro, abre el emparejamiento un rato.</translation>
+        <translation type="vanished">Solo lo pueden usar los equipos ya emparejados. Para añadir otro, abre el emparejamiento un rato.</translation>
     </message>
     <message>
-        <location filename="../LendEngineGroup.qml" line="58"/>
         <source>Close</source>
-        <translation>Cerrar</translation>
+        <translation type="vanished">Cerrar</translation>
+    </message>
+    <message>
+        <source>Allow for 10 minutes</source>
+        <translation type="vanished">Permitir 10 minutos</translation>
+    </message>
+    <message>
+        <source>Through the home network it goes unencrypted; through Tailscale, encrypted, and only for computers already paired at home.</source>
+        <translation type="vanished">Por la red de casa va sin cifrar; por Tailscale, cifrado, y solo para equipos ya emparejados en casa.</translation>
     </message>
     <message>
         <location filename="../LendEngineGroup.qml" line="58"/>
-        <source>Allow for 10 minutes</source>
-        <translation>Permitir 10 minutos</translation>
-    </message>
-    <message>
-        <location filename="../LendEngineGroup.qml" line="64"/>
-        <source>Through the home network it goes unencrypted; through Tailscale, encrypted, and only for computers already paired at home.</source>
-        <translation>Por la red de casa va sin cifrar; por Tailscale, cifrado, y solo para equipos ya emparejados en casa.</translation>
-    </message>
-    <message>
-        <location filename="../LendEngineGroup.qml" line="71"/>
         <source>Computers that use this engine</source>
         <translation>Equipos que usan este motor</translation>
     </message>
     <message>
-        <location filename="../LendEngineGroup.qml" line="78"/>
+        <location filename="../LendEngineGroup.qml" line="65"/>
         <source>Paired on %1 · last seen %2</source>
         <translation>Emparejado el %1 · visto por última vez el %2</translation>
     </message>
     <message>
-        <location filename="../LendEngineGroup.qml" line="84"/>
+        <location filename="../LendEngineGroup.qml" line="71"/>
         <source>Remove</source>
         <translation>Quitar</translation>
     </message>
@@ -2218,9 +2221,13 @@
 <context>
     <name>PairingLink</name>
     <message>
-        <location filename="../PairingLink.qml" line="20"/>
         <source>Without a camera (a laptop, another PC), open this link in its browser:</source>
-        <translation>Sin cámara (un portátil, otro PC), abre este enlace en su navegador:</translation>
+        <translation type="vanished">Sin cámara (un portátil, otro PC), abre este enlace en su navegador:</translation>
+    </message>
+    <message>
+        <location filename="../PairingLink.qml" line="20"/>
+        <source>Without a camera (a laptop, another PC), open this address in its browser:</source>
+        <translation>Sin cámara (un portátil, otro PC), abre esta dirección en su navegador:</translation>
     </message>
     <message>
         <location filename="../PairingLink.qml" line="46"/>
@@ -2540,8 +2547,17 @@
     </message>
     <message>
         <location filename="../RemoteEngineGroup.qml" line="75"/>
+        <source>Choose the one to use.</source>
+        <translation>Elige el que vas a usar.</translation>
+    </message>
+    <message>
+        <location filename="../RemoteEngineGroup.qml" line="93"/>
+        <source>Use</source>
+        <translation>Usar</translation>
+    </message>
+    <message>
         <source>Choose the one to use. The first computer that pairs keeps it; for another one, allow it on that computer first.</source>
-        <translation>Elige el que quieres usar. El primer equipo que se empareja se lo queda; para otro, permítelo antes en ese equipo.</translation>
+        <translation type="vanished">Elige el que quieres usar. El primer equipo que se empareja se lo queda; para otro, permítelo antes en ese equipo.</translation>
     </message>
     <message>
         <location filename="../RemoteEngineGroup.qml" line="78"/>
@@ -2549,57 +2565,55 @@
         <translation>Volver a buscar</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="90"/>
         <source>%1 · already paired with another computer</source>
-        <translation>%1 · ya emparejado con otro equipo</translation>
+        <translation type="vanished">%1 · ya emparejado con otro equipo</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="95"/>
         <source>Pair</source>
-        <translation>Emparejar</translation>
+        <translation type="vanished">Emparejar</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="112"/>
+        <location filename="../RemoteEngineGroup.qml" line="110"/>
         <source>Its models</source>
         <translation>Sus modelos</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="114"/>
+        <location filename="../RemoteEngineGroup.qml" line="112"/>
         <source>Chat model</source>
         <translation>Modelo de chat</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="117"/>
+        <location filename="../RemoteEngineGroup.qml" line="115"/>
         <source>That computer has no engine installed.</source>
         <translation>Ese equipo no tiene el motor instalado.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="118"/>
+        <location filename="../RemoteEngineGroup.qml" line="116"/>
         <source>It has no chat models, or it has not answered yet.</source>
         <translation>No tiene modelos de chat, o aún no ha contestado.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="119"/>
+        <location filename="../RemoteEngineGroup.qml" line="117"/>
         <source>Changing it reloads the model on the other computer.</source>
         <translation>Cambiarlo recarga el modelo en el otro equipo.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="127"/>
+        <location filename="../RemoteEngineGroup.qml" line="125"/>
         <source>Choose a model</source>
         <translation>Elige un modelo</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="137"/>
+        <location filename="../RemoteEngineGroup.qml" line="135"/>
         <source>Image model</source>
         <translation>Modelo de imagen</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="138"/>
+        <location filename="../RemoteEngineGroup.qml" line="136"/>
         <source>Also on the other computer. To create an image, the chat model is released there first and loaded again afterwards.</source>
         <translation>También en el otro equipo. Para crear una imagen, allí se suelta antes el modelo de chat y se vuelve a cargar después.</translation>
     </message>
     <message>
-        <location filename="../RemoteEngineGroup.qml" line="142"/>
+        <location filename="../RemoteEngineGroup.qml" line="140"/>
         <source>None</source>
         <translation>Ninguno</translation>
     </message>
@@ -2607,184 +2621,218 @@
 <context>
     <name>RemotePage</name>
     <message>
-        <location filename="../RemotePage.qml" line="38"/>
+        <location filename="../RemotePage.qml" line="27"/>
         <source>From your phone: your conversations, writing, the answer as it comes and photos from the camera. The model keeps running on this computer, so Hex has to be open here.</source>
         <translation>Desde el móvil: tus conversaciones, escribir, la respuesta según sale y fotos de la cámara. El modelo sigue funcionando en este ordenador, así que Hex tiene que estar abierto aquí.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="42"/>
-        <location filename="../RemotePage.qml" line="44"/>
+        <location filename="../RemotePage.qml" line="31"/>
+        <location filename="../RemotePage.qml" line="33"/>
         <source>Local network</source>
         <translation>Red local</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="46"/>
-        <location filename="../RemotePage.qml" line="171"/>
+        <location filename="../RemotePage.qml" line="35"/>
+        <location filename="../RemotePage.qml" line="144"/>
         <source>Not available in this window.</source>
         <translation>No está disponible en esta ventana.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="47"/>
+        <location filename="../RemotePage.qml" line="36"/>
         <source>At home, on the same Wi-Fi, without installing anything. Hex listens to nothing while it is off.</source>
         <translation>En casa, en la misma wifi, sin instalar nada. Mientras está apagada, Hex no escucha nada.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="48"/>
-        <location filename="../RemotePage.qml" line="175"/>
+        <location filename="../RemotePage.qml" line="37"/>
+        <location filename="../RemotePage.qml" line="148"/>
         <source>Listening at %1</source>
         <translation>Escuchando en %1</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="48"/>
+        <location filename="../RemotePage.qml" line="37"/>
         <source>(no local network address)</source>
         <translation>(sin dirección en la red local)</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="49"/>
-        <location filename="../RemotePage.qml" line="173"/>
+        <location filename="../RemotePage.qml" line="38"/>
+        <location filename="../RemotePage.qml" line="146"/>
         <source>It could not listen: %1</source>
         <translation>No pudo escuchar: %1</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="56"/>
-        <location filename="../RemotePage.qml" line="182"/>
+        <location filename="../RemotePage.qml" line="45"/>
+        <location filename="../RemotePage.qml" line="155"/>
         <source>On</source>
         <translation>Encendida</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="62"/>
-        <location filename="../RemotePage.qml" line="188"/>
+        <location filename="../RemotePage.qml" line="51"/>
+        <location filename="../RemotePage.qml" line="161"/>
         <source>Turned off</source>
         <translation>Apagada</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="70"/>
+        <location filename="../RemotePage.qml" line="59"/>
         <source>Network</source>
         <translation>Red</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="71"/>
+        <location filename="../RemotePage.qml" line="60"/>
         <source>This computer is on more than one network. Choose the one your phone is on.</source>
         <translation>Este ordenador está en más de una red. Elige en la que está el móvil.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="82"/>
+        <location filename="../RemotePage.qml" line="71"/>
         <source>This computer does not seem to be connected to a local network.</source>
         <translation>Este ordenador no parece estar conectado a una red local.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="85"/>
-        <location filename="../RemotePage.qml" line="210"/>
+        <location filename="../RemotePage.qml" line="74"/>
+        <location filename="../RemotePage.qml" line="183"/>
         <source>Look again</source>
         <translation>Volver a mirar</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="91"/>
-        <location filename="../RemotePage.qml" line="217"/>
-        <source>Pair a phone</source>
-        <translation>Emparejar un móvil</translation>
+        <location filename="../RemotePage.qml" line="80"/>
+        <location filename="../RemotePage.qml" line="190"/>
+        <source>Connect a phone</source>
+        <translation>Conectar un móvil</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="131"/>
+        <location filename="../RemotePage.qml" line="120"/>
+        <source>1. Connect the phone to the same Wi-Fi as this computer.
+2. Scan the code with the phone&apos;s camera, or type the address below in its browser.
+3. Hex opens, with nothing to pair. From the browser&apos;s menu you can add it to the home screen.</source>
+        <translation>1. Conecta el móvil a la misma wifi que este equipo.
+2. Escanea el código con la cámara del móvil, o escribe la dirección de abajo en su navegador.
+3. Se abre Hex, sin emparejar nada. Desde el menú del navegador puedes añadirlo a la pantalla de inicio.</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="229"/>
+        <source>1. Install Tailscale on the phone and sign in with the same account as on this computer.
+2. With Tailscale connected on the phone, scan the code with its camera, or type the address below in its browser.
+3. Hex opens, with nothing to pair. From the browser&apos;s menu you can add it to the home screen.</source>
+        <translation>1. Instala Tailscale en el móvil y entra con la misma cuenta que en este equipo.
+2. Con Tailscale conectado en el móvil, escanea el código con su cámara, o escribe la dirección de abajo en su navegador.
+3. Se abre Hex, sin emparejar nada. Desde el menú del navegador puedes añadirlo a la pantalla de inicio.</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="244"/>
+        <source>Tailscale encrypts the connection, so it also works away from home. Only the devices of your Tailscale account can reach this computer.</source>
+        <translation>Tailscale cifra la conexión, así que también vale fuera de casa. Solo los aparatos de tu cuenta de Tailscale llegan a este equipo.</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="249"/>
+        <source>Connected devices</source>
+        <translation>Aparatos conectados</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="263"/>
+        <source>First seen on %1 · connected now</source>
+        <translation>Desde el %1 · conectado ahora</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="264"/>
+        <source>First seen on %1 · last seen %2</source>
+        <translation>Desde el %1 · visto por última vez %2</translation>
+    </message>
+    <message>
+        <location filename="../RemotePage.qml" line="277"/>
+        <source>Removing one disconnects it; it comes back if it opens Hex again from the home network or Tailscale. To keep everyone out, turn the access off.</source>
+        <translation>Quitarlo lo desconecta; vuelve si abre Hex otra vez desde la red de casa o Tailscale. Para que no entre nadie, apaga el acceso.</translation>
+    </message>
+    <message>
+        <source>Pair a phone</source>
+        <translation type="vanished">Emparejar un móvil</translation>
+    </message>
+    <message>
         <source>1. Connect the phone to the same Wi-Fi as this computer.
 2. Scan the code with the phone&apos;s camera.
 3. Hex opens in the phone&apos;s browser. From its menu you can add it to the home screen.</source>
-        <translation>1. Conecta el móvil a la misma wifi que este ordenador.
+        <translation type="vanished">1. Conecta el móvil a la misma wifi que este ordenador.
 2. Escanea el código con la cámara del móvil.
 3. Hex se abre en el navegador del móvil. Desde su menú puedes añadirlo a la pantalla de inicio.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="140"/>
-        <location filename="../RemotePage.qml" line="265"/>
         <source>The code works once and expires in %1 min.</source>
-        <translation>El código vale una vez y caduca en %1 min.</translation>
+        <translation type="vanished">El código vale una vez y caduca en %1 min.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="141"/>
-        <location filename="../RemotePage.qml" line="266"/>
         <source>This code has been used or has expired. Make a new one to pair another phone.</source>
-        <translation>Este código ya se usó o ha caducado. Genera otro para emparejar otro móvil.</translation>
+        <translation type="vanished">Este código ya se usó o ha caducado. Genera otro para emparejar otro móvil.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="145"/>
-        <location filename="../RemotePage.qml" line="270"/>
         <source>New code</source>
-        <translation>Código nuevo</translation>
+        <translation type="vanished">Código nuevo</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="162"/>
+        <location filename="../RemotePage.qml" line="135"/>
         <source>On the local network the connection is not encrypted: someone on the same network could read what is sent. Use it at home, not on a shared or public Wi-Fi. The first time, Windows may ask whether Hex can use the network: allow it on private networks.</source>
         <translation>En la red local la conexión no va cifrada: alguien en la misma red podría leer lo que se manda. Úsalo en casa, no en una wifi compartida o pública. La primera vez, Windows puede preguntar si Hex puede usar la red: permítelo en redes privadas.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="167"/>
-        <location filename="../RemotePage.qml" line="169"/>
+        <location filename="../RemotePage.qml" line="140"/>
+        <location filename="../RemotePage.qml" line="142"/>
         <source>Tailscale</source>
         <translation>Tailscale</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="172"/>
+        <location filename="../RemotePage.qml" line="145"/>
         <source>From anywhere, encrypted, with the Tailscale app on this computer and on the phone, both signed in to the same account.</source>
         <translation>Desde cualquier sitio, cifrado, con la app de Tailscale en este ordenador y en el móvil, los dos con la misma cuenta.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="174"/>
+        <location filename="../RemotePage.qml" line="147"/>
         <source>Tailscale is not connected on this computer.</source>
         <translation>Tailscale no está conectado en este ordenador.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="199"/>
+        <location filename="../RemotePage.qml" line="172"/>
         <source>Install Tailscale on this computer, or open it and connect, and look again.</source>
         <translation>Instala Tailscale en este ordenador, o ábrelo y conéctalo, y vuelve a mirar.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="205"/>
+        <location filename="../RemotePage.qml" line="178"/>
         <source>Get Tailscale</source>
         <translation>Conseguir Tailscale</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="256"/>
         <source>1. Install Tailscale on the phone and sign in with the same account as on this computer.
 2. With Tailscale connected on the phone, scan the code with its camera.
 3. Hex opens in the phone&apos;s browser. From its menu you can add it to the home screen.</source>
-        <translation>1. Instala Tailscale en el móvil e inicia sesión con la misma cuenta que en este ordenador.
+        <translation type="vanished">1. Instala Tailscale en el móvil e inicia sesión con la misma cuenta que en este ordenador.
 2. Con Tailscale conectado en el móvil, escanea el código con su cámara.
 3. Hex se abre en el navegador del móvil. Desde su menú puedes añadirlo a la pantalla de inicio.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="287"/>
         <source>Tailscale encrypts the connection, so it also works away from home. Only the devices of your Tailscale account can reach this computer, and they still need the code to pair.</source>
-        <translation>Tailscale cifra la conexión, así que también funciona fuera de casa. Solo los aparatos de tu cuenta de Tailscale llegan a este ordenador, y aun así necesitan el código para emparejarse.</translation>
+        <translation type="vanished">Tailscale cifra la conexión, así que también funciona fuera de casa. Solo los aparatos de tu cuenta de Tailscale llegan a este ordenador, y aun así necesitan el código para emparejarse.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="292"/>
         <source>Paired devices</source>
-        <translation>Aparatos emparejados</translation>
+        <translation type="vanished">Aparatos emparejados</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="296"/>
+        <location filename="../RemotePage.qml" line="253"/>
         <source>None yet.</source>
         <translation>Ninguno todavía.</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="306"/>
         <source>Paired on %1 · connected now</source>
-        <translation>Emparejado el %1 · conectado ahora</translation>
+        <translation type="vanished">Emparejado el %1 · conectado ahora</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="307"/>
         <source>Paired on %1 · last seen %2</source>
-        <translation>Emparejado el %1 · visto por última vez el %2</translation>
+        <translation type="vanished">Emparejado el %1 · visto por última vez el %2</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="313"/>
+        <location filename="../RemotePage.qml" line="270"/>
         <source>Remove</source>
         <translation>Quitar</translation>
     </message>
     <message>
-        <location filename="../RemotePage.qml" line="320"/>
         <source>A removed phone stops working at once and needs a new code to come back. Turning off the network does not remove them.</source>
-        <translation>Un móvil quitado deja de funcionar al momento y necesita un código nuevo para volver. Apagar la red no los quita.</translation>
+        <translation type="vanished">Un móvil quitado deja de funcionar al momento y necesita un código nuevo para volver. Apagar la red no los quita.</translation>
     </message>
 </context>
 <context>
@@ -4095,32 +4143,32 @@
 <context>
     <name>hexcore::EngineLink</name>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="215"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="213"/>
         <source>That is this same computer. Forget it and pair with the computer that has the graphics card.</source>
         <translation>Ese es este mismo equipo. Olvídalo y empareja con el equipo que tiene la tarjeta gráfica.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="231"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="229"/>
         <source>That computer is already paired with another one. On it, open Settings › External access and allow pairing another computer.</source>
         <translation>Ese equipo ya está emparejado con otro. En él, abre Configuración › Acceso externo y permite emparejar otro equipo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="234"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="232"/>
         <source>Pairing is only possible from the home network.</source>
         <translation>Solo se puede emparejar desde la red de casa.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="236"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="234"/>
         <source>That computer does not know this one any more: pair them again.</source>
         <translation>Ese equipo ya no conoce a este: vuelve a emparejarlos.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="238"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="236"/>
         <source>No answer. Check that the other computer is on, lends its engine and is on this network.</source>
         <translation>No contesta. Comprueba que el otro equipo está encendido, presta su motor y está en esta red.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="239"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="237"/>
         <source>The other computer refused (%1).</source>
         <translation>El otro equipo no ha querido (%1).</translation>
     </message>
@@ -4161,7 +4209,7 @@
 <context>
     <name>hexcore::EngineServer</name>
     <message>
-        <location filename="../../core/src/remote/engine_server.cpp" line="243"/>
+        <location filename="../../core/src/remote/engine_server.cpp" line="223"/>
         <source>Computer</source>
         <translation>Equipo</translation>
     </message>

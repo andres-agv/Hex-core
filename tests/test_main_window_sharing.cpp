@@ -49,10 +49,9 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(on, "clicked"));
         QVERIFY(m_settings.lendEngine());
         QVERIFY(lender->listening());
-        QTRY_VERIFY(paintedWith(window->contentItem(), QStringLiteral("lendState"), QStringLiteral("el primer equipo")));
+        QTRY_VERIFY(paintedWith(window->contentItem(), QStringLiteral("lendState"), QStringLiteral("Otro equipo")));
 
-        // Otro equipo se empareja: sale en la lista y ya no entra nadie más
-        // sin abrir el emparejamiento.
+        // Otro equipo se empareja (sin pedir nada) y sale en la lista.
         hexcore::Settings other;
         EngineLink otherLink(&other);
         otherLink.setSelfAllowedForTests(true);
@@ -60,7 +59,6 @@ private slots:
         otherLink.pair(QStringLiteral("127.0.0.1"), lender->port());
         QVERIFY(otherPaired.wait(5000));
         QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("lendRemoveDevice")));
-        QVERIFY(shown(window->contentItem(), QStringLiteral("lendOpenPairing")));
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
         if (!folder.isEmpty()) {
             QVERIFY(QTest::qWaitForWindowExposed(window));
@@ -76,10 +74,6 @@ private slots:
         QVERIFY(m_settings.remoteEngine());
         QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteEngineSearch")));
         QVERIFY(paintedWith(window->contentItem(), QStringLiteral("status"), QStringLiteral("emparejado")));
-        // Ya tiene dueño: lo dice.
-        link->pair(QStringLiteral("127.0.0.1"), lender->port());
-        QTRY_VERIFY_WITH_TIMEOUT(shown(window->contentItem(), QStringLiteral("remoteEnginePairError")), 5000);
-        lender->openPairing();
         link->pair(QStringLiteral("127.0.0.1"), lender->port());
         QTRY_VERIFY_WITH_TIMEOUT(m_settings.remotePaired(), 5000);
         QTRY_COMPARE_WITH_TIMEOUT(link->modelsState(), QStringLiteral("ok"), 5000);
