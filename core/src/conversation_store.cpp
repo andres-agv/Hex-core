@@ -487,7 +487,8 @@ QString ConversationStore::takeWriteError() {
 }
 
 qint64 ConversationStore::appendMessage(qint64 conversation, const QString& role, const QString& text,
-                                        const QStringList& images, const QList<StoredDocument>& documents) {
+                                        const QStringList& images, const QList<StoredDocument>& documents,
+                                        const QString& note, bool inContext) {
     if (!isOpen())
         return 0;
     QSqlDatabase db = QSqlDatabase::database(m_connection, false);
@@ -502,10 +503,12 @@ qint64 ConversationStore::appendMessage(qint64 conversation, const QString& role
     const QString stamp = now();
     QSqlQuery query(db);
     query.prepare(QStringLiteral(
-        "INSERT INTO messages(conversation_id, role, text, created_at) VALUES (?, ?, ?, ?)"));
+        "INSERT INTO messages(conversation_id, role, text, note, in_context, created_at) VALUES (?, ?, ?, ?, ?, ?)"));
     query.addBindValue(conversation);
     query.addBindValue(role);
     query.addBindValue(hexcore::text(text));
+    query.addBindValue(hexcore::text(note));
+    query.addBindValue(inContext);
     query.addBindValue(stamp);
     if (!query.exec())
         return fail(query.lastError().text());   // p. ej. la conversación no existe
@@ -582,6 +585,17 @@ bool ConversationStore::updateMessage(qint64 message, const QString& text, const
     query.prepare(QStringLiteral("UPDATE messages SET text = ?, note = ?, in_context = ? WHERE id = ?"));
     query.addBindValue(hexcore::text(text));
     query.addBindValue(hexcore::text(note));
+    query.addBindValue(inContext);
+    query.addBindValue(message);
+    const bool ok = query.exec();
+    return wrote(ok, query.lastError().text());
+}
+
+bool ConversationStore::setInContext(qint64 message, bool inContext) {
+    if (!isOpen())
+        return false;
+    QSqlQuery query(QSqlDatabase::database(m_connection, false));
+    query.prepare(QStringLiteral("UPDATE messages SET in_context = ? WHERE id = ?"));
     query.addBindValue(inContext);
     query.addBindValue(message);
     const bool ok = query.exec();

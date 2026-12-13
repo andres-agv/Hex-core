@@ -30,6 +30,8 @@ public:
     void run(const ToolCall& call, const ToolContext& context) final;
     void permit(bool allowed) final;
     void cancel() override;
+    bool performing() const override { return m_performing; }
+    void wrapUp() override;
 
 protected:
     // Pide parar al trabajo en curso y espera a que acabe. Lo empezado se
@@ -60,6 +62,7 @@ private:
     std::shared_ptr<std::atomic_bool> m_stop;
     ToolCall m_call;
     bool m_waiting = false;
+    bool m_performing = false;
 };
 
 }

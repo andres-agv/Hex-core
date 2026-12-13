@@ -78,6 +78,7 @@ Item {
         switch (note) {
         case "": return ""
         case "cancelled": return qsTr("Stopped.")
+        case "interrupted": return qsTr("Interrupted: Hex closed before the answer was finished.")
         case "max_tokens": return qsTr("Cut off: it reached the answer length limit.")
         case "context_full": return qsTr("Cut off: the context is full.")
         }

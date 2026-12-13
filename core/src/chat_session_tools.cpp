@@ -273,6 +273,11 @@ QString ChatSession::withSaid(const QString& answer) const {
 // Ejecuta la siguiente llamada de la vuelta en curso o, si ya están todas, pone
 // sus resultados en la conversación y le pide al modelo que siga.
 void ChatSession::runNextTool() {
+    // Se paró mientras una herramienta cambiaba algo: ya se sabe qué hizo.
+    if (m_turn.stopRequested) {
+        closeStopped();
+        return;
+    }
     if (m_turn.results.size() < m_turn.calls.size()) {
         const ToolCall& call = m_turn.calls.at(m_turn.results.size());
         const auto refuse = [&](const QString& why) {
@@ -405,7 +410,52 @@ QJsonArray ChatSession::closeRound() {
     m_turn.calls.clear();
     m_turn.results.clear();
     m_turn.phase = TurnState::Phase::Preparing;
+    saveProgress();
     return round;
+}
+
+// Parar con herramientas en marcha. Si la de ahora ya está cambiando algo, se
+// la deja acabar (o deshacer) y el turno se cierra cuando diga qué hizo; si
+// otra de esta vuelta ya cambió algo, se cierra ahora con lo hecho. Ni el
+// modelo ni la memoria deben perder qué se borró o se movió. false si en esta
+// vuelta no ha cambiado nada: entonces se puede tirar.
+bool ChatSession::stopTools() {
+    clearPermission();
+    ChatTool* current = m_turn.results.size() < m_turn.calls.size()
+                            ? m_toolBox.find(m_turn.calls.at(m_turn.results.size()).name)
+                            : nullptr;
+    const bool changing = current && current->performing();
+    for (ChatTool* tool : m_toolBox.all())
+        if (tool != current || !changing)
+            tool->cancel();
+    if (changing) {
+        m_turn.stopRequested = true;
+        current->wrapUp();
+        return true;
+    }
+    const bool changed = std::any_of(m_turn.results.cbegin(), m_turn.results.cend(), [](const ToolResult& r) {
+        return r.permission.value(QLatin1String("allowed")).toBool() && !r.failed;
+    });
+    if (!changed)
+        return false;
+    closeStopped();
+    return true;
+}
+
+// La vuelta parada, con lo que se hizo y, en las llamadas que no llegaron a
+// correr, que no se hicieron; y el turno, cerrado como parado.
+void ChatSession::closeStopped() {
+    while (m_turn.results.size() < m_turn.calls.size()) {
+        const ToolCall& call = m_turn.calls.at(m_turn.results.size());
+        ToolResult result;
+        result.callId = call.id;
+        result.name = call.name;
+        result.declined = true;
+        result.text = QStringLiteral("Not done: the person stopped the reply before this call ran.");
+        m_turn.results.append(result);
+    }
+    closeRound();
+    finishTurn(QStringLiteral("cancelled"), {}, false);
 }
 
 void ChatSession::toolFinished(const ToolResult& result) {

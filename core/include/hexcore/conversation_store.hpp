@@ -99,9 +99,13 @@ public:
     // Devuelve el id del mensaje, o 0 si no se pudo guardar. `images` son nombres
     // devueltos por `importImage`.
     // El mensaje entra entero (con sus imágenes y documentos) o no entra.
+    // `note` e `inContext`, como en `StoredMessage`: un turno que empieza se
+    // guarda fuera del contexto hasta que haya algo que mandarle al modelo.
     qint64 appendMessage(qint64 conversation, const QString& role, const QString& text,
-                         const QStringList& images = {}, const QList<StoredDocument>& documents = {});
+                         const QStringList& images = {}, const QList<StoredDocument>& documents = {},
+                         const QString& note = {}, bool inContext = true);
     bool updateMessage(qint64 message, const QString& text, const QString& note, bool inContext);
+    bool setInContext(qint64 message, bool inContext);
     // Guarda las vueltas de herramientas de una respuesta (JSON).
     bool setTools(qint64 message, const QString& tools);
     // Añade documentos a un mensaje ya guardado, detrás de los que tenga: las

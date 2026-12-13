@@ -72,6 +72,11 @@ que portar.
     (`PermissionCard` dentro de `Composer`; no una ventana aparte: rehecho el
     2026-12-12), sin colores aparte: que no tiene vuelta atrás lo dice el
     aviso; se contesta con `answerPermission`. Parar la respuesta es que no.
+    Parar cuando ya hace lo permitido (`ChatTool::performing`) no tira la
+    vuelta: espera a que acabe o lo deshaga (`wrapUp`) y la guarda con lo que
+    dijo; si otra llamada de la vuelta ya cambió algo, también se guarda, y las
+    que no corrieron dicen que no se hicieron (`stopTools`). Así ni el modelo
+    ni la memoria pierden qué se borró o se movió.
     Lo contestado se guarda con la llamada (`permission` en `messages.tools`:
     si lo dio, el botón que pulsó, las rutas, cuántas y el total), para la
     memoria; en pantalla no se enseña (se probó una línea «✓ …» y sobraba). Desde
@@ -321,7 +326,12 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   conversación se crea con su primer mensaje y toma de él el título. Un turno
   que el modelo rechazó se guarda con `in_context = 0`: se enseña al reabrir,
   pero no se le vuelve a enviar. Lo recortado por contexto no se marca: al
-  reabrir se envía todo y se recorta otra vez si hace falta.
+  reabrir se envía todo y se recorta otra vez si hace falta. Un turno que
+  empieza se guarda con `in_context = 0` y la respuesta con la nota
+  `interrupted`; cada vuelta de herramientas se guarda al cerrarse y mete el
+  turno en el contexto (`saveProgress`), y el final lo deja como acabe. Si Hex
+  muere a media respuesta, al reabrir no se le manda una respuesta vacía y lo
+  que ya hicieron las herramientas sigue ahí.
 - **Reabrir y continuar.** Con plantilla, el turno siguiente lleva la
   conversación guardada y el motor reprocesa lo que no coincida con su KV.
   Comprobado con el E4B cerrando el motor por medio: recuerda lo guardado y no

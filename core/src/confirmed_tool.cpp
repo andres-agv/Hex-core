@@ -58,6 +58,7 @@ void ConfirmedTool::permit(bool allowed) {
         return;
     }
     const quint64 run = m_run;
+    m_performing = true;
     Work work;
     work.stop = m_stop;
     const QString kind = activityKind();
@@ -73,8 +74,10 @@ void ConfirmedTool::permit(bool allowed) {
         result.text = perform(call, work, &failed);
         result.failed = failed;
         QMetaObject::invokeMethod(this, [this, run, result] {
-            if (run == m_run)
-                emit finished(result);
+            if (run != m_run)
+                return;
+            m_performing = false;
+            emit finished(result);
         }, Qt::QueuedConnection);
     });
 }
@@ -82,6 +85,18 @@ void ConfirmedTool::permit(bool allowed) {
 void ConfirmedTool::cancel() {
     ++m_run;
     m_waiting = false;
+    m_performing = false;
+    if (m_stop)
+        m_stop->store(true);
+}
+
+// Haciendo ya lo permitido: se le pide parar, pero su resultado sigue yendo al
+// turno (`perform` dice qué quedó hecho y qué se deshizo).
+void ConfirmedTool::wrapUp() {
+    if (!m_performing) {
+        cancel();
+        return;
+    }
     if (m_stop)
         m_stop->store(true);
 }

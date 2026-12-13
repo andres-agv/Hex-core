@@ -19,12 +19,12 @@
         <translation>Elige un nombre de usuario (hasta 40 caracteres).</translation>
     </message>
     <message>
-        <location filename="../AccountForm.qml" line="29"/>
+        <location filename="../AccountForm.qml" line="30"/>
         <source>The password needs at least 10 characters.</source>
         <translation>La contraseña necesita al menos 10 caracteres.</translation>
     </message>
     <message>
-        <location filename="../AccountForm.qml" line="33"/>
+        <location filename="../AccountForm.qml" line="34"/>
         <source>The two passwords do not match.</source>
         <translation>Las dos contraseñas no coinciden.</translation>
     </message>
@@ -34,37 +34,19 @@
         <translation>Escribe la contraseña.</translation>
     </message>
     <message>
-        <location filename="../AccountForm.qml" line="49"/>
+        <location filename="../AccountForm.qml" line="50"/>
         <source>User</source>
         <translation>Usuario</translation>
     </message>
     <message>
-        <location filename="../AccountForm.qml" line="58"/>
+        <location filename="../AccountForm.qml" line="59"/>
         <source>Password</source>
         <translation>Contraseña</translation>
     </message>
     <message>
-        <location filename="../AccountForm.qml" line="67"/>
+        <location filename="../AccountForm.qml" line="68"/>
         <source>Repeat the password</source>
         <translation>Repite la contraseña</translation>
-    </message>
-</context>
-<context>
-    <name>AlreadyOpen</name>
-    <message>
-        <location filename="../AlreadyOpen.qml" line="28"/>
-        <source>Hex is already open</source>
-        <translation>Hex ya está abierto</translation>
-    </message>
-    <message>
-        <location filename="../AlreadyOpen.qml" line="37"/>
-        <source>Another Hex is using this data folder: %1. Use that window, or close it before opening Hex again.</source>
-        <translation>Otro Hex está usando esta carpeta de datos: %1. Usa esa ventana, o ciérrala antes de volver a abrir Hex.</translation>
-    </message>
-    <message>
-        <location filename="../AlreadyOpen.qml" line="47"/>
-        <source>Close</source>
-        <translation>Cerrar</translation>
     </message>
 </context>
 <context>
@@ -182,6 +164,24 @@
     </message>
     <message>
         <location filename="../AgentToolsDialog.qml" line="135"/>
+        <source>Close</source>
+        <translation>Cerrar</translation>
+    </message>
+</context>
+<context>
+    <name>AlreadyOpen</name>
+    <message>
+        <location filename="../AlreadyOpen.qml" line="28"/>
+        <source>Hex is already open</source>
+        <translation>Hex ya está abierto</translation>
+    </message>
+    <message>
+        <location filename="../AlreadyOpen.qml" line="37"/>
+        <source>Another Hex is using this data folder: %1. Use that window, or close it before opening Hex again.</source>
+        <translation>Otro Hex está usando esta carpeta de datos: %1. Usa esa ventana, o ciérrala antes de volver a abrir Hex.</translation>
+    </message>
+    <message>
+        <location filename="../AlreadyOpen.qml" line="47"/>
         <source>Close</source>
         <translation>Cerrar</translation>
     </message>
@@ -322,12 +322,12 @@
         <translation>Pensar antes de contestar</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="307"/>
+        <location filename="../Composer.qml" line="308"/>
         <source>Send</source>
         <translation>Enviar</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="317"/>
+        <location filename="../Composer.qml" line="319"/>
         <source>Stop</source>
         <translation>Parar</translation>
     </message>
@@ -525,17 +525,17 @@
         <translation>%1, %2</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="100"/>
+        <location filename="../ConversationView.qml" line="103"/>
         <source>Conversations are not being saved: %1</source>
         <translation>Las conversaciones no se están guardando: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="111"/>
+        <location filename="../ConversationView.qml" line="114"/>
         <source>Older messages no longer sent to the model, to fit its context: %1</source>
         <translation>Mensajes antiguos que ya no se envían al modelo, para caber en su contexto: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="185"/>
+        <location filename="../ConversationView.qml" line="188"/>
         <source>Little context left: the oldest turns will stop being sent to the model to make room.</source>
         <translation>Queda poco contexto: los turnos más antiguos dejarán de enviarse al modelo para hacer sitio.</translation>
     </message>
@@ -2034,26 +2034,31 @@
     </message>
     <message>
         <location filename="../MessageItem.qml" line="81"/>
+        <source>Interrupted: Hex closed before the answer was finished.</source>
+        <translation>Interrumpida: Hex se cerró antes de acabar la respuesta.</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="82"/>
         <source>Cut off: it reached the answer length limit.</source>
         <translation>Cortado: llegó al límite de longitud de la respuesta.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="82"/>
+        <location filename="../MessageItem.qml" line="83"/>
         <source>Cut off: the context is full.</source>
         <translation>Cortado: el contexto está lleno.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="84"/>
+        <location filename="../MessageItem.qml" line="85"/>
         <source>Error: %1</source>
         <translation>Error: %1</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="358"/>
+        <location filename="../MessageItem.qml" line="370"/>
         <source>Copied</source>
         <translation>Copiado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="358"/>
+        <location filename="../MessageItem.qml" line="370"/>
         <source>Copy the answer</source>
         <translation>Copiar la respuesta</translation>
     </message>
@@ -4112,13 +4117,13 @@
 <context>
     <name>hexcore::ChatSession</name>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="54"/>
+        <location filename="../../core/src/chat_session.cpp" line="55"/>
         <source>Waiting for your permission…</source>
         <translation>Esperando tu permiso…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="85"/>
-        <location filename="../../core/src/chat_session.cpp" line="93"/>
+        <location filename="../../core/src/chat_session.cpp" line="86"/>
+        <location filename="../../core/src/chat_session.cpp" line="95"/>
         <source>The engine stopped.</source>
         <translation>El motor se ha detenido.</translation>
     </message>
@@ -4201,7 +4206,7 @@
         <translation>no se pudo copiar la imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="466"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="478"/>
         <source>The model tried to use a tool but wrote the call wrong.</source>
         <translation>El modelo intentó usar una herramienta pero escribió mal la llamada.</translation>
     </message>
@@ -4386,7 +4391,7 @@
 <context>
     <name>hexcore::EngineServer</name>
     <message>
-        <location filename="../../core/src/remote/engine_server.cpp" line="261"/>
+        <location filename="../../core/src/remote/engine_server.cpp" line="239"/>
         <source>Computer</source>
         <translation>Equipo</translation>
     </message>
@@ -4726,62 +4731,62 @@
 <context>
     <name>hexcore::ProgramCloser</name>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="61"/>
+        <location filename="../../core/src/program_closer.cpp" line="69"/>
         <source>Close programs</source>
         <translation>Cerrar programas</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="62"/>
+        <location filename="../../core/src/program_closer.cpp" line="70"/>
         <source>Closes the programs that keep a file open when that stops it from being deleted or moved. It shows you which programs first and closes nothing until you accept.</source>
         <translation>Cierra los programas que tienen un archivo abierto cuando eso impide borrarlo o moverlo. Antes te enseña qué programas son y no cierra nada hasta que aceptas.</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="104"/>
+        <location filename="../../core/src/program_closer.cpp" line="112"/>
         <source>Looking for the programs that use it…</source>
         <translation>Buscando qué programas lo usan…</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="112"/>
+        <location filename="../../core/src/program_closer.cpp" line="120"/>
         <source>Writing the answer…</source>
         <translation>Escribiendo la respuesta…</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="172"/>
+        <location filename="../../core/src/program_closer.cpp" line="180"/>
         <source>process %1</source>
         <translation>proceso %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="176"/>
+        <location filename="../../core/src/program_closer.cpp" line="184"/>
         <source>Close this program?</source>
         <translation>¿Cerrar este programa?</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="176"/>
+        <location filename="../../core/src/program_closer.cpp" line="184"/>
         <source>Close these programs?</source>
         <translation>¿Cerrar estos programas?</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="177"/>
+        <location filename="../../core/src/program_closer.cpp" line="185"/>
         <source>The agent wants to close them so it can carry on. Anything not saved in them is lost.</source>
         <translation>El agente quiere cerrarlos para poder seguir. Lo que no esté guardado en ellos se pierde.</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="178"/>
+        <location filename="../../core/src/program_closer.cpp" line="186"/>
         <source>Close it</source>
         <translation>Cerrarlo</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="178"/>
+        <location filename="../../core/src/program_closer.cpp" line="186"/>
         <source>Close them</source>
         <translation>Cerrarlos</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="179"/>
+        <location filename="../../core/src/program_closer.cpp" line="187"/>
         <source>Do not close anything</source>
         <translation>No cerrar nada</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="185"/>
+        <location filename="../../core/src/program_closer.cpp" line="193"/>
         <source>Closing programs…</source>
         <translation>Cerrando programas…</translation>
     </message>
@@ -4789,43 +4794,43 @@
 <context>
     <name>hexcore::RuntimeClient</name>
     <message>
-        <location filename="../../core/src/runtime_client.cpp" line="38"/>
+        <location filename="../../core/src/runtime_client.cpp" line="40"/>
         <source>Could not launch the engine: the folder %1 does not allow running programs (mounted with noexec?). Install the engine in another folder.</source>
         <translation>No se pudo lanzar el motor: la carpeta %1 no deja ejecutar programas (¿montada con noexec?). Instala el motor en otra carpeta.</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client.cpp" line="42"/>
+        <location filename="../../core/src/runtime_client.cpp" line="44"/>
         <source>Could not launch the engine: %1</source>
         <translation>No se pudo lanzar el motor: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client.cpp" line="49"/>
+        <location filename="../../core/src/runtime_client.cpp" line="51"/>
         <source>The graphics card has no room for this model. If another program is using it (a game, another engine…), close it and press Retry; if not, choose a smaller variant in Settings › Models.</source>
         <translation>El modelo no cabe en la tarjeta gráfica. Si otro programa la está usando (un juego, otro motor…), ciérralo y pulsa Reintentar; si no, elige una variante más pequeña en Configuración › Modelos.</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client.cpp" line="52"/>
+        <location filename="../../core/src/runtime_client.cpp" line="54"/>
         <location filename="../../core/src/runtime_client_remote.cpp" line="132"/>
         <source>The engine could not load the model: %1</source>
         <translation>El motor no pudo cargar el modelo: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client.cpp" line="54"/>
+        <location filename="../../core/src/runtime_client.cpp" line="56"/>
         <source>The engine exited before it was ready (code %1).</source>
         <translation>El motor terminó antes de estar listo (código %1).</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client.cpp" line="241"/>
+        <location filename="../../core/src/runtime_client.cpp" line="239"/>
         <source>The engine announced an image of an impossible size.</source>
         <translation>El motor anunció una imagen de un tamaño imposible.</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client.cpp" line="116"/>
+        <location filename="../../core/src/runtime_client.cpp" line="118"/>
         <source>Could not launch the engine: %1 cannot be made executable.</source>
         <translation>No se pudo lanzar el motor: no se puede dar permiso de ejecución a %1.</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client.cpp" line="284"/>
+        <location filename="../../core/src/runtime_client.cpp" line="303"/>
         <source>The engine speaks protocol %1 and this client speaks %2.</source>
         <translation>El motor habla el protocolo %1 y este cliente el %2.</translation>
     </message>
@@ -4973,12 +4978,12 @@
         <translation>No mover nada</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="417"/>
+        <location filename="../../core/src/trash_tool.cpp" line="418"/>
         <source>Moving to the recycle bin…</source>
         <translation>Mandando a la papelera…</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="417"/>
+        <location filename="../../core/src/trash_tool.cpp" line="418"/>
         <source>Deleting…</source>
         <translation>Borrando…</translation>
     </message>

@@ -361,6 +361,10 @@ private:
     void runNextTool();
     void toolFinished(const ToolResult& result);
     QJsonArray closeRound();
+    // Parar a media vuelta: si algo ya cambió en el equipo, la vuelta se
+    // guarda con lo hecho y lo que no llegó a hacerse.
+    bool stopTools();
+    void closeStopped();
     void resetTools();
     // Contar lo que pasa: `tell` siempre; `tellTurn` y los `show…` solo con un
     // turno en curso, y los `show…` de texto solo si cambia lo que se ve.
@@ -399,6 +403,9 @@ private:
     void clearConversation();
     void reloadConversations();
     void saveTurn(const QString& answer, const QString& note, bool accepted);
+    // Las vueltas ya cerradas del turno en curso, guardadas en el acto: si Hex
+    // muere antes del final, lo hecho con las herramientas no se pierde.
+    void saveProgress();
     void setSaveError(const QString& error);
     QString m_saveError;
 

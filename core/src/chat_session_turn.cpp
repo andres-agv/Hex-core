@@ -97,13 +97,17 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
                 architecture(), m_mode, agent() ? m_agentTools : QStringList());
             emit conversationChanged();
         }
+        // Los dos, fuera del contexto y con la respuesta «interrumpida» hasta
+        // que haya algo que mandarle al modelo: si Hex muere a media
+        // respuesta, al reabrir no se le manda una respuesta vacía.
         m_turn.userMessage = m_store->appendMessage(m_conversation, QStringLiteral("user"), trimmed, stored,
-                                               storedPapers);
+                                                    storedPapers, {}, false);
         ChatEvent saved;
         saved.type = ChatEvent::Type::UserStored;
         saved.id = m_turn.userMessage;
         tell(saved);
-        m_turn.answerMessage = m_store->appendMessage(m_conversation, QStringLiteral("assistant"), {});
+        m_turn.answerMessage = m_store->appendMessage(m_conversation, QStringLiteral("assistant"), {}, {}, {},
+                                                      QStringLiteral("interrupted"), false);
         // Si no entraron, se conversa igual y la pantalla lo dice.
         setSaveError(m_store->takeWriteError());
         reloadConversations();
@@ -432,12 +436,12 @@ void ChatSession::stop() {
         m_images.cancel();
         return;
     }
-    // Ejecutando herramientas: no hay nada en el motor que cortar. La vuelta a
-    // medias se pierde; lo de las anteriores, si las hubo, se conserva.
+    // Ejecutando herramientas: no hay nada en el motor que cortar.
+    if (m_turn.phase == TurnState::Phase::RunningTools && stopTools())
+        return;
     if (m_turn.phase == TurnState::Phase::RunningTools) {
-        clearPermission();
-        for (ChatTool* tool : m_toolBox.all())
-            tool->cancel();
+        // Nada de esta vuelta cambió el equipo: se pierde, y lo de las
+        // anteriores, si las hubo, se conserva.
         m_turn.phase = TurnState::Phase::Preparing;
         m_turn.calls.clear();
         m_turn.results.clear();

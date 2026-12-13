@@ -57,6 +57,8 @@ public:
     void run(const ToolCall& call, const ToolContext& context) override;
     void permit(bool allowed) override;
     void cancel() override;
+    bool performing() const override { return m_performing; }
+    void wrapUp() override;
 
     // Con qué se manda a la papelera: lo de entrada, la del sistema. Las
     // pruebas ponen otro para no llenar la de verdad.
@@ -74,6 +76,7 @@ private:
     bool forGood() const { return m_mode == Mode::ForGood; }
     QThreadPool m_pool;
     quint64 m_run = 0;
+    bool m_performing = false;
     std::shared_ptr<std::atomic_bool> m_stop;
     Mover m_mover;
     BinOf m_bin;

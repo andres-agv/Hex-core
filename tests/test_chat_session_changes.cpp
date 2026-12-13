@@ -218,12 +218,17 @@ private slots:
         QVERIFY(qAbs(QFileInfo(dir.filePath("otro/lote/sub/nota.txt")).lastModified().secsTo(old)) < 5);
     }
 
-    // Parado a media copia, lo copiado se deshace y el original sigue entero.
+    // Parado a media copia, lo copiado se deshace y el original sigue entero;
+    // y lo que dijo la herramienta queda en el historial: Parar espera a saber
+    // qué se hizo, no tira la vuelta.
     void paradoAMediaCopiaElOriginalSigue() {
         QTemporaryDir dir;
         for (int i = 0; i < 6; ++i)
             QVERIFY(write(dir.filePath(QStringLiteral("lote/trozo%1.bin").arg(i)), QByteArray(48 * 1024 * 1024, char('a' + i))));
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
         ChatSession chat;
+        chat.setStore(&store);
         qobject_cast<ItemMover*>(chat.agentTool(QStringLiteral("move")))->setAlwaysCopy(true);
         QVERIFY(agent(chat, {"disk_explore", "move"}, "move_items",
                       {{"paths", QJsonArray{dir.filePath("lote")}}, {"to", dir.filePath("otro")}}));
@@ -235,7 +240,113 @@ private slots:
         QVERIFY(ends(chat));
         for (int i = 0; i < 6; ++i)
             QCOMPARE(QFileInfo(dir.filePath(QStringLiteral("lote/trozo%1.bin").arg(i))).size(), 48 * 1024 * 1024);
-        QVERIFY(QTest::qWaitFor([&] { return !QFileInfo::exists(dir.filePath("otro/lote")); }, 20000));
+        // Lo deshecho ya no está cuando el turno acaba: se esperó a ello.
+        QVERIFY(!QFileInfo::exists(dir.filePath("otro/lote")));
+        const QList<hexcore::StoredMessage> saved = store.messages(chat.currentConversation());
+        QCOMPARE(saved.size(), 2);
+        QCOMPARE(saved[1].note, QStringLiteral("cancelled"));
+        QVERIFY(saved[0].inContext && saved[1].inContext);
+        QVERIFY2(saved[1].tools.contains(QStringLiteral("move_items")) &&
+                     saved[1].tools.contains(QStringLiteral("it was stopped")),
+                 qPrintable(saved[1].tools));
+    }
+
+    // Parar después de que otra llamada de la vuelta ya cambiara algo: la
+    // vuelta se guarda con lo hecho y con lo que no llegó a hacerse, para que
+    // ni el modelo ni la memoria lo pierdan.
+    void pararTrasUnCambioLoGuarda() {
+        QTemporaryDir dir;
+        const QString first = dir.filePath("primera");
+        const QString second = dir.filePath("segunda");
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        chat.setMode(QStringLiteral("agent"));
+        chat.setAgentTools({"disk_explore", "move"});
+        const QJsonArray both{QJsonObject{{"name", "create_folder"}, {"arguments", QJsonObject{{"path", first}}}},
+                              QJsonObject{{"name", "create_folder"}, {"arguments", QJsonObject{{"path", second}}}}};
+        QVERIFY(startReady(chat, withTools(QString::fromUtf8(QJsonDocument(QJsonArray{QJsonValue(both)}).toJson(QJsonDocument::Compact)))));
+        QVERIFY(asks(chat));
+        chat.answerPermission(true);
+        // La segunda pregunta: la primera carpeta ya está hecha.
+        QVERIFY(QTest::qWaitFor([&] { return chat.permission().value("serial").toInt() == 2; }, 10000));
+        QVERIFY(QFileInfo(first).isDir());
+        chat.stop();
+        QVERIFY(ends(chat));
+        QVERIFY(!QFileInfo::exists(second));
+        const QList<hexcore::StoredMessage> saved = store.messages(chat.currentConversation());
+        QCOMPARE(saved.size(), 2);
+        QCOMPARE(saved[1].note, QStringLiteral("cancelled"));
+        QVERIFY(saved[0].inContext && saved[1].inContext);
+        const QJsonArray rounds = QJsonDocument::fromJson(saved[1].tools.toUtf8()).array();
+        QCOMPARE(rounds.size(), 1);
+        const QJsonArray calls = rounds.first().toArray();
+        QCOMPARE(calls.size(), 2);
+        QVERIFY2(calls[0]["result"].toString().startsWith(QStringLiteral("Created the folder")),
+                 qPrintable(calls[0]["result"].toString()));
+        QVERIFY(calls[0]["permission"]["allowed"].toBool());
+        QCOMPARE(calls[1]["result"].toString(),
+                 QStringLiteral("Not done: the person stopped the reply before this call ran."));
+        QVERIFY(calls[1]["declined"].toBool());
+    }
+
+    // Parar mientras pregunta, sin nada hecho en la vuelta: se tira como
+    // antes, y el mensaje no se le vuelve a mandar al modelo.
+    void pararSinCambiosNoGuardaLaVuelta() {
+        QTemporaryDir dir;
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        QVERIFY(agent(chat, {"disk_explore", "move"}, "create_folder", {{"path", dir.filePath("nada")}}));
+        QVERIFY(asks(chat));
+        chat.stop();
+        QVERIFY(ends(chat));
+        const QList<hexcore::StoredMessage> saved = store.messages(chat.currentConversation());
+        QCOMPARE(saved.size(), 2);
+        QCOMPARE(saved[1].note, QStringLiteral("cancelled"));
+        QVERIFY(!saved[0].inContext && !saved[1].inContext);
+        QVERIFY(saved[1].tools.isEmpty());
+    }
+
+    // Cada vuelta se guarda al cerrarse. Mientras no hay ninguna, el turno
+    // está fuera del contexto y la respuesta, «interrumpida»: si Hex muere
+    // ahí, al reabrir no se le manda al modelo una respuesta vacía. Con una
+    // vuelta cerrada, entra con ella: lo que ya cambió no se pierde.
+    void cadaVueltaSeGuardaAlCerrarse() {
+        QTemporaryDir dir;
+        const QString first = dir.filePath("una");
+        const QString second = dir.filePath("dos");
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        chat.setMode(QStringLiteral("agent"));
+        chat.setAgentTools({"disk_explore", "move"});
+        const QJsonArray rounds{QJsonObject{{"name", "create_folder"}, {"arguments", QJsonObject{{"path", first}}}},
+                                QJsonObject{{"name", "create_folder"}, {"arguments", QJsonObject{{"path", second}}}}};
+        QVERIFY(startReady(chat, withTools(QString::fromUtf8(QJsonDocument(rounds).toJson(QJsonDocument::Compact)))));
+        QVERIFY(asks(chat));
+        QList<hexcore::StoredMessage> saved = store.messages(chat.currentConversation());
+        QCOMPARE(saved.size(), 2);
+        QVERIFY(!saved[0].inContext && !saved[1].inContext);
+        QCOMPARE(saved[1].note, QStringLiteral("interrupted"));
+        QVERIFY(saved[1].tools.isEmpty());
+        chat.answerPermission(true);
+        QVERIFY(QTest::qWaitFor([&] { return chat.permission().value("serial").toInt() == 2; }, 10000));
+        saved = store.messages(chat.currentConversation());
+        QVERIFY(saved[0].inContext && saved[1].inContext);
+        QCOMPARE(saved[1].note, QStringLiteral("interrupted"));
+        QCOMPARE(QJsonDocument::fromJson(saved[1].tools.toUtf8()).array().size(), 1);
+        QVERIFY(saved[1].tools.contains(QStringLiteral("Created the folder")));
+        chat.answerPermission(true);
+        QVERIFY(ends(chat));
+        saved = store.messages(chat.currentConversation());
+        QCOMPARE(saved[1].note, QString());
+        QVERIFY(saved[0].inContext && saved[1].inContext);
+        QCOMPARE(QJsonDocument::fromJson(saved[1].tools.toUtf8()).array().size(), 2);
+        QVERIFY(!saved[1].text.isEmpty());
     }
 
     void creaUnaCarpetaConPermiso() {

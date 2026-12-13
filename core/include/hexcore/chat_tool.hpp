@@ -136,6 +136,13 @@ public:
     // La respuesta de la persona a `permissionNeeded`: con true sigue y, con
     // false, entrega que no se le permitió.
     virtual void permit(bool allowed) { Q_UNUSED(allowed); }
+    // Ya con el permiso, está cambiando algo en el equipo. Lo empezado no se
+    // abandona: parar el turno espera a saber qué se hizo.
+    virtual bool performing() const { return false; }
+    // Parar sin perder lo hecho: lo largo se deja (o se deshace) en cuanto se
+    // pueda y `finished` llega igual, diciendo lo que quedó hecho. Sin nada
+    // cambiando, es `cancel`.
+    virtual void wrapUp() { cancel(); }
 
     // Si `name` es una de sus funciones.
     bool handles(const QString& name) const;

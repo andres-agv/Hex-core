@@ -414,6 +414,7 @@ void TrashTool::permit(bool allowed) {
     const QStringList paths = m_paths;
     const Mover mover = m_mover;
     const bool permanent = forGood();
+    m_performing = true;
     emit activity({permanent ? tr("Deleting…") : tr("Moving to the recycle bin…"), QStringLiteral("disk")});
     m_pool.start([this, run, call, paths, mover, permanent] {
         QStringList moved, failed;
@@ -438,11 +439,13 @@ void TrashTool::permit(bool allowed) {
                                       : QStringLiteral("Could not be moved (%1), they are still where they were:\n%2\n"))
                                .arg(failed.size()).arg(failed.join(QLatin1Char('\n')));
         result.text = result.text.trimmed();
-        // Lo ya empezado se acaba aunque se pare el turno; entonces el
-        // resultado ya no tiene a quién ir.
+        // Lo ya empezado se acaba aunque se pare el turno (`wrapUp`), y lo
+        // hecho se dice igual.
         QMetaObject::invokeMethod(this, [this, run, result] {
-            if (run == m_run)
-                emit finished(result);
+            if (run != m_run)
+                return;
+            m_performing = false;
+            emit finished(result);
         }, Qt::QueuedConnection);
     });
 }
@@ -450,8 +453,16 @@ void TrashTool::permit(bool allowed) {
 void TrashTool::cancel() {
     ++m_run;
     m_waiting = false;
+    m_performing = false;
     if (m_stop)
         m_stop->store(true);
+}
+
+// Moviendo o borrando ya: se acaba la lista y el resultado sigue yendo al
+// turno, para que se sepa qué se quitó.
+void TrashTool::wrapUp() {
+    if (!m_performing)
+        cancel();
 }
 
 }

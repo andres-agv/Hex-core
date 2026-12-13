@@ -174,6 +174,21 @@ void ChatSession::clearConversation() {
     }
 }
 
+// Cada vuelta, al cerrarse: la pregunta y lo dicho hasta ahora entran en el
+// contexto con sus vueltas, y la respuesta sigue «interrumpida» hasta el final.
+void ChatSession::saveProgress() {
+    if (!persistent() || m_turn.answerMessage == 0 || m_turn.toolRounds.isEmpty())
+        return;
+    m_store->setTools(m_turn.answerMessage,
+                      QString::fromUtf8(QJsonDocument(m_turn.toolRounds).toJson(QJsonDocument::Compact)));
+    m_store->updateMessage(m_turn.answerMessage, withSaid(QString()), QStringLiteral("interrupted"), true);
+    if (m_turn.userMessage != 0)
+        m_store->setInContext(m_turn.userMessage, true);
+    const QString failed = m_store->takeWriteError();
+    if (!failed.isEmpty())
+        setSaveError(failed);
+}
+
 void ChatSession::setSaveError(const QString& error) {
     if (error == m_saveError)
         return;
@@ -192,6 +207,8 @@ void ChatSession::saveTurn(const QString& answer, const QString& note, bool acce
         if (!accepted && m_turn.userMessage != 0)
             m_store->updateMessage(m_turn.userMessage, m_turn.user.value(QStringLiteral("content")).toString(),
                                    {}, false);
+        else if (m_turn.userMessage != 0)
+            m_store->setInContext(m_turn.userMessage, true);
         // Un fallo se dice; que esto fuera bien no borra el de antes (el
         // mensaje que no entró): eso lo hace el siguiente que entre.
         const QString failed = m_store->takeWriteError();

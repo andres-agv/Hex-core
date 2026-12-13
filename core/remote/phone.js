@@ -471,7 +471,7 @@ function toolsText(tools) {
 
 function noteText(note) {
   if (!note) return "";
-  return { cancelled: t("cancelled"), max_tokens: t("maxTokens"), context_full: t("contextFull") }[note] || note;
+  return { cancelled: t("cancelled"), interrupted: t("interrupted"), max_tokens: t("maxTokens"), context_full: t("contextFull") }[note] || note;
 }
 
 // Baja un documento de Hex (con la clave, que un enlace no puede llevar) y
