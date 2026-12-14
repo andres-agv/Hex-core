@@ -117,6 +117,9 @@ qt_add_library(hexcore STATIC
     src/remote/engine_server.cpp
     include/hexcore/remote/http_message.hpp
     src/remote/http_message.cpp
+    include/hexcore/remote/account_gate.hpp
+    src/remote/account_gate.cpp
+    include/hexcore/remote/peer_policy.hpp
     include/hexcore/remote/remote_account.hpp
     src/remote/remote_account.cpp
     include/hexcore/remote/remote_devices.hpp

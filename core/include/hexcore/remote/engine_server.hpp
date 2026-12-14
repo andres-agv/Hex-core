@@ -11,6 +11,8 @@
 #include <functional>
 #include <memory>
 
+#include "hexcore/remote/account_gate.hpp"
+#include "hexcore/remote/peer_policy.hpp"
 #include "hexcore/remote/remote_account.hpp"
 #include "hexcore/remote/remote_devices.hpp"
 
@@ -90,7 +92,7 @@ public:
     // UDP), argumentos de más para el motor y atender a cualquiera.
     void setPortsForTests(int port, int discoveryPort) { m_port = port; m_discoveryPort = discoveryPort; }
     void setExtraArgumentsForTests(const QStringList& arguments) { m_extraArguments = arguments; }
-    void setAnyPeerForTests(bool any) { m_anyPeer = any; }
+    void setAnyPeerForTests(bool any) { m_policy.any = any; }
     void setHelloTimeoutForTests(int ms) { m_helloMs = ms; }
     int linksForTests() const { return int(m_links.size()); }
     qsizetype heldForTests() const {
@@ -150,13 +152,14 @@ private:
     bool anyEngine() const;
 
     RemoteDevices m_devices;
-    RemoteAccount* m_account = nullptr;
-    bool m_hadAccount = false;
+    // La cuenta y quién puede conectar: lo mismo que en el acceso del móvil.
+    // Un equipo tiene la conexión de su motor y, de paso, alguna consulta suelta.
+    AccountGate m_gate{&m_devices};
+    PeerPolicy m_policy{true, true, false, 8, 32};
     std::unique_ptr<QTcpServer> m_server;
     std::unique_ptr<QUdpSocket> m_discovery;
     QHash<QTcpSocket*, Link> m_links;
     bool m_enabled = false;
-    bool m_anyPeer = false;
     // Lo que se espera a que quien conecta diga quién es.
     int m_helloMs = 30000;
     int m_port = kPort;

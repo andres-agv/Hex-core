@@ -28,10 +28,6 @@ namespace {
 
 // La primera línea de una conexión no pasa de aquí.
 constexpr qsizetype kMaxHello = 16 * 1024;
-// Conexiones abiertas a la vez, desde una dirección y entre todas: un equipo
-// tiene la de su motor y, de paso, alguna consulta suelta.
-constexpr int kMaxPerPeer = 8;
-constexpr int kMaxLinks = 32;
 // Lo que se espera a que un motor se cierre solo antes de terminarlo.
 constexpr int kStopMs = 5000;
 
@@ -51,22 +47,7 @@ EngineServer::~EngineServer() {
 }
 
 void EngineServer::setAccount(RemoteAccount* account) {
-    if (m_account)
-        disconnect(m_account, nullptr, this, nullptr);
-    m_account = account;
-    m_hadAccount = account && account->exists();
-    if (!account)
-        return;
-    // Lo que entró sin cuenta, o con otra contraseña, ya no vale.
-    if (!m_hadAccount)
-        m_devices.clear();
-    connect(account, &RemoteAccount::replaced, this, [this] { m_devices.clear(); });
-    connect(account, &RemoteAccount::changed, this, [this] {
-        const bool now = m_account->exists();
-        if (now && !m_hadAccount)
-            m_devices.clear();
-        m_hadAccount = now;
-    });
+    m_gate.setAccount(account);
 }
 
 void EngineServer::openDevices(const QString& file) {
@@ -157,17 +138,9 @@ void EngineServer::accept() {
     while (m_server && m_server->hasPendingConnections()) {
         QTcpSocket* socket = m_server->nextPendingConnection();
         const QHostAddress peer = socket->peerAddress();
-        const bool tailscale = isTailscalePeer(peer);
-        if (!m_anyPeer && !tailscale && !isLanPeer(peer)) {
-            socket->abort();
-            socket->deleteLater();
-            continue;
-        }
-        // Y con sitio: quien abre conexiones sin parar no se queda con todas.
-        int fromPeer = 0;
-        for (auto it = m_links.cbegin(); it != m_links.cend(); ++it)
-            fromPeer += it.key()->peerAddress() == peer;
-        if (fromPeer >= kMaxPerPeer || m_links.size() >= kMaxLinks) {
+        // Solo de casa o de Tailscale, y mientras haya sitio.
+        const bool tailscale = PeerPolicy::viaTailscale(peer);
+        if (!m_policy.admits(peer) || !m_policy.hasRoom(peer, m_links)) {
             socket->abort();
             socket->deleteLater();
             continue;
@@ -192,7 +165,7 @@ void EngineServer::accept() {
 void EngineServer::answerDiscovery() {
     while (m_discovery && m_discovery->hasPendingDatagrams()) {
         const QNetworkDatagram datagram = m_discovery->receiveDatagram(2048);
-        if (!m_anyPeer && !isLanPeer(datagram.senderAddress()))
+        if (!m_policy.any && !isLanPeer(datagram.senderAddress()))
             continue;
         const QJsonObject ask = QJsonDocument::fromJson(datagram.data()).object();
         if (ask.value(QStringLiteral("hex_engine_discover")).toInt() != 1)
@@ -205,7 +178,7 @@ void EngineServer::answerDiscovery() {
                                 {QStringLiteral("addresses"), QJsonArray::fromStringList(lanAddresses())},
                                 {QStringLiteral("name"), name()},
                                 {QStringLiteral("port"), port()},
-                                {QStringLiteral("account"), !m_account || m_account->exists()}};
+                                {QStringLiteral("account"), m_gate.open()}};
         m_discovery->writeDatagram(QJsonDocument(reply).toJson(QJsonDocument::Compact), datagram.senderAddress(),
                                    quint16(datagram.senderPort()));
     }
@@ -275,35 +248,24 @@ void EngineServer::handleHello(QTcpSocket* socket, const QJsonObject& hello) {
     const QString op = hello.value(QStringLiteral("op")).toString();
     if (op == QLatin1String("pair")) {
         // Quien llega aquí es de casa o de Tailscale (`accept`). Ahora, la cuenta.
-        const QString user = hello.value(QStringLiteral("user")).toString();
-        const QString password = hello.value(QStringLiteral("password")).toString();
-        if (m_account && !m_account->exists()) {
-            if (!hello.value(QStringLiteral("create")).toBool())
-                return refuse(socket, QStringLiteral("hex_setup"));
-            if (link.tailscale)
-                return refuse(socket, QStringLiteral("hex_setup_home"));
-            const QString problem = RemoteAccount::problem(user, password);
-            if (!problem.isEmpty())
-                return refuse(socket, QStringLiteral("hex_bad_") + problem);
-            m_account->create(user, password);
-        } else if (m_account) {
-            // Comprobar la contraseña tarda: fuera de este hilo, y se contesta
-            // al volver si quien preguntó sigue ahí.
-            const QPointer<QTcpSocket> asker(socket);
-            m_account->checkAsync(user, password, socket->peerAddress().toString(), this,
-                                  [this, asker, hello](RemoteAccount::Result result, int seconds) {
-                if (!asker || !m_links.contains(asker))
-                    return;
-                if (result == RemoteAccount::Result::Wait)
-                    refuse(asker, QStringLiteral("hex_wait"), QString::number(seconds));
-                else if (result == RemoteAccount::Result::Wrong)
-                    refuse(asker, QStringLiteral("hex_wrong_login"));
-                else
-                    joinDevice(asker, hello);
-            });
-            return;
-        }
-        return joinDevice(socket, hello);
+        const QPointer<QTcpSocket> asker(socket);
+        m_gate.enter(hello.value(QStringLiteral("user")).toString(), hello.value(QStringLiteral("password")).toString(),
+                     hello.value(QStringLiteral("create")).toBool(), !link.tailscale,
+                     socket->peerAddress().toString(), this, [this, asker, hello](const AccountGate::Outcome& got) {
+            // Comprobar la contraseña tarda: quien preguntó puede haberse ido.
+            if (!asker || !m_links.contains(asker))
+                return;
+            switch (got.entry) {
+            case AccountGate::Entry::Ok: return joinDevice(asker, hello);
+            case AccountGate::Entry::Setup: return refuse(asker, QStringLiteral("hex_setup"));
+            case AccountGate::Entry::SetupHome: return refuse(asker, QStringLiteral("hex_setup_home"));
+            case AccountGate::Entry::Bad: return refuse(asker, QStringLiteral("hex_bad_") + got.detail);
+            case AccountGate::Entry::Wrong: return refuse(asker, QStringLiteral("hex_wrong_login"));
+            case AccountGate::Entry::Wait:
+                return refuse(asker, QStringLiteral("hex_wait"), QString::number(got.seconds));
+            }
+        });
+        return;
     }
     link.device = m_devices.check(hello.value(QStringLiteral("key")).toString());
     if (link.device.isEmpty())

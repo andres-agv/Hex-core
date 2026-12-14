@@ -914,7 +914,11 @@ Shape) lleva la dirección elegida (`lanAddresses`, sin las de máquinas
 virtuales, WSL ni Tailscale) y nada más. **Se entra con la cuenta de este
 Hex** (`RemoteAccount`, `remote-account.json`, 2026-12-13; antes eran códigos
 de un solo uso y en el iPhone no había manera): un usuario y una contraseña
-por Hex, los mismos para el móvil y para los equipos que usan su motor. De la
+por Hex, los mismos para el móvil y para los equipos que usan su motor. Los
+dos servidores comparten la puerta: `AccountGate` (crear la cuenta, entrar,
+olvidar los emparejados cuando cambia) y `PeerPolicy` (qué formas de llegar
+están encendidas y cuántas conexiones caben); cada uno solo traduce el
+resultado a su protocolo. Una regla de acceso nueva va ahí, no en un servidor. De la
 contraseña solo se guarda PBKDF2-SHA256 con sal; tras cinco fallos desde una
 dirección, esa dirección espera (5 s, 10, 20… hasta 5 min). Un Hex recién
 instalado no tiene cuenta: el primero que llega **desde casa** la crea (por

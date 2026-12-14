@@ -22,10 +22,6 @@ constexpr qsizetype kMaxBody = 40 * 1024 * 1024;
 // Y a quien aún no ha enseñado la clave de un aparato emparejado: lo que
 // ocupa pedir entrar (nombre, usuario y contraseña), con holgura.
 constexpr qsizetype kMaxUnpairedBody = 16 * 1024;
-// Conexiones abiertas a la vez, desde una dirección y entre todas. Un móvil
-// tiene una de eventos y, de paso, alguna petición suelta.
-constexpr int kMaxPerPeer = 16;
-constexpr int kMaxClients = 128;
 // Cuántos puertos se prueban si el primero está ocupado.
 constexpr int kPortTries = 10;
 
@@ -99,22 +95,7 @@ void RemoteServer::openDevices(const QString& file) {
 }
 
 void RemoteServer::setAccount(RemoteAccount* account) {
-    if (m_account)
-        disconnect(m_account, nullptr, this, nullptr);
-    m_account = account;
-    m_hadAccount = account && account->exists();
-    if (!account)
-        return;
-    // Lo que entró sin cuenta, o con otra contraseña, ya no vale.
-    if (!m_hadAccount)
-        m_devices.clear();
-    connect(account, &RemoteAccount::replaced, this, [this] { m_devices.clear(); });
-    connect(account, &RemoteAccount::changed, this, [this] {
-        const bool now = m_account->exists();
-        if (now && !m_hadAccount)
-            m_devices.clear();
-        m_hadAccount = now;
-    });
+    m_gate.setAccount(account);
 }
 
 bool RemoteServer::listening() const {
@@ -126,23 +107,23 @@ int RemoteServer::port() const {
 }
 
 void RemoteServer::setLanEnabled(bool enabled) {
-    if (enabled == m_lanEnabled)
+    if (enabled == m_policy.lan)
         return;
-    m_lanEnabled = enabled;
+    m_policy.lan = enabled;
     applySwitches();
 }
 
 void RemoteServer::setTailscaleEnabled(bool enabled) {
-    if (enabled == m_tailscaleEnabled)
+    if (enabled == m_policy.tailscale)
         return;
-    m_tailscaleEnabled = enabled;
+    m_policy.tailscale = enabled;
     applySwitches();
 }
 
 // Con algún interruptor encendido se escucha; con los dos apagados, nada. Los
 // que entraron por una forma que ya no está encendida se cortan.
 void RemoteServer::applySwitches() {
-    const bool wanted = m_lanEnabled || m_tailscaleEnabled;
+    const bool wanted = m_policy.lan || m_policy.tailscale;
     if (!wanted) {
         close();
     } else if (!listening()) {
@@ -151,7 +132,7 @@ void RemoteServer::applySwitches() {
         const auto sockets = m_clients.keys();
         for (QTcpSocket* socket : sockets) {
             const bool tailscale = m_clients.value(socket).tailscale;
-            if (m_anyPeer || (tailscale ? m_tailscaleEnabled : m_lanEnabled))
+            if (m_policy.keeps(tailscale))
                 continue;
             m_clients.remove(socket);
             socket->abort();
@@ -218,13 +199,13 @@ void RemoteServer::setAddress(const QString& address) {
 }
 
 QString RemoteServer::baseUrl() const {
-    if (!listening() || !m_lanEnabled || m_address.isEmpty())
+    if (!listening() || !m_policy.lan || m_address.isEmpty())
         return {};
     return QStringLiteral("http://%1:%2/").arg(m_address).arg(port());
 }
 
 QString RemoteServer::tailscaleUrl() const {
-    if (!listening() || !m_tailscaleEnabled || m_tailscaleAddress.isEmpty())
+    if (!listening() || !m_policy.tailscale || m_tailscaleAddress.isEmpty())
         return {};
     return QStringLiteral("http://%1:%2/").arg(m_tailscaleAddress).arg(port());
 }
@@ -274,19 +255,9 @@ void RemoteServer::dropDevice(const QString& id) {
 void RemoteServer::accept() {
     while (m_server && m_server->hasPendingConnections()) {
         QTcpSocket* socket = m_server->nextPendingConnection();
-        // Solo quien llega por una forma encendida.
-        const bool tailscale = isTailscalePeer(socket->peerAddress());
-        const bool allowed = tailscale ? m_tailscaleEnabled : m_lanEnabled && isLanPeer(socket->peerAddress());
-        if (!m_anyPeer && !allowed) {
-            socket->abort();
-            socket->deleteLater();
-            continue;
-        }
-        // Sin tope, abrir conexiones sin pedir nada agota la memoria.
-        int fromPeer = 0;
-        for (auto it = m_clients.cbegin(); it != m_clients.cend(); ++it)
-            fromPeer += it.key()->peerAddress() == socket->peerAddress();
-        if (fromPeer >= kMaxPerPeer || m_clients.size() >= kMaxClients) {
+        // Solo quien llega por una forma encendida, y mientras haya sitio.
+        const bool tailscale = PeerPolicy::viaTailscale(socket->peerAddress());
+        if (!m_policy.admits(socket->peerAddress()) || !m_policy.hasRoom(socket->peerAddress(), m_clients)) {
             socket->abort();
             socket->deleteLater();
             continue;
@@ -341,7 +312,7 @@ void RemoteServer::readFrom(QTcpSocket* socket) {
 
 // El aparato emparejado que hace la petición, por su clave; vacío si no lo es.
 QString RemoteServer::deviceOf(const HttpRequest& request) {
-    if (m_account && !m_account->exists())
+    if (!m_gate.open())
         return {};
     const QByteArray auth = request.header("authorization");
     return auth.startsWith("Bearer ") ? m_devices.check(QString::fromLatin1(auth.mid(7).trimmed())) : QString();
@@ -393,7 +364,7 @@ void RemoteServer::route(QTcpSocket* socket, const HttpRequest& request) {
         return;
     }
     if (get && path == QLatin1String("/api/account")) {
-        replyJson(socket, 200, {{QStringLiteral("exists"), !m_account || m_account->exists()}});
+        replyJson(socket, 200, {{QStringLiteral("exists"), m_gate.open()}});
         return;
     }
     if (post && path == QLatin1String("/api/pair")) {

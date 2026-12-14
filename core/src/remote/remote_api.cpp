@@ -286,34 +286,23 @@ void RemoteServer::handlePair(QTcpSocket* socket, const HttpRequest& request) {
         return refuse(socket, 415, QStringLiteral("type"));
     if (!ownOrigin(request.header("origin"), request.header("host")))
         return refuse(socket, 403, QStringLiteral("origin"));
-    if (m_account && !m_account->exists()) {
-        // Sin cuenta: la crea el primero que llega, y solo desde casa.
-        if (!o.value(QLatin1String("create")).toBool())
-            return refuse(socket, 403, QStringLiteral("setup"));
-        if (m_clients.value(socket).tailscale && !m_anyPeer)
-            return refuse(socket, 403, QStringLiteral("setup_home"));
-        const QString problem = RemoteAccount::problem(user, password);
-        if (!problem.isEmpty())
-            return refuse(socket, 400, problem);
-        m_account->create(user, password);
-    } else if (m_account) {
-        // Comprobar la contraseña tarda: fuera de este hilo, y se contesta al
-        // volver si quien preguntó sigue ahí.
-        const QPointer<QTcpSocket> asker(socket);
-        m_account->checkAsync(user, password, socket->peerAddress().toString(), this,
-                              [this, asker, name, refuse](RemoteAccount::Result result, int seconds) {
-            if (!asker || !m_clients.contains(asker))
-                return;
-            if (result == RemoteAccount::Result::Wait)
-                refuse(asker, 429, QStringLiteral("wait"), seconds);
-            else if (result == RemoteAccount::Result::Wrong)
-                refuse(asker, 403, QStringLiteral("wrong"));
-            else
-                replyJson(asker, 200, {{QStringLiteral("key"), m_devices.join(name)}});
-        });
-        return;
-    }
-    replyJson(socket, 200, {{QStringLiteral("key"), m_devices.join(name)}});
+    const QPointer<QTcpSocket> asker(socket);
+    const bool fromHome = !m_clients.value(socket).tailscale || m_policy.any;
+    m_gate.enter(user, password, o.value(QLatin1String("create")).toBool(), fromHome,
+                 socket->peerAddress().toString(), this, [this, asker, name, refuse](const AccountGate::Outcome& got) {
+        // Comprobar la contraseña tarda: quien preguntó puede haberse ido.
+        if (!asker || !m_clients.contains(asker))
+            return;
+        switch (got.entry) {
+        case AccountGate::Entry::Ok:
+            return replyJson(asker, 200, {{QStringLiteral("key"), m_devices.join(name)}});
+        case AccountGate::Entry::Setup: return refuse(asker, 403, QStringLiteral("setup"));
+        case AccountGate::Entry::SetupHome: return refuse(asker, 403, QStringLiteral("setup_home"));
+        case AccountGate::Entry::Bad: return refuse(asker, 400, got.detail);
+        case AccountGate::Entry::Wrong: return refuse(asker, 403, QStringLiteral("wrong"));
+        case AccountGate::Entry::Wait: return refuse(asker, 429, QStringLiteral("wait"), got.seconds);
+        }
+    });
 }
 
 void RemoteServer::handleSend(QTcpSocket* socket, const HttpRequest& request) {

@@ -14,6 +14,8 @@
 #include <memory>
 
 #include "hexcore/remote/http_message.hpp"
+#include "hexcore/remote/account_gate.hpp"
+#include "hexcore/remote/peer_policy.hpp"
 #include "hexcore/remote/remote_account.hpp"
 #include "hexcore/remote/remote_devices.hpp"
 
@@ -97,10 +99,10 @@ public:
     // El interruptor de la red local. Encenderlo escucha y genera un QR;
     // apagarlo cierra todo lo que haya abierto por ahí.
     void setLanEnabled(bool enabled);
-    bool lanEnabled() const { return m_lanEnabled; }
+    bool lanEnabled() const { return m_policy.lan; }
     // El interruptor de Tailscale: atiende a los aparatos de su red.
     void setTailscaleEnabled(bool enabled);
-    bool tailscaleEnabled() const { return m_tailscaleEnabled; }
+    bool tailscaleEnabled() const { return m_policy.tailscale; }
     // El puerto que se intenta primero; si está ocupado, los nueve siguientes.
     void setPreferredPort(int port) { m_preferredPort = port; }
     // Con lo que se le pide al modelo desde el móvil: la web (si la persona la
@@ -110,7 +112,7 @@ public:
     // Solo para pruebas: atender también a quien no es de la red de casa.
     void setMaxUnsentForTests(qint64 bytes) { m_maxUnsent = bytes; }
     int streamsForTests() const;
-    void setAnyPeerForTests(bool any) { m_anyPeer = any; }
+    void setAnyPeerForTests(bool any) { m_policy.any = any; }
     // Los ajustes del día a día que se ven y se cambian desde el móvil (modelo,
     // razonamiento, web, tema): los da y los aplica quien monta la aplicación,
     // que es quien tiene los ajustes y la carpeta de modelos. `set` dice si lo
@@ -121,7 +123,7 @@ public:
     Q_INVOKABLE void optionsChanged();
     // La cuenta con la que se entra; sin ella, se entra sin nada.
     void setAccount(RemoteAccount* account);
-    RemoteAccount* account() const { return m_account; }
+    RemoteAccount* account() const { return m_gate.account(); }
 
     bool listening() const;
     int port() const;
@@ -191,18 +193,16 @@ private:
     ChatSession* m_chat;
     ConversationStore* m_store;
     RemoteDevices m_devices;
-    RemoteAccount* m_account = nullptr;
+    // La cuenta y quién puede conectar: lo mismo que en el motor prestado.
+    AccountGate m_gate{&m_devices};
+    PeerPolicy m_policy{false, false};
     OptionsGetter m_getOptions;
     OptionSetter m_setOption;
-    bool m_hadAccount = false;
     std::unique_ptr<QTcpServer> m_server;
     QHash<QTcpSocket*, Client> m_clients;
-    bool m_lanEnabled = false;
-    bool m_tailscaleEnabled = false;
     QString m_tailscaleAddress;
     QString m_tailscaleQrPath;
     int m_tailscaleQrSize = 0;
-    bool m_anyPeer = false;
     bool m_webAllowed = false;
     QString m_language;
     int m_preferredPort = kDefaultPort;
