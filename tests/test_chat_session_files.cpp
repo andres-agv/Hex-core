@@ -89,6 +89,24 @@ private slots:
         QVERIFY2(got.text.contains(QStringLiteral("\n(cut here: the rest did not fit")), qPrintable(got.text));
     }
 
+    // Ni la memoria: de una línea de megas solo se guarda el principio, y se
+    // sigue leyendo lo de después. Un UTF-16 enorme no se abre.
+    void unaLineaDeMegasNoSeLeeEntera() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("min.js"), "uno\n" + QByteArray(3 * 1024 * 1024, 'y') + "\ntres\n"));
+        FileReader tool;
+        ToolResult got = runTool(tool, "read_text_file", {{"path", dir.filePath("min.js")}});
+        QVERIFY(got.text.size() < 1200);
+        QVERIFY2(got.text.contains(QStringLiteral("3 lines). Lines 1 to 3,")), qPrintable(got.text.left(200)));
+        QVERIFY2(got.text.contains(QStringLiteral(" … (line cut: 3145728 characters)\n3: tres\n")), qPrintable(got.text.right(300)));
+        QByteArray wide("\xFF\xFE", 2);
+        wide += QByteArray(17 * 1024 * 1024, '\0');
+        QVERIFY(write(dir.filePath("grande.log"), wide));
+        got = runTool(tool, "read_text_file", {{"path", dir.filePath("grande.log")}});
+        QVERIFY(got.failed);
+        QVERIFY2(got.text.contains(QStringLiteral("too large to read")), qPrintable(got.text));
+    }
+
     // Una línea enorme (un JSON en una línea) no se lleva la conversación.
     void unaLineaEnormeSeCorta() {
         QTemporaryDir dir;

@@ -129,20 +129,22 @@ TrashTool::Bin TrashTool::systemBin(const QString& path) {
 #ifdef Q_OS_WIN
     const QStorageInfo volume(path);
     const QString root = QDir::toNativeSeparators(volume.rootPath());
-    wchar_t name[64] = {};
-    if (!GetVolumeNameForVolumeMountPointW(reinterpret_cast<const wchar_t*>(root.utf16()), name, 64))
-        return bin;
-    // «\\?\Volume{guid}\» → «{guid}»
-    const QString whole = QString::fromWCharArray(name);
-    const QString guid = whole.mid(whole.indexOf(QLatin1Char('{')), whole.indexOf(QLatin1Char('}')) - whole.indexOf(QLatin1Char('{')) + 1);
-    const QSettings saved(QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\"
-                                         "Explorer\\BitBucket\\Volume\\") + guid, QSettings::NativeFormat);
-    bin.off = saved.value(QStringLiteral("NukeOnDelete")).toInt() != 0;
     const qint64 gb = 1024LL * 1024 * 1024;
-    if (saved.contains(QStringLiteral("MaxCapacity")))
-        bin.limit = saved.value(QStringLiteral("MaxCapacity")).toLongLong() * 1024 * 1024;
-    else
-        bin.limit = qMin(volume.bytesTotal(), 40 * gb) / 10 + qMax<qint64>(0, volume.bytesTotal() - 40 * gb) / 20;
+    // Sin nada dicho en el registro, el tope de siempre de Windows. También si
+    // no se llega a saber qué volumen es (una letra hecha con `subst`, un
+    // montaje raro): sin tope conocido no se miraría si cabe.
+    bin.limit = qMin(volume.bytesTotal(), 40 * gb) / 10 + qMax<qint64>(0, volume.bytesTotal() - 40 * gb) / 20;
+    wchar_t name[64] = {};
+    if (GetVolumeNameForVolumeMountPointW(reinterpret_cast<const wchar_t*>(root.utf16()), name, 64)) {
+        // «\\?\Volume{guid}\» → «{guid}»
+        const QString whole = QString::fromWCharArray(name);
+        const QString guid = whole.mid(whole.indexOf(QLatin1Char('{')), whole.indexOf(QLatin1Char('}')) - whole.indexOf(QLatin1Char('{')) + 1);
+        const QSettings saved(QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\"
+                                             "Explorer\\BitBucket\\Volume\\") + guid, QSettings::NativeFormat);
+        bin.off = saved.value(QStringLiteral("NukeOnDelete")).toInt() != 0;
+        if (saved.contains(QStringLiteral("MaxCapacity")))
+            bin.limit = saved.value(QStringLiteral("MaxCapacity")).toLongLong() * 1024 * 1024;
+    }
     SHQUERYRBINFO info = {};
     info.cbSize = sizeof(info);
     if (SHQueryRecycleBinW(reinterpret_cast<const wchar_t*>(root.utf16()), &info) == S_OK)

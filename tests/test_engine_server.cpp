@@ -408,6 +408,55 @@ private slots:
         Borrower borrower;
         QVERIFY(borrower.pairWith(lender.server));
     }
+
+    // El mismo equipo vuelve a pedir el motor sin que su conexión anterior
+    // haya muerto: el de antes se cierra, no quedan dos.
+    void elMismoEquipoNoSeQuedaConDosMotores() {
+        Lender lender;
+        Borrower borrower;
+        QVERIFY(borrower.pairWith(lender.server));
+        RuntimeClient::setRemoteKey(borrower.settings.remoteKey());
+        const QString address = RuntimeClient::remoteAddress(borrower.settings.remoteHosts());
+        RuntimeClient one;
+        QVERIFY(startReady(one, address, borrower.arguments()));
+        QSignalSpy cut(&one, &RuntimeClient::stopped);
+        RuntimeClient two;
+        QVERIFY(startReady(two, address, borrower.arguments()));
+        QTRY_VERIFY_WITH_TIMEOUT(!cut.isEmpty(), 5000);
+        QVERIFY(two.running());
+        QTRY_COMPARE_WITH_TIMEOUT(lender.server.linksForTests(), 1, 5000);
+    }
+
+    // Quien no ha enseñado una clave buena no deja nada guardado aquí, por
+    // mucho que mande detrás de su presentación; y las conexiones tienen tope.
+    void sinClaveNoSeGuardaNadaYHayTopeDeConexiones() {
+        Lender lender;
+        RemoteAccount account;
+        account.setIterationsForTests(200000);   // que comprobar tarde
+        account.create(QStringLiteral("andres"), QStringLiteral("secreta-123"));
+        lender.server.setAccount(&account);
+        const quint16 port = quint16(lender.server.port());
+        QTcpSocket guess;
+        guess.connectToHost(QHostAddress::LocalHost, port);
+        QVERIFY(guess.waitForConnected(3000));
+        guess.write(R"({"hex_engine":1,"op":"pair","user":"andres","password":"no-es-esta-1"})" "\n");
+        const QByteArray filler(256 * 1024, 'x');
+        for (int i = 0; i < 16 && guess.state() == QAbstractSocket::ConnectedState; ++i) {
+            guess.write(filler);
+            guess.flush();
+            QTest::qWait(10);
+            QCOMPARE(lender.server.heldForTests(), 0);
+        }
+        // Muchas conexiones de una dirección: las de más se cierran solas.
+        std::vector<std::unique_ptr<QTcpSocket>> many;
+        for (int i = 0; i < 40; ++i) {
+            many.push_back(std::make_unique<QTcpSocket>());
+            many.back()->connectToHost(QHostAddress::LocalHost, port);
+            QVERIFY(many.back()->waitForConnected(3000));
+        }
+        QTest::qWait(300);
+        QVERIFY2(lender.server.linksForTests() <= 8, qPrintable(QString::number(lender.server.linksForTests())));
+    }
 };
 
 QTEST_GUILESS_MAIN(EngineServerTest)

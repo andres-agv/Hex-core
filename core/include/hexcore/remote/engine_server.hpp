@@ -92,6 +92,13 @@ public:
     void setExtraArgumentsForTests(const QStringList& arguments) { m_extraArguments = arguments; }
     void setAnyPeerForTests(bool any) { m_anyPeer = any; }
     void setHelloTimeoutForTests(int ms) { m_helloMs = ms; }
+    int linksForTests() const { return int(m_links.size()); }
+    qsizetype heldForTests() const {
+        qsizetype bytes = 0;
+        for (const Link& link : m_links)
+            bytes += link.buffer.size();
+        return bytes;
+    }
 
     bool listening() const;
     int port() const;
@@ -114,6 +121,7 @@ private:
         QByteArray buffer;
         bool hello = false;
         bool tailscale = false;
+        bool engine = false;     // pidió el motor (con su clave): lo que mande después es para él
         QString device;          // el id del equipo, ya comprobada su clave
         QProcess* process = nullptr;
         QString trace;           // con HEXCORE_ENGINE_TRACE: dónde se copia lo que va al motor

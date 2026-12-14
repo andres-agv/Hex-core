@@ -28,6 +28,10 @@ namespace {
 
 // La primera línea de una conexión no pasa de aquí.
 constexpr qsizetype kMaxHello = 16 * 1024;
+// Conexiones abiertas a la vez, desde una dirección y entre todas: un equipo
+// tiene la de su motor y, de paso, alguna consulta suelta.
+constexpr int kMaxPerPeer = 8;
+constexpr int kMaxLinks = 32;
 // Lo que se espera a que un motor se cierre solo antes de terminarlo.
 constexpr int kStopMs = 5000;
 
@@ -159,6 +163,15 @@ void EngineServer::accept() {
             socket->deleteLater();
             continue;
         }
+        // Y con sitio: quien abre conexiones sin parar no se queda con todas.
+        int fromPeer = 0;
+        for (auto it = m_links.cbegin(); it != m_links.cend(); ++it)
+            fromPeer += it.key()->peerAddress() == peer;
+        if (fromPeer >= kMaxPerPeer || m_links.size() >= kMaxLinks) {
+            socket->abort();
+            socket->deleteLater();
+            continue;
+        }
         socket->setParent(nullptr);
         socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
         Link link;
@@ -203,7 +216,14 @@ void EngineServer::readFrom(QTcpSocket* socket) {
     if (it == m_links.end())
         return;
     if (it->hello) {
-        // Ya presentado: lo que llega es para el motor (guardado mientras se lanza).
+        // Solo quien pidió el motor con su clave buena tiene algo más que
+        // decir. Lo demás (emparejar, mientras se comprueba la contraseña;
+        // preguntar por los modelos) no se guarda: se tira.
+        if (!it->engine) {
+            socket->readAll();
+            return;
+        }
+        // Lo que llega es para el motor (guardado mientras se lanza).
         if (it->process)
             toEngine(socket, socket->readAll());
         else if (it->buffer.size() < 64 * 1024 * 1024)
@@ -231,7 +251,7 @@ void EngineServer::readFrom(QTcpSocket* socket) {
     handleHello(socket, hello);
     // Lo que el otro lado mandara ya detrás de su presentación se guarda para el motor.
     auto again = m_links.find(socket);
-    if (again != m_links.end() && !rest.isEmpty()) {
+    if (again != m_links.end() && again->engine && !rest.isEmpty()) {
         if (again->process)
             toEngine(socket, rest);
         else
@@ -299,8 +319,10 @@ void EngineServer::handleHello(QTcpSocket* socket, const QJsonObject& hello) {
                                       {QStringLiteral("engine"), QFileInfo(m_runtime).isFile()},
                                       {QStringLiteral("models"), models}});
     }
-    if (op == QLatin1String("engine"))
+    if (op == QLatin1String("engine")) {
+        link.engine = true;
         return lend(socket, hello.value(QStringLiteral("model")).toString(), hello.value(QStringLiteral("ctx")).toString());
+    }
     refuse(socket, QStringLiteral("hex_refused"));
 }
 
@@ -352,12 +374,18 @@ void EngineServer::lend(QTcpSocket* socket, const QString& model, const QString&
     bool number = false;
     const int tokens = context.toInt(&number);
     const QString ctx = number && tokens > 0 ? QString::number(tokens) : QStringLiteral("auto");
-    // Un equipo a la vez: el que estaba se queda sin motor.
+    // Un motor a la vez: el que estaba se queda sin él. También el de este
+    // mismo equipo, si vuelve a pedirlo antes de que su conexión anterior
+    // haya muerto (un corte de red, otro modelo): si no, dos motores se
+    // repartirían la misma memoria de la gráfica. Sus consultas sueltas
+    // (los modelos que hay) no se le cortan.
     const QString device = m_links.value(socket).device;
     const auto sockets = m_links.keys();
-    for (QTcpSocket* other : sockets)
-        if (other != socket && !m_links.value(other).device.isEmpty() && m_links.value(other).device != device)
+    for (QTcpSocket* other : sockets) {
+        const Link link = m_links.value(other);
+        if (other != socket && !link.device.isEmpty() && (link.device != device || link.engine))
             drop(other);
+    }
     if (anyEngine() || !m_makeRoom) {
         launch(socket, path, ctx);
         return;
