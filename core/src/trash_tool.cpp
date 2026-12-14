@@ -19,6 +19,9 @@
 #include <shellapi.h>
 #endif
 
+#include <filesystem>
+#include <system_error>
+
 namespace hexcore {
 
 using namespace detail;
@@ -32,6 +35,20 @@ const int kMeasureMs = 20000;
 
 QString clean(const QString& path) {
     return QDir::cleanPath(QDir::fromNativeSeparators(path));
+}
+
+// Adonde lleva de verdad una ruta, con sus enlaces y uniones resueltos; vacío
+// si no se puede saber. (`QFileInfo::canonicalFilePath` no sigue las uniones
+// de Windows.)
+QString realPath(const QString& path) {
+    std::error_code error;
+    const std::filesystem::path real = std::filesystem::canonical(std::filesystem::path(path.toStdWString()), error);
+    if (error)
+        return {};
+    QString out = QString::fromStdWString(real.wstring());
+    if (out.startsWith(QLatin1String("\\\\?\\")))
+        out.remove(0, 4);
+    return clean(out);
 }
 
 bool same(const QString& a, const QString& b) {
@@ -159,6 +176,21 @@ QString TrashTool::refusal(const QString& given) {
         return QStringLiteral("it is not a full path");
     if (!info.exists() && !info.isSymLink())
         return QStringLiteral("it does not exist");
+    // Y adonde de verdad lleva: por una unión o un enlace, «C:\\x\\docs» puede
+    // ser Documentos entero con otro nombre. Lo que no se puede con su nombre
+    // tampoco se puede con ese.
+    const QString real = realPath(path);
+    if (!real.isEmpty() && !same(real, path)) {
+        const QString why = protectedWhy(real);
+        if (!why.isEmpty())
+            return QStringLiteral("it leads to %1, and %2").arg(QDir::toNativeSeparators(real), why);
+    }
+    return protectedWhy(path);
+}
+
+// Por qué no se toca esa ruta (ya limpia), o vacío.
+QString TrashTool::protectedWhy(const QString& path) {
+    const QFileInfo info(path);
     // La raíz de un disco.
     if (info.isRoot())
         return QStringLiteral("it is a whole drive");
@@ -419,8 +451,10 @@ void TrashTool::permit(bool allowed) {
     m_pool.start([this, run, call, paths, mover, permanent] {
         QStringList moved, failed;
         for (const QString& path : paths) {
-            QString why;
-            if (mover(path, &why))
+            // Entre la lista que vio la persona y su sí puede haber cambiado
+            // adónde lleva la ruta: se mira otra vez justo antes.
+            QString why = refusal(path);
+            if (why.isEmpty() && mover(path, &why))
                 moved.append(native(path));
             else
                 failed.append(QStringLiteral("%1: %2").arg(native(path), why.isEmpty() ? QStringLiteral("it could not be moved") : why));

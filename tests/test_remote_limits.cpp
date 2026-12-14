@@ -309,6 +309,39 @@ private slots:
         std::unique_ptr<Peer> plain(ask(port, "POST", "/api/pair", {}, login));
         QCOMPARE(plain->status(), 200);
     }
+
+    // A un móvil que no lee (suspendido con la conexión abierta) no se le
+    // guardan eventos sin fin: se le corta, y otro que sí lee sigue recibiendo.
+    void alMovilQueNoLeeSeLeCorta() {
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        RemoteServer server(&chat, nullptr);
+        server.setPreferredPort(0);
+        server.setAnyPeerForTests(true);
+        server.setMaxUnsentForTests(256 * 1024);
+        server.setLanEnabled(true);
+        const int port = server.port();
+        const QByteArray key = server.pairedDevices().join(QStringLiteral("Pixel")).toUtf8();
+        Peer asleep(port), awake(port);
+        QVERIFY(asleep.send("GET", "/api/events", key));
+        QVERIFY(asleep.read("event: snapshot").contains("event: snapshot"));
+        QVERIFY(awake.send("GET", "/api/events", key));
+        QVERIFY(awake.read("event: snapshot").contains("event: snapshot"));
+        asleep.stall();
+        // Mucho texto, muchas veces: más de lo que cabe en el camino.
+        bool cut = false;
+        for (int i = 0; i < 400 && !cut; ++i) {
+            chat.messages()->setText(1, QString(200 * 1024, QLatin1Char('a' + i % 20)));
+            QTest::qWait(60);
+            awake.drain();
+            cut = server.streamsForTests() == 1;
+        }
+        QVERIFY(cut);
+        QCOMPARE(server.streamsForTests(), 1);
+        QVERIFY(!awake.closed());
+    }
 };
 
 QTEST_MAIN(RemoteLimitsTest)

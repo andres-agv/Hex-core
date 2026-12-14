@@ -75,7 +75,7 @@ private slots:
         QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteEngineSearch")));
         QVERIFY(paintedWith(window->contentItem(), QStringLiteral("status"), QStringLiteral("emparejado")));
         link->pair(QStringLiteral("127.0.0.1"), lender->port());
-        QTRY_VERIFY_WITH_TIMEOUT(m_settings.remotePaired(), 5000);
+        QTRY_VERIFY2_WITH_TIMEOUT(m_settings.remotePaired(), qPrintable(link->pairError()), 5000);
         QTRY_COMPARE_WITH_TIMEOUT(link->modelsState(), QStringLiteral("ok"), 5000);
         QCOMPARE(link->models().size(), 1);
         QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("remoteEngineState")));

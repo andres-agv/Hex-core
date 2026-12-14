@@ -1,4 +1,5 @@
 #include "hexcore/remote/engine_server.hpp"
+#include "hexcore/runtime_client.hpp"
 
 #include <QDateTime>
 #include <QDir>
@@ -165,6 +166,12 @@ void EngineServer::accept() {
         m_links.insert(socket, link);
         connect(socket, &QTcpSocket::readyRead, this, [this, socket] { readFrom(socket); });
         connect(socket, &QTcpSocket::disconnected, this, [this, socket] { drop(socket); });
+        // Quien conecta y no se presenta no se queda ocupando sitio.
+        QTimer::singleShot(m_helloMs, socket, [this, socket] {
+            const auto it = m_links.constFind(socket);
+            if (it != m_links.cend() && !it->hello)
+                drop(socket);
+        });
     }
 }
 
@@ -489,7 +496,7 @@ void EngineServer::drop(QTcpSocket* socket) {
     if (process) {
         process->disconnect(this);
         connect(process, &QProcess::finished, process, &QObject::deleteLater);
-        process->write("{\"type\":\"shutdown\",\"request_id\":\"bye\"}\n");
+        process->write(kEngineBye);
         process->closeWriteChannel();
         QTimer::singleShot(kStopMs, process, [process] {
             if (process->state() != QProcess::NotRunning)

@@ -67,7 +67,11 @@ public:
     void setBin(BinOf bin) { m_bin = std::move(bin); }
     static Bin systemBin(const QString& path);
     // Por qué no se puede mandar esa ruta a la papelera; vacío si se puede.
+    // Mira la ruta y adonde lleva de verdad (una unión o un enlace a una
+    // carpeta protegida no la desprotege).
     static QString refusal(const QString& path);
+    // Lo mismo para una ruta ya limpia, sin mirar adónde lleva.
+    static QString protectedWhy(const QString& path);
     // La ruta está dentro de una carpeta del sistema operativo.
     static bool insideSystem(const QString& path);
 

@@ -144,6 +144,29 @@ private slots:
         QVERIFY(reported);
     }
 
+    // Apagar no espera a que el motor acabe lo que tenga entre manos: la
+    // despedida lleva `immediate`, tanto al pedirlo como al destruir el cliente.
+    void laDespedidaEsInmediata() {
+        QTemporaryDir dir;
+        const auto said = [&](const QString& name) {
+            QFile file(dir.filePath(name));
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        };
+        {
+            RuntimeClient client;
+            QVERIFY(startReady(client, {"--shutdown-log", dir.filePath("pedida")}));
+            QSignalSpy stopped(&client, &RuntimeClient::stopped);
+            client.shutdown();
+            QVERIFY(stopped.wait(5000));
+        }
+        QVERIFY2(said("pedida").contains("\"immediate\":true"), said("pedida").constData());
+        {
+            RuntimeClient client;
+            QVERIFY(startReady(client, {"--shutdown-log", dir.filePath("al-destruir")}));
+        }
+        QVERIFY2(said("al-destruir").contains("\"immediate\":true"), said("al-destruir").constData());
+    }
+
     void fallaSiElProcesoNoExiste() {
         RuntimeClient client;
         QSignalSpy failed(&client, &RuntimeClient::failed);

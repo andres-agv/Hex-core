@@ -16,6 +16,12 @@
 
 namespace hexcore {
 
+// La despedida al motor. `immediate`: no espera a acabar el turno en curso (lo
+// cancela) ni a atender lo que tenga en cola; sin eso, al cerrar Hex a media
+// respuesta el motor seguía generando hasta el final. Hex nunca apaga
+// queriendo que algo termine antes. Un motor anterior ignora el campo.
+inline constexpr char kEngineBye[] = "{\"type\":\"shutdown\",\"request_id\":\"bye\",\"immediate\":true}\n";
+
 // Lo que anuncia un modelo de imagen (`ready.model.image`).
 struct ImageInfo {
     int defaultWidth = 1024;

@@ -490,6 +490,36 @@ private slots:
         QVERIFY(store.updateMessage(message, "otro texto", {}, true));
         QVERIFY(store.takeWriteError().isEmpty());
     }
+
+    // Hex murió a media respuesta: al reabrir, ni la respuesta en blanco ni su
+    // pregunta vuelven al modelo; las dos se siguen viendo. Lo demás, igual.
+    void laRespuestaQueSeQuedoEnBlancoNoVuelveAlModelo() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("conversations.db");
+        qint64 conversation = 0;
+        {
+            ConversationStore store;
+            QVERIFY(store.open(path));
+            conversation = store.createConversation("a", "m");
+            store.appendMessage(conversation, "user", "uno");
+            const qint64 answered = store.appendMessage(conversation, "assistant", "");
+            QVERIFY(store.updateMessage(answered, "respuesta", {}, true));
+            store.appendMessage(conversation, "user", "dos");
+            const qint64 stopped = store.appendMessage(conversation, "assistant", "");
+            QVERIFY(store.updateMessage(stopped, "", "cancelled", true));   // parada: tiene nota
+            store.appendMessage(conversation, "user", "tres");
+            store.appendMessage(conversation, "assistant", "");             // y aquí murió
+        }
+        ConversationStore store;
+        QVERIFY(store.open(path));
+        const QList<hexcore::StoredMessage> all = store.messages(conversation);
+        QCOMPARE(all.size(), 6);
+        QList<bool> sent;
+        for (const hexcore::StoredMessage& m : all)
+            sent.append(m.inContext);
+        QCOMPARE(sent, (QList<bool>{true, true, true, true, false, false}));
+        QCOMPARE(all.at(4).text, QStringLiteral("tres"));
+    }
 };
 
 QTEST_GUILESS_MAIN(ConversationStoreTest)

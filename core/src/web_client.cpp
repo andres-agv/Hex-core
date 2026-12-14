@@ -1,5 +1,7 @@
 #include "hexcore/web_client.hpp"
 
+#include <QNetworkCookie>
+#include <QNetworkCookieJar>
 #include <QFileInfo>
 #include <QHostInfo>
 #include <QJsonArray>
@@ -97,13 +99,26 @@ QString dispositionName(const QByteArray& header) {
 }
 }
 
+namespace {
+// `QNetworkAccessManager` trae un almacén de cookies y las devuelve en la
+// petición siguiente al mismo sitio: una página leída dejaría rastro en la otra.
+class NoCookies : public QNetworkCookieJar {
+public:
+    QList<QNetworkCookie> cookiesForUrl(const QUrl&) const override { return {}; }
+    bool setCookiesFromUrl(const QList<QNetworkCookie>&, const QUrl&) override { return false; }
+};
+}
+
 WebClient::WebClient(QObject* parent)
     : WebSource(parent),
       m_endpoints{{QStringLiteral("duckduckgo"), QUrl(QStringLiteral("https://html.duckduckgo.com/html/"))},
                   {QStringLiteral("tavily"), QUrl(QStringLiteral("https://api.tavily.com/search"))},
                   {QStringLiteral("brave"), QUrl(QStringLiteral("https://api.search.brave.com/res/v1/web/search"))}},
       m_urlProblem(webUrlProblem),
-      m_publicAddress(isPublicAddress) {}
+      m_publicAddress(isPublicAddress) {
+    // Sin cookies: ni se guardan ni se mandan (el almacén pasa a ser de la red).
+    m_network.setCookieJar(new NoCookies);
+}
 
 void WebClient::setChecksForTests(std::function<QString(const QUrl&)> urlProblem,
                                   std::function<bool(const QHostAddress&)> publicAddress) {

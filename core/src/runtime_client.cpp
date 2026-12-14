@@ -64,7 +64,7 @@ RuntimeClient::~RuntimeClient() {
     if (m_socket) {
         m_socket->disconnect(this);
         if (m_socket->state() == QAbstractSocket::ConnectedState) {
-            m_socket->write("{\"type\":\"shutdown\",\"request_id\":\"bye\"}\n");
+            m_socket->write(kEngineBye);
             m_socket->flush();
             m_socket->disconnectFromHost();
         }
@@ -74,7 +74,7 @@ RuntimeClient::~RuntimeClient() {
         return;
     // Sin señales hacia un objeto a medio destruir.
     m_process.disconnect(this);
-    m_process.write("{\"type\":\"shutdown\",\"request_id\":\"bye\"}\n");
+    m_process.write(kEngineBye);
     m_process.closeWriteChannel();
     if (!m_process.waitForFinished(3000)) {
         m_process.kill();
@@ -180,7 +180,7 @@ void RuntimeClient::shutdown() {
     if (!running())
         return;
     if (m_state == State::Ready) {
-        send({{QStringLiteral("type"), QStringLiteral("shutdown")}});
+        send({{QStringLiteral("type"), QStringLiteral("shutdown")}, {QStringLiteral("immediate"), true}});
         return;
     }
     // Aún cargando el modelo: no lee stdin, así que no hay cierre ordenado posible.

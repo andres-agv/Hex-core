@@ -1,5 +1,9 @@
 #include "hexcore/remote/remote_server.hpp"
 
+#include <QDateTime>
+#include <QFileInfo>
+#include <QDir>
+#include <QStandardPaths>
 #include <QFile>
 #include <QJsonDocument>
 #include <QTcpServer>
@@ -42,16 +46,52 @@ RemoteServer::RemoteServer(ChatSession* chat, ConversationStore* store, QObject*
     connect(&m_flush, &QTimer::timeout, this, &RemoteServer::flush);
     // Un comentario de vez en cuando para que nada por medio dé la conexión por muerta.
     m_heartbeat.setInterval(15000);
-    connect(&m_heartbeat, &QTimer::timeout, this, [this] {
-        for (auto it = m_clients.cbegin(); it != m_clients.cend(); ++it)
-            if (it->stream)
-                it.key()->write(": ping\n\n");
-    });
+    connect(&m_heartbeat, &QTimer::timeout, this, [this] { toStreams(": ping\n\n"); });
+    // Lo que dejó un Hex que murió sin recoger: archivos bajados para el móvil.
+    const QDir old(downloadsFolder());
+    for (const QFileInfo& entry : old.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot))
+        if (entry.lastModified().daysTo(QDateTime::currentDateTime()) >= 1)
+            QDir(entry.absoluteFilePath()).removeRecursively();
     watchChat();
 }
 
 RemoteServer::~RemoteServer() {
     close();
+    // Los archivos que se bajaron de la red para dárselos al móvil.
+    for (const QString& folder : std::as_const(m_downloads))
+        QDir(folder).removeRecursively();
+}
+
+int RemoteServer::streamsForTests() const {
+    int n = 0;
+    for (const Client& client : m_clients)
+        n += client.stream;
+    return n;
+}
+
+QString RemoteServer::downloadsFolder() {
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath(QStringLiteral("Hex-core/remote"));
+}
+
+// Un trozo para cada móvil que escucha. Al que no lee y ya tiene demasiado
+// guardado se le corta en vez de seguir acumulando.
+void RemoteServer::toStreams(const QByteArray& bytes) {
+    QList<QTcpSocket*> stuck;
+    for (auto it = m_clients.cbegin(); it != m_clients.cend(); ++it) {
+        if (!it->stream)
+            continue;
+        if (it.key()->bytesToWrite() > m_maxUnsent)
+            stuck.append(it.key());
+        else
+            it.key()->write(bytes);
+    }
+    for (QTcpSocket* socket : std::as_const(stuck)) {
+        m_clients.remove(socket);
+        socket->abort();
+        socket->deleteLater();
+    }
+    if (!stuck.isEmpty())
+        emit devicesChanged();
 }
 
 void RemoteServer::openDevices(const QString& file) {

@@ -91,6 +91,7 @@ public:
     void setPortsForTests(int port, int discoveryPort) { m_port = port; m_discoveryPort = discoveryPort; }
     void setExtraArgumentsForTests(const QStringList& arguments) { m_extraArguments = arguments; }
     void setAnyPeerForTests(bool any) { m_anyPeer = any; }
+    void setHelloTimeoutForTests(int ms) { m_helloMs = ms; }
 
     bool listening() const;
     int port() const;
@@ -148,6 +149,8 @@ private:
     QHash<QTcpSocket*, Link> m_links;
     bool m_enabled = false;
     bool m_anyPeer = false;
+    // Lo que se espera a que quien conecta diga quién es.
+    int m_helloMs = 30000;
     int m_port = kPort;
     int m_discoveryPort = kDiscoveryPort;
     QString m_error;

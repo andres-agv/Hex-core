@@ -1,5 +1,6 @@
 #include "hexcore/app_updater.hpp"
 
+#include <QCryptographicHash>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -338,9 +339,27 @@ bool AppUpdater::openAppImage(const QString& path) {
     return m_launcher(QStringLiteral("/bin/sh"), {QStringLiteral("-c"), wait, path});
 }
 
+// El fichero sigue siendo el que se comprobó al bajarlo. Entre «listo» e
+// «instalar» pueden pasar días, y lo que se lanza se ejecuta.
+bool AppUpdater::installerIntact() const {
+    QFile file(installerPath());
+    if (!file.open(QIODevice::ReadOnly) || file.size() != m_release.size)
+        return false;
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    return hash.addData(&file) && hash.result().toHex() == m_release.sha256;
+}
+
 void AppUpdater::installNow() {
     if (m_state != QLatin1String("ready"))
         return;
+    if (!installerIntact()) {
+        QFile::remove(installerPath());
+        m_state = QStringLiteral("failed");
+        m_doneBytes = 0;
+        m_error = tr("The downloaded file is not the one that was checked. Download it again.");
+        notify(true);
+        return;
+    }
     if (m_release.installer.endsWith(QLatin1String(".AppImage"))) {
         const QString downloaded = installerPath();
         QString why;

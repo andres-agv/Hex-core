@@ -25,6 +25,8 @@ public:
         m_socket.write(head + "\r\n" + body);
         return m_socket.waitForBytesWritten(3000);
     }
+    // Deja de leer, como un móvil suspendido con la conexión abierta.
+    void stall() { m_socket.setReadBufferSize(1024); }
     // Manda eso tal cual: una petición a medias, o solo sus cabeceras.
     bool sendRaw(const QByteArray& bytes) {
         if (!m_socket.waitForConnected(3000))

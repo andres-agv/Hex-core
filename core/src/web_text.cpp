@@ -546,7 +546,10 @@ bool isPublicAddress(const QHostAddress& given) {
         return true;
     }
     // De IPv6 solo vale el rango de direcciones globales, menos el de documentación.
-    return inSubnet(address, "2000::/3") && !inSubnet(address, "2001:db8::/32");
+    // 6to4 (2002::/16) y Teredo (2001::/32) llevan una IPv4 dentro, que puede
+    // ser de la red de casa: no se juzga cuál, no se leen.
+    return inSubnet(address, "2000::/3") && !inSubnet(address, "2001:db8::/32") &&
+           !inSubnet(address, "2002::/16") && !inSubnet(address, "2001::/32");
 }
 
 }

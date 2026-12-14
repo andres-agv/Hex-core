@@ -261,6 +261,16 @@ bool ConversationStore::open(const QString& path, QString* error) {
         if (!query.exec(QStringLiteral("PRAGMA user_version = %1").arg(kSchema)) || !db.commit())
             return fail(db.lastError().text());
     }
+    // Si Hex murió a media respuesta quedó su fila vacía, y al reabrir se le
+    // mandaba al modelo una respuesta en blanco. Ni ella ni su pregunta
+    // vuelven a él; en pantalla siguen. (Al abrir no hay turno en marcha: una
+    // respuesta sin texto, sin nota y sin herramientas solo puede ser eso.)
+    const char* const orphan = "role = 'assistant' AND text = '' AND note = '' AND tools = '' AND in_context = 1";
+    query.exec(QStringLiteral(
+        "UPDATE messages SET in_context = 0 WHERE role = 'user' AND id IN ("
+        "SELECT (SELECT MAX(u.id) FROM messages u WHERE u.conversation_id = a.conversation_id AND u.id < a.id)"
+        " FROM messages a WHERE a.%1)").arg(QLatin1String(orphan)));
+    query.exec(QStringLiteral("UPDATE messages SET in_context = 0 WHERE %1").arg(QLatin1String(orphan)));
     if (path == QLatin1String(":memory:")) {
         m_temporary = std::make_unique<QTemporaryDir>();
         m_files = m_temporary->path();

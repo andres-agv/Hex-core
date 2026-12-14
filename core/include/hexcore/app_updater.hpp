@@ -143,6 +143,7 @@ private:
     QString m_appImage;
     FileDownload* m_download = nullptr;
     qint64 m_doneBytes = 0;
+    bool installerIntact() const;
     std::function<bool(const QString&, const QStringList&)> m_launcher;
     qint64 m_lastNotify = 0;
     int m_progressMs = 200;

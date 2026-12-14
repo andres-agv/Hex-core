@@ -440,6 +440,26 @@ private slots:
         QVERIFY(TrashTool::refusal(dir.filePath("no-esta")).contains(QStringLiteral("does not exist")));
         QVERIFY(TrashTool::refusal(QDir::rootPath()).contains(QStringLiteral("whole drive")));
         QVERIFY(!TrashTool::refusal(QDir::homePath()).isEmpty());
+        // Una carpeta protegida con otro nombre (una unión, un enlace) sigue
+        // protegida; lo de dentro, como siempre, sí se puede.
+        const QByteArray before = qgetenv("ProgramData");
+        QDir().mkpath(dir.filePath("de-todos/dentro"));
+        qputenv("ProgramData", QDir::toNativeSeparators(dir.filePath("de-todos")).toLocal8Bit());
+        const QString link = dir.filePath("atajo");
+#ifdef Q_OS_WIN
+        QCOMPARE(QProcess::execute("cmd", {"/c", "mklink", "/J", QDir::toNativeSeparators(link),
+                                           QDir::toNativeSeparators(dir.filePath("de-todos"))}), 0);
+#else
+        QVERIFY(QFile::link(dir.filePath("de-todos"), link));
+#endif
+        const QString viaLink = TrashTool::refusal(link);
+        const QString inside = TrashTool::refusal(link + "/dentro");
+        const QString direct = TrashTool::refusal(dir.filePath("de-todos"));
+        QDir().rmdir(link) || QFile::remove(link);   // solo el atajo
+        before.isNull() ? qunsetenv("ProgramData") : qputenv("ProgramData", before);
+        QVERIFY(direct.contains(QStringLiteral("as a whole")));
+        QVERIFY2(viaLink.contains(QStringLiteral("it leads to")) && viaLink.contains(QStringLiteral("as a whole")), qPrintable(viaLink));
+        QVERIFY2(inside.isEmpty(), qPrintable(inside));
         // La de encima de la carpeta personal: en Windows, C:\Users; fuera,
         // /home o /, que ya se rechazan por ser enteras o el disco.
         const QString aboveHome = QFileInfo(QDir::homePath()).absolutePath();

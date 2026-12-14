@@ -142,10 +142,7 @@ void RemoteServer::flush() {
 }
 
 void RemoteServer::broadcast(const QByteArray& name, const QJsonObject& data) {
-    const QByteArray event = httpEvent(name, QJsonDocument(data).toJson(QJsonDocument::Compact));
-    for (auto it = m_clients.cbegin(); it != m_clients.cend(); ++it)
-        if (it->stream)
-            it.key()->write(event);
+    toStreams(httpEvent(name, QJsonDocument(data).toJson(QJsonDocument::Compact)));
 }
 
 void RemoteServer::openStream(QTcpSocket* socket) {
@@ -423,12 +420,13 @@ void RemoteServer::handleFile(QTcpSocket* socket, const HttpRequest& request) {
         return;
     }
     const QString key = QString::fromLatin1(QCryptographicHash::hash(address.toUtf8(), QCryptographicHash::Sha1).toHex().left(16));
-    QDir folder(QStandardPaths::writableLocation(QStandardPaths::TempLocation));
-    if (!folder.mkpath(QStringLiteral("Hex-core/remote/") + key)) {
+    const QDir folder(downloadsFolder());
+    if (!folder.mkpath(key)) {
         reply(socket, 500, "text/plain", "no room");
         return;
     }
-    const QString path = folder.filePath(QStringLiteral("Hex-core/remote/%1/%2").arg(key, name));
+    m_downloads.insert(folder.filePath(key));
+    const QString path = folder.filePath(QStringLiteral("%1/%2").arg(key, name));
     if (QFileInfo::exists(path)) {
         sendFile(socket, path);
         return;

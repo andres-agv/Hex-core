@@ -296,6 +296,28 @@ private slots:
         QVERIFY(!app->manifestError().isEmpty());
         QVERIFY(!app->updateAvailable());
     }
+
+    // Si el fichero bajado cambia después de comprobarlo, no se lanza.
+    void unInstaladorCambiadoNoSeLanza() {
+        QStringList launched;
+        auto app = updater(QStringLiteral("cambiado"), &launched);
+        app->download();
+        QTRY_COMPARE(app->state(), QStringLiteral("ready"));
+        const QFileInfoList files = QDir(m_dir.filePath(QStringLiteral("cambiado"))).entryInfoList(QDir::Files);
+        QCOMPARE(files.size(), 1);
+        {
+            // Del mismo tamaño, con otro contenido.
+            QFile file(files.first().absoluteFilePath());
+            QVERIFY(file.open(QIODevice::ReadWrite));
+            QVERIFY(file.seek(1000));
+            file.write("otro programa");
+        }
+        app->installNow();
+        QCOMPARE(app->state(), QStringLiteral("failed"));
+        QVERIFY(launched.isEmpty());
+        QVERIFY(!QFileInfo::exists(files.first().absoluteFilePath()));
+        QVERIFY(app->error().contains(QStringLiteral("Download it again")));
+    }
 };
 
 QTEST_GUILESS_MAIN(AppUpdaterTest)

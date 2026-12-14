@@ -108,6 +108,8 @@ public:
     void setWebAllowed(bool allowed) { m_webAllowed = allowed; }
     void setLanguage(const QString& language) { m_language = language; }
     // Solo para pruebas: atender también a quien no es de la red de casa.
+    void setMaxUnsentForTests(qint64 bytes) { m_maxUnsent = bytes; }
+    int streamsForTests() const;
     void setAnyPeerForTests(bool any) { m_anyPeer = any; }
     // Los ajustes del día a día que se ven y se cambian desde el móvil (modelo,
     // razonamiento, web, tema): los da y los aplica quien monta la aplicación,
@@ -162,6 +164,8 @@ private:
     void readFrom(QTcpSocket* socket);
     void route(QTcpSocket* socket, const HttpRequest& request);
     QString deviceOf(const HttpRequest& request);
+    void toStreams(const QByteArray& bytes);
+    static QString downloadsFolder();
     void reply(QTcpSocket* socket, int status, const QByteArray& type, const QByteArray& body);
     void replyJson(QTcpSocket* socket, int status, const QJsonObject& body);
     void dropDevice(const QString& id);
@@ -217,6 +221,11 @@ private:
     bool m_dirtyConversations = false;
     // Donde se dejan las fotos que llegan del móvil hasta que el almacén las copia.
     std::unique_ptr<QTemporaryDir> m_uploads;
+    // Las carpetas de lo bajado de la red para el móvil: se borran al cerrar.
+    QSet<QString> m_downloads;
+    // Lo más que se le guarda a un móvil que no lee (suspendido, con la
+    // conexión abierta): pasado esto se le corta, y al volver pide el estado entero.
+    qint64 m_maxUnsent = 8 * 1024 * 1024;
 };
 
 }

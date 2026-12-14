@@ -6,6 +6,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QSignalSpy>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -393,6 +394,19 @@ private slots:
         QSignalSpy stopped(&client, &RuntimeClient::stopped);
         lender.server.removeDevice(lender.server.devices().first().toMap().value(QStringLiteral("id")).toString());
         QVERIFY(stopped.wait(5000));
+    }
+
+    // Quien conecta y no se presenta no se queda con la conexión abierta.
+    void unaConexionMudaSeCorta() {
+        Lender lender;
+        lender.server.setHelloTimeoutForTests(200);
+        QTcpSocket mute;
+        mute.connectToHost(QHostAddress::LocalHost, quint16(lender.server.port()));
+        QVERIFY(mute.waitForConnected(3000));
+        QTRY_COMPARE_WITH_TIMEOUT(mute.state(), QAbstractSocket::UnconnectedState, 3000);
+        // Quien sí se presenta sigue entrando.
+        Borrower borrower;
+        QVERIFY(borrower.pairWith(lender.server));
     }
 };
 

@@ -43,6 +43,7 @@
 // se contestan con «fondo: » y el prompt, o con el texto de --aux-reply tal cual. Uno que
 // acaba en «lento», o cualquiera con --aux-slow, espera la cancelación, como en la sesión 0.
 #include <QCoreApplication>
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QHash>
@@ -233,6 +234,12 @@ int main(int argc, char* argv[]) {
         const QString type = request.value("type").toString();
         const QString id = request.value("request_id").toString();
         if (type == "shutdown") {
+            // `--shutdown-log F`: deja en F la despedida tal cual llegó.
+            const int logAt = args.indexOf("--shutdown-log");
+            QFile log(logAt >= 0 ? args.value(logAt + 1) : QString());
+            if (logAt >= 0 && log.open(QIODevice::WriteOnly))
+                log.write(QJsonDocument(request).toJson(QJsonDocument::Compact));
+            log.close();
             emitEvent({{"type", "result"}, {"request_id", id}, {"ok", true}, {"model_state", state()}});
             return 0;
         }

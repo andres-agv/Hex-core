@@ -257,6 +257,10 @@ private slots:
         QTest::newRow("local unica v6") << "fd12:3456::1" << false;
         QTest::newRow("enlace local v6") << "fe80::1" << false;
         QTest::newRow("multidifusion") << "224.0.0.1" << false;
+        // Túneles que llevan una IPv4 dentro (aquí, 192.168.1.10).
+        QTest::newRow("6to4") << "2002:c0a8:010a::1" << false;
+        QTest::newRow("teredo") << "2001:0:4136:e378:8000:63bf:3f57:fef5" << false;
+        QTest::newRow("global v6") << "2a00:1450:4003:80e::200e" << true;
     }
     void niEsteEquipoNiLaRedDeCasa() {
         QFETCH(QString, address);
@@ -296,6 +300,20 @@ private slots:
         QCOMPARE(site.requests.size(), 1);
         QVERIFY(!site.requests.first().toLower().contains("cookie"));
         QVERIFY(site.requests.first().contains("User-Agent: Mozilla/5.0 (compatible; Hex-core/"));
+    }
+
+    // Las cookies que ponga una página no se guardan: la siguiente petición
+    // al mismo sitio no las lleva.
+    void noGuardaCookies() {
+        Site site;
+        site.pages["/uno"] = {200, "text/html", "<p>uno</p>", {}, "Set-Cookie: rastro=1; Path=/\r\n"};
+        site.pages["/dos"] = {200, "text/html", "<p>dos</p>", {}, {}};
+        WebClient web;
+        trustLocal(web);
+        QVERIFY(read(web, site.url("/uno")).error.isEmpty());
+        QVERIFY(read(web, site.url("/dos")).error.isEmpty());
+        QCOMPARE(site.requests.size(), 2);
+        QVERIFY2(!site.requests.last().toLower().contains("cookie"), site.requests.last().constData());
     }
 
     void unaPaginaDaLosArchivosQueEnlaza() {

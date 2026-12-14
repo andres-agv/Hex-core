@@ -4060,6 +4060,11 @@
         <source>Could not open the installer.</source>
         <translation>No se pudo abrir el instalador.</translation>
     </message>
+    <message>
+        <location filename="../../core/src/app_updater.cpp" line="356"/>
+        <source>The downloaded file is not the one that was checked. Download it again.</source>
+        <translation>El archivo descargado ya no es el que se comprobó. Descárgalo otra vez.</translation>
+    </message>
 </context>
 <context>
     <name>hexcore::BinEmptier</name>
