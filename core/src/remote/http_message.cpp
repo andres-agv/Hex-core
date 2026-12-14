@@ -86,18 +86,22 @@ HttpParse parseHttpRequest(QByteArray& buffer, HttpRequest* request, const HttpB
     return HttpParse::Done;
 }
 
-QByteArray httpResponse(int status, const QByteArray& contentType, const QByteArray& body,
-                        const QList<QPair<QByteArray, QByteArray>>& extraHeaders) {
+QByteArray httpHead(int status, const QByteArray& contentType, qint64 length,
+                    const QList<QPair<QByteArray, QByteArray>>& extraHeaders) {
     QByteArray out = "HTTP/1.1 " + QByteArray::number(status) + ' ' + reason(status) + "\r\n";
     if (!contentType.isEmpty())
         out += "Content-Type: " + contentType + "\r\n";
-    out += "Content-Length: " + QByteArray::number(body.size()) + "\r\n";
+    out += "Content-Length: " + QByteArray::number(length) + "\r\n";
     out += commonHeaders();
     for (const auto& h : extraHeaders)
         out += h.first + ": " + h.second + "\r\n";
     out += "Connection: close\r\n\r\n";
-    out += body;
     return out;
+}
+
+QByteArray httpResponse(int status, const QByteArray& contentType, const QByteArray& body,
+                        const QList<QPair<QByteArray, QByteArray>>& extraHeaders) {
+    return httpHead(status, contentType, body.size(), extraHeaders) + body;
 }
 
 QByteArray httpEventStreamHead() {

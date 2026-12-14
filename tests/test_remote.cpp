@@ -370,6 +370,22 @@ private slots:
         const QByteArray asFile = "attachment; filename*=UTF-8\x27\x27nota.md";
         QVERIFY(note->read().contains(asFile));
         QVERIFY(note->read().contains("mundo"));
+        // Uno grande sale a trozos y llega entero.
+        const QString big = QString(3 * 1024 * 1024, QLatin1Char('a')) + QStringLiteral("FIN");
+        chat.messages()->setFiles(1, {QVariantMap{{"name", "grande.md"}, {"url", "document:def456"}, {"document", true},
+                                                  {"format", "md"}, {"title", "Grande"}, {"content", big}},
+                                      QVariantMap{{"name", "manual.pdf"}, {"url", "https://example.org/manual.pdf"}}});
+        std::unique_ptr<Peer> large(ask(port, "GET", "/api/file?row=1&i=0", key.toUtf8()));
+        QCOMPARE(large->status(), 200);
+        const QByteArray got = large->read({}, 15000);
+        const qsizetype bodyAt = got.indexOf("\r\n\r\n") + 4;
+        const qsizetype lengthAt = got.indexOf("Content-Length: ") + 16;
+        QVERIFY(got.size() - bodyAt > 3 * 1024 * 1024);
+        QCOMPARE(got.mid(lengthAt, got.indexOf('\r', lengthAt) - lengthAt).toLongLong(), qint64(got.size() - bodyAt));
+        QVERIFY(got.trimmed().endsWith("FIN"));
+        chat.messages()->setFiles(1, {QVariantMap{{"name", "nota.md"}, {"url", "document:abc123"}, {"document", true},
+                                                  {"format", "md"}, {"title", "Nota"}, {"content", "hola **mundo**"}},
+                                      QVariantMap{{"name", "manual.pdf"}, {"url", "https://example.org/manual.pdf"}}});
         // El de la red lo baja este equipo y se lo pasa; si no puede, lo dice.
         QCOMPARE(std::unique_ptr<Peer>(ask(port, "GET", "/api/file?row=1&i=1", key.toUtf8()))->status(), 502);
         CannedWeb web;

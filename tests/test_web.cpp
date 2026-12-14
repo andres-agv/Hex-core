@@ -302,6 +302,38 @@ private slots:
         QVERIFY(site.requests.first().contains("User-Agent: Mozilla/5.0 (compatible; Hex-core/"));
     }
 
+    // Se conecta a la dirección que se comprobó, no al nombre: «cambia.example»
+    // no existe en la red, así que si se resolviera otra vez no se llegaría.
+    // El nombre viaja en `Host`, y una redirección relativa sigue en él.
+    void conectaALaDireccionComprobada() {
+        Site site;
+        site.pages["/a"] = {302, "text/plain", "", "/b", {}};
+        site.pages["/b"] = {200, "text/html", "<p>llega</p>", {}, {}};
+        WebClient web;
+        web.setChecksForTests([](const QUrl& url) {
+                                  return url.host() == QLatin1String("cambia.example") ? QString() : hexcore::webUrlProblem(url);
+                              },
+                              [](const QHostAddress& address) { return address.isLoopback(); });
+        QStringList asked;
+        web.setResolverForTests([&](const QString& name) {
+            asked.append(name);
+            return QList<QHostAddress>{QHostAddress(QHostAddress::LocalHost)};
+        });
+        const Read got = read(web, QStringLiteral("http://cambia.example:%1/a").arg(site.serverPort()));
+        QVERIFY2(got.error.isEmpty(), qPrintable(got.error));
+        QCOMPARE(got.page.text, QStringLiteral("llega"));
+        QCOMPARE(got.page.url, QStringLiteral("http://cambia.example:%1/b").arg(site.serverPort()));
+        QCOMPARE(asked, (QStringList{"cambia.example", "cambia.example"}));
+        QCOMPARE(site.requests.size(), 2);
+        for (const QByteArray& request : std::as_const(site.requests))
+            QVERIFY2(request.contains("Host: cambia.example:" + QByteArray::number(site.serverPort()) + "\r\n"), request.constData());
+        // Y si el nombre pasa a dar una dirección de casa, no se lee.
+        web.setChecksForTests([](const QUrl&) { return QString(); }, hexcore::isPublicAddress);
+        const Read home = read(web, QStringLiteral("http://cambia.example:%1/b").arg(site.serverPort()));
+        QVERIFY(!home.error.isEmpty());
+        QCOMPARE(site.requests.size(), 2);
+    }
+
     // Las cookies que ponga una página no se guardan: la siguiente petición
     // al mismo sitio no las lleva.
     void noGuardaCookies() {

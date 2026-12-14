@@ -162,24 +162,45 @@ void WebClient::fetch(const QUrl& url, int hop, qint64 limit, const Done& done, 
     }
     const int epoch = m_epoch;
     // Todas las direcciones a las que resuelve el nombre tienen que ser públicas.
-    QHostInfo::lookupHost(url.host(), this, [this, url, hop, limit, done, epoch, keep](const QHostInfo& host) {
+    const auto go = [this, url, hop, limit, done, epoch, keep](const QList<QHostAddress>& addresses) {
         if (epoch != m_epoch && !keep)
             return;
         Fetched out;
         out.url = url;
-        if (host.error() != QHostInfo::NoError || host.addresses().isEmpty()) {
+        if (addresses.isEmpty()) {
             out.error = tr("Could not find the site %1.").arg(url.host());
             done(out);
             return;
         }
-        for (const QHostAddress& address : host.addresses()) {
+        for (const QHostAddress& address : addresses) {
             if (!m_publicAddress(address)) {
                 out.error = tr("Addresses on this computer or on the home network are not read.");
                 done(out);
                 return;
             }
         }
-        QNetworkRequest ask = request(url);
+        // Se conecta a una de las direcciones que se acaban de comprobar, no
+        // al nombre: si se le dejara a la red resolverlo otra vez, un nombre
+        // que cambia de dirección entre una vez y otra (DNS rebinding)
+        // pasaría el filtro con una pública y llevaría a una de casa. El
+        // nombre viaja en `Host` y es el que se le exige al certificado.
+        QHostAddress chosen = addresses.first();
+        for (const QHostAddress& address : addresses) {
+            if (address.protocol() == QAbstractSocket::IPv4Protocol) {
+                chosen = address;
+                break;
+            }
+        }
+        QUrl target = url;
+        target.setHost(chosen.toString());
+        QNetworkRequest ask = request(target);
+        QByteArray name = url.host(QUrl::FullyEncoded).toLatin1();
+        if (name.contains(':'))
+            name = '[' + name + ']';
+        if (url.port(-1) != -1)
+            name += ':' + QByteArray::number(url.port());
+        ask.setRawHeader("Host", name);
+        ask.setPeerVerifyName(url.host());
         ask.setRawHeader("Accept", "text/html,application/xhtml+xml,text/plain,application/json,"
                                    "application/pdf;q=0.9,*/*;q=0.5");
         QNetworkReply* reply = m_network.get(ask);
@@ -230,6 +251,13 @@ void WebClient::fetch(const QUrl& url, int hop, qint64 limit, const Done& done, 
             }
             done(out);
         });
+    };
+    if (m_resolve) {
+        go(m_resolve(url.host()));
+        return;
+    }
+    QHostInfo::lookupHost(url.host(), this, [go](const QHostInfo& host) {
+        go(host.error() == QHostInfo::NoError ? host.addresses() : QList<QHostAddress>());
     });
 }
 

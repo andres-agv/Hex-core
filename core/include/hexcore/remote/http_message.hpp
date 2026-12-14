@@ -42,6 +42,10 @@ QByteArray httpResponse(int status, const QByteArray& contentType, const QByteAr
 
 // El principio de una respuesta que sigue abierta mandando eventos
 // (`text/event-stream`), y un evento.
+// Solo las cabeceras de una respuesta cuyo cuerpo (de `length` bytes) se
+// manda aparte, a trozos.
+QByteArray httpHead(int status, const QByteArray& contentType, qint64 length,
+                    const QList<QPair<QByteArray, QByteArray>>& extraHeaders = {});
 QByteArray httpEventStreamHead();
 QByteArray httpEvent(const QByteArray& name, const QByteArray& data);
 

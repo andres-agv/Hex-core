@@ -88,6 +88,8 @@ signals:
 public:
     void setChecksForTests(std::function<QString(const QUrl&)> urlProblem,
                            std::function<bool(const QHostAddress&)> publicAddress);
+    // Solo para pruebas: las direcciones de un nombre, sin preguntar a la red.
+    void setResolverForTests(std::function<QList<QHostAddress>(const QString&)> resolve) { m_resolve = std::move(resolve); }
 
 private:
     struct Fetched {
@@ -123,6 +125,7 @@ private:
     QHash<QString, QUrl> m_endpoints;
     std::function<QString(const QUrl&)> m_urlProblem;
     std::function<bool(const QHostAddress&)> m_publicAddress;
+    std::function<QList<QHostAddress>(const QString&)> m_resolve;
 };
 
 }

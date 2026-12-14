@@ -384,15 +384,34 @@ void RemoteServer::handleImage(QTcpSocket* socket, const HttpRequest& request) {
 }
 
 void RemoteServer::sendFile(QTcpSocket* socket, const QString& path) {
-    QFile file(path);
-    if (path.isEmpty() || !file.open(QIODevice::ReadOnly)) {
+    auto* file = new QFile(path, socket);
+    if (path.isEmpty() || !file->open(QIODevice::ReadOnly)) {
+        file->deleteLater();
         reply(socket, 404, "text/plain", "not found");
         return;
     }
     const QByteArray name = QUrl::toPercentEncoding(QFileInfo(path).fileName());
-    socket->write(httpResponse(200, QMimeDatabase().mimeTypeForFile(path).name().toLatin1(), file.readAll(),
-                               {{"Content-Disposition", "attachment; filename*=UTF-8''" + name}}));
-    socket->disconnectFromHost();
+    socket->write(httpHead(200, QMimeDatabase().mimeTypeForFile(path).name().toLatin1(), file->size(),
+                           {{"Content-Disposition", "attachment; filename*=UTF-8''" + name}}));
+    // A trozos, según los va llevándose la conexión: un archivo de cientos de
+    // megas no se lee entero de golpe (ni en memoria ni parando la ventana).
+    // Mientras sale, la conexión espera: no la corta el tope de las peticiones.
+    if (m_clients.contains(socket))
+        m_clients[socket].waiting = true;
+    const auto pump = [socket, file] {
+        constexpr qint64 kChunk = 256 * 1024;
+        while (file->isOpen() && socket->bytesToWrite() < kChunk) {
+            const QByteArray chunk = file->read(kChunk);
+            if (chunk.isEmpty()) {
+                file->close();
+                socket->disconnectFromHost();
+                return;
+            }
+            socket->write(chunk);
+        }
+    };
+    connect(socket, &QTcpSocket::bytesWritten, file, pump);
+    pump();
 }
 
 void RemoteServer::handleFile(QTcpSocket* socket, const HttpRequest& request) {
