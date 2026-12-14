@@ -547,21 +547,34 @@ QString ModelLibrary::remove(const QString& file) {
     return {};
 }
 
+QVariantMap ModelLibrary::progress() const {
+    QVariantMap out;
+    for (auto it = m_jobs.cbegin(); it != m_jobs.cend(); ++it)
+        if (*it)
+            out.insert(it.key(), (*it)->received);
+    return out;
+}
+
+// `force`: cambió algo del catálogo (un estado, la lista). Sin él es solo que
+// una descarga avanza: se avisa aparte y como mucho cada `m_progressMs`.
 void ModelLibrary::changed(bool force) {
-    // El progreso se avisa como mucho cada `m_progressMs`; lo demás, al momento.
-    if (!force && m_lastProgress.elapsed() < m_progressMs) {
-        if (!m_progressPending) {
-            m_progressPending = true;
-            QTimer::singleShot(m_progressMs, this, [this] {
-                m_progressPending = false;
-                m_lastProgress.restart();
-                emit catalogChanged();
-            });
-        }
+    if (force) {
+        m_lastProgress.restart();
+        emit catalogChanged();
+        emit progressChanged();
         return;
     }
-    m_lastProgress.restart();
-    emit catalogChanged();
+    if (m_lastProgress.elapsed() >= m_progressMs) {
+        m_lastProgress.restart();
+        emit progressChanged();
+    } else if (!m_progressPending) {
+        m_progressPending = true;
+        QTimer::singleShot(m_progressMs, this, [this] {
+            m_progressPending = false;
+            m_lastProgress.restart();
+            emit progressChanged();
+        });
+    }
 }
 
 }

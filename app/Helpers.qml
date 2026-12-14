@@ -4,6 +4,12 @@ import QtQuick
 // Cuentas pequeñas que usan varias pantallas: tamaños, números, rutas y el
 // idioma. Funciones puras: lo que necesitan les llega como argumento.
 QtObject {
+    // Lo que lleva bajado una variante del catálogo: mientras baja, lo que
+    // dice `progress` (ModelLibrary.progress); si no, lo del catálogo.
+    function received(progress, variant) {
+        const now = progress[variant.key]
+        return now === undefined ? variant.received : now
+    }
     // Un tamaño en GB con un decimal: «4,2 GB».
     function gigabytes(bytes) {
         return qsTr("%1 GB").arg((bytes / 1073741824).toLocaleString(Qt.locale(), "f", 1))

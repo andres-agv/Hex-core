@@ -161,7 +161,7 @@ ApplicationWindow {
                 continue
             for (const v of m.variants) {
                 if (v.state === "downloading" || v.state === "verifying")
-                    return qsTr("Downloading %1… %2 %").arg(m.name).arg(Math.floor(100 * v.received / Math.max(1, v.size)))
+                    return qsTr("Downloading %1… %2 %").arg(m.name).arg(Math.floor(100 * Helpers.received(models.progress, v) / Math.max(1, v.size)))
                 // Parada o fallida: se dice por qué y dónde se sigue.
                 if (stopped === "" && v.state === "failed" && v.error)
                     stopped = qsTr("%1 could not be downloaded: %2").arg(m.name).arg(v.error)

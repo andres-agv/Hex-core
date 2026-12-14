@@ -174,6 +174,8 @@ SettingsPage {
                 // La variante elegida: los botones y el progreso son de ella.
                 readonly property var v: page.chosenVariant(m)
                 readonly property bool busy: v.state === "downloading" || v.state === "verifying"
+                // Lo bajado: mientras baja llega aparte del catálogo, para no rehacer las tarjetas.
+                readonly property real got: Helpers.received(page.models.progress, v)
                 readonly property bool open: page.openModel === m.id
                 readonly property string about: page.spanish ? m.aboutEs : m.aboutEn
                 // Para las pruebas, como en las demás filas.
@@ -262,7 +264,7 @@ SettingsPage {
                             // Cómo está la versión elegida.
                             Label {
                                 objectName: "catalogState"
-                                text: card.busy ? Math.floor(100 * card.v.received / Math.max(1, card.v.size)) + " %"
+                                text: card.busy ? Math.floor(100 * card.got / Math.max(1, card.v.size)) + " %"
                                     : card.v.state === "paused" ? qsTr("Paused")
                                     : card.v.state === "installed" ? qsTr("Downloaded")
                                     : Helpers.gigabytes(card.v.size)
@@ -328,7 +330,7 @@ SettingsPage {
                         // El progreso de la descarga.
                         DownloadProgress {
                             visible: card.busy || card.v.state === "paused"
-                            fraction: card.v.received / Math.max(1, card.v.size)
+                            fraction: card.got / Math.max(1, card.v.size)
                         }
                         SettingsNote {
                             objectName: "catalogProgress"
@@ -336,12 +338,12 @@ SettingsPage {
                             visible: text !== ""
                             color: card.v.error !== "" ? Theme.danger : Theme.textDim
                             text: card.v.state === "verifying"
-                                  ? qsTr("Checking what was already downloaded… %1 of %2").arg(Helpers.gigabytes(card.v.received)).arg(Helpers.gigabytes(card.v.size))
+                                  ? qsTr("Checking what was already downloaded… %1 of %2").arg(Helpers.gigabytes(card.got)).arg(Helpers.gigabytes(card.v.size))
                                 : card.v.state === "downloading"
-                                  ? qsTr("Downloading… %1 of %2").arg(Helpers.gigabytes(card.v.received)).arg(Helpers.gigabytes(card.v.size))
+                                  ? qsTr("Downloading… %1 of %2").arg(Helpers.gigabytes(card.got)).arg(Helpers.gigabytes(card.v.size))
                                 : card.v.error !== "" ? card.v.error
                                 : card.v.state === "paused"
-                                  ? qsTr("Paused at %1 of %2.").arg(Helpers.gigabytes(card.v.received)).arg(Helpers.gigabytes(card.v.size))
+                                  ? qsTr("Paused at %1 of %2.").arg(Helpers.gigabytes(card.got)).arg(Helpers.gigabytes(card.v.size))
                                 : card.v.state === "installed" ? qsTr("Downloaded.") : ""
                         }
                         RowLayout {

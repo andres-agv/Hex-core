@@ -241,6 +241,33 @@ private slots:
         QCOMPARE(entry(*lib, "q9/12gb").value("state").toString(), QStringLiteral("available"));
     }
 
+    // Mientras baja, lo que avanza se avisa aparte: el catálogo solo cambia
+    // cuando cambia un estado, por grande que sea el fichero.
+    void elProgresoNoEsUnCambioDeCatalogo() {
+        const QByteArray big = body(6 * 1024 * 1024);
+        m_server.files.insert("/repo/resolve/main/catalog.json",
+            "{\"format\": \"hex-catalog\", \"version\": 1, \"models\": [{\"id\": \"gordo\", \"name\": \"Gordo\", "
+            + fileFields("gordo.hnf", big.size(), sha(big)) + "}]}");
+        m_server.files.insert("/repo/resolve/main/gordo.hnf", big);
+        auto lib = library(QStringLiteral("progreso"));
+        lib->setProgressInterval(0);
+        QSignalSpy catalog(lib.get(), &ModelLibrary::catalogChanged);
+        QSignalSpy progress(lib.get(), &ModelLibrary::progressChanged);
+        qint64 seen = 0;
+        connect(lib.get(), &ModelLibrary::progressChanged, this, [&] {
+            seen = qMax(seen, lib->progress().value(QStringLiteral("gordo")).toLongLong());
+        });
+        QSignalSpy done(lib.get(), &ModelLibrary::downloaded);
+        lib->download(QStringLiteral("gordo"));
+        QTRY_COMPARE_WITH_TIMEOUT(done.size(), 1, 20000);
+        QVERIFY2(catalog.size() <= 6, qPrintable(QString::number(catalog.size())));
+        QVERIFY2(progress.size() > catalog.size(), qPrintable(QStringLiteral("%1 / %2").arg(progress.size()).arg(catalog.size())));
+        QVERIFY(seen > 0);
+        // Al acabar ya no hay nada bajando, y el catálogo dice que está.
+        QVERIFY(lib->progress().isEmpty());
+        QCOMPARE(entry(*lib, "gordo").value("state").toString(), QStringLiteral("installed"));
+    }
+
     void unCatalogoQueNoLoEs() {
         QString error;
         QVERIFY(hexcore::parseCatalog("{\"models\": []}", {}, &error).isEmpty());

@@ -71,7 +71,9 @@ class AppUpdater : public QObject {
     // «idle», «verifying», «downloading», «paused», «failed» o «ready» (bajado y
     // comprobado, listo para instalar).
     Q_PROPERTY(QString state READ state NOTIFY changed)
-    Q_PROPERTY(qint64 received READ received NOTIFY changed)
+    // Lo bajado va con su propio aviso: mientras baja cambia sin parar, y con
+    // `changed` se rehacía todo lo que mira cualquier otra propiedad.
+    Q_PROPERTY(qint64 received READ received NOTIFY progressChanged)
     Q_PROPERTY(qint64 total READ total NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY changed)
     // Este Hex se instaló con el instalador, o es un AppImage: se actualiza solo.
@@ -120,6 +122,7 @@ public:
 
 signals:
     void changed();
+    void progressChanged();
     // El instalador está en marcha: Hex debe cerrarse para que pueda reemplazarlo.
     void quitRequested();
 

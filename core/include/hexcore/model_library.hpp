@@ -107,6 +107,13 @@ class ModelLibrary : public QObject {
     Q_PROPERTY(QString catalogError READ catalogError NOTIFY catalogChanged)
     // Cada modelo del catálogo con sus variantes y su estado aquí: ver `catalog`.
     Q_PROPERTY(QVariantList catalog READ catalog NOTIFY catalogChanged)
+    // Lo que lleva bajado (o comprobado) cada variante con una descarga en
+    // marcha, por su `key`. Va aparte del catálogo: mientras baja cambia cada
+    // pocos cientos de milisegundos, y avisar con `catalogChanged` rehacía
+    // todas las tarjetas, mandaba el estado al móvil y volvía a poner el
+    // perfil del agente en cada aviso. Del catálogo, `received` solo es
+    // exacto cuando la variante cambia de estado; mientras baja, mirar aquí.
+    Q_PROPERTY(QVariantMap progress READ progress NOTIFY progressChanged)
     // La tarjeta gráfica de este equipo, si se sabe: nombre y VRAM en GB (0 si no).
     Q_PROPERTY(QString gpuName READ gpuName NOTIFY gpuChanged)
     Q_PROPERTY(double vramGb READ vramGb NOTIFY gpuChanged)
@@ -165,10 +172,12 @@ public:
 
     // Solo para las pruebas: cada cuánto, como poco, se avisa del progreso.
     void setProgressInterval(int ms) { m_progressMs = ms; }
+    QVariantMap progress() const;
 
 signals:
     void folderChanged();
     void catalogChanged();
+    void progressChanged();
     void installedChanged();
     void gpuChanged();
     // Una variante (por su clave) acabó de bajarse y ya está en la carpeta.

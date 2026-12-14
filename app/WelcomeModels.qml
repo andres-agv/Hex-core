@@ -108,6 +108,7 @@ ColumnLayout {
                 || step.chosenKey === "" && v.state === "installed"
                    && Helpers.samePath(step.models.pathOf(v.file), step.settings.modelPath)
             readonly property bool busy: v.state === "downloading" || v.state === "verifying"
+            readonly property real got: Helpers.received(step.models.progress, v)
             objectName: "welcomeModel_" + m.id
             Layout.fillWidth: true
             enabled: m.fits || v.state === "installed"
@@ -191,7 +192,7 @@ ColumnLayout {
                     visible: card.busy || card.v.state === "paused"
                     Layout.fillWidth: false
                     Layout.preferredWidth: 120
-                    fraction: card.v.received / Math.max(1, card.v.size)
+                    fraction: card.got / Math.max(1, card.v.size)
                 }
                 Label {
                     visible: !card.busy && card.v.state !== "paused"

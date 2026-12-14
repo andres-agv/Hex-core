@@ -29,7 +29,7 @@ ColumnLayout {
         for (const m of models.catalog)
             for (const v of m.variants)
                 if (v.key === key)
-                    return { name: m.name, state: v.state, received: v.received, size: v.size, error: v.error }
+                    return { name: m.name, state: v.state, received: Helpers.received(models.progress, v), size: v.size, error: v.error }
         return null
     }
     function percent(done, total) {

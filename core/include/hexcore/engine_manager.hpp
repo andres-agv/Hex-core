@@ -73,7 +73,9 @@ class EngineManager : public QObject {
     Q_PROPERTY(QString installedRuntime READ installedRuntime NOTIFY changed)
     // «idle», «verifying», «downloading», «paused», «failed» o «installed».
     Q_PROPERTY(QString state READ state NOTIFY changed)
-    Q_PROPERTY(qint64 received READ received NOTIFY changed)
+    // Lo bajado va con su propio aviso: mientras baja cambia sin parar, y con
+    // `changed` se rehacía todo lo que mira cualquier otra propiedad.
+    Q_PROPERTY(qint64 received READ received NOTIFY progressChanged)
     Q_PROPERTY(qint64 total READ total NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY changed)
     // Hay publicada una versión distinta de la instalada (o no hay ninguna instalada).
@@ -121,6 +123,7 @@ public:
 
 signals:
     void changed();
+    void progressChanged();
     // Una versión acabó de instalarse; `runtime` es la ruta de su ejecutable.
     void installed(const QString& version, const QString& runtime);
 

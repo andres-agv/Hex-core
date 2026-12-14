@@ -298,9 +298,10 @@ void AppUpdater::download() {
         if (!m_download)
             return;
         const QString state = m_download->state();
-        if (state == QLatin1String("downloading") || state == QLatin1String("verifying"))
+        const bool moved = (state == QLatin1String("downloading") || state == QLatin1String("verifying")) && state != m_state;
+        if (moved)
             m_state = state;
-        notify();
+        notify(moved);
     });
     connect(m_download, &FileDownload::finished, this, [this](bool ok) {
         FileDownload* done = m_download;
@@ -410,21 +411,27 @@ void AppUpdater::stopDownload() {
     running->deleteLater();
 }
 
+// `force`: cambió el estado. Sin él es solo que la descarga avanza: se avisa
+// aparte y como mucho cada `m_progressMs`.
 void AppUpdater::notify(bool force) {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (!force && now - m_lastNotify < m_progressMs) {
-        if (!m_notifyPending) {
-            m_notifyPending = true;
-            QTimer::singleShot(m_progressMs, this, [this] {
-                m_notifyPending = false;
-                m_lastNotify = QDateTime::currentMSecsSinceEpoch();
-                emit changed();
-            });
-        }
+    if (force) {
+        m_lastNotify = now;
+        emit changed();
+        emit progressChanged();
         return;
     }
-    m_lastNotify = now;
-    emit changed();
+    if (now - m_lastNotify >= m_progressMs) {
+        m_lastNotify = now;
+        emit progressChanged();
+    } else if (!m_notifyPending) {
+        m_notifyPending = true;
+        QTimer::singleShot(m_progressMs, this, [this] {
+            m_notifyPending = false;
+            m_lastNotify = QDateTime::currentMSecsSinceEpoch();
+            emit progressChanged();
+        });
+    }
 }
 
 }
