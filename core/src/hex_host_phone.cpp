@@ -1,10 +1,10 @@
-#include "phone_options.hpp"
+#include "hexcore/hex_host.hpp"
 
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonObject>
 
-namespace hexui {
+namespace hexcore {
 
 namespace {
 

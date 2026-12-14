@@ -108,6 +108,10 @@ qt_add_library(hexcore STATIC
     include/hexcore/memory/memory_service.hpp
     src/memory/memory_service.cpp
     include/hexcore/memory_wiring.hpp
+    include/hexcore/hex_host.hpp
+    src/hex_host.cpp
+    src/hex_host_sharing.cpp
+    src/hex_host_phone.cpp
     include/hexcore/personality.hpp
     src/personality.cpp
     # El acceso desde el móvil: servidor HTTP propio sobre QTcpServer y su página.

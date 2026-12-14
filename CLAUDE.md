@@ -129,7 +129,7 @@ que portar.
     de los temas que la persona tiene puestos solo le ofrece los de `tools`
     (lo elegido no cambia, por si se carga otro modelo). Un modelo fuera del
     catálogo, o sin bloque, va como antes. Lo pone `followAgentProfile` en
-    `backend.cpp`, como `image_chat`. Los valores salen de medir cada modelo
+    `HexHost`, como `image_chat`. Los valores salen de medir cada modelo
     con el banco del motor, no a ojo. El fake runtime pone
     «{muestreo t= k= p= r=}» en la cabecera del eco si le llega muestreo.
     Encima va lo que la persona cambie en su equipo (`Settings::agentOverride`,
@@ -180,7 +180,7 @@ que portar.
     su interruptor. La barra solo enseña los temas encendidos, con cuántos
     permisos tienen activos (una píldora «1/2» junto al nombre), no cuáles. Lo elegido **no es de cada conversación**: vale para todas
     y se guarda en los ajustes (`agent/tools`; la aplicación lo lleva y lo
-    trae en `backend.cpp`). La columna `tools` de la conversación solo apunta
+    trae en `HexHost`). La columna `tools` de la conversación solo apunta
     lo que había al crearla; no se restaura. Por dentro siguen siendo
     herramientas aparte, y la apagada ni se le declara al modelo.
   - Pendiente: herramientas de larga duración (un observador); un modelo
@@ -455,7 +455,12 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   espera a que termine y lanza el nuevo; la conversación en pantalla se conserva
   y el turno siguiente se la lleva entera al motor nuevo. A media respuesta no
   se puede recargar. El idioma cambia al momento (`engine.retranslate()`). Lo que
-  ata ajustes y sesión está en `hexui::loadMainWindow` (`backend.cpp`).
+  ata ajustes y sesión está en el núcleo, en `hexcore::HexHost`
+  (`core/src/hex_host*.cpp`, 2026-12-14): es dueño de `ModelLibrary`,
+  `EngineManager`, `AppUpdater`, `EngineServer` y `EngineLink` y lleva sus
+  reglas, sin saber nada de ventanas. `hexui::loadMainWindow` (`backend.cpp`)
+  solo lo crea y enseña sus piezas a QML; un servidor sin pantalla lo crearía
+  igual. **Una regla nueva de la aplicación va en `HexHost`, no en `app/`.**
   Aspecto de los ajustes (rehecho el 2026-12-08 sobre la maqueta
   `maqueta-ui/ajustes.html` de la documentación privada): el menú lateral va por grupos
   (Modelo, Asistente, Aplicación, Dispositivos; `group`, `page` y `about` en
@@ -553,7 +558,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   chat» y «Modelo de imagen» (un ComboBox con «Ninguno»), y en la píldora del modelo
   de la cabecera también se elige. **Un modelo de imagen nunca se
   carga como modelo de chat**: «Guardar y recargar» lo rechaza
-  (`ModelLibrary::kindOf`, por el nombre del fichero) y `backend.cpp` no arranca
+  (`ModelLibrary::kindOf`, por el nombre del fichero) y `HexHost::startChat` no arranca
   el motor con él. Generar imágenes: ver «Imágenes: el modelo de texto pide, el
   de imagen pinta».
 - **Motor Héctor** (la tarjeta `EngineGroup`: en Ajustes › Actualizaciones,
@@ -878,7 +883,7 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   tanto baja el motor (si no hay ninguno elegido) y el modelo elegido
   (`WelcomeDownloads`); se puede entrar sin que acaben: el primer modelo de
   texto que acaba de bajar pasa a ser el de chat si no había ninguno
-  (`backend.cpp`, también en otra ejecución), y al abrir sin motor elegido se
+  (`HexHost`, también en otra ejecución), y al abrir sin motor elegido se
   pone el instalado. Se vuelve a ver desde Ajustes › Actualizaciones
   («Bienvenida», `open(true)`): no marca nada ni cambia lo que la persona no
   cambie. Si Hex se cierra con el motor o el primer modelo a medias, al
@@ -987,7 +992,7 @@ lista de equipos y para quitarlos. Para cada uso lanza su propio `helios_runtime
 cual; lo que el motor dice por stderr antes de `ready` va como eventos
 `diagnostic`. Un solo equipo a la vez: el que llega echa al anterior. Antes
 del primer motor prestado, este Hex suelta el suyo (`ChatSession::releaseEngine`,
-`app/engine_sharing.cpp`). Quien lo usa es `EngineLink`: busca (`discover`),
+`core/src/hex_host_sharing.cpp`). Quien lo usa es `EngineLink`: busca (`discover`),
 empareja (`pair`) y pregunta qué modelos hay (`refreshModels`, por casa o por
 Tailscale). Las negativas llevan código `hex_*` y un texto para la persona
 (`RuntimeClient::refusal`, `EngineLink::describe`). Quien presta contesta a la búsqueda por cada
@@ -1026,7 +1031,7 @@ de imagen (por el nombre del fichero, nunca rutas; los del otro equipo si el
 motor es prestado), razonamiento, «Usar la web», tema y acento (la página
 coge los colores de `Theme.qml`, copiados en `phone-agent.js`). Son los
 ajustes de Hex: cambiarlos allí los cambia aquí. Qué se ve y cómo se aplica lo
-dice la aplicación (`app/phone_options.cpp`, con `RemoteServer::setOptions`),
+dice la aplicación (`core/src/hex_host_phone.cpp`, con `RemoteServer::setOptions`),
 con las mismas reglas que la cabecera de la ventana; el núcleo solo lo lleva
 (`remote_options.cpp`). Motor, contexto, carpetas, descargas, la cuenta y el
 acceso externo se quedan en el PC.

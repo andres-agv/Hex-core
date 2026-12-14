@@ -1,28 +1,28 @@
-#include "engine_sharing.hpp"
+#include "hexcore/hex_host.hpp"
 
 #include <QDir>
 #include <QElapsedTimer>
 #include <QTimer>
 
-namespace hexui {
+namespace hexcore {
 
 namespace {
 // Lo más que se espera a que este equipo suelte su modelo antes de prestar el motor.
 constexpr int kRoomMs = 20000;
 }
 
-EngineSharing wireEngineSharing(QQmlApplicationEngine& engine, hexcore::ChatSession& chat,
-                                hexcore::Settings& settings, hexcore::ModelLibrary* models,
-                                hexcore::RemoteAccount* account) {
-    qmlRegisterUncreatableType<hexcore::EngineServer>("HexCore.Backend", 1, 0, "EngineServer",
-                                                      QStringLiteral("lo crea la aplicación"));
-    qmlRegisterUncreatableType<hexcore::EngineLink>("HexCore.Backend", 1, 0, "EngineLink",
-                                                    QStringLiteral("lo crea la aplicación"));
-    EngineSharing sharing;
+// El motor entre equipos: el de este prestado a otro (`EngineServer`, con su
+// interruptor en Acceso externo) y el de otro usado aquí (`EngineLink`, en
+// Motor y modelo). Los dos siguen a los ajustes.
+void HexHost::wireSharing() {
+    ChatSession& chat = m_chat;
+    Settings& settings = m_settings;
+    ModelLibrary* const models = m_models;
+    RemoteAccount* const account = m_remote ? m_remote->account() : nullptr;
 
     // Prestar el de este equipo: su motor y su carpeta de modelos, nunca lo del otro.
-    auto* lender = new hexcore::EngineServer(&engine);
-    sharing.lender = lender;
+    auto* lender = new EngineServer(this);
+    m_lender = lender;
     if (!settings.dataFolder().isEmpty())
         lender->openDevices(QDir(settings.dataFolder()).filePath(QStringLiteral("engine-devices.json")));
     // La misma cuenta que la del móvil.
@@ -66,15 +66,14 @@ EngineSharing wireEngineSharing(QQmlApplicationEngine& engine, hexcore::ChatSess
     });
 
     // Usar el de otro: al abrir, qué modelos tiene, si ya está emparejado.
-    auto* link = new hexcore::EngineLink(&settings, &engine);
-    sharing.link = link;
+    auto* link = new EngineLink(&settings, this);
+    m_link = link;
     if (settings.remoteEngine() && settings.remotePaired())
         QTimer::singleShot(500, link, [link] { link->refreshModels(); });
     QObject::connect(&settings, &hexcore::Settings::engineChanged, link, [link, &settings] {
         if (settings.remoteEngine() && settings.remotePaired() && link->modelsState() == QLatin1String("idle"))
             link->refreshModels();
     });
-    return sharing;
 }
 
 }
