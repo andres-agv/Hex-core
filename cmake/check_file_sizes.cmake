@@ -13,7 +13,7 @@ endif()
 
 set(patterns)
 foreach(dir IN LISTS DIRS)
-    foreach(ext cpp hpp h c cu cuh qml js py)
+    foreach(ext cpp hpp h c cu cuh qml js py css html)
         list(APPEND patterns "${ROOT}/${dir}/*.${ext}")
     endforeach()
 endforeach()

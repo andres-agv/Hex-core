@@ -44,6 +44,24 @@ QtObject {
     })
     readonly property var current: palettes[name] || palettes.graphite
 
+    // Los temas y los acentos que se pueden elegir, con su nombre: lo que
+    // enseñan Ajustes › Interfaz y la bienvenida. Uno nuevo es su entrada
+    // aquí, sus colores en `palettes` o `accents`, su id en `Settings` y lo
+    // mismo en la página del móvil (phone-agent.js).
+    readonly property var themeChoices: [
+        { id: "graphite", name: qsTranslate("InterfacePage", "Graphite") },
+        { id: "black", name: qsTranslate("InterfacePage", "Black") },
+        { id: "light", name: qsTranslate("InterfacePage", "Light", "theme") }
+    ]
+    readonly property var accentChoices: [
+        { id: "mint", name: qsTranslate("InterfacePage", "Mint") },
+        { id: "blue", name: qsTranslate("InterfacePage", "Blue") },
+        { id: "violet", name: qsTranslate("InterfacePage", "Violet") },
+        { id: "amber", name: qsTranslate("InterfacePage", "Amber") },
+        { id: "rose", name: qsTranslate("InterfacePage", "Rose") },
+        { id: "neutral", name: qsTranslate("InterfacePage", "Neutral", "accent") }
+    ]
+
     // Cada acento en dos tonos: el claro para los temas oscuros y el hondo para
     // el tema claro, que sobre blanco el claro no se lee. `text` es la letra
     // que va encima del acento (el botón de enviar).

@@ -9,7 +9,26 @@
 #include <QProcess>
 #endif
 
+#include <QStringList>
+
 namespace hexcore {
+
+GpuInfo bestOfNvidiaSmi(const QString& output) {
+    GpuInfo best;
+    const QStringList lines = output.split(QLatin1Char('\n'));
+    for (const QString& line : lines) {
+        // El nombre puede llevar comas: la memoria es lo de detrás de la última.
+        const qsizetype comma = line.lastIndexOf(QLatin1Char(','));
+        if (comma < 0)
+            continue;
+        const qint64 vram = line.mid(comma + 1).trimmed().toLongLong() * 1024 * 1024;
+        if (vram > best.vramBytes) {
+            best.vramBytes = vram;
+            best.name = line.left(comma).trimmed();
+        }
+    }
+    return best;
+}
 
 #ifdef Q_OS_WIN
 
@@ -43,17 +62,7 @@ GpuInfo detectGpu() {
     smi.start(QStringLiteral("nvidia-smi"),
               {QStringLiteral("--query-gpu=name,memory.total"), QStringLiteral("--format=csv,noheader,nounits")});
     if (smi.waitForFinished(3000) && smi.exitStatus() == QProcess::NormalExit && smi.exitCode() == 0) {
-        const QStringList lines = QString::fromUtf8(smi.readAllStandardOutput()).split(QLatin1Char('\n'));
-        for (const QString& line : lines) {
-            const int comma = line.lastIndexOf(QLatin1Char(','));
-            if (comma < 0)
-                continue;
-            const qint64 vram = line.mid(comma + 1).trimmed().toLongLong() * 1024 * 1024;
-            if (vram > best.vramBytes) {
-                best.vramBytes = vram;
-                best.name = line.left(comma).trimmed();
-            }
-        }
+        best = bestOfNvidiaSmi(QString::fromUtf8(smi.readAllStandardOutput()));
         if (best.vramBytes > 0)
             return best;
     } else {

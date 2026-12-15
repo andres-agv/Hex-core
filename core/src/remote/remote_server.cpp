@@ -351,7 +351,8 @@ void RemoteServer::route(QTcpSocket* socket, const HttpRequest& request) {
         return;
     }
     if (get && (path == QLatin1String("/phone.js") || path == QLatin1String("/phone-markdown.js") ||
-                path == QLatin1String("/phone-text.js") || path == QLatin1String("/phone-agent.js"))) {
+                path == QLatin1String("/phone-text.js") || path == QLatin1String("/phone-agent.js") ||
+                path == QLatin1String("/phone-messages.js"))) {
         reply(socket, 200, "text/javascript; charset=utf-8", resource(path.mid(1)));
         return;
     }

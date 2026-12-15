@@ -1,4 +1,6 @@
 // Los ajustes: qué se guarda, qué no, y qué avisa de un cambio.
+#include <QFile>
+#include <QRegularExpression>
 #include <QDir>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -22,6 +24,42 @@ static QString absolute(const QString& rest) {
 class SettingsTest : public QObject {
     Q_OBJECT
 private slots:
+    // Los temas y los acentos de `Settings` son los que la ventana y la página
+    // del móvil saben pintar y enseñan para elegir: ni uno más ni uno menos.
+    void losTemasSonLosMismosEnTodasPartes() {
+        const auto read = [](const char* file) {
+            QFile source(QStringLiteral(HEX_SOURCE_DIR "/") + QLatin1String(file));
+            return source.open(QIODevice::ReadOnly) ? QString::fromUtf8(source.readAll()) : QString();
+        };
+        // Lo que hay entre `from` y la primera línea que cierra ese bloque.
+        const auto block = [](const QString& text, const QString& from, const QString& end) {
+            const qsizetype at = text.indexOf(from);
+            return at < 0 ? QString() : text.mid(at, text.indexOf(end, at) - at);
+        };
+        // Las claves de un objeto (`  mint: {`) o los ids de una lista (`{ id: "mint"`).
+        const auto found = [](const QString& text, const QString& pattern) {
+            QStringList ids;
+            auto it = QRegularExpression(pattern, QRegularExpression::MultilineOption).globalMatch(text);
+            while (it.hasNext())
+                ids.append(it.next().captured(1));
+            return ids;
+        };
+        const QString window = read("app/Theme.qml"), phone = read("core/remote/phone-agent.js"),
+                      words = read("core/remote/phone-text.js");
+        QVERIFY(!window.isEmpty() && !phone.isEmpty() && !words.isEmpty());
+        const QStringList themes = Settings::themes(), accents = Settings::accents();
+        const QString key = QStringLiteral("^\\s+(\\w+): \\{\\s*$"), id = QStringLiteral("\\{ id: \"(\\w+)\"");
+        QCOMPARE(found(block(window, "property var palettes:", "\n    })"), key), themes);
+        QCOMPARE(found(block(window, "property var themeChoices:", "\n    ]"), id), themes);
+        QCOMPARE(found(block(window, "property var accents:", "\n    })"), QStringLiteral("^        (\\w+): \\{\\s*$")), accents);
+        QCOMPARE(found(block(window, "property var accentChoices:", "\n    ]"), id), accents);
+        QCOMPARE(found(block(phone, "const PALETTES = {", "\n};"), QStringLiteral("^  (\\w+): \\{")), themes);
+        QCOMPARE(found(block(phone, "const ACCENTS = {", "\n};"), QStringLiteral("^  (\\w+): \\{")), accents);
+        // Y en el móvil cada tema tiene su nombre, en los dos idiomas.
+        for (const QString& theme : themes)
+            QCOMPARE(words.count(QStringLiteral("theme%1%2:").arg(theme.at(0).toUpper()).arg(theme.mid(1))), 2);
+    }
+
     void sinNadaElegidoNoEstaConfigurado() {
         Settings settings;
         QVERIFY(!settings.configured());

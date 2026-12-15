@@ -214,6 +214,27 @@ private slots:
         QVERIFY(reopened->received() > 0);
     }
 
+    // Al seguir, el servidor no hace caso del trozo pedido y lo manda entero:
+    // se empieza de cero, sin pegar lo nuevo detrás de lo que había.
+    void elServidorNoHaceCasoDelTrozo() {
+        auto engines = manager(QStringLiteral("entero"));
+        m_server.cutAt = 120000;
+        engines->install();
+        QTRY_COMPARE(engines->state(), QStringLiteral("paused"));
+        m_server.cutAt = -1;
+        m_server.ignoreRange = true;
+        m_server.requests.clear();
+        engines->install();
+        QTRY_COMPARE(engines->state(), QStringLiteral("installed"));
+        bool asked = false;
+        for (const QByteArray& request : std::as_const(m_server.requests))
+            asked = asked || request.toLower().contains("range: bytes=");
+        QVERIFY(asked);
+        QFile file(QDir(engines->folder()).filePath(QStringLiteral("2026.12.05/cublas64_13.dll")));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), m_dll);
+    }
+
     void tiraLoQueNoCuadra() {
         // El servidor da otro contenido que el del manifiesto.
         m_server.files.insert("/releases/latest/download/cublas64_13.dll", body(350000, 9));

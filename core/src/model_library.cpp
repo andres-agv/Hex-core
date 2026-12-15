@@ -332,6 +332,7 @@ void ModelLibrary::download(const QString& key) {
         return;
     auto job = std::make_shared<Job>();
     job->key = key;
+    job->variant = *model;
     job->total = model->size;
     m_jobs.insert(key, job);
     if (m_folder.isEmpty() || !QDir().mkpath(m_folder)) {
@@ -374,9 +375,9 @@ void ModelLibrary::start(Job& job, const CatalogVariant& model) {
 
 void ModelLibrary::hashExisting(const QString& key, qint64 have) {
     const auto job = m_jobs.value(key);
-    const CatalogVariant* model = find(key);
-    if (!job || !model || job->state != QLatin1String("verifying") || !job->file)
+    if (!job || job->state != QLatin1String("verifying") || !job->file)
         return;
+    const CatalogVariant* model = &job->variant;
     const QByteArray chunk = job->file->read(qMin(kHashChunk, have - job->received));
     if (chunk.isEmpty()) {
         fail(*job, tr("Could not read what was already downloaded."), false);
@@ -469,9 +470,9 @@ void ModelLibrary::request(Job& job, const CatalogVariant& model) {
 
 void ModelLibrary::finish(const QString& key) {
     const auto job = m_jobs.value(key);
-    const CatalogVariant* model = find(key);
-    if (!job || !model)
+    if (!job)
         return;
+    const CatalogVariant* model = &job->variant;
     const QByteArray sum = job->hash->result().toHex();
     job->file->close();
     if (job->received != model->size || sum != model->sha256) {
@@ -495,8 +496,7 @@ void ModelLibrary::finish(const QString& key) {
 void ModelLibrary::fail(Job& job, const QString& error, bool keepPart) {
     stop(job);
     if (!keepPart) {
-        if (const CatalogVariant* model = find(job.key))
-            QFile::remove(partPath(*model));
+        QFile::remove(partPath(job.variant));
         job.received = 0;
     }
     job.state = keepPart && job.received > 0 ? QStringLiteral("paused") : QStringLiteral("failed");
@@ -526,11 +526,17 @@ void ModelLibrary::pause(const QString& key) {
 }
 
 void ModelLibrary::discard(const QString& key) {
-    if (const auto job = m_jobs.value(key))
+    // Con una descarga en marcha, su fichero es el de la variante con la que empezó.
+    QString part;
+    if (const auto job = m_jobs.value(key)) {
         stop(*job);
+        part = partPath(job->variant);
+    } else if (const CatalogVariant* model = find(key)) {
+        part = partPath(*model);
+    }
     m_jobs.remove(key);
-    if (const CatalogVariant* model = find(key))
-        QFile::remove(partPath(*model));
+    if (!part.isEmpty())
+        QFile::remove(part);
     changed(true);
 }
 

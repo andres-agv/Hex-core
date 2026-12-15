@@ -110,6 +110,12 @@ public:
     QString language() const { return m_language; }
     void setLanguage(const QString& language);
 
+    // Los temas y los acentos que hay, por su id y en el orden en que se
+    // enseñan. Es la lista: `setTheme`/`setAccent` no aceptan otro, y la
+    // ventana (Theme.qml) y la página del móvil (phone-agent.js) tienen que
+    // traer los colores de cada uno (lo comprueba una prueba).
+    static QStringList themes();
+    static QStringList accents();
     // El tema de la interfaz: "graphite" (el de entrada), "black" o "light".
     QString theme() const { return m_theme; }
     void setTheme(const QString& theme);

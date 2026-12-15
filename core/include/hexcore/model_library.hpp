@@ -193,6 +193,9 @@ private:
 
     struct Job {
         QString key;
+        // La variante como era al empezar: si el catálogo cambia a media
+        // descarga (se refresca, falla, ya no la trae), se acaba con esta.
+        CatalogVariant variant;
         QString state;       // como en `catalog`
         qint64 received = 0;
         qint64 total = 0;

@@ -3,6 +3,8 @@
 #include <QByteArray>
 #include <QHash>
 #include <QList>
+#include <QPair>
+#include <QPointer>
 #include <QString>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -11,13 +13,25 @@ namespace testing {
 
 // Un servidor de ficheros de mentira en este equipo, que entiende «Range» como
 // Hugging Face. `ignoreRange`: contesta siempre entero. `cutAt`: corta la
-// conexión tras mandar esos bytes del cuerpo.
+// conexión tras mandar esos bytes del cuerpo. `holdAt`: manda esos bytes y se
+// queda con el resto hasta `release()`, para que algo pase a media descarga.
 class FileServer : public QTcpServer {
 public:
     QHash<QByteArray, QByteArray> files;
     QList<QByteArray> requests;
     bool ignoreRange = false;
     qint64 cutAt = -1;
+    qint64 holdAt = -1;
+    int held() const { return int(m_held.size()); }
+    void release() {
+        for (const auto& [socket, rest] : std::as_const(m_held)) {
+            if (!socket)
+                continue;
+            socket->write(rest);
+            socket->disconnectFromHost();
+        }
+        m_held.clear();
+    }
 
     FileServer() {
         listen(QHostAddress::LocalHost);
@@ -56,6 +70,11 @@ public:
                         "\r\nConnection: close\r\n\r\n";
                 if (cutAt >= 0)
                     part = part.left(cutAt);
+                if (holdAt >= 0 && part.size() > holdAt) {
+                    socket->write(head + part.left(holdAt));
+                    m_held.append({socket, part.mid(holdAt)});
+                    return;
+                }
                 socket->write(head + part);
                 socket->disconnectFromHost();
             });
@@ -65,6 +84,9 @@ public:
     QString url(const QString& path) const {
         return QStringLiteral("http://127.0.0.1:%1%2").arg(serverPort()).arg(path);
     }
+
+private:
+    QList<QPair<QPointer<QTcpSocket>, QByteArray>> m_held;
 };
 
 }

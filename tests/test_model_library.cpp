@@ -9,6 +9,7 @@
 #include <QTest>
 
 #include "file_server.hpp"
+#include "hexcore/gpu_info.hpp"
 #include "hexcore/model_library.hpp"
 #include "hexcore/settings.hpp"
 
@@ -93,6 +94,8 @@ private slots:
         m_server.requests.clear();
         m_server.ignoreRange = false;
         m_server.cutAt = -1;
+        m_server.holdAt = -1;
+        m_server.release();
         m_server.files.insert("/repo/resolve/main/catalog.json", catalog("tiny.hnf", m_model.size(), sha(m_model)));
         m_server.files.insert("/repo/resolve/main/tiny.hnf", m_model);
     }
@@ -266,6 +269,52 @@ private slots:
         // Al acabar ya no hay nada bajando, y el catálogo dice que está.
         QVERIFY(lib->progress().isEmpty());
         QCOMPARE(entry(*lib, "gordo").value("state").toString(), QStringLiteral("installed"));
+    }
+
+    // El catálogo cambia a media descarga y ya no trae esa variante: la
+    // descarga acaba igual, con la variante con la que empezó (antes se
+    // quedaba «descargando» para siempre).
+    // Lo que contesta nvidia-smi: gana la de más memoria; lo que no es una
+    // tarjeta no cuenta.
+    void laTarjetaDeMasMemoria() {
+        const hexcore::GpuInfo best = hexcore::bestOfNvidiaSmi(QStringLiteral(
+            "NVIDIA GeForce GTX 1050, 2048\r\nNVIDIA RTX A4000, Ada, 16376\nsin coma\nRara, muchos\n\n"));
+        QCOMPARE(best.name, QStringLiteral("NVIDIA RTX A4000, Ada"));
+        QCOMPARE(best.vramBytes, qint64(16376) * 1024 * 1024);
+        QCOMPARE(hexcore::bestOfNvidiaSmi(QStringLiteral("No devices were found\n")).vramBytes, qint64(0));
+        // La de este equipo: sin tarjeta no hay nombre, y al revés.
+        const hexcore::GpuInfo mine = hexcore::detectGpu();
+        QCOMPARE(mine.name.isEmpty(), mine.vramBytes == 0);
+    }
+
+    void elCatalogoCambiaAMediaDescarga() {
+        const QByteArray big = body(400000);
+        const QByteArray withIt = "{\"format\": \"hex-catalog\", \"version\": 1, \"models\": [{\"id\": \"gordo\", "
+                                  "\"name\": \"Gordo\", " + fileFields("gordo.hnf", big.size(), sha(big)) + "}]}";
+        m_server.files.insert("/repo/resolve/main/catalog.json", withIt);
+        m_server.files.insert("/repo/resolve/main/gordo.hnf", big);
+        auto lib = library(QStringLiteral("cambia"));
+        QSignalSpy done(lib.get(), &ModelLibrary::downloaded);
+        // El servidor manda una parte y se queda con el resto.
+        m_server.holdAt = 100000;
+        lib->download(QStringLiteral("gordo"));
+        QTRY_COMPARE(m_server.held(), 1);
+        QCOMPARE(entry(*lib, "gordo").value("state").toString(), QStringLiteral("downloading"));
+        // Otro catálogo, sin él.
+        m_server.files.insert("/repo/resolve/main/catalog.json",
+            "{\"format\": \"hex-catalog\", \"version\": 1, \"models\": [{\"id\": \"otro\", \"name\": \"Otro\", "
+            + fileFields("otro.hnf", m_model.size(), sha(m_model)) + "}]}");
+        lib->refreshCatalog();
+        QTRY_VERIFY(!entry(*lib, "otro").isEmpty());
+        QVERIFY(entry(*lib, "gordo").isEmpty());
+        m_server.release();
+        QTRY_COMPARE_WITH_TIMEOUT(done.size(), 1, 20000);
+        QVERIFY(lib->progress().isEmpty());
+        QFile file(done.first().at(1).toString());
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.size(), qint64(big.size()));
+        QVERIFY(!QFile::exists(file.fileName() + ".part"));
+        QCOMPARE(lib->installed().size(), 1);
     }
 
     void unCatalogoQueNoLoEs() {

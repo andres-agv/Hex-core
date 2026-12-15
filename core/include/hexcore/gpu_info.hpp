@@ -16,4 +16,9 @@ struct GpuInfo {
 // /sys. Sin tarjeta o sin forma de saberlo, vacío.
 GpuInfo detectGpu();
 
+// La de más VRAM de lo que contesta `nvidia-smi --query-gpu=name,memory.total
+// --format=csv,noheader,nounits`: una línea «nombre, MiB» por tarjeta. Las
+// líneas que no se entienden no cuentan.
+GpuInfo bestOfNvidiaSmi(const QString& output);
+
 }

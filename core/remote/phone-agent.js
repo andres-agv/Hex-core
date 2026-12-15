@@ -200,9 +200,10 @@ function renderSettings(body) {
 
   const look = card(t("look"), body);
   const themes = el("div", "swatches");
-  for (const [id, name] of [["graphite", "themeGraphite"], ["black", "themeBlack"], ["light", "themeLight"]]) {
+  for (const id of Object.keys(PALETTES)) {
     const p = PALETTES[id];
-    const b = el("button", "theme-chip" + (o.theme === id ? " on" : ""), t(name));
+    // Su nombre: «themeGraphite», «themeBlack»… en phone-text.js.
+    const b = el("button", "theme-chip" + (o.theme === id ? " on" : ""), t("theme" + id[0].toUpperCase() + id.slice(1)));
     b.style.background = p.window; b.style.color = p.text;
     b.onclick = () => setOption("theme", id);
     themes.appendChild(b);

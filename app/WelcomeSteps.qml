@@ -154,11 +154,7 @@ Item {
                         Layout.fillWidth: true
                         spacing: 14
                         Repeater {
-                            model: [
-                                { id: "graphite", name: qsTr("Graphite") },
-                                { id: "black", name: qsTr("Black") },
-                                { id: "light", name: qsTr("Light", "theme") }
-                            ]
+                            model: Theme.themeChoices
                             ThemeCard {
                                 required property var modelData
                                 objectName: "welcomeTheme_" + modelData.id
@@ -174,14 +170,7 @@ Item {
                         Layout.fillWidth: true
                         spacing: 4
                         Repeater {
-                            model: [
-                                { id: "mint", name: qsTr("Mint") },
-                                { id: "blue", name: qsTr("Blue") },
-                                { id: "violet", name: qsTr("Violet") },
-                                { id: "amber", name: qsTr("Amber") },
-                                { id: "rose", name: qsTr("Rose") },
-                                { id: "neutral", name: qsTr("Neutral", "accent") }
-                            ]
+                            model: Theme.accentChoices
                             AccentChip {
                                 required property var modelData
                                 objectName: "welcomeAccent_" + modelData.id

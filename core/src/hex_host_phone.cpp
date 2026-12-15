@@ -8,10 +8,6 @@ namespace hexcore {
 
 namespace {
 
-const QStringList kThemes{QStringLiteral("graphite"), QStringLiteral("black"), QStringLiteral("light")};
-const QStringList kAccents{QStringLiteral("mint"),  QStringLiteral("blue"), QStringLiteral("violet"),
-                           QStringLiteral("amber"), QStringLiteral("rose"), QStringLiteral("neutral")};
-
 // El nombre de un modelo: el del catálogo, o el fichero sin `.hnf` (como
 // `modelName` de Main.qml).
 QString nameOf(hexcore::ModelLibrary* models, const QString& file) {
@@ -92,11 +88,11 @@ void wirePhoneOptions(hexcore::RemoteServer& remote, hexcore::ChatSession& chat,
             settings.setWebAllowed(value.toBool());
             return true;
         }
-        if (key == QLatin1String("theme") && kThemes.contains(value.toString())) {
+        if (key == QLatin1String("theme") && Settings::themes().contains(value.toString())) {
             settings.setTheme(value.toString());
             return true;
         }
-        if (key == QLatin1String("accent") && kAccents.contains(value.toString())) {
+        if (key == QLatin1String("accent") && Settings::accents().contains(value.toString())) {
             settings.setAccent(value.toString());
             return true;
         }

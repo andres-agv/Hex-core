@@ -779,6 +779,12 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   de lo ya visto desaparezca (`splitThinking`, que lo dice en `ended`), y Hex
   corta el tramo (`TurnState::endedEarly`): acaba como un final normal, no como
   parado por la persona.
+  **Temas y acentos, una lista** (2026-12-15): los ids están en
+  `Settings::themes()`/`accents()`; los nombres que se eligen, en
+  `Theme.themeChoices`/`accentChoices`. Los colores siguen en dos sitios
+  (`Theme.qml` y `phone-agent.js`): `SettingsTest` falla si no coinciden.
+  **Una descarga de modelo lleva su variante** (`Job::variant`): no depende
+  del catálogo que haya cuando acaba.
   **Enchufar una herramienta no toca `ChatSession`** (2026-12-15):
   `addAgentTool` la mete en el catálogo del agente (así entrarán las de un
   plugin MCP) y sale sola si se destruye; las que trae Hex se nombran solo en
@@ -912,7 +918,7 @@ y la respuesta en curso va por eventos (`text/event-stream`: `snapshot` al
 conectar y luego `state`, `message` con la fila cambiada, `messages` si la
 lista se rehace y `conversations`; los cambios se juntan 50 ms, sin reiniciar la espera con cada token, y la página suelta la respuesta letra a letra entre un evento y otro; lo dicho antes de pedir una imagen va encima de ella, por su `said`, como en la ventana). La página
 (`core/remote/phone.html`, con sus estilos `phone.css`, sus scripts `phone.js`,
-`phone-markdown.js` y `phone-text.js` (los textos), su manifiesto y el icono de la app, en recursos) no
+`phone-markdown.js`, `phone-messages.js`, `phone-agent.js` y `phone-text.js` (los textos), su manifiesto y el icono de la app, en recursos) no
 lleva nada en línea ni nada de Internet (la política de contenido solo deja
 cargar lo de Hex), con su Markdown que lo escapa todo antes de dar formato y los textos en los dos
 idiomas (el de Hex, que llega en `state.lang`). Interruptor en Ajustes ›

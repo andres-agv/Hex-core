@@ -66,6 +66,7 @@ add_test(NAME MemoryStoreTest COMMAND test_memory_store)
 
 qt_add_executable(test_settings test_settings.cpp)
 target_link_libraries(test_settings PRIVATE Qt6::Test hexcore)
+target_compile_definitions(test_settings PRIVATE HEX_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 add_test(NAME SettingsTest COMMAND test_settings)
 
 # ChatSession sobre el runtime de mentira, un ejecutable por tema; lo común,
