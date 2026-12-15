@@ -230,6 +230,12 @@ function scrollDown() { list.scrollTop = list.scrollHeight; }
 // Si la persona mueve la lista, no se le lleva abajo (ver `easeDown`).
 list.addEventListener("touchstart", () => stopEasing(), { passive: true });
 list.addEventListener("wheel", () => stopEasing(), { passive: true });
+// Lejos del final, la flecha para volver.
+const toEnd = $("toEndBtn");
+toEnd.setAttribute("aria-label", t("toEnd"));
+function showToEnd() { toEnd.classList.toggle("hidden", messages.length === 0 || nearBottom()); }
+list.addEventListener("scroll", showToEnd, { passive: true });
+toEnd.onclick = () => { stopEasing(); list.scrollTo({ top: list.scrollHeight, behavior: "smooth" }); };
 
 function setMessages(all) {
   messages = all.slice();
@@ -239,6 +245,7 @@ function setMessages(all) {
   for (let i = 0; i < messages.length; ++i) renderMessage(i);
   updateHello();
   scrollDown();
+  showToEnd();
 }
 
 function updateHello() {

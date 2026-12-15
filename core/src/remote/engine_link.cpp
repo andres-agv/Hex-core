@@ -35,6 +35,7 @@ EngineLink::EngineLink(Settings* settings, QObject* parent) : QObject(parent), m
         emit serversChanged();
     });
     connect(m_settings, &Settings::remoteServerChanged, this, [this] {
+        ++m_modelsTurn;
         m_models.clear();
         m_modelsState = QStringLiteral("idle");
         m_modelsError.clear();
@@ -217,11 +218,14 @@ void EngineLink::refreshModels() {
     m_modelsError.clear();
     emit modelsChanged();
     const QStringList hosts = m_settings->remoteHosts();
+    const int turn = ++m_modelsTurn;
     ask(hosts,
         {{QStringLiteral("hex_engine"), 1}, {QStringLiteral("op"), QStringLiteral("models")},
          {QStringLiteral("key"), m_settings->remoteKey()}},
         m_settings->remoteServerKey(),
-        [this, hosts](const QJsonObject& reply, const QString& host, const QByteArray&) {
+        [this, hosts, turn](const QJsonObject& reply, const QString& host, const QByteArray&) {
+            if (turn != m_modelsTurn)
+                return;
             if (reply.isEmpty() || reply.contains(QStringLiteral("code"))) {
                 m_modelsState = QStringLiteral("error");
                 m_modelsError = describe(reply.isEmpty() ? QStringLiteral("hex_unreachable")

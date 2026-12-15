@@ -141,6 +141,8 @@ Item {
         // la deja donde está hasta que vuelva abajo o mande otro mensaje.
         property bool following: true
         property bool pinning: false
+        // Lejos del final: se ofrece la flecha para volver (`toEndButton`).
+        readonly property bool awayFromEnd: contentY + height < originY + contentHeight - 80
         function toEnd() {
             pinning = true;
             positionViewAtEnd();
@@ -160,6 +162,44 @@ Item {
             generating: conversation.chat.state === ChatSession.Generating && index === list.count - 1
             fileActions: conversation.fileActions
             onImageOpened: picture => imageViewer.show(picture)
+        }
+    }
+
+    // Subido a leer lo de antes: una flecha, sobre la caja, para volver al final.
+    AbstractButton {
+        id: toEndButton
+        objectName: "toEnd"
+        readonly property bool wanted: conversation.progress === 1 && list.count > 0 && list.awayFromEnd
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: contextLow.top
+        anchors.bottomMargin: 10
+        width: 34
+        height: 34
+        opacity: wanted ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 140 } }
+        text: qsTr("Go to the latest message")
+        Accessible.name: text
+        ToolTip.text: text
+        ToolTip.visible: hovered
+        ToolTip.delay: 600
+        background: Rectangle {
+            radius: width / 2
+            color: toEndButton.hovered || toEndButton.pressed ? Theme.controlHover : Theme.card
+            border.width: 1
+            border.color: Theme.hairline
+        }
+        contentItem: Item {
+            HxIcon {
+                anchors.centerIn: parent
+                name: "arrow-down"
+                size: 16
+                tone: Theme.textSoft
+            }
+        }
+        onClicked: {
+            list.following = true;
+            list.toEnd();
         }
     }
 

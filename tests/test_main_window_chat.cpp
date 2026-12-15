@@ -381,6 +381,39 @@ private slots:
     }
 
     // Guardar, reabrir y borrar desde la ventana, con un almacén en memoria.
+    // Subido a leer lo de antes, una flecha lleva de vuelta al final.
+    void laFlechaVuelveAlFinal() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QObject* input = window->findChild<QObject*>("input");
+        QObject* sendButton = window->findChild<QObject*>("send");
+        auto* messages = qobject_cast<QQuickItem*>(window->findChild<QObject*>("messages"));
+        auto* arrow = qobject_cast<QQuickItem*>(window->findChild<QObject*>("toEnd"));
+        QVERIFY(input && sendButton && messages && arrow);
+        // Sin conversación no hay flecha.
+        QVERIFY(!arrow->isVisible());
+        for (int i = 0; i < 4; ++i) {
+            input->setProperty("text", QStringLiteral("un párrafo largo\n\n").repeated(14));
+            QVERIFY(QMetaObject::invokeMethod(sendButton, "clicked"));
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        }
+        // Al final, tampoco.
+        QTRY_VERIFY(!arrow->isVisible());
+        // Arriba sí, con su nombre; pulsarla baja y la quita.
+        QVERIFY(QMetaObject::invokeMethod(messages, "positionViewAtBeginning"));
+        QTRY_VERIFY(arrow->isVisible());
+        QCOMPARE(arrow->property("text").toString(), QStringLiteral("Ir al último mensaje"));
+        QVERIFY(QMetaObject::invokeMethod(arrow, "clicked"));
+        QTRY_VERIFY(!arrow->isVisible());
+        QVERIFY(!messages->property("awayFromEnd").toBool());
+    }
+
     void conversacionesGuardadas() {
         hexui::installTranslation(QLocale("es"));
         hexcore::ConversationStore store;

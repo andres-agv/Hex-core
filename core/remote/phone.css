@@ -105,7 +105,13 @@ details.thinking div { white-space: pre-wrap; font-size: 14px; color: var(--mute
   border-radius: 999px; padding: 6px 14px; }
 
 .banner { background: var(--card); color: var(--soft); font-size: 13.5px; padding: 8px 14px; text-align: center; }
-footer { background: var(--window); padding: 6px 10px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+footer { background: var(--window); padding: 6px 10px; padding-bottom: max(10px, env(safe-area-inset-bottom)); position: relative; }
+/* Subido a leer lo de antes: la flecha para volver al final, sobre la caja. */
+.to-end { position: absolute; top: -46px; left: 50%; transform: translateX(-50%); width: 36px; height: 36px;
+  border-radius: 50%; display: grid; place-items: center; background: var(--card); border: 1px solid var(--hairline);
+  color: var(--soft); box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
+.to-end svg { width: 18px; height: 18px; }
+.to-end:active { background: var(--surface); }
 .composer { background: var(--surface); border-radius: 22px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
 .attach-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 4px 4px 0; }
 .doc-chip { display: flex; align-items: center; gap: 6px; font-size: 13px; background: var(--card); color: var(--soft);

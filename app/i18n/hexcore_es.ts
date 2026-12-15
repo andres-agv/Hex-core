@@ -482,6 +482,11 @@
 <context>
     <name>ConversationView</name>
     <message>
+        <location filename="../ConversationView.qml" line="168"/>
+        <source>Go to the latest message</source>
+        <translation>Ir al último mensaje</translation>
+    </message>
+    <message>
         <location filename="../ConversationView.qml" line="50"/>
         <source>Good morning</source>
         <translation>Buenos días</translation>

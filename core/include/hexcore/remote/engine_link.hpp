@@ -101,6 +101,9 @@ private:
     QString m_modelsError;
     QString m_via;
     bool m_hasEngine = false;
+    // Cada pregunta por los modelos lleva su número: la respuesta de una
+    // anterior (o de otro equipo, si se cambió entretanto) no se apunta.
+    int m_modelsTurn = 0;
 };
 
 }
