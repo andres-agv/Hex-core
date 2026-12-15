@@ -15,6 +15,7 @@
 #include <memory>
 
 #include "hexcore/agent_profile.hpp"
+#include "hexcore/file_download.hpp"
 
 class QNetworkReply;
 
@@ -191,31 +192,28 @@ private:
     void loadCachedCatalog();
     void saveCachedCatalog(const QByteArray& body, const QUrl& base) const;
 
+    // Una descarga pedida. Bajar, seguir donde se quedó y comprobar la huella
+    // es de `FileDownload`; aquí, a qué variante corresponde y cómo se enseña.
     struct Job {
         QString key;
         // La variante como era al empezar: si el catálogo cambia a media
         // descarga (se refresca, falla, ya no la trae), se acaba con esta.
         CatalogVariant variant;
-        QString state;       // como en `catalog`
-        qint64 received = 0;
-        qint64 total = 0;
+        // Vacío si no llegó a empezar (la carpeta no vale, no hay sitio):
+        // entonces el porqué está en `error`.
+        std::unique_ptr<FileDownload> download;
         QString error;
-        QNetworkReply* reply = nullptr;
-        std::unique_ptr<QFile> file;
-        std::unique_ptr<QCryptographicHash> hash;
-        bool sawBody = false;
+        QString seen;        // el último estado que se avisó
+        // Como en `catalog`: lo bajado que se guarda tras un fallo es «paused».
+        QString state() const;
+        qint64 received() const { return download ? download->received() : 0; }
+        QString why() const { return download ? download->error() : error; }
     };
 
     const CatalogVariant* find(const QString& key) const;
     // El modelo del catálogo que trae el fichero de esa ruta, o nulo.
     const CatalogModel* modelOf(const QString& path) const;
     QString partPath(const CatalogVariant& variant) const;
-    void start(Job& job, const CatalogVariant& variant);
-    void hashExisting(const QString& key, qint64 offset);
-    void request(Job& job, const CatalogVariant& variant);
-    void finish(const QString& id);
-    void fail(Job& job, const QString& error, bool keepPart);
-    void stop(Job& job);
     void changed(bool force = false);
 
     QNetworkAccessManager m_network;

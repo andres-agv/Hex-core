@@ -21,11 +21,6 @@ namespace {
 const qint64 kMaxCatalogBytes = 4 * 1024 * 1024;
 // Lo que se deja libre en el disco además del modelo.
 const qint64 kSpareBytes = 256LL * 1024 * 1024;
-// Lo bajado antes se vuelve a leer en trozos de este tamaño, para no parar la
-// ventana mientras se calcula su huella.
-const qint64 kHashChunk = 16LL * 1024 * 1024;
-// Sin recibir nada en este tiempo, la descarga se da por cortada.
-const int kStallMs = 60000;
 
 QString gigabytes(qint64 bytes) {
     return QString::number(double(bytes) / (1024.0 * 1024 * 1024), 'f', 1);
@@ -40,16 +35,13 @@ ModelLibrary::ModelLibrary(QObject* parent) : QObject(parent) {
 
 ModelLibrary::~ModelLibrary() {
     // Lo que se esté bajando se queda en su .part, para seguir otro día.
-    for (const auto& job : std::as_const(m_jobs))
-        stop(*job);
+    m_jobs.clear();
 }
 
 void ModelLibrary::setFolder(const QString& folder) {
     const QString clean = folder.isEmpty() ? QString() : QDir::cleanPath(QDir::fromNativeSeparators(folder));
     if (clean == m_folder)
         return;
-    for (const auto& job : std::as_const(m_jobs))
-        stop(*job);
     m_jobs.clear();
     m_folder = clean;
     emit folderChanged();
@@ -221,9 +213,9 @@ QVariantList ModelLibrary::catalog() const {
             qint64 received = 0;
             QString error;
             if (const auto job = m_jobs.value(key)) {
-                state = job->state;
-                received = job->received;
-                error = job->error;
+                state = job->state();
+                received = job->received();
+                error = job->why();
             } else if (!m_folder.isEmpty()) {
                 const QFileInfo done(QDir(m_folder).filePath(variant.file));
                 const QFileInfo part(partPath(variant));
@@ -323,203 +315,80 @@ AgentProfile ModelLibrary::agentProfileOf(const QString& path) const {
     return model ? model->agent : AgentProfile();
 }
 
+QString ModelLibrary::Job::state() const {
+    if (!download)
+        return QStringLiteral("failed");
+    const QString state = download->state();
+    if (state == QLatin1String("done"))
+        return QStringLiteral("installed");
+    if (state == QLatin1String("stopped"))
+        return QStringLiteral("paused");
+    if (state == QLatin1String("failed"))
+        return download->received() > 0 ? QStringLiteral("paused") : state;
+    return state;   // «verifying» o «downloading»
+}
+
 void ModelLibrary::download(const QString& key) {
     const CatalogVariant* model = find(key);
     if (!model)
         return;
     if (const auto running = m_jobs.value(key);
-        running && (running->state == QLatin1String("downloading") || running->state == QLatin1String("verifying")))
+        running && (running->state() == QLatin1String("downloading") || running->state() == QLatin1String("verifying")))
         return;
     auto job = std::make_shared<Job>();
     job->key = key;
     job->variant = *model;
-    job->total = model->size;
     m_jobs.insert(key, job);
+    const auto refuse = [&](const QString& why) {
+        job->error = why;
+        changed(true);
+    };
     if (m_folder.isEmpty() || !QDir().mkpath(m_folder)) {
-        fail(*job, tr("The models folder cannot be used."), false);
+        refuse(tr("The models folder cannot be used."));
         return;
     }
-    start(*job, *model);
-}
-
-void ModelLibrary::start(Job& job, const CatalogVariant& model) {
-    const QString part = partPath(model);
-    qint64 have = QFileInfo(part).size();
-    if (have > model.size) {
-        QFile::remove(part);
-        have = 0;
-    }
+    const FileDownload::Spec spec{model->url, QDir(m_folder).filePath(model->file), model->size, model->sha256};
+    const qint64 missing = model->size - FileDownload::bytesOnDisk(spec);
     const QStorageInfo disk(m_folder);
-    if (disk.isValid() && disk.bytesAvailable() >= 0 && disk.bytesAvailable() < model.size - have + kSpareBytes) {
-        fail(job, tr("There is not enough free space: it needs %1 GB and there are %2 GB free.")
-                      .arg(gigabytes(model.size - have + kSpareBytes), gigabytes(disk.bytesAvailable())),
-             true);
+    if (missing > 0 && disk.isValid() && disk.bytesAvailable() >= 0 && disk.bytesAvailable() < missing + kSpareBytes) {
+        refuse(tr("There is not enough free space: it needs %1 GB and there are %2 GB free.")
+                   .arg(gigabytes(missing + kSpareBytes), gigabytes(disk.bytesAvailable())));
         return;
     }
-    job.file = std::make_unique<QFile>(part);
-    if (!job.file->open(QIODevice::ReadWrite)) {
-        fail(job, tr("Could not write in the models folder: %1").arg(job.file->errorString()), false);
-        return;
-    }
-    job.hash = std::make_unique<QCryptographicHash>(QCryptographicHash::Sha256);
-    job.received = 0;
-    job.error.clear();
-    // Lo que ya se había bajado se vuelve a leer para seguir con su huella.
-    job.state = have > 0 ? QStringLiteral("verifying") : QStringLiteral("downloading");
-    changed(true);
-    if (have > 0)
-        hashExisting(job.key, have);
-    else
-        request(job, model);
-}
-
-void ModelLibrary::hashExisting(const QString& key, qint64 have) {
-    const auto job = m_jobs.value(key);
-    if (!job || job->state != QLatin1String("verifying") || !job->file)
-        return;
-    const CatalogVariant* model = &job->variant;
-    const QByteArray chunk = job->file->read(qMin(kHashChunk, have - job->received));
-    if (chunk.isEmpty()) {
-        fail(*job, tr("Could not read what was already downloaded."), false);
-        return;
-    }
-    job->hash->addData(chunk);
-    job->received += chunk.size();
-    changed();
-    if (job->received < have) {
-        QTimer::singleShot(0, this, [this, key, have] { hashExisting(key, have); });
-        return;
-    }
-    job->state = QStringLiteral("downloading");
-    changed(true);
-    request(*job, *model);
-}
-
-void ModelLibrary::request(Job& job, const CatalogVariant& model) {
-    if (job.received >= model.size) {
-        finish(job.key);
-        return;
-    }
-    QNetworkRequest request(model.url);
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Hex-core/%1").arg(version()));
-    request.setTransferTimeout(kStallMs);
-    if (job.received > 0)
-        request.setRawHeader("Range", "bytes=" + QByteArray::number(job.received) + '-');
-    job.sawBody = false;
-    QNetworkReply* reply = m_network.get(request);
-    job.reply = reply;
-    const QString key = job.key;
-    connect(reply, &QNetworkReply::readyRead, this, [this, key, reply] {
+    job->download = std::make_unique<FileDownload>(&m_network, spec);
+    FileDownload* download = job->download.get();
+    // Un estado nuevo cambia el catálogo; lo demás es solo que avanza.
+    connect(download, &FileDownload::progress, this, [this, key, download] {
         const auto job = m_jobs.value(key);
-        if (!job || job->reply != reply)
+        if (!job || job->download.get() != download)
             return;
-        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (!job->sawBody) {
-            job->sawBody = true;
-            if (status >= 400)
-                return;   // se cuenta al acabar
-            // El servidor no hizo caso del trozo pedido: se empieza de cero.
-            if (job->received > 0 && status != 206) {
-                job->file->resize(0);
-                job->file->seek(0);
-                job->hash->reset();
-                job->received = 0;
-            }
-        }
-        if (status >= 400)
-            return;
-        const QByteArray data = reply->readAll();
-        if (job->file->write(data) != data.size()) {
-            const QString why = job->file->errorString();
-            fail(*job, tr("Could not write the model: %1").arg(why), true);
-            return;
-        }
-        job->hash->addData(data);
-        job->received += data.size();
-        if (job->received > job->total) {
-            fail(*job, tr("The file is bigger than the catalog says; it was thrown away."), false);
-            return;
-        }
-        changed();
+        const QString state = job->state();
+        const bool moved = state != job->seen;
+        job->seen = state;
+        changed(moved);
     });
-    connect(reply, &QNetworkReply::finished, this, [this, key, reply] {
-        reply->deleteLater();
+    connect(download, &FileDownload::finished, this, [this, key, download](bool ok) {
         const auto job = m_jobs.value(key);
-        if (!job || job->reply != reply)
+        if (!job || job->download.get() != download)
             return;
-        job->reply = nullptr;
-        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        // Se pidió desde el final: ya estaba entero.
-        if (status == 416 && job->received == job->total) {
-            finish(key);
+        if (!ok) {
+            changed(true);
             return;
         }
-        if (reply->error() != QNetworkReply::NoError || status >= 400) {
-            const QString why = status >= 400 ? tr("the server answered %1").arg(status) : reply->errorString();
-            fail(*job, tr("The download stopped (%1). What was downloaded is kept; it can go on later.").arg(why),
-                 true);
-            return;
-        }
-        if (job->received < job->total) {
-            fail(*job, tr("The download ended early. What was downloaded is kept; it can go on later."), true);
-            return;
-        }
-        finish(key);
+        const QString target = download->spec().target;
+        // Estamos dentro de su aviso: se borra al volver.
+        job->download.release()->deleteLater();
+        m_jobs.remove(key);
+        refreshInstalled();
+        changed(true);
+        emit downloaded(key, QDir::toNativeSeparators(target));
     });
-}
-
-void ModelLibrary::finish(const QString& key) {
-    const auto job = m_jobs.value(key);
-    if (!job)
-        return;
-    const CatalogVariant* model = &job->variant;
-    const QByteArray sum = job->hash->result().toHex();
-    job->file->close();
-    if (job->received != model->size || sum != model->sha256) {
-        fail(*job, tr("The downloaded file does not match the catalog, so it was thrown away. Try again."), false);
-        return;
-    }
-    const QString target = QDir(m_folder).filePath(model->file);
-    QFile::remove(target);
-    if (!job->file->rename(target)) {
-        fail(*job, tr("Could not put the model in its place: %1").arg(job->file->errorString()), true);
-        return;
-    }
-    job->file.reset();
-    job->hash.reset();
-    m_jobs.remove(key);
-    refreshInstalled();
-    changed(true);
-    emit downloaded(key, QDir::toNativeSeparators(target));
-}
-
-void ModelLibrary::fail(Job& job, const QString& error, bool keepPart) {
-    stop(job);
-    if (!keepPart) {
-        QFile::remove(partPath(job.variant));
-        job.received = 0;
-    }
-    job.state = keepPart && job.received > 0 ? QStringLiteral("paused") : QStringLiteral("failed");
-    job.error = error;
-    changed(true);
-}
-
-void ModelLibrary::stop(Job& job) {
-    if (QNetworkReply* reply = job.reply) {
-        job.reply = nullptr;
-        reply->abort();
-    }
-    if (job.file)
-        job.file->close();
-    job.file.reset();
-    job.hash.reset();
+    download->start();
 }
 
 void ModelLibrary::pause(const QString& key) {
-    const auto job = m_jobs.value(key);
-    if (!job)
+    if (!m_jobs.contains(key))
         return;
-    stop(*job);
     // Sin el trabajo, el estado sale del .part que hay en la carpeta.
     m_jobs.remove(key);
     changed(true);
@@ -528,12 +397,10 @@ void ModelLibrary::pause(const QString& key) {
 void ModelLibrary::discard(const QString& key) {
     // Con una descarga en marcha, su fichero es el de la variante con la que empezó.
     QString part;
-    if (const auto job = m_jobs.value(key)) {
-        stop(*job);
+    if (const auto job = m_jobs.value(key))
         part = partPath(job->variant);
-    } else if (const CatalogVariant* model = find(key)) {
+    else if (const CatalogVariant* model = find(key))
         part = partPath(*model);
-    }
     m_jobs.remove(key);
     if (!part.isEmpty())
         QFile::remove(part);
@@ -557,7 +424,7 @@ QVariantMap ModelLibrary::progress() const {
     QVariantMap out;
     for (auto it = m_jobs.cbegin(); it != m_jobs.cend(); ++it)
         if (*it)
-            out.insert(it.key(), (*it)->received);
+            out.insert(it.key(), (*it)->received());
     return out;
 }
 
