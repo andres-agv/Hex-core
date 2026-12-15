@@ -334,6 +334,22 @@ private slots:
         QCOMPARE(site.requests.size(), 2);
     }
 
+    // Un sitio que solo tiene dirección IPv6 también se lee.
+    void conectaPorIPv6() {
+        Site site;
+        site.close();
+        if (!site.listen(QHostAddress::LocalHostIPv6))
+            QSKIP("Este equipo no tiene IPv6.");
+        site.pages["/a"] = {200, "text/html", "<p>por la seis</p>", {}, {}};
+        WebClient web;
+        web.setChecksForTests([](const QUrl&) { return QString(); }, [](const QHostAddress& a) { return a.isLoopback(); });
+        web.setResolverForTests([](const QString&) { return QList<QHostAddress>{QHostAddress(QHostAddress::LocalHostIPv6)}; });
+        const Read got = read(web, QStringLiteral("http://solo-seis.example:%1/a").arg(site.serverPort()));
+        QVERIFY2(got.error.isEmpty(), qPrintable(got.error));
+        QCOMPARE(got.page.text, QStringLiteral("por la seis"));
+        QVERIFY(site.requests.value(0).contains("Host: solo-seis.example:"));
+    }
+
     // Las cookies que ponga una página no se guardan: la siguiente petición
     // al mismo sitio no las lleva.
     void noGuardaCookies() {

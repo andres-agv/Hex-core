@@ -2,6 +2,7 @@
 // `RuntimeClient` como si fueran el otro, por la red de verdad (127.0.0.1) y
 // con el motor de mentira.
 
+#include <QElapsedTimer>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -498,6 +499,42 @@ private slots:
         old.start(RuntimeClient::remoteAddress(borrower.settings.remoteHosts()), borrower.arguments());
         QTRY_VERIFY_WITH_TIMEOUT(!refused.isEmpty(), 3000);
         QVERIFY(!old.running());
+    }
+
+    // Al emparejar aún no se sabe quién contesta: uno que manda sin parar y
+    // sin acabar la línea no se lleva la memoria de este equipo.
+    void unaRespuestaSinFinSeCorta() {
+        QTcpServer flood;
+        QVERIFY(flood.listen(QHostAddress::LocalHost));
+        qsizetype sent = 0;
+        bool cut = false;
+        connect(&flood, &QTcpServer::newConnection, this, [&] {
+            QTcpSocket* socket = flood.nextPendingConnection();
+            auto cipher = std::make_shared<EngineCipher>(EngineCipher::server(EngineCipher::newIdentity()));
+            connect(socket, &QTcpSocket::disconnected, this, [&cut] { cut = true; });
+            connect(socket, &QTcpSocket::readyRead, socket, [&sent, socket, cipher] {
+                QByteArray plain;
+                QByteArray reply;
+                if (!cipher->feed(socket->readAll(), &plain, &reply))
+                    return;
+                socket->write(reply);
+                if (plain.isEmpty())
+                    return;
+                for (int i = 0; i < 64; ++i)
+                    socket->write(cipher->seal(QByteArray(32 * 1024, 'x')));
+                sent = 64 * 32 * 1024;
+            });
+        });
+        Borrower borrower;
+        borrower.link.pair(QStringLiteral("127.0.0.1"), flood.serverPort());
+        QElapsedTimer clock;
+        clock.start();
+        QTRY_VERIFY_WITH_TIMEOUT(!borrower.link.pairing(), 6000);
+        QVERIFY(sent > 0 && cut);
+        // Mucho antes de lo que se espera a una respuesta (8 s).
+        QVERIFY2(clock.elapsed() < 5000, qPrintable(QString::number(clock.elapsed())));
+        QVERIFY(!borrower.link.pairError().isEmpty());
+        QVERIFY(!borrower.settings.remotePaired());
     }
 
     // Quien conecta y no se presenta no se queda con la conexión abierta.

@@ -181,6 +181,22 @@ bool TrashTool::insideSystem(const QString& given) {
     return std::any_of(system.cbegin(), system.cend(), [&](const QString& folder) { return within(path, folder); });
 }
 
+bool TrashTool::landsInSystem(const QString& given) {
+    const QString path = clean(given);
+    if (insideSystem(path))
+        return true;
+    // Lo más cercano que ya exista dice adónde va a parar el resto.
+    QString existing = path;
+    while (!QFileInfo::exists(existing) && !QFileInfo(existing).isSymLink()) {
+        const QString up = QFileInfo(existing).absolutePath();
+        if (up == existing)
+            return false;
+        existing = up;
+    }
+    const QString real = realPath(existing);
+    return !real.isEmpty() && insideSystem(real + path.mid(existing.size()));
+}
+
 QString TrashTool::refusal(const QString& given) {
     const QString path = clean(given);
     const QFileInfo info(path);

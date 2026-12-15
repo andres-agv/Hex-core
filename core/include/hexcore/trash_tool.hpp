@@ -67,6 +67,10 @@ public:
     static QString protectedWhy(const QString& path);
     // La ruta está dentro de una carpeta del sistema operativo.
     static bool insideSystem(const QString& path);
+    // Lo mismo para un sitio donde se va a dejar algo, exista ya o no: mira
+    // también adonde lleva de verdad (por una unión o un enlace, «C:\\x\\sitio»
+    // puede ser una carpeta del sistema con otro nombre).
+    static bool landsInSystem(const QString& path);
 
 protected:
     bool prepare(const ToolCall& call, const Work& work, ToolPermission* ask, QString* error) override;

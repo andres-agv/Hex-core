@@ -59,7 +59,8 @@ function renderMessage(i) {
       m.sources.forEach((src, k) => {
         if (k) s.appendChild(document.createTextNode(" · "));
         const a = el("a", "", src.host || src.title || src.url);
-        a.href = src.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+        if (/^https?:\/\//i.test(src.url)) a.href = src.url;
+        a.target = "_blank"; a.rel = "noopener noreferrer";
         s.appendChild(a);
       });
       fresh.appendChild(s);

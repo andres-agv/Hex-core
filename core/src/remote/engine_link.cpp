@@ -24,6 +24,8 @@ constexpr int kSearchMs = 1500;
 // Lo que se espera a cada dirección, y a su respuesta.
 constexpr int kConnectMs = 3000;
 constexpr int kAnswerMs = 8000;
+// Una respuesta (la más larga, la lista de modelos) no pasa de aquí.
+constexpr qsizetype kMaxAnswer = 256 * 1024;
 
 }
 
@@ -161,8 +163,12 @@ void EngineLink::ask(const QStringList& hosts, const QJsonObject& request, const
         if (!reply.isEmpty())
             socket->write(reply);
         const qsizetype end = buffer->indexOf('\n');
-        if (end < 0)
+        if (end < 0) {
+            // Quien manda y manda sin acabar la línea no se queda con la memoria.
+            if (buffer->size() > kMaxAnswer)
+                next();
             return;
+        }
         *done = true;
         const QJsonObject got = QJsonDocument::fromJson(buffer->left(end)).object();
         socket->disconnect();

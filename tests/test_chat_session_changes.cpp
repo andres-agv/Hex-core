@@ -253,6 +253,52 @@ private slots:
                  qPrintable(saved[1].tools));
     }
 
+    // Un destino que, por una unión o un enlace, va a parar a una carpeta del
+    // sistema se rechaza igual que con su nombre de verdad; ni se pregunta.
+    void elDestinoPorUnEnlaceAlSistemaNoVale() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("mio.txt"), "mio"));
+        // El atajo lleva a la carpeta del sistema de verdad; el nombre de
+        // dentro no existe allí (y sin el arreglo tampoco se podría crear sin
+        // ser administrador).
+#ifdef Q_OS_WIN
+        const QString system = QDir::fromNativeSeparators(qEnvironmentVariable("SystemRoot"));
+        const QString link = dir.filePath("atajo");
+        QCOMPARE(QProcess::execute("cmd", {"/c", "mklink", "/J", QDir::toNativeSeparators(link),
+                                           QDir::toNativeSeparators(system)}), 0);
+#else
+        const QString system = QStringLiteral("/usr");
+        const QString link = dir.filePath("atajo");
+        QVERIFY(QFile::link(system, link));
+#endif
+        const auto unlink = qScopeGuard([&] { QDir().rmdir(link) || QFile::remove(link); });
+        const QString inside = QStringLiteral("/hexcore-prueba-no-debe-existir");
+        QVERIFY(!QFileInfo::exists(system + inside));
+        QVERIFY(hexcore::TrashTool::landsInSystem(link));
+        QVERIFY(hexcore::TrashTool::landsInSystem(link + inside + "/aun/mas"));
+        QVERIFY(!hexcore::TrashTool::landsInSystem(dir.filePath("otra/que/no/existe")));
+        QVERIFY(!hexcore::TrashTool::insideSystem(link + inside));   // por el nombre solo no se ve
+        {
+            ChatSession chat;
+            QVERIFY(agent(chat, {"disk_explore", "move"}, "move_items",
+                          {{"paths", QJsonArray{dir.filePath("mio.txt")}}, {"to", link + inside}}));
+            chat.send(QStringLiteral("hazlo"));
+            QVERIFY(ends(chat));
+            QVERIFY(chat.permission().isEmpty());
+            QVERIFY2(textAt(chat, 1).contains(QStringLiteral("operating system's folders; nothing is moved")), qPrintable(textAt(chat, 1)));
+            QVERIFY(QFileInfo::exists(dir.filePath("mio.txt")));
+            QVERIFY(!QFileInfo::exists(system + inside));
+        }
+        {
+            ChatSession chat;
+            QVERIFY(agent(chat, {"disk_explore", "move"}, "create_folder", {{"path", link + inside}}));
+            chat.send(QStringLiteral("hazlo"));
+            QVERIFY(ends(chat));
+            QVERIFY2(textAt(chat, 1).contains(QStringLiteral("nothing is created there")), qPrintable(textAt(chat, 1)));
+            QVERIFY(!QFileInfo::exists(system + inside));
+        }
+    }
+
     // Parar después de que otra llamada de la vuelta ya cambiara algo: la
     // vuelta se guarda con lo hecho y con lo que no llegó a hacerse, para que
     // ni el modelo ni la memoria lo pierdan.

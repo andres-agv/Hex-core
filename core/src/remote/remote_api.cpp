@@ -205,8 +205,12 @@ QJsonObject RemoteServer::messageJson(int row) const {
     QJsonArray sources;
     for (const QVariant& s : value(MessageModel::SourcesRole).toList()) {
         const QVariantMap m = s.toMap();
+        // Solo direcciones de la red: lo demás (una base tocada a mano) no sale como enlace.
+        const QUrl url(m.value(QStringLiteral("url")).toString());
+        if (url.scheme() != QLatin1String("http") && url.scheme() != QLatin1String("https"))
+            continue;
         sources.append(QJsonObject{{QStringLiteral("title"), m.value(QStringLiteral("title")).toString()},
-                                   {QStringLiteral("url"), m.value(QStringLiteral("url")).toString()},
+                                   {QStringLiteral("url"), url.toString()},
                                    {QStringLiteral("host"), m.value(QStringLiteral("host")).toString()}});
     }
     // Un archivo de la red lleva su dirección: el móvil lo baja él mismo. Un

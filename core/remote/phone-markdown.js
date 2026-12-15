@@ -3,7 +3,7 @@
 // phone.js, que se carga después.
 
 // ---- Markdown, sin HTML: todo se escapa antes de dar formato ----
-function esc(s) { return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 function inline(s) {
   const codes = [];
   s = s.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return "\u0000" + (codes.length - 1) + "\u0000"; });
@@ -15,7 +15,16 @@ function inline(s) {
   s = s.replace(/~~([^~]+)~~/g, "<del>$1</del>");
   return s.replace(/\u0000(\d+)\u0000/g, (_, n) => "<code>" + esc(codes[+n]) + "</code>");
 }
+// Lo que no se sepa pintar sale como texto llano: un fallo aquí dejaría la
+// página reconectando sin fin, porque el mismo mensaje vuelve a llegar.
 function markdown(src) {
+  // El carácter nulo es la marca interna del código en línea (`inline`).
+  const clean = String(src ?? "").replace(/\u0000/g, "");
+  try { return markdownAt(clean, 0); } catch (e) { return "<p>" + esc(clean).replace(/\n/g, "<br>") + "</p>"; }
+}
+// Citas dentro de citas, hasta aquí; más adentro, texto llano.
+const MAX_QUOTES = 16;
+function markdownAt(src, depth) {
   const lines = src.replace(/\r/g, "").split("\n");
   let out = "", i = 0, para = [];
   const flush = () => { if (para.length) { out += "<p>" + para.map(inline).join("<br>") + "</p>"; para = []; } };
@@ -37,7 +46,8 @@ function markdown(src) {
       flush();
       const body = [];
       for (; i < lines.length && /^\s*>/.test(lines[i]); ++i) body.push(lines[i].replace(/^\s*>\s?/, ""));
-      out += "<blockquote>" + markdown(body.join("\n")) + "</blockquote>";
+      out += "<blockquote>" + (depth < MAX_QUOTES ? markdownAt(body.join("\n"), depth + 1)
+                                                   : "<p>" + esc(body.join("\n")).replace(/\n/g, "<br>") + "</p>") + "</blockquote>";
       continue;
     }
     const item = line.match(/^\s*([-*+]|\d+[.)])\s+(.*)$/);

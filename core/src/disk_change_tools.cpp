@@ -65,13 +65,14 @@ QString volumeOf(QString path) {
     return QStorageInfo(path).rootPath();
 }
 
-// Lo que mide una cosa, con todo lo que tenga dentro.
-qint64 measure(const QString& path, Budget& budget, qint64* files) {
+// Lo que mide una cosa, con todo lo que tenga dentro. `whole` queda en falso
+// si no dio tiempo a verlo todo: lo medido es entonces un mínimo.
+qint64 measure(const QString& path, Budget& budget, qint64* files, bool* whole) {
     const QFileInfo info(path);
     if (!info.isDir() || info.isSymLink())
         return info.size();
     qint64 bytes = 0;
-    walk(toFs(path), budget, [&](const fs::path&, const fs::directory_entry& file) {
+    *whole = walk(toFs(path), budget, [&](const fs::path&, const fs::directory_entry& file) {
         bytes += sizeOf(file);
         ++*files;
     });
@@ -355,7 +356,7 @@ bool ItemMover::prepare(const ToolCall& call, const Work& work, ToolPermission* 
             *error = QStringLiteral("Error: %1 already exists.").arg(native(path));
             return false;
         }
-        if (TrashTool::insideSystem(path)) {
+        if (TrashTool::landsInSystem(path)) {
             *error = QStringLiteral("Error: %1 is inside the operating system's folders; nothing is created there.").arg(native(path));
             return false;
         }
@@ -386,7 +387,7 @@ bool ItemMover::prepare(const ToolCall& call, const Work& work, ToolPermission* 
         *error = QStringLiteral("Error: %1 is a file, not a folder.").arg(native(to));
         return false;
     }
-    if (TrashTool::insideSystem(to)) {
+    if (TrashTool::landsInSystem(to)) {
         *error = QStringLiteral("Error: %1 is inside the operating system's folders; nothing is moved there.").arg(native(to));
         return false;
     }
@@ -419,16 +420,22 @@ bool ItemMover::prepare(const ToolCall& call, const Work& work, ToolPermission* 
     budget.clock.start();
     const QString volume = volumeOf(to);
     qint64 total = 0, across = 0;
+    bool complete = true;
     for (const QString& path : std::as_const(paths)) {
         qint64 files = 0;
-        const qint64 bytes = measure(path, budget, &files);
+        bool whole = true;
+        const qint64 bytes = measure(path, budget, &files, &whole);
+        complete = complete && whole;
         const bool folder = QFileInfo(path).isDir() && !QFileInfo(path).isSymLink();
         total += bytes;
         if (m_alwaysCopy || !same(volumeOf(path), volume))
             across += bytes;
-        ask->items.append(QVariantMap{{QStringLiteral("path"), native(path)}, {QStringLiteral("size"), sizeText(bytes)},
+        ask->items.append(QVariantMap{{QStringLiteral("path"), native(path)},
+                                      {QStringLiteral("size"), (whole ? QString() : QStringLiteral("≥ ")) + sizeText(bytes)},
                                       {QStringLiteral("folder"), folder}, {QStringLiteral("files"), files}});
     }
+    // Sin tiempo para medirlo todo, lo medido es un mínimo: si ni eso cabe, no
+    // cabe; si cabe, la copia se para sola cuando el disco se llene.
     const qint64 room = QStorageInfo(volume).bytesAvailable();
     if (across > 0 && across > room) {
         *error = QStringLiteral("Error: nothing was moved, because it does not fit: it takes %1 and %2 has %3 free. "
@@ -438,7 +445,7 @@ bool ItemMover::prepare(const ToolCall& call, const Work& work, ToolPermission* 
     m_paths = paths;
     m_to = to;
     m_bytes = across;
-    ask->total = sizeText(total);
+    ask->total = (complete ? QString() : QStringLiteral("≥ ")) + sizeText(total);
     ask->title = tr("Move this?");
     ask->text = (target.exists() ? tr("The agent wants to move this to %1. Nothing there is overwritten.")
                                  : tr("The agent wants to move this to %1, a folder that will be created."))

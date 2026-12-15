@@ -192,7 +192,10 @@ void WebClient::fetch(const QUrl& url, int hop, qint64 limit, const Done& done, 
             }
         }
         QUrl target = url;
-        target.setHost(chosen.toString());
+        // Una dirección IPv6 va entre corchetes dentro de una URL.
+        target.setHost(chosen.protocol() == QAbstractSocket::IPv6Protocol
+                           ? QLatin1Char('[') + chosen.toString() + QLatin1Char(']')
+                           : chosen.toString());
         QNetworkRequest ask = request(target);
         QByteArray name = url.host(QUrl::FullyEncoded).toLatin1();
         if (name.contains(':'))
