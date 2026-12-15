@@ -11,6 +11,8 @@ function el(tag, cls, text) {
   return e;
 }
 
+// Lo que tarda una vuelta del rosco de la actividad (`spin` en phone.css).
+const SPIN_MS = 800;
 function renderMessage(i) {
   const m = messages[i];
   let node = list.querySelector('[data-row="' + i + '"]');
@@ -32,7 +34,12 @@ function renderMessage(i) {
     const last = i === messages.length - 1 && state.state === "generating";
     if (m.activity) {
       const a = el("div", "activity");
-      a.appendChild(el("span", "spinner"));
+      // El mensaje se vuelve a pintar entero con cada cambio, y un rosco nuevo
+      // empezaría su vuelta de cero cada vez (se quedaba dando el primer
+      // cuarto): se le pone la fase del reloj, y sigue por donde iba.
+      const spinner = el("span", "spinner");
+      spinner.style.animationDelay = -(performance.now() % SPIN_MS) + "ms";
+      a.appendChild(spinner);
       a.appendChild(el("span", "", m.activity));
       fresh.appendChild(a);
     } else if (m.tools && m.tools.length) {
@@ -72,7 +79,7 @@ function renderMessage(i) {
     fresh.appendChild(answer);
     // Al acabar, lo que faltaba por enseñar también sale seguido.
     if (last || (pace.row === i && pace.shown < text.length)) {
-      if (pace.row !== i) { pace.row = i; pace.shown = 0; }
+      if (pace.row !== i) { pace.row = i; pace.shown = 0; pace.painted = -1; }
       fillAnswer(fresh, m, paced(text));
       if (pace.shown < text.length) startPace();
     } else {
@@ -142,44 +149,111 @@ function fillAnswer(node, m, shown) {
   lead.hidden = !before;
   main.innerHTML = after ? markdown(after) : "";
   main.hidden = !after && !main.classList.contains("writing");
+  // Solo una respuesta sale a la vez: la que no escribe ya no desvanece nada.
   if (main.classList.contains("writing")) fadeTail(main);
+  else if (Number(node.dataset.row) === messages.length - 1) clearFade();
 }
 
 // Las últimas letras de la respuesta que está saliendo se desvanecen, como en
-// la ventana: cada una algo más clara que la anterior. El código se deja.
-const FADE_LETTERS = 28;
+// la ventana: cada grupo algo más claro que el anterior. El código se deja.
+//
+// Se pintan con resaltados (`CSS.highlights`), que no tocan el texto. Antes
+// cada letra iba en su `<span>`, y eso cambiaba lo que medía la línea (entre
+// dos etiquetas no se ajusta el espacio entre letras): la palabra del final
+// bajaba de línea mientras se desvanecía y volvía a subir al dejar de hacerlo,
+// y la página entera daba un salto con cada línea. Sin resaltados en el
+// navegador, el texto sale sin desvanecer, que es mejor que a saltos.
+const FADE_STEPS = 7, FADE_PER_STEP = 4;
+let fadeColour = "", fadeRules = 0;
 function fadeTail(root) {
+  if (!window.CSS || !CSS.highlights || !window.Highlight) return;
+  // El color del texto con cada transparencia: las reglas se rehacen si cambia el tema.
+  const colour = getComputedStyle(root).color;
+  const sheet = document.styleSheets[0];
+  const rgb = colour.match(/[\d.]+/g);
+  if (colour !== fadeColour && sheet && rgb && rgb.length >= 3) {
+    try {
+      for (; fadeRules > 0; --fadeRules) sheet.deleteRule(sheet.cssRules.length - 1);
+      for (let step = 0; step < FADE_STEPS; ++step) {
+        sheet.insertRule("::highlight(hex-fade-" + step + ") { color: rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + "," +
+                         ((step + 1) / (FADE_STEPS + 1)).toFixed(3) + "); }", sheet.cssRules.length);
+        ++fadeRules;
+      }
+      fadeColour = colour;
+    } catch (e) { return; }
+  }
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const nodes = [];
   while (walker.nextNode())
     if (walker.currentNode.nodeValue && !walker.currentNode.parentElement.closest("pre")) nodes.push(walker.currentNode);
-  let left = FADE_LETTERS;
-  for (let n = nodes.length - 1; n >= 0 && left > 0; --n) {
+  // Desde el final: el último grupo, casi invisible; el primero, casi entero.
+  const ranges = Array.from({ length: FADE_STEPS }, () => []);
+  let done = 0;
+  for (let n = nodes.length - 1; n >= 0 && done < FADE_STEPS * FADE_PER_STEP; --n) {
     const node = nodes[n];
-    const letters = Array.from(node.nodeValue);   // sin partir un emoji
-    const take = Math.min(left, letters.length);
-    const tail = document.createDocumentFragment();
-    for (let k = letters.length - take; k < letters.length; ++k) {
-      const span = document.createElement("span");
-      // La última, casi invisible; la más antigua de las que se desvanecen, casi entera.
-      span.style.opacity = String((FADE_LETTERS - left + letters.length - k) / (FADE_LETTERS + 1));
-      span.textContent = letters[k];
-      tail.appendChild(span);
+    let end = node.nodeValue.length;
+    while (end > 0 && done < FADE_STEPS * FADE_PER_STEP) {
+      const step = Math.floor(done / FADE_PER_STEP);
+      const take = Math.min(end, FADE_PER_STEP - done % FADE_PER_STEP);
+      let start = end - take;
+      // Sin partir un emoji: la mitad que quedaría suelta va con la otra.
+      const c = node.nodeValue.charCodeAt(start);
+      if (start > 0 && c >= 0xDC00 && c <= 0xDFFF) --start;
+      const range = new Range();
+      range.setStart(node, start);
+      range.setEnd(node, end);
+      ranges[step].push(range);
+      done += take;
+      end = start;
     }
-    node.nodeValue = letters.slice(0, letters.length - take).join("");
-    node.parentNode.insertBefore(tail, node.nextSibling);
-    left -= take;
   }
+  for (let step = 0; step < FADE_STEPS; ++step) CSS.highlights.set("hex-fade-" + step, new Highlight(...ranges[step]));
+}
+function clearFade() {
+  if (!window.CSS || !CSS.highlights) return;
+  for (let step = 0; step < FADE_STEPS; ++step) CSS.highlights.delete("hex-fade-" + step);
 }
 
-// Lo que se enseña de la respuesta en curso, sin partir un emoji.
+// Lo que se enseña de la respuesta en curso: por palabras enteras. Letra a
+// letra, la palabra del final de una línea empezaba a salir en ella y, al no
+// caber, saltaba a la siguiente a medio escribir. Una «palabra» larguísima
+// (una dirección) sí sale a trozos, y sin partir un emoji.
+const LONG_WORD = 24;
 function paced(text) {
   let n = Math.min(Math.floor(pace.shown), text.length);
-  if (n > 0 && n < text.length) {
+  if (n <= 0) return "";
+  // Con todo lo llegado ya enseñado, la última palabra espera a estar entera
+  // mientras el modelo sigue escribiendo; al acabar sale todo.
+  const writing = state.state === "generating" && pace.row === messages.length - 1;
+  if (n >= text.length && !writing) return text;
+  let cut = Math.min(n, text.length - 1);
+  while (cut > 0 && n - cut < LONG_WORD && !/\s/.test(text[cut])) --cut;
+  if (n - cut < LONG_WORD) n = cut;
+  if (n > 0) {
     const c = text.charCodeAt(n - 1);
     if (c >= 0xD800 && c <= 0xDBFF) --n;
   }
   return text.slice(0, n);
+}
+
+// Baja hasta el final poco a poco: cuando el texto gana una línea, la página
+// la sigue en unos cuantos fotogramas en vez de dar el salto de golpe. Si la
+// persona toca la pantalla para subir, se deja.
+let easing = 0;
+function easeDown() {
+  if (easing) return;
+  const step = () => {
+    easing = 0;
+    const left = list.scrollHeight - list.clientHeight - list.scrollTop;
+    if (left <= 0.5 || left > 400) return;
+    list.scrollTop += Math.max(1, Math.ceil(left * 0.2));
+    easing = requestAnimationFrame(step);
+  };
+  easing = requestAnimationFrame(step);
+}
+function stopEasing() {
+  if (easing) cancelAnimationFrame(easing);
+  easing = 0;
 }
 
 // Lo pendiente sale en unos 120 ms (lo que tarda en llegar el siguiente
@@ -202,9 +276,14 @@ function stepPace(now) {
   const before = Math.floor(pace.shown);
   pace.shown = Math.min(text.length, pace.shown + Math.max(left / 0.12, 60) * dt);
   if (Math.floor(pace.shown) !== before) {
-    const stick = nearBottom();
-    fillAnswer(node, m, paced(text));
-    if (stick) scrollDown();
+    // Solo se pinta si sale una palabra más: entre medias no cambia nada.
+    const show = paced(text);
+    if (show.length !== pace.painted) {
+      pace.painted = show.length;
+      const stick = nearBottom();
+      fillAnswer(node, m, show);
+      if (stick) easeDown();
+    }
   }
   pace.frame = requestAnimationFrame(stepPace);
 }

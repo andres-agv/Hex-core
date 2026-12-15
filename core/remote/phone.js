@@ -11,7 +11,7 @@ let imageCache = new Map();
 let streamAbort = null, retry = 0;
 // La respuesta en curso sale letra a letra entre un evento y el siguiente,
 // en vez de a saltos: `shown` es cuánto se enseña de la fila `row`.
-let pace = { row: -1, shown: 0, frame: 0, last: 0 };
+let pace = { row: -1, shown: 0, frame: 0, last: 0, painted: -1 };
 
 function applyText() {
   document.documentElement.lang = lang;
@@ -167,7 +167,8 @@ function handle(name, data) {
     messages[data.index] = data.message;
     renderMessage(data.index);
     updateHello();
-    if (stick) scrollDown();
+    // La respuesta que va saliendo se sigue con suavidad; lo demás, de una vez.
+    if (stick) { if (data.index === pace.row && state.state === "generating") easeDown(); else scrollDown(); }
   } else if (name === "messages") {
     setMessages(data.messages);
   } else if (name === "conversations") {
@@ -224,6 +225,9 @@ function updateComposer() {
 const list = $("list");
 function nearBottom() { return list.scrollHeight - list.scrollTop - list.clientHeight < 120; }
 function scrollDown() { list.scrollTop = list.scrollHeight; }
+// Si la persona mueve la lista, no se le lleva abajo (ver `easeDown`).
+list.addEventListener("touchstart", () => stopEasing(), { passive: true });
+list.addEventListener("wheel", () => stopEasing(), { passive: true });
 
 function setMessages(all) {
   messages = all.slice();

@@ -74,9 +74,11 @@ function showPermission(p) {
   const items = $("permItems");
   items.innerHTML = "";
   for (const it of p.items || []) {
-    const li = el("li", "", it.path + (it.size ? " · " + sizeText(it.size) : ""));
+    // `size` ya viene escrito («12.3 GB», «≥ 4 GB» si no dio tiempo a medirlo entero).
+    const li = el("li", "", it.path + (it.size ? " · " + it.size : ""));
     items.appendChild(li);
   }
+  if (p.total && (p.items || []).length > 1) items.appendChild(el("li", "total", t("permTotal") + " " + p.total));
   $("permAccept").textContent = p.accept || t("allow");
   $("permDecline").textContent = p.decline || t("deny");
   $("permAccept").onclick = () => answer(p.tool, p.serial, true);
@@ -288,3 +290,8 @@ document.querySelectorAll("#modeBar button").forEach(b => {
 $("toolsBtn").onclick = () => openSheet("tools");
 $("settingsBtn").onclick = () => openSheet("settings");
 $("sheetBack").onclick = closeSheet;
+
+// Si el primer estado llegó antes que este fichero (se cargan por separado),
+// phone.js no pudo llamar a `applyAgent`: sin esto, un permiso que ya esperaba
+// al abrir la página no salía hasta el siguiente cambio de estado.
+if (state && state.state) applyAgent(state);
