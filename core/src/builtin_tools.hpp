@@ -58,4 +58,8 @@ private:
     std::function<QString(const ToolCall&)> m_start;
 };
 
+// Las del modo agente que trae Hex (mirar el disco, la papelera, mover,
+// cerrar programas, leer ficheros), en el orden del catálogo. Hijas de `parent`.
+QList<ChatTool*> agentTools(QObject* parent);
+
 }

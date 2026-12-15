@@ -172,10 +172,10 @@ ToolResult createDocument(const ToolCall& call) {
     }
     const QString file = documentFileName(name, format);
     const QString title = QFileInfo(file).completeBaseName();
-    result.document = QJsonObject{{QStringLiteral("name"), file},
-                                  {QStringLiteral("format"), format},
-                                  {QStringLiteral("title"), title},
-                                  {QStringLiteral("content"), content}};
+    result.extra.insert(QStringLiteral("document"), QJsonObject{{QStringLiteral("name"), file},
+                                                                {QStringLiteral("format"), format},
+                                                                {QStringLiteral("title"), title},
+                                                                {QStringLiteral("content"), content}});
     result.text = QStringLiteral("The document \"%1\" was created (%2) and is offered to the person under your "
                                  "answer, with buttons to view it and to save it on their computer. It contains: "
                                  "%3. Tell them in one or two sentences what it contains; do not paste it again.")

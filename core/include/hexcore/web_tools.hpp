@@ -47,6 +47,8 @@ public:
     void run(const ToolCall& call, int maxChars);
     // Olvida la llamada en curso: su resultado ya no llega.
     void cancel() override;
+    // Con cada mensaje de la persona, sus búsquedas vuelven a cero.
+    void beginMessage() override { m_searches.clear(); }
     bool busy() const { return m_pending != Pending::None; }
 
 private:
@@ -60,6 +62,8 @@ private:
     ToolCall m_call;
     QString m_key;        // la consulta o la dirección que se espera
     int m_maxChars = 0;
+    // Las búsquedas ya hechas en este mensaje, para no repetirlas ni pasar del tope.
+    QStringList m_searches;
     // Sube con cada llamada y cada `cancel`: lo que llegue de antes no cuenta.
     int m_epoch = 0;
 };

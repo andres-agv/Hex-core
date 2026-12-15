@@ -88,8 +88,6 @@ struct TurnState {
     // Hex cortó este tramo porque la respuesta ya había acabado (una marca de
     // cierre del razonamiento suelta): no es una cancelación de la persona.
     bool endedEarly = false;
-    // Las búsquedas en la web ya hechas en este mensaje, para no repetirlas.
-    QStringList searches;
     // Las llamadas ya hechas en este mensaje (nombre y argumentos), para no
     // repetirlas: MiniCPM5 hizo ocho veces seguidas la misma búsqueda.
     QStringList callsMade;

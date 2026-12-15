@@ -47,6 +47,8 @@ bool webAddress(const QString& address) {
 // merece la pena leer otra.
 const int kMaxPageChars = 10000;
 const int kMinPageChars = 1000;
+// Cuántas búsquedas por mensaje de la persona.
+const int kMaxSearches = 3;
 
 }
 
@@ -97,10 +99,11 @@ void WebTools::setSource(WebSource* web) {
                 result.text += QStringLiteral(" It is still a PDF file: if the person wants it, give it to them "
                                               "with web_download and this same address.");
         } else {
-            result.url = page.url.isEmpty() ? url : page.url;
-            result.title = page.title.simplified();
+            const QString address = page.url.isEmpty() ? url : page.url;
+            const QString title = page.title.simplified();
+            result.extra = {{QStringLiteral("url"), address}, {QStringLiteral("title"), title}};
             result.text = QStringLiteral("Title: %1\nURL: %2\nRetrieved %3.\n\n%4")
-                              .arg(result.title.isEmpty() ? result.url : result.title, result.url, today(), text);
+                              .arg(title.isEmpty() ? address : title, address, today(), text);
             if (page.text.size() >= m_maxChars)
                 result.text += QStringLiteral("\n[The page continues: only its beginning was read.]");
             if (page.pdf)
@@ -131,12 +134,15 @@ void WebTools::setSource(WebSource* web) {
             result.text = QStringLiteral("Error: that address is a web page, not a file. Read it with web_read "
                                          "and use the address of the file it links to.");
         } else {
-            result.offered = true;
-            result.file = file;
-            if (result.file.url.isEmpty())
-                result.file.url = url;
-            if (result.file.name.isEmpty())
-                result.file.name = QStringLiteral("file");
+            WebFile offered = file;
+            if (offered.url.isEmpty())
+                offered.url = url;
+            if (offered.name.isEmpty())
+                offered.name = QStringLiteral("file");
+            result.extra.insert(QStringLiteral("file"), QJsonObject{{QStringLiteral("url"), offered.url},
+                                                                    {QStringLiteral("name"), offered.name},
+                                                                    {QStringLiteral("size"), double(offered.size)},
+                                                                    {QStringLiteral("type"), offered.type}});
             QStringList facts;
             if (!type.isEmpty())
                 facts.append(type);
@@ -146,9 +152,9 @@ void WebTools::setSource(WebSource* web) {
                                          "with a button to save it on their computer. It is not downloaded until "
                                          "they press it. Tell them briefly that it is there, without repeating what you already wrote before "
                                          "calling.")
-                              .arg(result.file.name,
+                              .arg(offered.name,
                                    facts.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(facts.join(QStringLiteral(", "))),
-                                   QUrl(result.file.url).host());
+                                   QUrl(offered.url).host());
         }
         deliver(result);
     });
@@ -257,6 +263,21 @@ void WebTools::run(const ToolCall& call, int maxChars) {
             fail(QStringLiteral("Error: web_search needs a query."));
             return;
         }
+        // La misma búsqueda otra vez no trae nada nuevo, y con unas pocas por
+        // mensaje basta: lo siguiente es leer lo encontrado.
+        const QString asked = query.toLower();
+        if (m_searches.contains(asked)) {
+            fail(QStringLiteral("Error: you already searched for that in this message. Read one of the "
+                                "results with web_read, or answer with what you have."));
+            return;
+        }
+        if (m_searches.size() >= kMaxSearches) {
+            fail(QStringLiteral("Error: the limit of %1 web searches for this message has been reached. "
+                                "Read one of the results you already have with web_read, or answer now "
+                                "with what you have.").arg(kMaxSearches));
+            return;
+        }
+        m_searches.append(asked);
         m_pending = Pending::Search;
         m_key = query;
         m_web->search(query, 6);

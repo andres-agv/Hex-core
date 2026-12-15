@@ -331,7 +331,7 @@ void ImageMaker::done(const QString& id, const QJsonObject& event, const QByteAr
     ToolResult result;
     result.callId = m_request.call.id;
     result.name = m_request.call.name;
-    result.image = image;
+    result.extra.insert(QStringLiteral("image"), image);
     result.text = QStringLiteral("The image was created and is shown to the person under your answer (%1x%2, seed "
                                  "%3). Prompt used: \"%4\". If they ask to retouch it, call create_image again with "
                                  "edit set to true, the whole prompt rewritten with the change and seed %3; for "

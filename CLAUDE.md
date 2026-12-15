@@ -779,7 +779,14 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   de lo ya visto desaparezca (`splitThinking`, que lo dice en `ended`), y Hex
   corta el tramo (`TurnState::endedEarly`): acaba como un final normal, no como
   parado por la persona.
-  **Las búsquedas tienen su tope** (`kMaxSearches`, 3 por mensaje, y la misma
+  **Enchufar una herramienta no toca `ChatSession`** (2026-12-15):
+  `addAgentTool` la mete en el catálogo del agente (así entrarán las de un
+  plugin MCP) y sale sola si se destruye; las que trae Hex se nombran solo en
+  `agent_catalog.cpp`. Lo que una llamada deja además del texto va en
+  `ToolResult::extra` (`url`/`title`, `file`, `document`, `image`): se guarda
+  tal cual con la llamada y la sesión lo enseña sin saber quién lo puso. Los
+  topes de una herramienta son suyos (`beginMessage`), no del turno.
+  **Las búsquedas tienen su tope** (`kMaxSearches` en `WebTools`, 3 por mensaje, y la misma
   no se repite): de la cuarta en adelante solían ser la misma con otras
   palabras, y cada una es otra vuelta entera del modelo.
   **Una imagen nueva no pasa de lo

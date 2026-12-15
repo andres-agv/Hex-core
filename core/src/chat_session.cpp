@@ -9,14 +9,72 @@
 #include <utility>
 
 #include "builtin_tools.hpp"
-#include "hexcore/disk_tools.hpp"
-#include "hexcore/disk_change_tools.hpp"
-#include "hexcore/file_tools.hpp"
-#include "hexcore/program_closer.hpp"
-#include "hexcore/trash_tool.hpp"
 #include "hexcore/thinking.hpp"
 
 namespace hexcore {
+
+// Una herramienta más: se declara con las demás y se escucha lo que hace.
+void ChatSession::plug(ChatTool* tool) {
+    m_toolBox.add(tool);
+    connect(tool, &ChatTool::finished, this, &ChatSession::toolFinished);
+    connect(tool, &ChatTool::activity, this, [this](const ToolActivity& activity) {
+        if (m_turn.phase == TurnState::Phase::RunningTools)
+            showActivity(activity.text, activity.kind);
+    });
+    // Va a cambiar algo: se le enseña a la persona y se espera su respuesta.
+    connect(tool, &ChatTool::permissionNeeded, this, [this, tool](const ToolPermission& asked) {
+        if (m_turn.phase != TurnState::Phase::RunningTools) {
+            tool->permit(false);
+            return;
+        }
+        m_permissionTool = tool;
+        m_permission = {{QStringLiteral("tool"), tool->info().id},
+                        {QStringLiteral("serial"), ++m_permissionSerial},
+                        {QStringLiteral("title"), asked.title.isEmpty() ? tool->info().title : asked.title},
+                        {QStringLiteral("text"), asked.text},
+                        {QStringLiteral("accept"), asked.accept},
+                        {QStringLiteral("decline"), asked.decline},
+                        {QStringLiteral("items"), asked.items},
+                        {QStringLiteral("total"), asked.total},
+                        {QStringLiteral("permanent"), asked.permanent}};
+        showActivity(tr("Waiting for your permission…"), QStringLiteral("disk"));
+        emit permissionChanged();
+    });
+}
+
+bool ChatSession::addAgentTool(ChatTool* tool) {
+    if (!tool || busy() || tool->info().id.isEmpty() || agentTool(tool->info().id))
+        return false;
+    // Ninguna función suya puede llamarse como una que ya hay.
+    for (const QString& name : tool->names())
+        if (m_toolBox.find(name))
+            return false;
+    m_agentCatalog.append(tool);
+    plug(tool);
+    // Si se va (se descarga su plugin), deja de estar.
+    connect(tool, &QObject::destroyed, this, [this, tool] { removeAgentTool(tool); });
+    emit agentCatalogChanged();
+    return true;
+}
+
+void ChatSession::removeAgentTool(ChatTool* tool) {
+    if (!m_agentCatalog.removeOne(tool))
+        return;
+    if (m_permissionTool == tool)
+        clearPermission();
+    m_toolBox.remove(tool);
+    disconnect(tool, nullptr, this, nullptr);
+    // Sin ella, lo elegido se queda en lo que sigue existiendo.
+    QStringList left;
+    for (const ChatTool* other : std::as_const(m_agentCatalog))
+        if (m_agentTools.contains(other->info().id))
+            left.append(other->info().id);
+    if (left != m_agentTools) {
+        m_agentTools = left;
+        emit agentToolsChanged();
+    }
+    emit agentCatalogChanged();
+}
 
 ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     m_idleTimer.setSingleShot(true);
@@ -24,37 +82,13 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     // Las herramientas, en el orden en que se le declaran y se le explican.
     m_documentTool = new detail::DocumentTool(this);
     m_imageTool = new detail::ImageTool([this](const ToolCall& call) { return beginImage(call); }, this);
-    // Detrás, las del catálogo del modo agente.
-    m_agentCatalog = {new DiskExplorer(this), new TrashTool(this),
-                      new TrashTool(this, TrashTool::Mode::ForGood), new BinEmptier(this), new ItemMover(this),
-                      new ProgramCloser(this),
-                      new FileReader(this)};
-    for (ChatTool* tool : QList<ChatTool*>{&m_webTools, m_documentTool, m_imageTool} + m_agentCatalog) {
-        m_toolBox.add(tool);
-        connect(tool, &ChatTool::finished, this, &ChatSession::toolFinished);
-        connect(tool, &ChatTool::activity, this, [this](const ToolActivity& activity) {
-            if (m_turn.phase == TurnState::Phase::RunningTools)
-                showActivity(activity.text, activity.kind);
-        });
-        // Va a cambiar algo: se le enseña a la persona y se espera su respuesta.
-        connect(tool, &ChatTool::permissionNeeded, this, [this, tool](const ToolPermission& asked) {
-            if (m_turn.phase != TurnState::Phase::RunningTools) {
-                tool->permit(false);
-                return;
-            }
-            m_permissionTool = tool;
-            m_permission = {{QStringLiteral("tool"), tool->info().id},
-                            {QStringLiteral("serial"), ++m_permissionSerial},
-                            {QStringLiteral("title"), asked.title.isEmpty() ? tool->info().title : asked.title},
-                            {QStringLiteral("text"), asked.text},
-                            {QStringLiteral("accept"), asked.accept},
-                            {QStringLiteral("decline"), asked.decline},
-                            {QStringLiteral("items"), asked.items},
-                            {QStringLiteral("total"), asked.total},
-                            {QStringLiteral("permanent"), asked.permanent}};
-            showActivity(tr("Waiting for your permission…"), QStringLiteral("disk"));
-            emit permissionChanged();
-        });
+    for (ChatTool* tool : QList<ChatTool*>{&m_webTools, m_documentTool, m_imageTool})
+        plug(tool);
+    // Detrás, las del catálogo del modo agente: las que trae Hex. Las demás
+    // (un plugin) llegan después por `addAgentTool`.
+    for (ChatTool* tool : detail::agentTools(this)) {
+        m_agentCatalog.append(tool);
+        plug(tool);
     }
     // De entrada, mientras la persona no elija, las que solo leen.
     for (const ChatTool* tool : std::as_const(m_agentCatalog))

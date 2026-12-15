@@ -17,30 +17,32 @@ namespace memory {
 class MemoryHooks;
 }
 
-// Lo que devuelve una herramienta: el texto que lee el modelo y, si se leyó una
-// página, su dirección y su título, para enseñarla como fuente; si se ofreció un
-// archivo, lo que se sabe de él, para ponerlo con la respuesta.
+// Lo que devuelve una herramienta: el texto que lee el modelo y, en `extra`,
+// lo que además se le enseña a la persona con la respuesta.
 struct ToolResult {
     QString callId;
     QString name;
     QString text;
-    QString url;
-    QString title;
     bool failed = false;
     // Hex no la ejecutó a propósito (no hacía falta): no sale entre las
     // herramientas usadas.
     bool declined = false;
     qint64 ms = 0;          // lo que tardó, puesto por ChatSession
-    bool offered = false;   // `file` es un archivo ofrecido a la persona
-    WebFile file;
-    // Un documento creado (`create_document`): `name` (el del fichero), `format`,
-    // `title` y `content` (el Markdown). Se guarda así y se escribe cuando la
-    // persona lo pide.
-    QJsonObject document;
-    // Una imagen creada (`create_image`): `file` y lo que se usó para hacerla
-    // (`prompt`, `seed`, `width`, `height`, `steps`, `model`, `ms`, `edited`,
-    // `request`). Se guarda así con la respuesta.
-    QJsonObject image;
+    // Lo que la llamada deja además del texto. Se guarda tal cual con ella
+    // (cada clave, en su entrada de la vuelta) y `ChatSession` lo enseña sin
+    // saber qué herramienta lo puso: una nueva (también de un plugin MCP) que
+    // ofrezca un archivo solo tiene que rellenar `file`. Las claves que se
+    // entienden:
+    //   `url` y `title`: una página leída; sale entre las fuentes.
+    //   `file`: un archivo ofrecido a la persona, con `url`, `name`, `size`
+    //       (bytes, -1 si no se sabe) y `type`; sale con un botón para guardarlo.
+    //   `document`: un documento creado, con `name` (el del fichero), `format`,
+    //       `title` y `content` (el Markdown); se escribe cuando la persona lo pide.
+    //   `image`: una imagen creada, con `file` y lo que se usó para hacerla
+    //       (`prompt`, `seed`, `width`, `height`, `steps`, `model`, `ms`,
+    //       `edited`, `request`).
+    // Otras claves se guardan igual, para quien las quiera leer después.
+    QJsonObject extra;
     // Lo que contestó la persona si la herramienta pidió permiso: `allowed`, el
     // botón que pulsó (`choice`), las rutas (`paths`, hasta 20), cuántas eran
     // (`count`) y el total. Lo pone ChatSession y se guarda con la llamada.
@@ -169,6 +171,10 @@ protected:
 class ToolBox {
 public:
     void add(ChatTool* tool) { m_all.append(tool); }
+    void remove(ChatTool* tool) {
+        m_all.removeOne(tool);
+        m_active.removeOne(tool);
+    }
     const QList<ChatTool*>& all() const { return m_all; }
 
     // Las de este mensaje, en el orden de `add` sea cual sea el de `tools`.

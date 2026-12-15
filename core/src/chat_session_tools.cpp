@@ -27,9 +27,6 @@ namespace {
 const int kMaxToolCalls = 8;
 // En modo agente encadenar llamadas es el trabajo: el tope es más alto.
 const int kMaxAgentToolCalls = 24;
-// Cuántas búsquedas en la web por mensaje: de la cuarta en adelante suelen ser
-// la misma con otras palabras, y cada una es otra vuelta entera del modelo.
-const int kMaxSearches = 3;
 
 // «a, b y c», en inglés: para decirle al modelo qué herramientas tiene.
 QString listed(const QStringList& names) {
@@ -294,22 +291,6 @@ void ChatSession::runNextTool() {
                                   "Answer now with what you have.").arg(limit));
             return;
         }
-        if (call.name == QLatin1String("web_search")) {
-            // La misma búsqueda otra vez no trae nada nuevo.
-            const QString query = call.arguments.value(QLatin1String("query")).toString().simplified().toLower();
-            if (m_turn.searches.contains(query)) {
-                refuse(QStringLiteral("Error: you already searched for that in this message. Read one of the "
-                                      "results with web_read, or answer with what you have."));
-                return;
-            }
-            if (m_turn.searches.size() >= kMaxSearches) {
-                refuse(QStringLiteral("Error: the limit of %1 web searches for this message has been reached. "
-                                      "Read one of the results you already have with web_read, or answer now "
-                                      "with what you have.").arg(kMaxSearches));
-                return;
-            }
-            m_turn.searches.append(query);
-        }
         // La misma llamada con los mismos argumentos daría lo mismo.
         const QString made = call.name + QLatin1Char(' ') +
                              QString::fromUtf8(QJsonDocument(call.arguments).toJson(QJsonDocument::Compact));
@@ -362,9 +343,12 @@ void ChatSession::runNextTool() {
 QJsonArray ChatSession::closeRound() {
     QJsonArray round;
     for (qsizetype i = 0; i < m_turn.calls.size(); ++i) {
-        QJsonObject entry{{QStringLiteral("name"), m_turn.calls.at(i).name},
-                          {QStringLiteral("arguments"), m_turn.calls.at(i).arguments},
-                          {QStringLiteral("result"), m_turn.results.at(i).text}};
+        // Lo que la herramienta dejó además del texto, tal cual; lo de la
+        // vuelta (nombre, resultado, permiso…) va encima y manda.
+        QJsonObject entry = m_turn.results.at(i).extra;
+        entry.insert(QStringLiteral("name"), m_turn.calls.at(i).name);
+        entry.insert(QStringLiteral("arguments"), m_turn.calls.at(i).arguments);
+        entry.insert(QStringLiteral("result"), m_turn.results.at(i).text);
         if (m_turn.results.at(i).ms > 0)
             entry.insert(QStringLiteral("ms"), double(m_turn.results.at(i).ms));
         if (m_turn.results.at(i).failed)
@@ -373,25 +357,10 @@ QJsonArray ChatSession::closeRound() {
             entry.insert(QStringLiteral("declined"), true);
         if (!m_turn.results.at(i).permission.isEmpty())
             entry.insert(QStringLiteral("permission"), m_turn.results.at(i).permission);
-        if (!m_turn.results.at(i).url.isEmpty()) {
-            entry.insert(QStringLiteral("url"), m_turn.results.at(i).url);
-            entry.insert(QStringLiteral("title"), m_turn.results.at(i).title);
-        }
-        if (!m_turn.results.at(i).document.isEmpty())
-            entry.insert(QStringLiteral("document"), m_turn.results.at(i).document);
-        if (!m_turn.results.at(i).image.isEmpty())
-            entry.insert(QStringLiteral("image"), m_turn.results.at(i).image);
-        if (m_turn.results.at(i).offered) {
-            const WebFile& file = m_turn.results.at(i).file;
-            entry.insert(QStringLiteral("file"), QJsonObject{{QStringLiteral("url"), file.url},
-                                                             {QStringLiteral("name"), file.name},
-                                                             {QStringLiteral("size"), double(file.size)},
-                                                             {QStringLiteral("type"), file.type}});
-        }
         // Un archivo ofrecido sabe cuánto texto había ya en la respuesta: la
         // ficha va ahí, como las imágenes («said» de ImageMaker), y lo que el
         // modelo escriba después, debajo.
-        if ((m_turn.results.at(i).offered || !m_turn.results.at(i).document.isEmpty()) && !m_turn.said.isEmpty())
+        if ((entry.contains(QStringLiteral("file")) || entry.contains(QStringLiteral("document"))) && !m_turn.said.isEmpty())
             entry.insert(QStringLiteral("lead"), int(m_turn.said.size()));
         // Lo razonado y lo dicho antes de la vuelta van con su primera llamada.
         if (i == 0 && !m_turn.roundThinking.isEmpty())
@@ -479,31 +448,22 @@ void ChatSession::toolFinished(const ToolResult& result) {
         finished.failed = result.failed;
         tellTurn(finished);
     }
-    if (!result.url.isEmpty()) {
-        m_turn.sources.append(sourceLabel(result.title, result.url));
+    // Lo que deja además del texto se enseña sin mirar qué herramienta fue.
+    const QString url = result.extra.value(QStringLiteral("url")).toString();
+    if (!url.isEmpty()) {
+        m_turn.sources.append(sourceLabel(result.extra.value(QStringLiteral("title")).toString(), url));
         showList(ChatEvent::Type::Sources, m_turn.sources);
     }
-    // Cuánto texto había ya en la respuesta: la ficha va detrás (roundFiles).
-    const auto placed = [this](QVariantMap label) {
+    // Un archivo ofrecido o un documento creado: su ficha, una vez, detrás de
+    // lo que el modelo llevaba dicho (roundFiles).
+    QList<QVariantMap> labels;
+    if (result.extra.contains(QStringLiteral("document")))
+        labels.append(documentLabel(result.extra.value(QStringLiteral("document")).toObject()));
+    if (result.extra.contains(QStringLiteral("file")))
+        labels.append(fileLabel(result.extra.value(QStringLiteral("file")).toObject()));
+    for (QVariantMap label : std::as_const(labels)) {
         if (!m_turn.said.isEmpty())
             label.insert(QStringLiteral("said"), int(m_turn.said.size()));
-        return label;
-    };
-    if (!result.document.isEmpty()) {
-        const QVariantMap label = placed(documentLabel(result.document));
-        const bool repeated = std::any_of(m_turn.files.cbegin(), m_turn.files.cend(), [&](const QVariant& f) {
-            return f.toMap().value(QStringLiteral("url")) == label.value(QStringLiteral("url"));
-        });
-        if (!repeated) {
-            m_turn.files.append(label);
-            showList(ChatEvent::Type::Files, m_turn.files);
-        }
-    }
-    if (result.offered) {
-        const QVariantMap label = placed(fileLabel(QJsonObject{{QStringLiteral("url"), result.file.url},
-                                                               {QStringLiteral("name"), result.file.name},
-                                                               {QStringLiteral("size"), double(result.file.size)},
-                                                               {QStringLiteral("type"), result.file.type}}));
         const bool repeated = std::any_of(m_turn.files.cbegin(), m_turn.files.cend(), [&](const QVariant& f) {
             return f.toMap().value(QStringLiteral("url")) == label.value(QStringLiteral("url"));
         });

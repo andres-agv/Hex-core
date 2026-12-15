@@ -1,0 +1,18 @@
+// Las herramientas del modo agente que trae Hex. Es el único sitio que las
+// nombra: `ChatSession` las recibe como cualquier otra (`addAgentTool`).
+#include "builtin_tools.hpp"
+
+#include "hexcore/disk_change_tools.hpp"
+#include "hexcore/disk_tools.hpp"
+#include "hexcore/file_tools.hpp"
+#include "hexcore/program_closer.hpp"
+#include "hexcore/trash_tool.hpp"
+
+namespace hexcore::detail {
+
+QList<ChatTool*> agentTools(QObject* parent) {
+    return {new DiskExplorer(parent), new TrashTool(parent), new TrashTool(parent, TrashTool::Mode::ForGood),
+            new BinEmptier(parent), new ItemMover(parent), new ProgramCloser(parent), new FileReader(parent)};
+}
+
+}

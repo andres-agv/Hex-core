@@ -106,7 +106,7 @@ class ChatSession : public QObject {
     Q_PROPERTY(QString mode READ mode WRITE setMode NOTIFY modeChanged)
     // El catálogo del modo agente: de cada herramienta, `id`, `title`,
     // `summary`, `changes`, `within` e `icon` (ver ToolInfo).
-    Q_PROPERTY(QVariantList agentCatalog READ agentCatalog CONSTANT)
+    Q_PROPERTY(QVariantList agentCatalog READ agentCatalog NOTIFY agentCatalogChanged)
     // Las que la persona tiene encendidas (sus `id`): valen para todas las
     // conversaciones de agente, y la aplicación las guarda en los ajustes.
     Q_PROPERTY(QStringList agentTools READ agentTools WRITE setAgentTools NOTIFY agentToolsChanged)
@@ -191,6 +191,14 @@ public:
     void setAgentTools(const QStringList& tools);
     // Una de las del catálogo, por su id; nullptr si no está.
     ChatTool* agentTool(const QString& id) const;
+    // Añade una herramienta al catálogo del modo agente, detrás de las que
+    // hay: así entran las que no trae Hex (un plugin MCP), sin tocar el turno.
+    // Sale en el catálogo para que la persona la elija, y lo que devuelva
+    // (`ToolResult::extra`) se enseña como lo de cualquier otra. No pasa a
+    // ser de la sesión: si se destruye, sale sola. False si no se puede:
+    // a media respuesta, sin `info().id`, o con un id o una función que ya hay.
+    bool addAgentTool(ChatTool* tool);
+    void removeAgentTool(ChatTool* tool);
     QVariantMap permission() const { return m_permission; }
     Q_INVOKABLE void answerPermission(bool allowed);
 
@@ -321,6 +329,7 @@ signals:
     void conversationFilterChanged();
     void modeChanged();
     void agentToolsChanged();
+    void agentCatalogChanged();
     void agentProfileChanged();
     void permissionChanged();
     void thinkingLevelChanged();
@@ -366,6 +375,7 @@ private:
     bool stopTools();
     void closeStopped();
     void resetTools();
+    void plug(ChatTool* tool);
     // Contar lo que pasa: `tell` siempre; `tellTurn` y los `show…` solo con un
     // turno en curso, y los `show…` de texto solo si cambia lo que se ve.
     void tell(const ChatEvent& event);

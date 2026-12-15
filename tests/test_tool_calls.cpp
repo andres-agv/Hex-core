@@ -262,7 +262,7 @@ private slots:
         QVERIFY(result.text.contains(QStringLiteral("Files linked from this page")));
         QVERIFY(result.text.contains(QStringLiteral("\nmanual.pdf\nhttps://archivo.org/download/manual/manual.pdf\n")));
         QVERIFY(result.text.contains(QStringLiteral("\nfotos.zip\nhttps://archivo.org/download/manual/fotos.zip\n")));
-        QVERIFY(!result.offered);
+        QVERIFY(!result.extra.contains("file"));
     }
 
     // Ofrecer un archivo no lo baja: se mira qué es y se le dice al modelo que
@@ -287,10 +287,10 @@ private slots:
         QVERIFY(finished.wait());
         ToolResult result = finished.takeFirst().first().value<ToolResult>();
         QVERIFY(!result.failed);
-        QVERIFY(result.offered);
-        QCOMPARE(result.file.url, QStringLiteral("https://espejo.archivo.org/12/manual.pdf"));
-        QCOMPARE(result.file.name, QStringLiteral("manual.pdf"));
-        QVERIFY(result.url.isEmpty());   // no es una página leída
+        const QJsonObject offered = result.extra.value("file").toObject();
+        QCOMPARE(offered.value("url").toString(), QStringLiteral("https://espejo.archivo.org/12/manual.pdf"));
+        QCOMPARE(offered.value("name").toString(), QStringLiteral("manual.pdf"));
+        QVERIFY(!result.extra.contains("url"));   // no es una página leída
         QVERIFY2(result.text.contains(QStringLiteral("\"manual.pdf\" (application/pdf, 3.3 MB) from espejo.archivo.org "
                                                      "is now offered to the person")), qPrintable(result.text));
         QCOMPARE(web.downloads, QStringList());
@@ -299,7 +299,7 @@ private slots:
         QVERIFY(finished.wait());
         result = finished.takeFirst().first().value<ToolResult>();
         QVERIFY(result.failed);
-        QVERIFY(!result.offered);
+        QVERIFY(!result.extra.contains("file"));
         QVERIFY(result.text.contains(QStringLiteral("is a web page, not a file")));
 
         tools.run({QStringLiteral("c3"), QStringLiteral("web_download"), {{"url", "https://archivo.org/no-esta.zip"}}}, 5000);
@@ -339,7 +339,7 @@ private slots:
         QVERIFY(!result.text.contains(QStringLiteral("\n1.")));
         QVERIFY(result.text.contains(QStringLiteral("https://t.es/madrid")));
         QVERIFY(result.text.contains(QStringLiteral("Sol y 11 grados")));
-        QVERIFY(result.url.isEmpty());
+        QVERIFY(!result.extra.contains("url"));
         QVERIFY(!tools.busy());
 
         tools.run({QStringLiteral("c2"), QStringLiteral("web_read"), {{"url", "https://t.es/madrid"}}}, 5000);
@@ -347,8 +347,8 @@ private slots:
         result = finished.takeFirst().first().value<ToolResult>();
         QVERIFY(!result.failed);
         // La dirección final, tras las redirecciones, y el título.
-        QCOMPARE(result.url, QStringLiteral("https://t.es/madrid/hoy"));
-        QCOMPARE(result.title, QStringLiteral("Madrid hoy"));
+        QCOMPARE(result.extra.value("url").toString(), QStringLiteral("https://t.es/madrid/hoy"));
+        QCOMPARE(result.extra.value("title").toString(), QStringLiteral("Madrid hoy"));
         QVERIFY(result.text.contains(QStringLiteral("máxima de 11 grados")));
         QVERIFY(!result.text.contains(QStringLiteral("continues")));
 
