@@ -15,6 +15,7 @@
 
 #include "chat_messages.hpp"
 #include "chat_tools.hpp"
+#include "document_reader.hpp"
 #include "hexcore/document_writer.hpp"
 #include "hexcore/thinking.hpp"
 
@@ -27,6 +28,9 @@ namespace {
 const int kMaxToolCalls = 8;
 // En modo agente encadenar llamadas es el trabajo: el tope es más alto.
 const int kMaxAgentToolCalls = 24;
+// Sitio, en caracteres, por debajo del cual se suelta lo más antiguo antes de
+// seguir leyendo un documento.
+const int kRoomToRead = 4000;
 
 // «a, b y c», en inglés: para decirle al modelo qué herramientas tiene.
 QString listed(const QStringList& names) {
@@ -96,6 +100,10 @@ void ChatSession::chooseTools(bool web) {
             (m_runtime.remote() || QFileInfo::exists(m_images.model())))
             tools.append(m_imageTool);
     }
+    // En los dos modos, si de un documento adjunto queda algo que el modelo no
+    // tiene delante: no cabía, o se fue con los mensajes más antiguos.
+    if (canUseTools() && (m_documentReader->hasMore() || (m_documentReader->any() && m_trimmed > 0)))
+        tools.append(m_documentReader);
     m_toolBox.setActive(tools);
 }
 
@@ -240,13 +248,13 @@ void ChatSession::runNextTool() {
         // La misma llamada con los mismos argumentos daría lo mismo.
         const QString made = call.name + QLatin1Char(' ') +
                              QString::fromUtf8(QJsonDocument(call.arguments).toJson(QJsonDocument::Compact));
-        if (m_turn.callsMade.contains(made)) {
+        ChatTool* tool = m_toolBox.find(call.name);
+        if (m_turn.callsMade.contains(made) && !(tool && tool->repeatable(call))) {
             refuse(QStringLiteral("Error: you already made this same call in this message, and its result is above. "
                                   "Use that result, try something different, or answer now with what you have."));
             return;
         }
         m_turn.callsMade.append(made);
-        ChatTool* tool = m_toolBox.find(call.name);
         if (!tool) {
             refuse(QStringLiteral("Error: there is no tool called %1. The tools are %2.")
                        .arg(call.name, listed(m_toolBox.names())));
@@ -263,6 +271,10 @@ void ChatSession::runNextTool() {
         started.name = call.name;
         started.arguments = call.arguments;
         tellTurn(started);
+        // Seguir con un documento necesita sitio, y suele ocuparlo su principio:
+        // lo más antiguo se va, que para eso se puede volver a leer.
+        if (tool == m_documentReader && pageRoom() < kRoomToRead)
+            dropOldest();
         ToolContext context;
         context.userText = m_turn.user.value(QLatin1String("content")).toString();
         context.room = pageRoom();

@@ -2,8 +2,8 @@
 // sin modelo ni GPU. Opciones: --protocol N, --bos TOKEN (o `null`), --ctx N, --reply TEXTO,
 // --block N, --slow-start MS (tarda eso en estar listo), --die, --no-fit, --no-template, --no-vision, --noise, --think, --think-inline, --tools, --tools-null, --calls JSON,
 // --lie TEXTO (contesta eso sin llamar hasta que el prompt diga que no llamó a create_image), --mute (acabado el
-// guion de --calls, no dice nada hasta que el prompt diga que acabó sin contestar). Cada carácter cuenta como un token, y
-// lo que no cabe en el contexto se rechaza con `context_full`. Con --block la respuesta de
+// guion de --calls, no dice nada hasta que el prompt diga que acabó sin contestar). Cada carácter cuenta como un token
+// (con --chars-per-token N, cada N), y lo que no cabe en el contexto se rechaza con `context_full`. Con --block la respuesta de
 // --reply sale en tramos de N caracteres que acaban en `max_tokens`, y un prompt que termina
 // con el principio de esa respuesta la continúa.
 // Un turno sin preformatear se contesta con «eco: » y el último mensaje; si trae
@@ -168,6 +168,8 @@ int main(int argc, char* argv[]) {
     const int ctxAt = args.indexOf("--ctx");
     if (ctxAt >= 0 && args.value(ctxAt + 1).toInt() > 0)
         g_maxSeqLen = args.value(ctxAt + 1).toInt();
+    const int charsAt = args.indexOf("--chars-per-token");
+    const int perToken = charsAt >= 0 ? qMax(1, args.value(charsAt + 1).toInt()) : 1;
     const int replyAt = args.indexOf("--reply");
     const QString fixedReply = replyAt >= 0 ? args.value(replyAt + 1) : QString();
     const int lieAt = args.indexOf("--lie");
@@ -427,6 +429,7 @@ int main(int argc, char* argv[]) {
             qsizetype received = 0;
             for (const QJsonValue& m : messages)
                 received += m.toObject().value("content").toString().size();
+            received /= perToken;
             const QJsonObject generation = request.value("generation").toObject();
             const bool preformatted = generation.value("preformatted").toBool();
             if (preformatted && (!generation.value("reuse_prefix").toBool() ||
@@ -592,7 +595,7 @@ int main(int argc, char* argv[]) {
                     visible += piece;
                 }
             }
-            g_position = int((preformatted ? 0 : g_position) + received + visible.size());
+            g_position = int((preformatted ? 0 : g_position) + received + visible.size() / perToken);
             if (finish != "cancelled") {
                 // Un adjunto usado se consume; el prompt procesado es lo que queda en el KV.
                 for (const QJsonValue& a : attachmentIds)

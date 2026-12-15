@@ -525,6 +525,25 @@
     </message>
 </context>
 <context>
+    <name>hexcore::detail::DocumentReader</name>
+    <message>
+        <source>Looking at the document…</source>
+        <translation>Mirando el documento…</translation>
+    </message>
+    <message>
+        <source>Reading the document…</source>
+        <translation>Leyendo el documento…</translation>
+    </message>
+    <message>
+        <source>Searching the document: %1</source>
+        <translation>Buscando en el documento: %1</translation>
+    </message>
+    <message>
+        <source>Writing the answer…</source>
+        <translation>Escribiendo la respuesta…</translation>
+    </message>
+</context>
+<context>
     <name>SidePanel</name>
     <message>
         <source>Close</source>
@@ -2012,6 +2031,10 @@
     </message>
     <message>
         <location filename="../MessageItem.qml" line="43"/>
+        <source>Document read</source>
+        <translation>Documento leído</translation>
+    </message>
+    <message>
         <source>Document created</source>
         <translation>Documento creado</translation>
     </message>

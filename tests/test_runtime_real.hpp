@@ -10,6 +10,7 @@
 #include <QFile>
 #include <QImage>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -49,6 +50,8 @@ private slots:
     void siElContextoSeLlenaAMediaRespuestaSigue();  // test_runtime_real_chat.cpp
     void pararAMediaRespuestaYSeguir();  // test_runtime_real_chat.cpp
     void guardarCerrarReabrirYSeguir();  // test_runtime_real_chat.cpp
+    void unAdjuntoSinTextoNoEsUnEncargo();  // test_runtime_real_chat.cpp
+    void sigueLeyendoUnLibro();  // test_runtime_real_chat.cpp
     void imagenesConElPromptEntero();  // test_runtime_real_imagenes.cpp
     void imagenesEnLaSesionYAlReabrir();  // test_runtime_real_imagenes.cpp
     void variasImagenesEnUnTurno();  // test_runtime_real_imagenes.cpp

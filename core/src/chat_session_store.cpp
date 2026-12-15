@@ -6,10 +6,12 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 
+#include <algorithm>
 #include <utility>
 
 #include "chat_messages.hpp"
 #include "chat_tools.hpp"
+#include "document_reader.hpp"
 
 namespace hexcore {
 
@@ -54,6 +56,8 @@ void ChatSession::openConversation(qint64 conversation) {
         reloadConversations();
         emit modeChanged();
     }
+    for (const StoredDocument& document : m_store->attachedDocuments(conversation))
+        keepDocument(document);
     QVariantList sources;
     for (const StoredMessage& m : stored) {
         QStringList pictures;
@@ -81,6 +85,7 @@ void ChatSession::openConversation(qint64 conversation) {
         // páginas que leyó con las herramientas o, en una conversación de antes
         // de ellas, las que iban con la pregunta.
         const QJsonArray rounds = parseRounds(m.tools);
+        m_documentReader->resume(rounds);
         if (m.role == QLatin1String("assistant")) {
             tellList(ChatEvent::Type::Sources, std::exchange(sources, {}) + roundSources(rounds));
             tellList(ChatEvent::Type::Files, roundFiles(rounds));
@@ -103,6 +108,14 @@ void ChatSession::openConversation(qint64 conversation) {
     m_synced = m_history.isEmpty();
     m_conversation = conversation;
     emit conversationChanged();
+}
+
+// Un documento de esta conversación, para que el modelo pueda seguir leyéndolo.
+void ChatSession::keepDocument(const StoredDocument& document) {
+    // Lo que se le dio es el principio del entero, con un aviso detrás.
+    const QString& whole = document.whole.isEmpty() ? document.text : document.whole;
+    const auto same = std::mismatch(whole.cbegin(), whole.cend(), document.text.cbegin(), document.text.cend());
+    m_documentReader->add(document.name, whole, same.first - whole.cbegin());
 }
 
 void ChatSession::deleteConversation(qint64 conversation) {
@@ -156,6 +169,7 @@ void ChatSession::clearConversation() {
     tell({});   // por defecto, `Cleared`
     m_history = {};
     m_images.forgetLastImage();
+    m_documentReader->clear();
     m_turn.user = {};
     m_synced = true;
     m_engineImages = 0;

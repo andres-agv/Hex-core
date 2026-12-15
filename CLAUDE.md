@@ -632,6 +632,21 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   extraído se guarda en el SQLite (tabla `message_documents`, desde el esquema 3), así
   que una conversación reabierta no depende del fichero original. No hay OCR
   ni lectura de .docx.
+  Un adjunto **sin nada escrito** lleva detrás un aviso para el modelo
+  (`kNothingWritten`, `chat_messages.cpp`): con el documento a secas, el MiniCPM lo
+  volvía a escribir con `create_document` 5 de 5 veces; con el aviso, ninguna.
+  **Lo que no cupo se sigue leyendo** con `read_document` (`DocumentReader`,
+  `document_reader.cpp`): sin argumentos, donde iba; con `from`, desde ahí; con
+  `search`, los trozos que mejor casan (sin acentos, contando más las palabras
+  raras). El texto entero se guarda en la columna `whole` (esquema 7), solo si se
+  recortó; `messages` no la trae (puede ser un libro), sí `attachedDocuments`.
+  Vale en los dos modos, y solo si queda algo que el modelo no tiene delante: no
+  cabía, o se fue con los mensajes antiguos. Por dónde iba se apunta en la vuelta
+  (`reading`) y se recupera al reabrir. Si al ir a leer no hay sitio, se suelta lo
+  más antiguo, que suele ser el principio del documento. Sin esto, «¿puedes leer
+  más?» acababa en una búsqueda en la web. Es la única herramienta `repeatable`:
+  la misma llamada da el trozo siguiente. Con `HEXCORE_BOOK` y `HEXCORE_SEARCH`,
+  `ChatSessionDocumentsTest` enseña lo que encuentra en un libro de verdad.
 
 - **Web: el modelo usa herramientas** (2026-12-05). Con «Usar la web: Auto»
   en Ajustes › Web (`Settings::webAllowed`, encendido de entrada)

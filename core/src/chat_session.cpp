@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "builtin_tools.hpp"
+#include "document_reader.hpp"
 #include "hexcore/thinking.hpp"
 
 namespace hexcore {
@@ -59,8 +60,9 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     connect(&m_idleTimer, &QTimer::timeout, this, &ChatSession::unload);
     // Las herramientas, en el orden en que se le declaran y se le explican.
     m_documentTool = new detail::DocumentTool(this);
+    m_documentReader = new detail::DocumentReader(this);
     m_imageTool = new detail::ImageTool([this](const ToolCall& call) { return beginImage(call); }, this);
-    for (ChatTool* tool : QList<ChatTool*>{&m_webTools, &m_weatherTool, m_documentTool, m_imageTool})
+    for (ChatTool* tool : QList<ChatTool*>{&m_webTools, &m_weatherTool, m_documentTool, m_documentReader, m_imageTool})
         plug(tool);
     // Detrás, las del catálogo del modo agente: las que trae Hex. Las demás
     // (un plugin) llegan después por `addAgentTool`.

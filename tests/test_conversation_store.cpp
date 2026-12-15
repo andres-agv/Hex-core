@@ -313,6 +313,7 @@ private slots:
             QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN pinned"));
             QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN mode"));
             QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN tools"));
+            QVERIFY(query.exec("ALTER TABLE message_documents DROP COLUMN whole"));
             QVERIFY(query.exec("PRAGMA user_version = 3"));
             db.close();
         }
@@ -335,12 +336,13 @@ private slots:
         QCOMPARE(store.conversations(QStringLiteral("agent")).size(), 0);
     }
 
-    // Desde las versiones 4 y 5 solo se dan los pasos que faltan, y antes se
+    // Desde las versiones 4, 5 y 6 solo se dan los pasos que faltan, y antes se
     // deja una copia del fichero como estaba.
     void unFicheroDeLaVersion4oLa5SePoneAlDia_data() {
         QTest::addColumn<int>("version");
         QTest::newRow("v4") << 4;
         QTest::newRow("v5") << 5;
+        QTest::newRow("v6") << 6;
     }
     void unFicheroDeLaVersion4oLa5SePoneAlDia() {
         QFETCH(int, version);
@@ -350,7 +352,7 @@ private slots:
             ConversationStore store;
             QVERIFY(store.open(path));
             const qint64 id = store.createConversation("de antes", "m");
-            store.appendMessage(id, "user", "hola");
+            store.appendMessage(id, "user", "hola", {}, {{"libro.pdf", "el principio", true}});
             store.setTools(store.appendMessage(id, "assistant", "vale"), "[]");
         }
         {
@@ -361,8 +363,11 @@ private slots:
             QSqlQuery query(db);
             if (version < 5)
                 QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN pinned"));
-            QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN mode"));
-            QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN tools"));
+            if (version < 6) {
+                QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN mode"));
+                QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN tools"));
+            }
+            QVERIFY(query.exec("ALTER TABLE message_documents DROP COLUMN whole"));
             QVERIFY(query.exec(QStringLiteral("PRAGMA user_version = %1").arg(version)));
             db.close();
         }
@@ -379,6 +384,14 @@ private slots:
             QCOMPARE(store.conversations().first().mode, QStringLiteral("chat"));
             QVERIFY(store.pinConversation(1, true));
             QVERIFY(store.conversations().first().pinned);
+            // Un documento de antes sigue con lo que se guardó de él, y uno
+            // nuevo lleva también el texto entero.
+            QCOMPARE(store.attachedDocuments(1).first().text, QStringLiteral("el principio"));
+            QVERIFY(store.attachedDocuments(1).first().whole.isEmpty());
+            store.appendMessage(1, "user", "otro", {}, {{"otro.pdf", "uno", true, {}, "uno dos tres"},
+                                                        {"una web", "texto", false, "https://example.org/"}});
+            QCOMPARE(store.attachedDocuments(1).size(), 2);
+            QCOMPARE(store.attachedDocuments(1).last().whole, QStringLiteral("uno dos tres"));
         }
         // La copia es el fichero de antes: sigue en su versión.
         QVERIFY(QFile::exists(backup));

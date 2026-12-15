@@ -61,15 +61,17 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
             papers.append(documentEntry(document.name, {}, false));
             continue;
         }
-        document.text = defuseMarks(document.text, modelMarks());
-        const bool truncated = document.text.size() > room;
+        const QString whole = defuseMarks(document.text, modelMarks());
+        const qsizetype given = qMin(room, whole.size());
+        const bool truncated = given < whole.size();
+        QString text = whole.left(given);
         if (truncated)
-            document.text = document.text.left(room) +
-                            QStringLiteral("\n[… the document continues: only the first %1 of %2 characters are included]")
-                                .arg(room).arg(document.text.size());
-        room = qMax(qsizetype(0), room - document.text.size());
-        papers.append(documentEntry(document.name, document.text, truncated));
-        storedPapers.append({document.name, document.text, truncated});
+            text += QStringLiteral("\n[… the document continues: only the first %1 of %2 characters are included%3]")
+                        .arg(given).arg(whole.size())
+                        .arg(canUseTools() ? QStringLiteral("; read_document reads the rest") : QString());
+        room = qMax(qsizetype(0), room - text.size());
+        papers.append(documentEntry(document.name, text, truncated));
+        storedPapers.append({document.name, text, truncated, {}, truncated ? whole : QString()});
     }
     // El turno empieza de cero: nada del anterior llega a este.
     m_turn = {};
@@ -86,6 +88,9 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
     // En el agente, como poco lo que pide el modelo (su perfil).
     m_turn.level = !canThink() ? 0 : agent() ? m_agentProfile.thinkingLevel(m_thinkingLevel) : m_thinkingLevel;
     resetTools();
+    if (unreadable.isEmpty())
+        for (const StoredDocument& document : std::as_const(storedPapers))
+            keepDocument(document);
     chooseTools(web);
     if (persistent()) {
         // La conversación se crea en disco con su primer mensaje, no antes.
@@ -123,7 +128,8 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
     // Mejor recortar antes que quedarse sin sitio a media respuesta: lo que ya
     // hay más lo que traen los documentos.
     if (m_contextUsed + int(documentChars(m_turn.user) / 3) + headroom() > contextLength())
-        dropOldest();
+        if (dropOldest())
+            chooseTools(web);   // con ellos se puede haber ido un documento
     dispatchTurn();
 }
 

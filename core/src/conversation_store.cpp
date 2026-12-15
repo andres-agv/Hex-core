@@ -19,13 +19,17 @@
 
 #include <utility>
 
+#include "text_fold.hpp"
+
 namespace hexcore {
+
+using detail::fold;
 
 namespace {
 
 // Versión del esquema, en `PRAGMA user_version`. Al cambiar las tablas se sube
 // y se escribe aquí el paso de la anterior a la nueva.
-const int kSchema = 6;
+const int kSchema = 7;
 
 const char* kCreate[] = {
     "CREATE TABLE conversations ("
@@ -59,6 +63,7 @@ const char* kCreate[] = {
     " text TEXT NOT NULL,"
     " truncated INTEGER NOT NULL DEFAULT 0,"
     " url TEXT NOT NULL DEFAULT '',"
+    " whole TEXT NOT NULL DEFAULT '',"
     " PRIMARY KEY (message_id, position))",
 };
 
@@ -92,6 +97,10 @@ const char* kFrom4 = "ALTER TABLE conversations ADD COLUMN pinned INTEGER NOT NU
 const char* kFrom5Mode = "ALTER TABLE conversations ADD COLUMN mode TEXT NOT NULL DEFAULT 'chat'";
 const char* kFrom5Tools = "ALTER TABLE conversations ADD COLUMN tools TEXT NOT NULL DEFAULT ''";
 
+// De la versión 6 a la 7: de un documento que no cabía se guarda también el
+// texto entero, para que el modelo pueda seguir leyéndolo (`read_document`).
+const char* kFrom6 = "ALTER TABLE message_documents ADD COLUMN whole TEXT NOT NULL DEFAULT ''";
+
 // Los pasos, en orden. `from` es la última versión que aún no lo tiene: se
 // aplica a los ficheros de esa versión o de una anterior. Todos llevan la
 // suya: uno sin ella se repetiría en un fichero que ya lo tiene, su
@@ -100,7 +109,7 @@ struct Step {
     int from;
     const char* statement;
 };
-const Step kSteps[] = {{1, kFrom1}, {2, kFrom2}, {3, kFrom3}, {4, kFrom4}, {5, kFrom5Mode}, {5, kFrom5Tools}};
+const Step kSteps[] = {{1, kFrom1}, {2, kFrom2}, {3, kFrom3}, {4, kFrom4}, {5, kFrom5Mode}, {5, kFrom5Tools}, {6, kFrom6}};
 
 QString now() {
     return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
@@ -113,32 +122,6 @@ QString text(const QString& value) {
 
 QDateTime parse(const QVariant& value) {
     return QDateTime::fromString(value.toString(), Qt::ISODateWithMs);
-}
-
-// El texto para buscar en él: sin acentos ni mayúsculas. `origin`, si se pide:
-// para cada carácter del resultado, de qué posición del texto sale.
-QString fold(const QString& text, QList<qsizetype>* origin = nullptr) {
-    QString out;
-    out.reserve(text.size());
-    for (qsizetype i = 0; i < text.size(); ++i) {
-        const QChar c = text.at(i);
-        if (c.unicode() < 0x80) {
-            out += c.toLower();
-            if (origin)
-                origin->append(i);
-            continue;
-        }
-        for (const QChar base : QString(c).normalized(QString::NormalizationForm_D)) {
-            if (base.category() == QChar::Mark_NonSpacing)
-                continue;
-            for (const QChar folded : QString(base).toCaseFolded()) {
-                out += folded;
-                if (origin)
-                    origin->append(i);
-            }
-        }
-    }
-    return out;
 }
 
 // Unas palabras de `text` alrededor de la posición `at`, en una línea.
@@ -451,6 +434,23 @@ QList<StoredMessage> ConversationStore::messages(qint64 conversation) const {
     return list;
 }
 
+QList<StoredDocument> ConversationStore::attachedDocuments(qint64 conversation) const {
+    QList<StoredDocument> list;
+    if (!isOpen())
+        return list;
+    QSqlQuery query(QSqlDatabase::database(m_connection, false));
+    query.prepare(QStringLiteral(
+        "SELECT d.name, d.text, d.truncated, d.whole FROM message_documents d"
+        " JOIN messages m ON m.id = d.message_id"
+        " WHERE m.conversation_id = ? AND d.url = '' ORDER BY d.message_id, d.position"));
+    query.addBindValue(conversation);
+    query.exec();
+    while (query.next())
+        list.append({query.value(0).toString(), query.value(1).toString(), query.value(2).toBool(), {},
+                     query.value(3).toString()});
+    return list;
+}
+
 void ConversationStore::removeConversation(qint64 conversation) {
     if (!isOpen())
         return;
@@ -555,14 +555,15 @@ bool ConversationStore::insertDocuments(qint64 message, const QList<StoredDocume
     const int first = query.exec() && query.next() ? query.value(0).toInt() : 0;
     for (qsizetype i = 0; i < documents.size(); ++i) {
         query.prepare(QStringLiteral(
-            "INSERT INTO message_documents(message_id, position, name, text, truncated, url)"
-            " VALUES (?, ?, ?, ?, ?, ?)"));
+            "INSERT INTO message_documents(message_id, position, name, text, truncated, url, whole)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)"));
         query.addBindValue(message);
         query.addBindValue(first + i);
         query.addBindValue(hexcore::text(documents.at(i).name));
         query.addBindValue(hexcore::text(documents.at(i).text));
         query.addBindValue(documents.at(i).truncated);
         query.addBindValue(hexcore::text(documents.at(i).url));
+        query.addBindValue(hexcore::text(documents.at(i).whole));
         if (!query.exec()) {
             *why = query.lastError().text();
             return false;

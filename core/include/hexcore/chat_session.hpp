@@ -31,6 +31,10 @@
 
 namespace hexcore {
 
+namespace detail {
+class DocumentReader;
+}
+
 // Una conversación con el modelo cargado. Es lo que la interfaz ve del núcleo:
 // arranca el motor, manda los mensajes y va publicando la respuesta.
 //
@@ -471,6 +475,9 @@ private:
     WebTools m_webTools;
     WeatherTool m_weatherTool;
     ChatTool* m_documentTool = nullptr;
+    // Los documentos adjuntos a esta conversación, para seguir leyéndolos.
+    detail::DocumentReader* m_documentReader = nullptr;
+    void keepDocument(const StoredDocument& document);
     ChatTool* m_imageTool = nullptr;
     ToolBox m_toolBox;
     // Imágenes: las hace ImageMaker; aquí, si se pueden pedir, la VRAM y el

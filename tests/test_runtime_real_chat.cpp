@@ -354,3 +354,70 @@ void RuntimeRealTest::guardarCerrarReabrirYSeguir() {
     QCOMPARE(store.messages(saved).size(), 4);
     QCOMPARE(store.conversations().size(), 2);
 }
+
+// Adjuntar un texto sin escribir nada: lo lee y lo dice; no lo crea otra vez.
+void RuntimeRealTest::unAdjuntoSinTextoNoEsUnEncargo() {
+    using hexcore::ChatSession;
+    using hexcore::MessageModel;
+    QTemporaryDir dir;
+    const QString path = dir.filePath("01-el-grano-del-sur.md");
+    {
+        QFile out(path);
+        QVERIFY(out.open(QIODevice::WriteOnly));
+        out.write(QStringLiteral("# El grano del sur\n\n## La audiencia\n\nElías llegó al pozo al amanecer. El juez escuchó "
+                                 "a las dos familias y mandó medir el agua con una vara de olivo.\n\n## La espiga negra\n\n"
+                                 "El labrador guardaba una espiga negra en el zurrón. Nadie sabía de qué campo venía.\n\n"
+                                 "## El pan de la puerta baja\n\nEn la puerta baja se repartía pan a los que volvían del sur.\n")
+                      .toUtf8());
+    }
+    ChatSession chat;
+    chat.start(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"));
+    QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+    int created = 0;
+    for (int i = 0; i < 5; ++i) {
+        chat.newConversation();
+        chat.send(QStringLiteral("como va todo"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
+        chat.send({}, {}, {path});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 180000);
+        const QModelIndex answer = chat.messages()->index(3);
+        const bool wrote = !chat.messages()->data(answer, MessageModel::FilesRole).toList().isEmpty();
+        created += wrote;
+        qInfo().noquote() << (wrote ? "LO CREA:" : "lo lee:") << chat.messages()->data(answer, MessageModel::TextRole).toString();
+    }
+    QCOMPARE(created, 0);
+}
+
+// Un libro que no cabe (HEXCORE_BOOK=<fichero>): para leer más y para lo que no
+// tiene delante usa `read_document`. HEXCORE_ASK=<pregunta> cambia la segunda.
+void RuntimeRealTest::sigueLeyendoUnLibro() {
+    using hexcore::ChatSession;
+    using hexcore::MessageModel;
+    const QString book = qEnvironmentVariable("HEXCORE_BOOK");
+    if (book.isEmpty())
+        QSKIP("sin HEXCORE_BOOK");
+    hexcore::ConversationStore store;
+    QVERIFY(store.open(QStringLiteral(":memory:")));
+    ChatSession chat;
+    chat.setStore(&store);
+    chat.start(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"), {"--ctx", "20480"});
+    QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+    const auto ask = [&](const QString& text, const QStringList& documents) {
+        chat.send(text, {}, documents);
+        return QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 300000);
+    };
+    QVERIFY(ask(QStringLiteral("¿de qué va este documento?"), {book}));
+    QVERIFY(ask(QStringLiteral("¿puedes leer más?"), {}));
+    const QString first = store.messages(chat.currentConversation()).last().tools;
+    QVERIFY(ask(qEnvironmentVariable("HEXCORE_ASK", QStringLiteral("¿qué dice de los gráficos de alta resolución?")), {}));
+    const QString second = store.messages(chat.currentConversation()).last().tools;
+    for (int row = 0; row < chat.messages()->rowCount(); ++row)
+        qInfo().noquote() << row << chat.messages()->data(chat.messages()->index(row), MessageModel::TextRole).toString().left(900);
+    for (const QString& tools : {first, second})
+        for (const QJsonValue& round : QJsonDocument::fromJson(tools.toUtf8()).array())
+            for (const QJsonValue& call : round.toArray())
+                qInfo().noquote() << call["name"].toString() << QJsonDocument(call["arguments"].toObject()).toJson(QJsonDocument::Compact)
+                                  << "->" << call["result"].toString().left(160);
+    QVERIFY(first.contains(QStringLiteral("read_document")));
+    QVERIFY(second.contains(QStringLiteral("read_document")));
+}

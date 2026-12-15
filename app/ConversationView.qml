@@ -170,7 +170,9 @@ Item {
         id: toEndButton
         objectName: "toEnd"
         readonly property bool wanted: conversation.progress === 1 && list.count > 0 && list.awayFromEnd
-        anchors.horizontalCenter: parent.horizontalCenter
+        // En el margen, a la derecha del texto; si el margen es estrecho, en el
+        // borde: en medio tapaba lo que se lee.
+        x: Math.min((parent.width + conversation.column) / 2 + 12, parent.width - width - 12)
         anchors.bottom: contextLow.top
         anchors.bottomMargin: 10
         width: 34

@@ -46,6 +46,7 @@ Item {
             "web_open": qsTr("Page opened"),
             "show_file": qsTr("File opened"),
             "create_document": qsTr("Document created"),
+            "read_document": qsTr("Document read"),
             "create_image": qsTr("Image created"),
             "disk_overview": qsTr("Drives seen"),
             "folder_sizes": qsTr("Folder measured"),

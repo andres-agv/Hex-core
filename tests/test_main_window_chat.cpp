@@ -409,6 +409,18 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(messages, "positionViewAtBeginning"));
         QTRY_VERIFY(arrow->isVisible());
         QCOMPARE(arrow->property("text").toString(), QStringLiteral("Ir al último mensaje"));
+        // Con sitio, en el margen, sin tapar el texto; sin él, dentro de la ventana.
+        window->resize(1500, 800);
+        const auto edge = [&] { return (arrow->parentItem()->width() + arrow->parentItem()->property("column").toReal()) / 2; };
+        QTRY_VERIFY2(arrow->x() >= edge(), qPrintable(QStringLiteral("%1 / %2").arg(arrow->x()).arg(edge())));
+        if (const QString shots = qEnvironmentVariable("HEXCORE_SCREENSHOT"); !shots.isEmpty()) {
+            window->show();
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(600);
+            QVERIFY(window->grabWindow().save(QDir(shots).filePath("hex-core_flecha.png")));
+        }
+        window->resize(700, 800);
+        QTRY_VERIFY(arrow->x() + arrow->width() <= arrow->parentItem()->width());
         QVERIFY(QMetaObject::invokeMethod(arrow, "clicked"));
         QTRY_VERIFY(!arrow->isVisible());
         QVERIFY(!messages->property("awayFromEnd").toBool());

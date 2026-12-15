@@ -1,6 +1,9 @@
 // Documentos: los que se adjuntan y los que crea el modelo.
 #include "chat_session_fixture.hpp"
 
+#include <QJsonArray>
+#include <QJsonDocument>
+
 class ChatSessionDocumentsTest : public QObject {
     Q_OBJECT
 private slots:
@@ -40,9 +43,12 @@ private slots:
         chat.send({}, {}, {QUrl::fromLocalFile(pdf).toString(), notes});
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QCOMPARE(documentsAt(chat, 0).size(), 2);
-        QCOMPARE(textAt(chat, 1), QStringLiteral(
+        QVERIFY2(textAt(chat, 1).startsWith(QStringLiteral(
             "pre: <bos><user><document name=\"informe.pdf\">\nPagina uno\n\nPagina dos\n</document>\n\n"
-            "<document name=\"mis notas.md\">\n# Hola\n</document>\n\n\nñ"));
+            "<document name=\"mis notas.md\">\n# Hola\n</document>\n\n(The person attached this without writing anything.")),
+                 qPrintable(textAt(chat, 1)));
+        // Es solo para el modelo: en pantalla no hay nada escrito.
+        QCOMPARE(textAt(chat, 0), QString());
     }
 
     // Cuando formatea el motor, el documento va igual, en el texto del mensaje.
@@ -80,6 +86,96 @@ private slots:
         // Medio contexto son 6144 caracteres; el corto ya gastó 3.
         QCOMPARE(saved[1].text, QString(6141, QLatin1Char('a')) + QStringLiteral(
             "\n[… the document continues: only the first 6141 of 10000 characters are included]"));
+    }
+
+    // Lo que no cupo se sigue leyendo, sin volver a pedir el documento: por
+    // donde iba, por otro sitio o buscando dentro; también al reabrir.
+    void loQueNoCupoSeSigueLeyendo() {
+        QTemporaryDir dir;
+        QString book;
+        for (int i = 0; i < 4000; ++i)
+            book += QStringLiteral("linea numero %1 del manual\n").arg(i, 5, 10, QLatin1Char('0'));
+        book.replace(QStringLiteral("linea numero 03000 del manual"), QStringLiteral("Los gráficos de alta resolución usan HGR"));
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        // El contexto con el que pasó de verdad, con un manual de 900.000 caracteres.
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--ctx", "8192", "--chars-per-token", "4", "--tools", "--reply", "hecho", "--calls",
+                                  "[{\"name\":\"read_document\",\"arguments\":{}},{\"name\":\"read_document\",\"arguments\":{}},"
+                                  "{\"name\":\"read_document\",\"arguments\":{\"search\":\"graficos de ALTA resolucion\"}},"
+                                  "{\"name\":\"read_document\",\"arguments\":{\"from\":0}}]"}));
+        // Corto, cabe entero: no hay nada que seguir leyendo.
+        chat.send(QStringLiteral("mira"), {}, {file(dir, "corto.txt", "apunte")});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 20000);
+        QList<hexcore::StoredMessage> saved = store.messages(chat.currentConversation());
+        QVERIFY2(saved.last().tools.contains(QStringLiteral("no attached document")), qPrintable(saved.last().tools.left(400)));
+        QCOMPARE(saved.last().text, QStringLiteral("hecho"));
+
+        chat.newConversation();
+        const QString path = file(dir, "manual.txt", book.repeated(8).toUtf8());
+        chat.send(QStringLiteral("¿puedes leer más?"), {}, {path});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 30000);
+        const qint64 conversation = chat.currentConversation();
+        saved = store.messages(conversation);
+        QVERIFY(saved.first().documents.first().text.endsWith(QStringLiteral("characters are included; read_document reads the rest]")));
+        QVERIFY(saved.first().documents.first().whole.isEmpty());   // un libro no se trae con los mensajes
+        QCOMPARE(store.attachedDocuments(conversation).first().whole, book.repeated(8).trimmed());
+        const QJsonArray calls = QJsonDocument::fromJson(saved.last().tools.toUtf8()).array();
+        QStringList results;
+        QList<double> next;
+        for (const QJsonValue& round : calls)
+            for (const QJsonValue& call : round.toArray()) {
+                results.append(call["result"].toString());
+                next.append(call["reading"]["next"].toDouble());
+            }
+        QCOMPARE(results.size(), 4);
+        // Sigue donde se quedó, y la misma llamada otra vez da lo siguiente.
+        QVERIFY2(results[0].contains(QStringLiteral("characters 12288 to ")), qPrintable(results[0].left(200)));
+        QVERIFY(next[0] > 12288 + 2000 && next[1] > next[0]);
+        QVERIFY2(results[1].contains(QStringLiteral("characters %1 to %2").arg(qint64(next[0])).arg(qint64(next[1]))),
+                 qPrintable(results[1].left(200)));
+        // Busca sin acentos ni mayúsculas y da el trozo de verdad.
+        QVERIFY2(results[2].contains(QStringLiteral("Los gráficos de alta resolución usan HGR")), qPrintable(results[2].left(600)));
+        QVERIFY(results[2].size() < 8000);
+        // Desde donde se le diga.
+        QVERIFY(results[3].contains(QStringLiteral("characters 0 to ")));
+        QVERIFY(results[3].contains(QStringLiteral("linea numero 00000 del manual")));
+
+        // Al reabrir, por donde iba (la última lectura), aunque el fichero ya no esté.
+        QVERIFY(QFile::remove(path));
+        ChatSession other;
+        other.setStore(&store);
+        QVERIFY(startReady(other, {"--bos", "<bos>", "--ctx", "8192", "--chars-per-token", "4", "--tools", "--reply", "hecho", "--calls",
+                                   "[{\"name\":\"read_document\",\"arguments\":{}}]"}));
+        other.openConversation(conversation);
+        other.send(QStringLiteral("sigue"));
+        QTRY_COMPARE_WITH_TIMEOUT(other.state(), ChatSession::State::Ready, 30000);
+        const QString tools = store.messages(conversation).last().tools;
+        QVERIFY2(tools.contains(QStringLiteral("characters %1 to ").arg(qint64(next[3]))), qPrintable(tools.left(400)));
+    }
+
+    // A mano, con un documento de verdad: HEXCORE_BOOK=<fichero> y
+    // HEXCORE_SEARCH=<palabras> escriben lo que vería el modelo al buscar.
+    void unLibroDeVerdad() {
+        const QString book = qEnvironmentVariable("HEXCORE_BOOK"), words = qEnvironmentVariable("HEXCORE_SEARCH");
+        if (book.isEmpty() || words.isEmpty())
+            QSKIP("sin HEXCORE_BOOK y HEXCORE_SEARCH");
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        const QJsonArray calls{QJsonObject{{"name", "read_document"}, {"arguments", QJsonObject{{"search", words}}}},
+                               QJsonObject{{"name", "read_document"}, {"arguments", QJsonObject{}}}};
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--ctx", "8192", "--chars-per-token", "4", "--tools", "--reply", "hecho",
+                                  "--calls", QString::fromUtf8(QJsonDocument(calls).toJson(QJsonDocument::Compact))}));
+        chat.send(QStringLiteral("busca"), {}, {book});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
+        const QJsonArray rounds = QJsonDocument::fromJson(store.messages(chat.currentConversation()).last().tools.toUtf8()).array();
+        for (const QJsonValue& round : rounds)
+            for (const QJsonValue& call : round.toArray())
+                qInfo().noquote() << call["ms"].toInt() << "ms\n" << call["result"].toString().left(5000);
+        QCOMPARE(rounds.size(), 2);
     }
 
     // Un documento ilegible: el mensaje se queda con el motivo y no llega al modelo.
@@ -129,7 +225,7 @@ private slots:
         other.send(QStringLiteral("¿qué decía?"));
         QTRY_COMPARE_WITH_TIMEOUT(other.state(), ChatSession::State::Ready, 5000);
         QVERIFY(textAt(other, 3).startsWith(
-            QStringLiteral("pre: <bos><user><document name=\"notas.txt\">\napunte\n</document>\n\n\n")));
+            QStringLiteral("pre: <bos><user><document name=\"notas.txt\">\napunte\n</document>\n\n(The person attached this without")));
         QVERIFY(textAt(other, 3).endsWith(QStringLiteral("<user>¿qué decía?\nñ")));
     }
 

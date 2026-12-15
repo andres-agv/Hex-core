@@ -34,6 +34,9 @@ struct StoredDocument {
     QString text;
     bool truncated = false;
     QString url;
+    // El texto entero, si se recortó. Puede ser un libro: `messages` no lo trae,
+    // solo `attachedDocuments`. Vacío en los de antes del esquema 7.
+    QString whole;
 };
 
 struct StoredMessage {
@@ -108,6 +111,9 @@ public:
     bool setInContext(qint64 message, bool inContext);
     // Guarda las vueltas de herramientas de una respuesta (JSON).
     bool setTools(qint64 message, const QString& tools);
+    // Los documentos que adjuntó la persona en una conversación, en orden y con
+    // su texto entero (`whole`); sin las fuentes de la web.
+    QList<StoredDocument> attachedDocuments(qint64 conversation) const;
     // Añade documentos a un mensaje ya guardado, detrás de los que tenga: las
     // fuentes de la web llegan después de escribirlo.
     bool addDocuments(qint64 message, const QList<StoredDocument>& documents);

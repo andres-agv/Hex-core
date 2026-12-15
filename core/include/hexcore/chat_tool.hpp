@@ -136,6 +136,9 @@ public:
 
     // Empieza un mensaje de la persona: los topes por mensaje vuelven a cero.
     virtual void beginMessage() {}
+    // Si esa llamada, repetida igual en un mismo mensaje, da otra cosa. Las
+    // demás no se repiten: se le dice al modelo que use el resultado que tiene.
+    virtual bool repeatable(const ToolCall& call) const { Q_UNUSED(call); return false; }
     // Ejecuta una llamada. El resultado llega por `finished`, con el `callId`
     // y el `name` de la llamada; puede llegar ya dentro de `run`.
     virtual void run(const ToolCall& call, const ToolContext& context) = 0;
