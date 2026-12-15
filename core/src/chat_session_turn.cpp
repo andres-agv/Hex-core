@@ -94,7 +94,7 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
                 titleFor(!trimmed.isEmpty() ? trimmed
                          : !papers.isEmpty() ? papers.first()[QLatin1String("name")].toString()
                                              : tr("Image")),
-                architecture(), m_mode, agent() ? m_agentTools : QStringList());
+                architecture(), m_mode, agent() ? m_agent.chosen() : QStringList());
             emit conversationChanged();
         }
         // Los dos, fuera del contexto y con la respuesta «interrumpida» hasta
@@ -460,7 +460,7 @@ void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool
     // Lo generado, tal cual; a la conversación va solo la respuesta, sin el
     // razonamiento: es lo que las plantillas esperan de un turno anterior.
     // El motor murió mientras se buscaba: lo pendiente de la web ya no se espera.
-    clearPermission();
+    m_agent.clearPermission();
     for (ChatTool* tool : m_toolBox.all())
         tool->cancel();
     m_turn.phase = TurnState::Phase::Preparing;

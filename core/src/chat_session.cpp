@@ -27,53 +27,31 @@ void ChatSession::plug(ChatTool* tool) {
             tool->permit(false);
             return;
         }
-        m_permissionTool = tool;
-        m_permission = {{QStringLiteral("tool"), tool->info().id},
-                        {QStringLiteral("serial"), ++m_permissionSerial},
-                        {QStringLiteral("title"), asked.title.isEmpty() ? tool->info().title : asked.title},
-                        {QStringLiteral("text"), asked.text},
-                        {QStringLiteral("accept"), asked.accept},
-                        {QStringLiteral("decline"), asked.decline},
-                        {QStringLiteral("items"), asked.items},
-                        {QStringLiteral("total"), asked.total},
-                        {QStringLiteral("permanent"), asked.permanent}};
         showActivity(tr("Waiting for your permission…"), QStringLiteral("disk"));
-        emit permissionChanged();
+        m_agent.ask(tool, asked);
     });
 }
 
 bool ChatSession::addAgentTool(ChatTool* tool) {
-    if (!tool || busy() || tool->info().id.isEmpty() || agentTool(tool->info().id))
+    if (!tool || busy())
         return false;
     // Ninguna función suya puede llamarse como una que ya hay.
     for (const QString& name : tool->names())
         if (m_toolBox.find(name))
             return false;
-    m_agentCatalog.append(tool);
+    if (!m_agent.add(tool))
+        return false;
     plug(tool);
     // Si se va (se descarga su plugin), deja de estar.
     connect(tool, &QObject::destroyed, this, [this, tool] { removeAgentTool(tool); });
-    emit agentCatalogChanged();
     return true;
 }
 
 void ChatSession::removeAgentTool(ChatTool* tool) {
-    if (!m_agentCatalog.removeOne(tool))
+    if (!m_agent.remove(tool))
         return;
-    if (m_permissionTool == tool)
-        clearPermission();
     m_toolBox.remove(tool);
     disconnect(tool, nullptr, this, nullptr);
-    // Sin ella, lo elegido se queda en lo que sigue existiendo.
-    QStringList left;
-    for (const ChatTool* other : std::as_const(m_agentCatalog))
-        if (m_agentTools.contains(other->info().id))
-            left.append(other->info().id);
-    if (left != m_agentTools) {
-        m_agentTools = left;
-        emit agentToolsChanged();
-    }
-    emit agentCatalogChanged();
 }
 
 ChatSession::ChatSession(QObject* parent) : QObject(parent) {
@@ -87,13 +65,13 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     // Detrás, las del catálogo del modo agente: las que trae Hex. Las demás
     // (un plugin) llegan después por `addAgentTool`.
     for (ChatTool* tool : detail::agentTools(this)) {
-        m_agentCatalog.append(tool);
+        m_agent.add(tool);
         plug(tool);
     }
-    // De entrada, mientras la persona no elija, las que solo leen.
-    for (const ChatTool* tool : std::as_const(m_agentCatalog))
-        if (!tool->info().changes)
-            m_agentTools.append(tool->info().id);
+    m_agent.chooseReadOnly();
+    connect(&m_agent, &AgentToolset::catalogChanged, this, &ChatSession::agentCatalogChanged);
+    connect(&m_agent, &AgentToolset::chosenChanged, this, &ChatSession::agentToolsChanged);
+    connect(&m_agent, &AgentToolset::permissionChanged, this, &ChatSession::permissionChanged);
     // Si se puede ofrecer la web depende también del modelo cargado.
     connect(this, &ChatSession::modelChanged, this, &ChatSession::webChanged);
     // El motor: lo lleva EngineHost; aquí, lo que le toca a la conversación.

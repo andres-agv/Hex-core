@@ -13,6 +13,7 @@
 #include <QVariantMap>
 
 #include "hexcore/agent_profile.hpp"
+#include "hexcore/agent_toolset.hpp"
 #include "hexcore/background_turns.hpp"
 #include "hexcore/chat_template.hpp"
 #include "hexcore/chat_tool.hpp"
@@ -186,11 +187,11 @@ public:
     QString mode() const { return m_mode; }
     void setMode(const QString& mode);
     bool agent() const { return m_mode == QLatin1String("agent"); }
-    QVariantList agentCatalog() const;
-    QStringList agentTools() const { return m_agentTools; }
+    QVariantList agentCatalog() const { return m_agent.catalog(); }
+    QStringList agentTools() const { return m_agent.chosen(); }
     void setAgentTools(const QStringList& tools);
     // Una de las del catálogo, por su id; nullptr si no está.
-    ChatTool* agentTool(const QString& id) const;
+    ChatTool* agentTool(const QString& id) const { return m_agent.find(id); }
     // Añade una herramienta al catálogo del modo agente, detrás de las que
     // hay: así entran las que no trae Hex (un plugin MCP), sin tocar el turno.
     // Sale en el catálogo para que la persona la elija, y lo que devuelva
@@ -199,7 +200,7 @@ public:
     // a media respuesta, sin `info().id`, o con un id o una función que ya hay.
     bool addAgentTool(ChatTool* tool);
     void removeAgentTool(ChatTool* tool);
-    QVariantMap permission() const { return m_permission; }
+    QVariantMap permission() const { return m_agent.permission(); }
     Q_INVOKABLE void answerPermission(bool allowed);
 
     // La memoria entre conversaciones. Es de quien llama y debe vivir más que la
@@ -484,17 +485,10 @@ private:
     QString m_personality;
     QString m_personalityBlock;    // la que vale en esta conversación
 
-    // El modo agente: el modo en pantalla, su catálogo y lo elegido.
+    // El modo agente: el modo en pantalla y sus herramientas (el catálogo,
+    // las elegidas y la que espera permiso).
     QString m_mode = QStringLiteral("chat");
-    QList<ChatTool*> m_agentCatalog;
-    QStringList m_agentTools;
-    // Lo que espera permiso (ver `permission`) y la herramienta que lo pidió.
-    QVariantMap m_permission;
-    ChatTool* m_permissionTool = nullptr;
-    // Cada pregunta lleva su número (`serial` en `permission()`): quien
-    // contesta desde fuera dice a cuál, y un sí tardío no aprueba la siguiente.
-    qint64 m_permissionSerial = 0;
-    void clearPermission();
+    AgentToolset m_agent;
     // La memoria de este turno: en modo agente, ninguna.
     memory::MemoryHooks* turnMemory() const { return agent() ? nullptr : m_memory; }
 

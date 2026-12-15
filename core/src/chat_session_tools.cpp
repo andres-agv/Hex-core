@@ -83,11 +83,7 @@ void ChatSession::chooseTools(bool web) {
         // Las del catálogo que la persona eligió para esta conversación y que el
         // perfil del modelo admite; las del chat no entran.
         if (canUseTools())
-            for (ChatTool* tool : std::as_const(m_agentCatalog)) {
-                const ToolInfo info = tool->info();
-                if (m_agentTools.contains(info.id) && m_agentProfile.allows(info.id, info.within))
-                    tools.append(tool);
-            }
+            tools = m_agent.allowed(m_agentProfile);
     } else if (canUseTools()) {
         if (web && webAvailable())
             tools.append(&m_webTools);
@@ -101,20 +97,6 @@ void ChatSession::chooseTools(bool web) {
     m_toolBox.setActive(tools);
 }
 
-QVariantList ChatSession::agentCatalog() const {
-    QVariantList catalog;
-    for (const ChatTool* tool : m_agentCatalog) {
-        const ToolInfo info = tool->info();
-        catalog.append(QVariantMap{{QStringLiteral("id"), info.id},
-                                   {QStringLiteral("title"), info.title},
-                                   {QStringLiteral("summary"), info.summary},
-                                   {QStringLiteral("changes"), info.changes},
-                                   {QStringLiteral("within"), info.within},
-                                   {QStringLiteral("icon"), info.icon}});
-    }
-    return catalog;
-}
-
 void ChatSession::setAgentProfile(const AgentProfile& catalog, const QJsonObject& local) {
     const AgentProfile profile = catalog.overriddenBy(local);
     if (profile == m_agentProfile && catalog == m_agentModelProfile)
@@ -125,62 +107,24 @@ void ChatSession::setAgentProfile(const AgentProfile& catalog, const QJsonObject
 }
 
 void ChatSession::setAgentTools(const QStringList& tools) {
-    if (m_state == State::Generating)
-        return;
-    // En el orden del catálogo, solo las que existen y, de las que cuelgan de
-    // otra, solo con esa puesta.
-    QStringList chosen;
-    for (const ChatTool* tool : std::as_const(m_agentCatalog)) {
-        const ToolInfo info = tool->info();
-        if (tools.contains(info.id) && (info.within.isEmpty() || tools.contains(info.within)))
-            chosen.append(info.id);
-    }
-    if (chosen == m_agentTools)
-        return;
-    m_agentTools = chosen;
-    emit agentToolsChanged();
-}
-
-ChatTool* ChatSession::agentTool(const QString& id) const {
-    for (ChatTool* tool : m_agentCatalog)
-        if (tool->info().id == id)
-            return tool;
-    return nullptr;
+    if (m_state != State::Generating)
+        m_agent.setChosen(tools);
 }
 
 void ChatSession::answerPermission(bool allowed) {
-    if (!m_permissionTool)
-        return;
-    ChatTool* tool = m_permissionTool;
     // Lo que contestó queda con la llamada: en la respuesta sale una línea
-    // con el botón que pulsó y sobre qué, también al reabrir.
-    const QVariantList items = m_permission.value(QStringLiteral("items")).toList();
-    QJsonArray paths;
-    for (qsizetype i = 0; i < items.size() && i < 20; ++i)
-        paths.append(items.at(i).toMap().value(QStringLiteral("path")).toString());
-    m_turn.permissionAnswer = {
-        {QStringLiteral("allowed"), allowed},
-        {QStringLiteral("choice"), m_permission.value(allowed ? QStringLiteral("accept") : QStringLiteral("decline"))
-                                       .toString()},
-        {QStringLiteral("paths"), paths},
-        {QStringLiteral("count"), int(items.size())},
-        {QStringLiteral("total"), m_permission.value(QStringLiteral("total")).toString()},
-        {QStringLiteral("permanent"), m_permission.value(QStringLiteral("permanent")).toBool()}};
-    clearPermission();
+    // con el botón que pulsó y sobre qué, también al reabrir. Se apunta antes
+    // de decírselo a la herramienta, que puede acabar en el acto.
+    QJsonObject record;
+    ChatTool* tool = m_agent.answer(allowed, &record);
+    if (!tool)
+        return;
+    m_turn.permissionAnswer = record;
     tool->permit(allowed);
 }
 
-// Ya no se espera permiso de nadie (se contestó, o el turno se paró).
-void ChatSession::clearPermission() {
-    if (!m_permissionTool && m_permission.isEmpty())
-        return;
-    m_permissionTool = nullptr;
-    m_permission.clear();
-    emit permissionChanged();
-}
-
 void ChatSession::resetTools() {
-    clearPermission();
+    m_agent.clearPermission();
     for (ChatTool* tool : m_toolBox.all()) {
         tool->cancel();
         tool->beginMessage();
@@ -389,7 +333,7 @@ QJsonArray ChatSession::closeRound() {
 // modelo ni la memoria deben perder qué se borró o se movió. false si en esta
 // vuelta no ha cambiado nada: entonces se puede tirar.
 bool ChatSession::stopTools() {
-    clearPermission();
+    m_agent.clearPermission();
     ChatTool* current = m_turn.results.size() < m_turn.calls.size()
                             ? m_toolBox.find(m_turn.calls.at(m_turn.results.size()).name)
                             : nullptr;
