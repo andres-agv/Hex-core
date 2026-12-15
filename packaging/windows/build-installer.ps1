@@ -71,6 +71,11 @@ if ($LASTEXITCODE -ne 0) { throw "windeployqt ha fallado." }
 foreach ($extra in "vc_redist.x64.exe", "opengl32sw.dll", "d3dcompiler_47.dll") {
     Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $stage $extra)
 }
+# De WebEngine (el HTML del panel lateral) sobran las herramientas de
+# desarrollador y los plugins de posición, que Hex no usa.
+Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $stage "resources\qtwebengine_devtools_resources.pak")
+Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $stage "position")
+if (-not (Test-Path (Join-Path $stage "QtWebEngineProcess.exe"))) { throw "windeployqt no ha puesto QtWebEngineProcess.exe." }
 $vcRoot = Split-Path (Split-Path (Split-Path $VsDevCmd))
 $crt = Get-ChildItem "$vcRoot\Redist\MSVC\*\x64\Microsoft.VC143.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
 if (-not $crt) { throw "No encuentro las DLL de VC (Microsoft.VC143.CRT)." }

@@ -90,9 +90,14 @@ export APPIMAGE_EXTRACT_AND_RUN=1
 # que dice que los plugins están en esa copia (enlaces, no ocupa).
 PLUGINS="$BUILD/qt-plugins"
 rm -rf "$PLUGINS"
-mkdir -p "$PLUGINS/sqldrivers"
+mkdir -p "$PLUGINS/sqldrivers" "$PLUGINS/position"
 for dir in "$QT/plugins"/*; do
-    [ "$(basename "$dir")" = sqldrivers ] || ln -s "$dir" "$PLUGINS/"
+    case "$(basename "$dir")" in
+        # Los de posición vienen con WebEngine (el HTML del panel lateral) y
+        # Hex no los usa: el de NMEA pide Qt SerialPort, que no está.
+        sqldrivers|position) ;;
+        *) ln -s "$dir" "$PLUGINS/" ;;
+    esac
 done
 ln -s "$QT/plugins/sqldrivers/libqsqlite.so" "$PLUGINS/sqldrivers/"
 cat > "$BUILD/qmake" <<EOF

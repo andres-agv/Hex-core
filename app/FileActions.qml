@@ -15,6 +15,17 @@ Item {
     property var downloadNotes: ({})
     // Dónde se guardó cada archivo descargado en esta sesión, por su dirección.
     property var savedFiles: ({})
+    // Enseñar un fichero del equipo en el panel lateral.
+    signal showRequested(string path)
+
+    // Abre un fichero del equipo: en el panel lateral si se sabe enseñar ahí
+    // y, si no, con el programa que tenga el equipo.
+    function open(path) {
+        if (FilePreview.kind(path) !== "none")
+            showRequested(path)
+        else
+            Qt.openUrlExternally(Helpers.localFile(path))
+    }
 
     // Guardar una fuente: la persona elige dónde.
     // `name`, si se sabe, es el nombre que propone el diálogo; si no, el de la dirección.
@@ -50,12 +61,12 @@ Item {
         saveDialog.open()
     }
 
-    // Verlo sin guardarlo: se escribe en una carpeta temporal y se abre con el
-    // programa que tenga el equipo.
+    // Verlo sin guardarlo: se escribe en una carpeta temporal y se abre en el
+    // panel lateral (un Word, con el programa que tenga el equipo).
     function viewDocument(file) {
         const path = chat.previewDocument(file)
         if (path !== "") {
-            Qt.openUrlExternally(Helpers.localFile(path))
+            open(path)
             return
         }
         const notes = Object.assign({}, downloadNotes)

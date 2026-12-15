@@ -480,6 +480,67 @@
     </message>
 </context>
 <context>
+    <name>SidePanel</name>
+    <message>
+        <source>Close</source>
+        <translation>Cerrar</translation>
+    </message>
+    <message>
+        <source>Read the file again</source>
+        <translation>Volver a leer el archivo</translation>
+    </message>
+    <message>
+        <source>Open it with the program this computer uses for this kind of file</source>
+        <translation>Abrirlo con el programa que usa este equipo para este tipo de archivo</translation>
+    </message>
+    <message>
+        <source>Close the panel</source>
+        <translation>Cerrar el panel</translation>
+    </message>
+    <message>
+        <source>Hex cannot show this kind of file here.</source>
+        <translation>Hex no sabe enseñar aquí este tipo de archivo.</translation>
+    </message>
+    <message>
+        <source>Open with its program</source>
+        <translation>Abrir con su programa</translation>
+    </message>
+</context>
+<context>
+    <name>PanelPdf</name>
+    <message>
+        <source>This PDF could not be opened.</source>
+        <translation>No se ha podido abrir este PDF.</translation>
+    </message>
+    <message>
+        <source>Smaller</source>
+        <translation>Más pequeño</translation>
+    </message>
+    <message>
+        <source>Larger</source>
+        <translation>Más grande</translation>
+    </message>
+    <message>
+        <source>Fit width</source>
+        <translation>Ajustar al ancho</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 de %2</translation>
+    </message>
+</context>
+<context>
+    <name>PanelText</name>
+    <message>
+        <source>This file could not be read: %1</source>
+        <translation>No se ha podido leer este archivo: %1</translation>
+    </message>
+    <message>
+        <source>Only the beginning is shown: the file is long.</source>
+        <translation>Solo se enseña el principio: el archivo es largo.</translation>
+    </message>
+</context>
+<context>
     <name>ConversationView</name>
     <message>
         <location filename="../ConversationView.qml" line="168"/>
@@ -1309,8 +1370,8 @@
     </message>
     <message>
         <location filename="../FileCard.qml" line="87"/>
-        <source>Open it with the program this computer uses for this kind of file</source>
-        <translation>Abrirlo con el programa que usa este equipo para este tipo de archivo</translation>
+        <source>Open it beside the conversation</source>
+        <translation>Abrirlo al lado de la conversación</translation>
     </message>
     <message>
         <location filename="../FileCard.qml" line="93"/>
@@ -4102,13 +4163,17 @@
 <context>
     <name>hexcore::FileReader</name>
     <message>
+        <source>Opening %1 beside the conversation…</source>
+        <translation>Abriendo %1 al lado de la conversación…</translation>
+    </message>
+    <message>
         <location filename="../../core/src/file_tools.cpp" line="272"/>
         <source>Files</source>
         <translation>Ficheros</translation>
     </message>
     <message>
         <location filename="../../core/src/file_tools.cpp" line="273"/>
-        <source>Reads text files on this computer and finds in which files a text appears. It only reads: it changes nothing.</source>
+        <source>Reads text files on this computer, finds in which files a text appears and can open a file beside the conversation for you to see. It only reads: it changes nothing.</source>
         <translation>Lee ficheros de texto de este equipo y encuentra en cuáles sale un texto. Solo lee: no cambia nada.</translation>
     </message>
     <message>

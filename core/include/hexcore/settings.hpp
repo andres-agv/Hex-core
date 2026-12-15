@@ -31,6 +31,8 @@ class Settings : public QObject {
     Q_PROPERTY(double temperature READ temperature WRITE setTemperature NOTIFY temperatureChanged)
     Q_PROPERTY(int thinking READ thinking WRITE setThinking NOTIFY thinkingChanged)
     Q_PROPERTY(int unloadMinutes READ unloadMinutes WRITE setUnloadMinutes NOTIFY unloadMinutesChanged)
+    // El ancho del panel lateral de la ventana, en píxeles.
+    Q_PROPERTY(int sidePanelWidth READ sidePanelWidth WRITE setSidePanelWidth NOTIFY sidePanelWidthChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY themeChanged)
     Q_PROPERTY(QString accent READ accent WRITE setAccent NOTIFY accentChanged)
@@ -104,6 +106,8 @@ public:
     // libera la memoria): 5, 10, 30 o 60; 0, nunca. De entrada, 10.
     int unloadMinutes() const { return m_unloadMinutes; }
     void setUnloadMinutes(int minutes);
+    int sidePanelWidth() const { return m_sidePanelWidth; }
+    void setSidePanelWidth(int width);
     static const int kDefaultUnloadMinutes = 10;
 
     // Idioma de la interfaz: "en", "es" o vacío para el del sistema.
@@ -269,6 +273,7 @@ signals:
     void temperatureChanged();
     void thinkingChanged();
     void unloadMinutesChanged();
+    void sidePanelWidthChanged();
     void languageChanged();
     void themeChanged();
     void accentChanged();
@@ -301,6 +306,7 @@ private:
     double m_temperature = -1;
     int m_thinking = 0;
     int m_unloadMinutes = kDefaultUnloadMinutes;
+    int m_sidePanelWidth = 520;
     QString m_language;
     QString m_theme = QStringLiteral("graphite");
     QString m_accent = QStringLiteral("mint");

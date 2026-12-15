@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSignalSpy>
 #include <QStandardPaths>
 
 #include "hexcore/file_tools.hpp"
@@ -198,6 +199,39 @@ private slots:
         const ToolResult got = runTool(tool, "search_in_files", {{"path", dir.path()}, {"text", "clave"}});
         QVERIFY2(got.text.contains(QStringLiteral("appears in 20 files")), qPrintable(got.text.left(200)));
         QVERIFY(got.text.contains(QStringLiteral("(stopped at 60 lines: there may be more.")));
+    }
+
+    // Enseñar un fichero: se le pone delante a la persona (la sesión avisa a
+    // la ventana) y al modelo solo se le dice que está abierto, no lo que pone.
+    void elModeloEnsenaUnFichero() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("informe.pdf"), "%PDF-1.4 secreto\n"));
+        FileReader tool;
+        ToolResult got = runTool(tool, "show_file", {{"path", dir.filePath("informe.pdf")}});
+        QVERIFY2(!got.failed, qPrintable(got.text));
+        QVERIFY(got.text.contains(QStringLiteral("is now open beside the conversation")));
+        QVERIFY(!got.text.contains(QStringLiteral("secreto")));
+        QCOMPARE(QDir::cleanPath(got.extra.value("show").toString()), QDir::cleanPath(dir.filePath("informe.pdf")));
+        got = runTool(tool, "show_file", {{"path", dir.path()}});
+        QVERIFY(got.failed);
+        QVERIFY(!got.extra.contains("show"));
+        got = runTool(tool, "show_file", {{"path", dir.filePath("no-esta.pdf")}});
+        QVERIFY(got.failed);
+
+        const QString calls = QString::fromUtf8(
+            QJsonDocument(QJsonArray{QJsonObject{{"name", "show_file"}, {"arguments", QJsonObject{{"path", dir.filePath("informe.pdf")}}}}})
+                .toJson(QJsonDocument::Compact));
+        ChatSession chat;
+        chat.setMode(QStringLiteral("agent"));
+        chat.setAgentTools({"files"});
+        QSignalSpy shown(&chat, &ChatSession::showRequested);
+        QVERIFY(startReady(chat, withTools(calls)));
+        chat.send(QStringLiteral("enséñame el informe"));
+        QVERIFY(QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 20000));
+        QCOMPARE(shown.size(), 1);
+        QCOMPARE(QDir::cleanPath(shown.first().first().toMap().value("path").toString()),
+                 QDir::cleanPath(dir.filePath("informe.pdf")));
+        QVERIFY(!textAt(chat, 1).contains(QStringLiteral("secreto")));
     }
 
     // En la sesión: es un tema aparte del disco, y con él puesto el modelo

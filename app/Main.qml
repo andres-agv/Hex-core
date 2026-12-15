@@ -226,6 +226,26 @@ ApplicationWindow {
     FileActions {
         id: fileActions
         chat: window.chat
+        onShowRequested: path => window.showInPanel(path)
+    }
+    // Un fichero del equipo, al lado de la conversación (`SidePanel`).
+    function showInPanel(path) {
+        showSettings = false
+        sidePanel.show(path)
+    }
+    // El modelo quiere enseñar algo: un fichero, o un documento que acaba de crear.
+    Connections {
+        target: window.chat
+        function onShowRequested(what) {
+            if (what.path)
+                window.showInPanel(what.path)
+            else if (what.document) {
+                // Solo lo que se ve aquí: un Word no abre su programa sin pedirlo.
+                const path = window.chat.previewDocument(what.document)
+                if (path !== "" && FilePreview.kind(path) !== "none")
+                    window.showInPanel(path)
+            }
+        }
     }
 
     RowLayout {
@@ -365,6 +385,45 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                         }
+                    }
+
+                    // ---- El panel lateral: lo que se abre al lado, y la raya
+                    // con la que se le cambia el ancho ----
+                    Rectangle {
+                        id: sideEdge
+                        visible: sidePanel.visible
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 1
+                        color: Theme.hairline
+                        MouseArea {
+                            objectName: "sidePanelEdge"
+                            anchors.fill: parent
+                            anchors.leftMargin: -4
+                            anchors.rightMargin: -4
+                            cursorShape: Qt.SplitHCursor
+                            preventStealing: true
+                            property real startX: 0
+                            property real startWidth: 0
+                            onPressed: mouse => {
+                                startX = mapToItem(null, mouse.x, 0).x
+                                startWidth = sidePanel.width
+                            }
+                            onPositionChanged: mouse => {
+                                if (pressed)
+                                    sidePanel.wanted = startWidth + startX - mapToItem(null, mouse.x, 0).x
+                            }
+                            onReleased: window.settings.sidePanelWidth = Math.round(sidePanel.width)
+                        }
+                    }
+                    SidePanel {
+                        id: sidePanel
+                        // Lo que se pide, y lo que cabe dejando sitio a la conversación.
+                        property real wanted: window.settings.sidePanelWidth
+                        readonly property real most: Math.max(300, parent.width - 400)
+                        visible: open && !window.showSettings
+                        network: window.settings.webAllowed
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: Math.max(300, Math.min(wanted, most))
                     }
                 }
             }

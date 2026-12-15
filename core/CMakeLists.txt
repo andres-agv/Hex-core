@@ -33,6 +33,8 @@ qt_add_library(hexcore STATIC
     src/running_programs.cpp
     include/hexcore/program_closer.hpp
     src/program_closer.cpp
+    include/hexcore/file_preview.hpp
+    src/file_preview.cpp
     include/hexcore/file_tools.hpp
     src/file_tools.cpp
     src/disk_cleanup.hpp

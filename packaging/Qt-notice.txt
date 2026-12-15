@@ -3,3 +3,8 @@ and other contributors, under the GNU Lesser General Public License version 3
 (https://www.gnu.org/licenses/lgpl-3.0.html). The Qt libraries are shipped
 next to the program as separate files and can be replaced by other builds of
 the same version. Their source code is at https://download.qt.io.
+
+Qt WebEngine, which Hex uses to show HTML pages, contains the Chromium
+project (https://www.chromium.org), copyright The Chromium Authors, under a
+BSD-style license, and the third-party components listed in Chromium's own
+credits (https://doc.qt.io/qt-6/qtwebengine-licensing.html).

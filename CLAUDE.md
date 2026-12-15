@@ -1082,6 +1082,26 @@ ni las fuentes), sin mayúsculas ni acentos y con todas las palabras, y de un
 mensaje devuelve el trozo donde salió, que se enseña bajo el título. Recorre los
 mensajes en C++, no con un índice: para un historial personal basta.
 
+El panel lateral (`SidePanel.qml`): ficheros del equipo abiertos al lado de la
+conversación, cada uno en su pestaña, con «volver a leer», «abrir fuera» y
+cerrar; la raya de su izquierda le cambia el ancho (`Settings::sidePanelWidth`)
+sin dejar la conversación en menos de 400. `FilePreview` (núcleo) dice cómo se
+enseña cada fichero: PDF (`PanelPdf`, Qt PDF), imagen, Markdown / código / texto
+(`PanelText`, con el `Markdown` del chat; hasta 400 KiB) y HTML (`PanelHtml`,
+Qt WebEngine); lo demás (un Word, un ZIP) dice que no se ve aquí y ofrece su
+programa. Se abre con «Ver» de un documento del modelo, con «Abrir» de un
+archivo guardado (`FileActions.open`), solo cuando el modelo crea un documento
+que se ve aquí, y cuando el modelo llama a `show_file` (tema `files` del agente;
+`ToolResult::extra["show"]` → `ChatSession::showRequested`): al modelo solo se le
+dice que está abierto, no lo que pone. El HTML corre encerrado: perfil sin
+disco, sin cambiar de página (los enlaces http/https van al navegador de la
+persona), sin ventanas ni portapapeles, y `WebGuard` filtra lo que pide —
+ficheros sí; Internet solo piezas, solo con la web permitida
+(`Settings::webAllowed`), puertos 80/443 y nunca a este equipo ni a la red de
+casa por nombre o número (un nombre de fuera que resuelva a casa no se
+detecta). `QtWebEngineQuick::initialize()` va antes de crear la aplicación
+(`main.cpp` y la prueba `test_main_window_panel`). El móvil no tiene panel.
+
 Lo que falta para el modo chat. De la web: filtro de fecha en la búsqueda y descargar ficheros
 que no sean PDF.
 
@@ -1132,7 +1152,8 @@ añadir un texto, `cmake --build build --target update_translations` y traducirl
 
 Qt 6.11.3 está en `C:\Qt\6.11.3\msvc2022_64`, puesto a mano desde los archivos
 de `download.qt.io` (sin el instalador de Qt): el kit base más Qt PDF
-(`extensions/qtpdf`), que hace falta para compilar. Si hace falta otro módulo
+(`extensions/qtpdf`) y Qt WebEngine (`extensions/qtwebengine`, con los addons
+`qtwebchannel` y `qtpositioning` del kit), que hacen falta para compilar. Si hace falta otro módulo
 (WebSockets, HttpServer…), se baja del mismo sitio. Al repartir la aplicación
 hay que llevar también `Qt6Pdf.dll`.
 
@@ -1152,7 +1173,8 @@ el `PATH`. Al configurar salen dos avisos inofensivos (`WrapVulkanHeaders` y
 
 `packaging\windows\build-installer.ps1` compila en Release (`build-rel`), prepara
 `dist\Hex\` con `windeployqt` (sin `vc_redist`, `opengl32sw` ni `d3dcompiler_47`;
-con las cuatro DLL de VC sueltas) y hace `dist\Hex-setup-x64.exe` con Inno Setup 6
+con las cuatro DLL de VC sueltas; de WebEngine, sin las herramientas de
+desarrollador ni los plugins de posición) y hace `dist\Hex-setup-x64.exe` con Inno Setup 6
 (`packaging\windows\hex.iss`), más su `.sha256`. La versión sale del
 `project(HexCore VERSION …)` del CMakeLists. Los dos empaquetados llevan una
 carpeta `licenses` (en el AppImage, `usr/share/doc/hex-core/licenses`): la de

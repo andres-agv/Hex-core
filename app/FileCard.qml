@@ -84,7 +84,7 @@ Rectangle {
             padding: 5
             leftPadding: 12
             rightPadding: 12
-            hint: qsTr("Open it with the program this computer uses for this kind of file")
+            hint: qsTr("Open it beside the conversation")
             onClicked: card.fileActions.viewDocument(card.file)
         }
         HxButton {
@@ -116,7 +116,8 @@ Rectangle {
             leftPadding: 12
             rightPadding: 12
             hint: path
-            onClicked: Qt.openUrlExternally(Helpers.localFile(runnable ? path.substring(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"))) : path))
+            onClicked: runnable ? Qt.openUrlExternally(Helpers.localFile(path.substring(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")))))
+                                : card.fileActions.open(path)
         }
     }
 }

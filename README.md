@@ -39,8 +39,9 @@ firmados, y Windows puede ponerse en medio:
 
 ## Compilar
 
-Hace falta Qt 6.8 o posterior con el módulo Qt PDF, CMake 3.21 y un compilador
-de C++20.
+Hace falta Qt 6.8 o posterior con los módulos Qt PDF y Qt WebEngine (este
+pide además Qt WebChannel y Qt Positioning), CMake 3.21 y un compilador de
+C++20.
 
 ```
 cmake -S . -B build -DCMAKE_PREFIX_PATH=<carpeta del kit de Qt>

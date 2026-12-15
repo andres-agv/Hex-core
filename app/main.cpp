@@ -6,6 +6,7 @@
 #include <QQmlApplicationEngine>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QtWebEngineQuick>
 
 #include "app_log.hpp"
 #include "backend.hpp"
@@ -20,6 +21,9 @@
 #include "hexcore/version.hpp"
 
 int main(int argc, char* argv[]) {
+    // El panel lateral enseña HTML con WebEngine: hay que decirlo antes de
+    // crear la aplicación (comparte el contexto de OpenGL con la ventana).
+    QtWebEngineQuick::initialize();
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("Hex-core"));
     QGuiApplication::setApplicationVersion(hexcore::version());

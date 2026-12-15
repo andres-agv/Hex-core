@@ -19,6 +19,7 @@ const QLatin1String kImageModel("engine/image_model");
 const QLatin1String kTemperature("chat/temperature");
 const QLatin1String kThinking("chat/thinking");
 const QLatin1String kUnload("engine/unload_minutes");
+const QLatin1String kSidePanel("interface/side_panel_width");
 // Lo que se puede elegir para soltar el modelo; 0 es «siempre cargado».
 const QList<int> kUnloadChoices{0, 5, 10, 30, 60};
 const QLatin1String kLanguage("interface/language");
@@ -89,6 +90,7 @@ void Settings::open(const QString& file) {
     m_unloadMinutes = m_file->value(kUnload, kDefaultUnloadMinutes).toInt();
     if (!kUnloadChoices.contains(m_unloadMinutes))
         m_unloadMinutes = kDefaultUnloadMinutes;
+    m_sidePanelWidth = qBound(300, m_file->value(kSidePanel, 520).toInt(), 4000);
     m_language = m_file->value(kLanguage).toString();
     m_theme = m_file->value(kTheme).toString();
     if (!kThemes.contains(m_theme))
@@ -244,6 +246,15 @@ void Settings::setThinking(int level) {
     m_thinking = level;
     store(kThinking, level);
     emit thinkingChanged();
+}
+
+void Settings::setSidePanelWidth(int width) {
+    width = qBound(300, width, 4000);
+    if (width == m_sidePanelWidth)
+        return;
+    m_sidePanelWidth = width;
+    store(kSidePanel, width);
+    emit sidePanelWidthChanged();
 }
 
 void Settings::setUnloadMinutes(int minutes) {

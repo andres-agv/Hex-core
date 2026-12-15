@@ -1,7 +1,7 @@
 # La interfaz es una biblioteca aparte del ejecutable para que las pruebas puedan
 # cargar las mismas pantallas.
 qt_add_library(hexui STATIC backend.hpp backend.cpp markdown.hpp markdown.cpp markdown_highlight.cpp title_bar.hpp title_bar.cpp
-               desktop_entry.hpp desktop_entry.cpp)
+               desktop_entry.hpp desktop_entry.cpp web_guard.hpp web_guard.cpp)
 set_source_files_properties(Theme.qml Helpers.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(hexui
     URI HexCore
@@ -18,12 +18,13 @@ qt_add_qml_module(hexui
               UserBubble.qml ImageInProgress.qml GeneratedImage.qml PictureButton.qml SourcesBlock.qml
               WebIcon.qml DocumentIcon.qml AnswerText.qml CodeBlock.qml FileCard.qml WeatherCard.qml SkyIcon.qml DocumentChip.qml
               FileActions.qml Composer.qml PopupCard.qml ChoiceRow.qml BrainIcon.qml ImageViewer.qml
+              SidePanel.qml PanelPdf.qml PanelText.qml PanelHtml.qml
               ThemeCard.qml AccentChip.qml Welcome.qml WelcomeIntro.qml WelcomeStory.qml WelcomeSteps.qml
               WelcomeModels.qml WelcomeDownloads.qml SetupResume.qml AlreadyOpen.qml
     RESOURCES assets/hector.png assets/hector-caballo.png assets/hex.png assets/hex-logo.png
 )
 target_include_directories(hexui PUBLIC .)
-target_link_libraries(hexui PUBLIC Qt6::Quick Qt6::QuickControls2 hexcore PRIVATE Qt6::Network)
+target_link_libraries(hexui PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::WebEngineQuick hexcore PRIVATE Qt6::Network)
 if(WIN32)
     target_link_libraries(hexui PRIVATE dwmapi)
 endif()

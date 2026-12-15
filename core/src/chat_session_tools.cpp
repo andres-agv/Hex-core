@@ -407,6 +407,12 @@ void ChatSession::toolFinished(const ToolResult& result) {
         labels.append(documentLabel(result.extra.value(QStringLiteral("document")).toObject()));
     if (result.extra.contains(QStringLiteral("file")))
         labels.append(fileLabel(result.extra.value(QStringLiteral("file")).toObject()));
+    // Lo que hay que enseñar ya: un fichero que el modelo quiere que se vea
+    // (`show`) o el documento que acaba de crear.
+    if (const QString show = result.extra.value(QStringLiteral("show")).toString(); !show.isEmpty())
+        emit showRequested({{QStringLiteral("path"), show}});
+    if (result.extra.contains(QStringLiteral("document")) && !labels.isEmpty())
+        emit showRequested({{QStringLiteral("document"), labels.first()}});
     for (QVariantMap label : std::as_const(labels)) {
         if (!m_turn.said.isEmpty())
             label.insert(QStringLiteral("said"), int(m_turn.said.size()));
