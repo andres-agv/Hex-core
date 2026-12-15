@@ -26,6 +26,7 @@
 #include "hexcore/runtime_client.hpp"
 #include "hexcore/turn_state.hpp"
 #include "hexcore/web_client.hpp"
+#include "hexcore/weather_tool.hpp"
 #include "hexcore/web_tools.hpp"
 
 namespace hexcore {
@@ -463,6 +464,7 @@ private:
     // Las herramientas del chat, en el orden en que se declaran y se explican
     // (la web, documentos, imágenes), y cuáles valen en el mensaje en curso.
     WebTools m_webTools;
+    WeatherTool m_weatherTool;
     ChatTool* m_documentTool = nullptr;
     ChatTool* m_imageTool = nullptr;
     ToolBox m_toolBox;

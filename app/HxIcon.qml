@@ -37,6 +37,12 @@ Item {
         "plus": "M5 12h14 M12 5v14",
         "hard-drive": "M22 12H2 M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z M6 16h.01 M10 16h.01",
         "minus": "M5 12h14",
+        // No son de Lucide: los datos de la tarjeta del tiempo, los mismos
+        // trazos que la página del móvil (core/remote/phone-cards.js).
+        "arrow-up": "M12 19V5 M5 12l7-7 7 7",
+        "arrow-down": "M12 5v14 M19 12l-7 7-7-7",
+        "droplet": "M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.2 12 3 12 3Z",
+        "wind": "M3 9h10.5a2.5 2.5 0 1 0-2.5-2.5 M3 13h15a2.5 2.5 0 1 1-2.5 2.5 M3 17h7",
         "trash-2": "M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2 M10 11v6 M14 11v6",
         "power": "M12 2v10 M18.4 6.6a9 9 0 1 1-12.77.04",
         "circle-x": "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0 M15 9l-6 6 M9 9l6 6",

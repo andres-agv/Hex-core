@@ -41,6 +41,9 @@ struct ToolResult {
     //   `image`: una imagen creada, con `file` y lo que se usó para hacerla
     //       (`prompt`, `seed`, `width`, `height`, `steps`, `model`, `ms`,
     //       `edited`, `request`).
+    //   `card`: una tarjeta que se enseña encima de la respuesta, con `kind`
+    //       (qué tarjeta es: "weather") y sus datos, sin texto que traducir:
+    //       quien la pinta pone las palabras en el idioma de la persona.
     // Otras claves se guardan igual, para quien las quiera leer después.
     QJsonObject extra;
     // Lo que contestó la persona si la herramienta pidió permiso: `allowed`, el

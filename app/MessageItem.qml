@@ -18,6 +18,8 @@ Item {
     required property string activityKind
     required property var sources
     required property var files
+    // Las tarjetas que dejan las herramientas encima de la respuesta (el tiempo).
+    required property var cards
     required property var generated
     required property var toolsUsed
     // La memoria guardó algo de este mensaje: un disquete al lado.
@@ -39,6 +41,7 @@ Item {
         const names = {
             "web_search": qsTr("Web search"),
             "web_read": qsTr("Page read"),
+            "weather": qsTr("Weather"),
             "web_download": qsTr("File offered"),
             "create_document": qsTr("Document created"),
             "create_image": qsTr("Image created"),
@@ -271,6 +274,15 @@ Item {
             activityKind: entry.activityKind
             sources: entry.sources
             fileActions: entry.fileActions
+        }
+        // El tiempo, encima de lo que contesta.
+        Repeater {
+            model: body.mine ? [] : entry.cards.filter(c => c.kind === "weather")
+            WeatherCard {
+                required property var modelData
+                weather: modelData
+                width: Math.min(implicitWidth, body.width)
+            }
         }
         // La imagen que se está creando: un recuadro de su mismo tamaño
         // con el logo de Hex girando, lo que se está haciendo y el tanto

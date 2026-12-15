@@ -18,6 +18,8 @@ qt_add_library(hexcore STATIC
     src/chat_tool.cpp
     include/hexcore/web_tools.hpp
     src/web_tools.cpp
+    include/hexcore/weather_tool.hpp
+    src/weather_tool.cpp
     include/hexcore/disk_tools.hpp
     src/disk_tools.cpp
     src/disk_walk.hpp
@@ -146,7 +148,7 @@ set_source_files_properties(${PROJECT_SOURCE_DIR}/app/assets/hex.png PROPERTIES 
 qt_add_resources(hexcore "remote_page"
     PREFIX "/hexcore/remote"
     BASE remote
-    FILES remote/phone.html remote/phone.css remote/phone.js remote/phone-messages.js remote/phone-markdown.js remote/phone-text.js remote/phone-agent.js remote/manifest.webmanifest ${PROJECT_SOURCE_DIR}/app/assets/hex.png
+    FILES remote/phone.html remote/phone.css remote/phone.js remote/phone-messages.js remote/phone-cards.js remote/phone-markdown.js remote/phone-text.js remote/phone-agent.js remote/manifest.webmanifest ${PROJECT_SOURCE_DIR}/app/assets/hex.png
 )
 target_include_directories(hexcore PUBLIC include)
 # minja y nlohmann/json solo se ven desde dentro: las cabeceras públicas usan tipos de Qt.

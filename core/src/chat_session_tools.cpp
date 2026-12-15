@@ -41,6 +41,7 @@ void ChatSession::setWeb(WebSource* web) {
         m_web->disconnect(this);
     m_web = web;
     m_webTools.setSource(web);
+    m_weatherTool.setSource(web);
     if (m_web)
         connect(m_web, &WebSource::downloaded, this, &ChatSession::sourceSaved);
     emit webChanged();
@@ -85,8 +86,9 @@ void ChatSession::chooseTools(bool web) {
         if (canUseTools())
             tools = m_agent.allowed(m_agentProfile);
     } else if (canUseTools()) {
+        // El tiempo sale a Internet como la web: va con su mismo permiso.
         if (web && webAvailable())
-            tools.append(&m_webTools);
+            tools.append({&m_webTools, &m_weatherTool});
         tools.append(m_documentTool);
         // Con el motor de otro equipo el modelo de imagen es un nombre de
         // fichero de allí: aquí no está, y no hay que buscarlo.
@@ -415,6 +417,13 @@ void ChatSession::toolFinished(const ToolResult& result) {
             m_turn.files.append(label);
             showList(ChatEvent::Type::Files, m_turn.files);
         }
+    }
+    // Una tarjeta: encima de la respuesta. La misma otra vez (el mismo sitio y
+    // día) sustituye a la de antes.
+    const QVariantMap card = result.extra.value(QStringLiteral("card")).toObject().toVariantMap();
+    if (!card.isEmpty()) {
+        addCard(&m_turn.cards, card);
+        showList(ChatEvent::Type::Cards, m_turn.cards);
     }
     runNextTool();
 }

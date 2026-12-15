@@ -1231,6 +1231,84 @@
     </message>
 </context>
 <context>
+    <name>WeatherCard</name>
+    <message>
+        <location filename="../WeatherCard.qml"/>
+        <source>en</source>
+        <translation>es</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml"/>
+        <source>Today, %1</source>
+        <translation>Hoy, %1</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml"/>
+        <source>Tomorrow, %1</source>
+        <translation>Mañana, %1</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml"/>
+        <source>dddd, MMMM d</source>
+        <translation>dddd d 'de' MMMM</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml"/>
+        <source>Clear</source>
+        <translation>Despejado</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml"/>
+        <source>Partly cloudy</source>
+        <translation>Parcialmente nublado</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml"/>
+        <source>Overcast</source>
+        <translation>Nublado</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml"/>
+        <source>Fog</source>
+        <translation>Niebla</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml"/>
+        <source>Drizzle</source>
+        <translation>Llovizna</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml"/>
+        <source>Rain</source>
+        <translation>Lluvia</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml"/>
+        <source>Snow</source>
+        <translation>Nieve</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml"/>
+        <source>Thunderstorm</source>
+        <translation>Tormenta</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml"/>
+        <source>checked today at %1</source>
+        <translation>consultado hoy a las %1</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml"/>
+        <source>checked on %1 at %2</source>
+        <translation>consultado el %1 a las %2</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml"/>
+        <source>MMM d</source>
+        <translation>d MMM</translation>
+    </message>
+</context>
+<context>
     <name>FileCard</name>
     <message>
         <location filename="../FileCard.qml" line="20"/>
@@ -1936,6 +2014,11 @@
         <location filename="../MessageItem.qml" line="41"/>
         <source>Page read</source>
         <translation>Página leída</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml"/>
+        <source>Weather</source>
+        <translation>El tiempo</translation>
     </message>
     <message>
         <location filename="../MessageItem.qml" line="42"/>
@@ -5123,6 +5206,19 @@
         <location filename="../../core/src/web_client.cpp" line="395"/>
         <source>The file is too large to download.</source>
         <translation>El fichero es demasiado grande para descargarlo.</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::WeatherTool</name>
+    <message>
+        <location filename="../../core/src/weather_tool.cpp"/>
+        <source>Checking the weather…</source>
+        <translation>Mirando el tiempo…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/weather_tool.cpp"/>
+        <source>Checking the weather in %1</source>
+        <translation>Mirando el tiempo en %1</translation>
     </message>
 </context>
 <context>

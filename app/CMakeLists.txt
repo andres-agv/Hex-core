@@ -16,7 +16,7 @@ qt_add_qml_module(hexui
               Sidebar.qml ConversationRow.qml SidebarButton.qml GearIcon.qml UpdateBanner.qml
               ConversationView.qml ConversationHeader.qml MessageItem.qml ThinkingBlock.qml
               UserBubble.qml ImageInProgress.qml GeneratedImage.qml PictureButton.qml SourcesBlock.qml
-              WebIcon.qml DocumentIcon.qml AnswerText.qml CodeBlock.qml FileCard.qml DocumentChip.qml
+              WebIcon.qml DocumentIcon.qml AnswerText.qml CodeBlock.qml FileCard.qml WeatherCard.qml SkyIcon.qml DocumentChip.qml
               FileActions.qml Composer.qml PopupCard.qml ChoiceRow.qml BrainIcon.qml ImageViewer.qml
               ThemeCard.qml AccentChip.qml Welcome.qml WelcomeIntro.qml WelcomeStory.qml WelcomeSteps.qml
               WelcomeModels.qml WelcomeDownloads.qml SetupResume.qml AlreadyOpen.qml

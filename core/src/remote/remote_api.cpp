@@ -225,6 +225,8 @@ QJsonObject RemoteServer::messageJson(int row) const {
             file.insert(QStringLiteral("document"), true);
         files.append(file);
     }
+    // Las tarjetas (el tiempo) van tal cual: son datos, y el móvil pone las palabras.
+    const QJsonArray cards = QJsonArray::fromVariantList(value(MessageModel::CardsRole).toList());
     // Las herramientas que usó la respuesta, como las cuenta la ventana.
     QJsonArray tools;
     for (const QVariant& t : value(MessageModel::ToolsUsedRole).toList()) {
@@ -258,6 +260,7 @@ QJsonObject RemoteServer::messageJson(int row) const {
             {QStringLiteral("documents"), documents},
             {QStringLiteral("sources"), sources},
             {QStringLiteral("files"), files},
+            {QStringLiteral("cards"), cards},
             {QStringLiteral("tools"), tools}};
 }
 

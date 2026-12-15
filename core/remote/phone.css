@@ -73,6 +73,24 @@ details.thinking div { white-space: pre-wrap; font-size: 14px; color: var(--mute
 .chip { font-size: 13px; background: var(--card); color: var(--soft); padding: 3px 10px; border-radius: 999px; }
 .sources { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
 .sources a { color: var(--soft); }
+.cards { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.wx { border: 1px solid var(--hover); border-radius: 14px; padding: 12px 14px; max-width: 420px; }
+.wx svg { fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.wx-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.wx-info { min-width: 0; }
+.wx-day, .wx-place, .wx-facts, .wx-days { font-size: 13px; }
+.wx-day, .wx-place, .wx-facts, .wx-dim { color: var(--soft); }
+.wx-temp { font-size: 36px; font-weight: 600; line-height: 1.15; }
+.wx-sky { font-size: 15px; font-weight: 600; }
+.wx-place { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wx-icon { width: 76px; height: 76px; }
+.wx-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
+.wx-facts span { display: inline-flex; align-items: center; gap: 4px; }
+.wx-mini { width: 14px; height: 14px; }
+.wx-days { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center;
+  border-top: 1px solid var(--hover); margin-top: 10px; padding-top: 10px; }
+.wx-small { display: block; width: 26px; height: 26px; margin: 2px auto; }
+.wx-from { font-size: 12px; color: var(--muted); margin-top: 10px; }
 .files { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .file { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
   background: var(--surface); flex-wrap: wrap; }

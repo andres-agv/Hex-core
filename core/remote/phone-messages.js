@@ -64,6 +64,9 @@ function renderMessage(i) {
       });
       fresh.appendChild(s);
     }
+    // Las tarjetas (el tiempo), encima de lo que contesta.
+    const cards = cardsBox(m.cards);
+    if (cards) fresh.appendChild(cards);
     const text = m.text || "";
     // Lo dicho antes de pedir la imagen va encima de ella, y el resto debajo.
     const lead = el("div", "answer lead");

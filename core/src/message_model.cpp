@@ -22,6 +22,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
     case ActivityKindRole: return m.activityKind;
     case SourcesRole: return m.sources;
     case FilesRole: return m.files;
+    case CardsRole: return m.cards;
     case GeneratedRole: return m.generated;
     case ToolsUsedRole: return m.toolsUsed;
     case RememberedRole: return m.remembered;
@@ -38,7 +39,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
 QHash<int, QByteArray> MessageModel::roleNames() const {
     return {{RoleRole, "role"}, {TextRole, "text"}, {NoteRole, "note"}, {ImagesRole, "images"},
             {ThinkingRole, "thinking"}, {DocumentsRole, "documents"}, {ActivityRole, "activity"}, {ActivityKindRole, "activityKind"},
-            {SourcesRole, "sources"}, {FilesRole, "files"}, {GeneratedRole, "generated"}, {ToolsUsedRole, "toolsUsed"},
+            {SourcesRole, "sources"}, {FilesRole, "files"}, {CardsRole, "cards"}, {GeneratedRole, "generated"}, {ToolsUsedRole, "toolsUsed"},
             {RememberedRole, "remembered"}};
 }
 
@@ -97,6 +98,13 @@ void MessageModel::setFiles(int row, const QVariantList& files) {
         return;
     m_messages[row].files = files;
     emit dataChanged(index(row), index(row), {FilesRole});
+}
+
+void MessageModel::setCards(int row, const QVariantList& cards) {
+    if (row < 0 || row >= m_messages.size())
+        return;
+    m_messages[row].cards = cards;
+    emit dataChanged(index(row), index(row), {CardsRole});
 }
 
 void MessageModel::setGenerated(int row, const QVariantList& generated) {
@@ -160,6 +168,9 @@ void MessageModel::apply(const ChatEvent& event) {
         break;
     case ChatEvent::Type::Files:
         setFiles(answer, event.items);
+        break;
+    case ChatEvent::Type::Cards:
+        setCards(answer, event.items);
         break;
     case ChatEvent::Type::Pictures:
         setGenerated(answer, event.items);

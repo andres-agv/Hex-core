@@ -273,6 +273,29 @@ QVariantList roundUsage(const QJsonArray& rounds) {
     return usage;
 }
 
+void addCard(QVariantList* cards, const QVariantMap& card) {
+    for (QVariant& other : *cards) {
+        const QVariantMap had = other.toMap();
+        const auto same = [&](const char* key) { return had.value(QLatin1String(key)) == card.value(QLatin1String(key)); };
+        if (same("kind") && same("place") && same("region") && same("date")) {
+            other = card;
+            return;
+        }
+    }
+    cards->append(card);
+}
+
+QVariantList roundCards(const QJsonArray& rounds) {
+    QVariantList cards;
+    for (const QJsonValue& round : rounds)
+        for (const QJsonValue& call : round.toArray()) {
+            const QVariantMap card = call[QLatin1String("card")].toObject().toVariantMap();
+            if (!card.isEmpty())
+                addCard(&cards, card);
+        }
+    return cards;
+}
+
 QVariantList roundFiles(const QJsonArray& rounds) {
     QVariantList labels;
     QSet<QString> seen;

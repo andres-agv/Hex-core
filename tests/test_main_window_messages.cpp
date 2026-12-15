@@ -2,6 +2,7 @@
 // La ventana de verdad sobre el runtime de mentira; lo común, en window_test_support.
 #include "window_test_support.hpp"
 #include "canned_web.hpp"
+#include "weather_web.hpp"
 
 class MainWindowMessagesTest : public WindowTestBase {
     Q_OBJECT
@@ -155,6 +156,36 @@ private slots:
 
     // Un archivo que el modelo ofrece sale debajo de su respuesta: tipo, nombre,
     // tamaño y sitio, y el botón para descargarlo.
+    // El tiempo: la tarjeta, con sus palabras en el idioma de la ventana y
+    // encima de lo que contesta el modelo.
+    void elTiempoSaleEnSuTarjeta() {
+        hexui::installTranslation(QLocale("es"));
+        WeatherWeb web;
+        ChatSession chat;
+        chat.setWeb(&web);
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--ctx", "30000", "--reply", "Mañana lloverá.", "--tools", "--calls",
+                    "[{\"name\":\"weather\",\"arguments\":{\"place\":\"Toledo, ES\",\"day\":\"tomorrow\"}}]"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("¿qué tiempo hará mañana en Toledo?"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(paintsIn(window->contentItem(), QStringLiteral("weatherPlace"),
+                                          QStringLiteral("Toledo · Castilla-La Mancha, España")), 5000);
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("weatherSky"), QStringLiteral("Lluvia")));
+        // De otro día no hay «ahora»: el número grande es la máxima.
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("weatherTemp"), QStringLiteral("13°")));
+        QVERIFY(paintsIn(window->contentItem(), QStringLiteral("toolsUsedText"), QStringLiteral("El tiempo")));
+        QQuickItem* card = painted(window->contentItem(), QStringLiteral("weatherCard"));
+        QQuickItem* answer = paintedWith(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("Mañana lloverá"));
+        QVERIFY(card && card->isVisible() && answer);
+        QVERIFY(card->mapToScene({0, 0}).y() < answer->mapToScene({0, 0}).y());
+    }
+
     void conWebSeOfreceUnArchivo() {
         hexui::installTranslation(QLocale("es"));
         CannedWeb web;

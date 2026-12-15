@@ -62,6 +62,11 @@ QVariantList roundUsage(const QJsonArray& rounds);
 // Los archivos ofrecidos en esas vueltas, en orden y sin repetir. Cada uno
 // lleva en «said» cuánto texto de la respuesta había ya al ofrecerlo, si había.
 QVariantList roundFiles(const QJsonArray& rounds);
+// Añade una tarjeta a las de la respuesta; la del mismo tipo, sitio y día
+// sustituye a la que ya había.
+void addCard(QVariantList* cards, const QVariantMap& card);
+// Las tarjetas que dejaron las llamadas de esas vueltas.
+QVariantList roundCards(const QJsonArray& rounds);
 // Esas vueltas como mensajes para la plantilla: el del modelo con sus llamadas
 // y detrás la respuesta de cada una. Los ids son siempre los mismos para las
 // mismas vueltas, así que el prompt no cambia al reabrir la conversación.

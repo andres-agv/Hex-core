@@ -40,9 +40,10 @@ struct ChatEvent {
         ToolFinished,
         // Con qué se va contestando, cada lista entera en `items`: las páginas
         // leídas, los archivos ofrecidos, las imágenes creadas (y la que se está
-        // creando) y las herramientas usadas.
+        // creando), las herramientas usadas y las tarjetas (el tiempo).
         Sources,
         Files,
+        Cards,
         Pictures,
         ToolsUsed,
         // El turno acabó. `note`: por qué, si no fue de la forma normal.

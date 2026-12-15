@@ -197,7 +197,7 @@ QString WebTools::instructions() const {
     return QStringLiteral(
         "You can use the tools web_search, web_read and web_download. Use them when the answer needs "
         "information you may "
-        "not know or that may have changed: news and recent events, prices, weather, schedules, software "
+        "not know or that may have changed: news and recent events, prices, schedules, software "
         "versions, or when the user asks you to search. For greetings, conversation, explanations, writing "
         "and code that you already know, answer directly without tools.\n"
         "After web_search, read the most relevant results with web_read before answering: the snippets alone "

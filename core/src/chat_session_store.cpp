@@ -84,6 +84,7 @@ void ChatSession::openConversation(qint64 conversation) {
         if (m.role == QLatin1String("assistant")) {
             tellList(ChatEvent::Type::Sources, std::exchange(sources, {}) + roundSources(rounds));
             tellList(ChatEvent::Type::Files, roundFiles(rounds));
+            tellList(ChatEvent::Type::Cards, roundCards(rounds));
             tellList(ChatEvent::Type::Pictures, roundImages(rounds));
             tellList(ChatEvent::Type::ToolsUsed, roundUsage(rounds));
             for (const QJsonValue& round : rounds)
