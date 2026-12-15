@@ -1,12 +1,6 @@
 #pragma once
 
-#include <QThreadPool>
-
-#include <atomic>
-#include <functional>
-#include <memory>
-
-#include "hexcore/chat_tool.hpp"
+#include "hexcore/async_tool.hpp"
 
 namespace hexcore {
 
@@ -21,7 +15,7 @@ namespace hexcore {
 // corren en otro hilo y leen sus miembros, que se destruyen antes de que
 // llegue el destructor de esta clase. Sin eso, salir de Hex con una de estas
 // trabajando la deja leyendo datos ya destruidos.
-class ConfirmedTool : public ChatTool {
+class ConfirmedTool : public AsyncTool {
     Q_OBJECT
 public:
     explicit ConfirmedTool(QObject* parent = nullptr);
@@ -34,14 +28,10 @@ public:
     void wrapUp() override;
 
 protected:
-    // Pide parar al trabajo en curso y espera a que acabe. Lo empezado se
-    // termina o se deshace (lo decide `perform` mirando `Work::stop`).
-    void stopWork();
-
     // Lo que tiene a mano el trabajo mientras corre, en su hilo.
     struct Work {
         // Se pone a true si el turno se para: lo largo debe mirarlo y dejarlo.
-        std::shared_ptr<std::atomic_bool> stop;
+        Stop stop;
         // Dice por dónde va (la línea de actividad de la respuesta).
         std::function<void(const QString&)> say;
     };
@@ -57,9 +47,6 @@ protected:
     virtual QString activityKind() const { return QStringLiteral("disk"); }
 
 private:
-    QThreadPool m_pool;
-    quint64 m_run = 0;
-    std::shared_ptr<std::atomic_bool> m_stop;
     ToolCall m_call;
     bool m_waiting = false;
     bool m_performing = false;

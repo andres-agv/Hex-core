@@ -21,6 +21,7 @@ qt_add_library(hexcore STATIC
     include/hexcore/disk_tools.hpp
     src/disk_tools.cpp
     src/disk_walk.hpp
+    include/hexcore/async_tool.hpp
     include/hexcore/confirmed_tool.hpp
     src/confirmed_tool.cpp
     include/hexcore/disk_change_tools.hpp
@@ -83,6 +84,7 @@ qt_add_library(hexcore STATIC
     src/chat_tools.cpp
     src/builtin_tools.hpp
     src/builtin_tools.cpp
+    src/async_tool.cpp
     src/agent_catalog.cpp
     include/hexcore/engine_host.hpp
     src/engine_host.cpp

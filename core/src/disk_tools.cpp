@@ -339,13 +339,10 @@ QJsonObject parameter(const char* type, const QString& description) {
 
 }
 
-DiskExplorer::DiskExplorer(QObject* parent) : ChatTool(parent) {
-    m_pool.setMaxThreadCount(1);
-}
+DiskExplorer::DiskExplorer(QObject* parent) : AsyncTool(parent) {}
 
 DiskExplorer::~DiskExplorer() {
-    cancel();
-    m_pool.waitForDone();
+    stopWork();
 }
 
 ToolInfo DiskExplorer::info() const {
@@ -444,24 +441,23 @@ QString DiskExplorer::unavailable() const {
 }
 
 void DiskExplorer::run(const ToolCall& call, const ToolContext& context) {
-    cancel();
-    const quint64 run = m_run;
+    const Stop stop = begin();
+    const Back back = backToTool();
     Budget budget;
-    budget.stop = m_stop = std::make_shared<std::atomic_bool>(false);
+    budget.stop = stop;
     budget.ms = m_budgetMs;
     const int room = context.room;
     // Mientras recorre, dice cuántos ficheros lleva: un disco entero son minutos.
     const QString where = native(call.arguments.value(QLatin1String("path")).toString().trimmed());
-    budget.tick = [this, run, where](qint64 seen) {
+    budget.tick = [this, back, where](qint64 seen) {
         const ToolActivity going{where.isEmpty() ? tr("Measuring… %L1 files").arg(seen)
                                                  : tr("Looking in %1… %L2 files").arg(where).arg(seen),
                                  QStringLiteral("disk")};
-        QMetaObject::invokeMethod(this, [this, run, going] {
-            if (run == m_run)
-                emit activity(going);
-        }, Qt::QueuedConnection);
+        back([this, going] {
+            emit activity(going);
+        });
     };
-    m_pool.start([this, run, call, budget, room]() mutable {
+    work([this, back, call, budget, room]() mutable {
         budget.clock.start();
         ToolResult result = resultFor(call);
         QString why;
@@ -485,17 +481,10 @@ void DiskExplorer::run(const ToolCall& call, const ToolContext& context) {
             result.text = result.text.left(result.text.lastIndexOf(QLatin1Char('\n'), room)) +
                           QStringLiteral("\n(cut here: the rest did not fit in the conversation)");
         }
-        QMetaObject::invokeMethod(this, [this, run, result] {
-            if (run == m_run)
-                emit finished(result);
-        }, Qt::QueuedConnection);
+        back([this, result] {
+            emit finished(result);
+        });
     });
-}
-
-void DiskExplorer::cancel() {
-    ++m_run;
-    if (m_stop)
-        m_stop->store(true);
 }
 
 }

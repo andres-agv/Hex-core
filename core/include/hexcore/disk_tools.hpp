@@ -1,11 +1,9 @@
 #pragma once
 
-#include <QThreadPool>
 
-#include <atomic>
 #include <memory>
 
-#include "hexcore/chat_tool.hpp"
+#include "hexcore/async_tool.hpp"
 
 namespace hexcore {
 
@@ -31,7 +29,7 @@ QString personFolders();
 // Pasado el tope devuelve lo que lleva y dice que está a medias. Medir una
 // carpeta da también las carpetas de más abajo donde están los ficheros gordos.
 // No sigue enlaces ni uniones de carpetas: contarían dos veces o darían vueltas.
-class DiskExplorer : public ChatTool {
+class DiskExplorer : public AsyncTool {
     Q_OBJECT
 public:
     explicit DiskExplorer(QObject* parent = nullptr);
@@ -46,17 +44,11 @@ public:
     QString unavailable() const override;
 
     void run(const ToolCall& call, const ToolContext& context) override;
-    void cancel() override;
 
     // Cuánto puede durar un recorrido, en milisegundos.
     void setBudgetMs(int ms) { m_budgetMs = ms; }
 
 private:
-    QThreadPool m_pool;
-    // La llamada en curso: su número (una cancelada ya no entrega) y la señal
-    // para que su hilo deje de recorrer.
-    quint64 m_run = 0;
-    std::shared_ptr<std::atomic_bool> m_stop;
     int m_budgetMs = 240000;
 };
 

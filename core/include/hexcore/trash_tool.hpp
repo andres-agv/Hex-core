@@ -1,12 +1,10 @@
 #pragma once
 
-#include <QThreadPool>
 
-#include <atomic>
 #include <functional>
 #include <memory>
 
-#include "hexcore/chat_tool.hpp"
+#include "hexcore/confirmed_tool.hpp"
 
 namespace hexcore {
 
@@ -20,7 +18,7 @@ namespace hexcore {
 // completas. Y con lo que no cabe en la papelera: Windows, cuando se llena,
 // borra del todo lo más antiguo que hubiera para hacer sitio, y eso ya no se
 // podría recuperar; así que solo se manda lo que cabe en el sitio que le queda.
-class TrashTool : public ChatTool {
+class TrashTool : public ConfirmedTool {
     Q_OBJECT
 public:
     // Manda una ruta a la papelera; false y el porqué si no pudo.
@@ -54,11 +52,6 @@ public:
     ToolActivity afterwards() const override;
     QString unavailable() const override;
 
-    void run(const ToolCall& call, const ToolContext& context) override;
-    void permit(bool allowed) override;
-    void cancel() override;
-    bool performing() const override { return m_performing; }
-    void wrapUp() override;
 
     // Con qué se manda a la papelera: lo de entrada, la del sistema. Las
     // pruebas ponen otro para no llenar la de verdad.
@@ -75,19 +68,19 @@ public:
     // La ruta está dentro de una carpeta del sistema operativo.
     static bool insideSystem(const QString& path);
 
+protected:
+    bool prepare(const ToolCall& call, const Work& work, ToolPermission* ask, QString* error) override;
+    QString perform(const ToolCall& call, const Work& work, bool* failed) override;
+    QString declined() const override;
+
 private:
     const Mode m_mode;
     bool forGood() const { return m_mode == Mode::ForGood; }
-    QThreadPool m_pool;
-    quint64 m_run = 0;
-    bool m_performing = false;
-    std::shared_ptr<std::atomic_bool> m_stop;
     Mover m_mover;
     BinOf m_bin;
-    // La llamada que espera el permiso y sus rutas, ya comprobadas.
-    ToolCall m_call;
+    // Las rutas de la llamada que espera el permiso, ya comprobadas. Solo
+    // las toca el hilo de trabajo.
     QStringList m_paths;
-    bool m_waiting = false;
 };
 
 }

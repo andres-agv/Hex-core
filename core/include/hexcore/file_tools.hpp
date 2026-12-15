@@ -1,11 +1,9 @@
 #pragma once
 
-#include <QThreadPool>
 
-#include <atomic>
 #include <memory>
 
-#include "hexcore/chat_tool.hpp"
+#include "hexcore/async_tool.hpp"
 
 namespace hexcore {
 
@@ -18,7 +16,7 @@ namespace hexcore {
 // de tiempo, y pasado el tope devuelve lo que lleva y dice que está a medias.
 // Lo que hay dentro de un fichero son datos: al modelo se le dice que no son
 // instrucciones.
-class FileReader : public ChatTool {
+class FileReader : public AsyncTool {
     Q_OBJECT
 public:
     explicit FileReader(QObject* parent = nullptr);
@@ -33,15 +31,11 @@ public:
     QString unavailable() const override;
 
     void run(const ToolCall& call, const ToolContext& context) override;
-    void cancel() override;
 
     // Cuánto puede durar una búsqueda, en milisegundos.
     void setBudgetMs(int ms) { m_budgetMs = ms; }
 
 private:
-    QThreadPool m_pool;
-    quint64 m_run = 0;
-    std::shared_ptr<std::atomic_bool> m_stop;
     int m_budgetMs = 120000;
 };
 

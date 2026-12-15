@@ -297,13 +297,10 @@ QString searchFiles(const QString& path, const QJsonObject& arguments, Budget& b
 
 }
 
-FileReader::FileReader(QObject* parent) : ChatTool(parent) {
-    m_pool.setMaxThreadCount(1);
-}
+FileReader::FileReader(QObject* parent) : AsyncTool(parent) {}
 
 FileReader::~FileReader() {
-    cancel();
-    m_pool.waitForDone();
+    stopWork();
 }
 
 ToolInfo FileReader::info() const {
@@ -371,21 +368,20 @@ QString FileReader::unavailable() const {
 }
 
 void FileReader::run(const ToolCall& call, const ToolContext& context) {
-    cancel();
-    const quint64 run = m_run;
+    const Stop stop = begin();
+    const Back back = backToTool();
     Budget budget;
-    budget.stop = m_stop = std::make_shared<std::atomic_bool>(false);
+    budget.stop = stop;
     budget.ms = m_budgetMs;
     const int room = context.room;
     const QString where = native(call.arguments.value(QLatin1String("path")).toString().trimmed());
-    budget.tick = [this, run, where](qint64 seen) {
+    budget.tick = [this, back, where](qint64 seen) {
         const ToolActivity going{tr("Searching in %1… %L2 files").arg(where).arg(seen), QStringLiteral("disk")};
-        QMetaObject::invokeMethod(this, [this, run, going] {
-            if (run == m_run)
-                emit activity(going);
-        }, Qt::QueuedConnection);
+        back([this, going] {
+            emit activity(going);
+        });
     };
-    m_pool.start([this, run, call, budget, room]() mutable {
+    work([this, back, call, budget, room]() mutable {
         budget.clock.start();
         ToolResult result = resultFor(call);
         QString why;
@@ -403,17 +399,10 @@ void FileReader::run(const ToolCall& call, const ToolContext& context) {
                           QStringLiteral("\n(cut here: the rest did not fit in the conversation. Ask for fewer lines "
                                          "with max_lines, or narrow the search.)");
         }
-        QMetaObject::invokeMethod(this, [this, run, result] {
-            if (run == m_run)
-                emit finished(result);
-        }, Qt::QueuedConnection);
+        back([this, result] {
+            emit finished(result);
+        });
     });
-}
-
-void FileReader::cancel() {
-    ++m_run;
-    if (m_stop)
-        m_stop->store(true);
 }
 
 }

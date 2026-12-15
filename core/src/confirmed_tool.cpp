@@ -2,18 +2,11 @@
 
 namespace hexcore {
 
-ConfirmedTool::ConfirmedTool(QObject* parent) : ChatTool(parent) {
-    m_pool.setMaxThreadCount(1);
-}
+ConfirmedTool::ConfirmedTool(QObject* parent) : AsyncTool(parent) {}
 
 // Por si quien hereda no lo hizo; a estas alturas sus miembros ya no existen.
 ConfirmedTool::~ConfirmedTool() {
     stopWork();
-}
-
-void ConfirmedTool::stopWork() {
-    cancel();
-    m_pool.waitForDone();
 }
 
 QString ConfirmedTool::declined() const {
@@ -22,26 +15,23 @@ QString ConfirmedTool::declined() const {
 }
 
 void ConfirmedTool::run(const ToolCall& call, const ToolContext&) {
-    cancel();
-    const quint64 run = m_run;
-    m_call = call;
     Work work;
-    work.stop = m_stop = std::make_shared<std::atomic_bool>(false);
+    work.stop = begin();
+    const Back back = backToTool();
+    m_call = call;
     work.say = [](const QString&) {};
-    m_pool.start([this, run, call, work] {
+    this->work([this, back, call, work] {
         ToolPermission ask;
         QString error;
         const bool ok = prepare(call, work, &ask, &error);
-        QMetaObject::invokeMethod(this, [this, run, call, ok, ask, error] {
-            if (run != m_run)
-                return;
+        back([this, call, ok, ask, error] {
             if (!ok) {
                 emit finished(failure(call, error));
                 return;
             }
             m_waiting = true;
             emit permissionNeeded(ask);
-        }, Qt::QueuedConnection);
+        });
     });
 }
 
@@ -57,37 +47,30 @@ void ConfirmedTool::permit(bool allowed) {
         emit finished(result);
         return;
     }
-    const quint64 run = m_run;
+    const Back back = backToTool();
     m_performing = true;
     Work work;
-    work.stop = m_stop;
+    work.stop = stop();
     const QString kind = activityKind();
-    work.say = [this, run, kind](const QString& text) {
-        QMetaObject::invokeMethod(this, [this, run, text, kind] {
-            if (run == m_run)
-                emit activity({text, kind});
-        }, Qt::QueuedConnection);
+    work.say = [this, back, kind](const QString& text) {
+        back([this, text, kind] { emit activity({text, kind}); });
     };
-    m_pool.start([this, run, call, work] {
+    this->work([this, back, call, work] {
         ToolResult result = resultFor(call);
         bool failed = false;
         result.text = perform(call, work, &failed);
         result.failed = failed;
-        QMetaObject::invokeMethod(this, [this, run, result] {
-            if (run != m_run)
-                return;
+        back([this, result] {
             m_performing = false;
             emit finished(result);
-        }, Qt::QueuedConnection);
+        });
     });
 }
 
 void ConfirmedTool::cancel() {
-    ++m_run;
     m_waiting = false;
     m_performing = false;
-    if (m_stop)
-        m_stop->store(true);
+    AsyncTool::cancel();
 }
 
 // Haciendo ya lo permitido: se le pide parar, pero su resultado sigue yendo al
@@ -97,8 +80,7 @@ void ConfirmedTool::wrapUp() {
         cancel();
         return;
     }
-    if (m_stop)
-        m_stop->store(true);
+    askStop();
 }
 
 }

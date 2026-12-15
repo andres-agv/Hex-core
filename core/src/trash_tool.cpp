@@ -86,8 +86,7 @@ QString env(const char* name) {
 
 }
 
-TrashTool::TrashTool(QObject* parent, Mode mode) : ChatTool(parent), m_mode(mode) {
-    m_pool.setMaxThreadCount(1);
+TrashTool::TrashTool(QObject* parent, Mode mode) : ConfirmedTool(parent), m_mode(mode) {
     m_bin = &TrashTool::systemBin;
     if (forGood()) {
         m_mover = [](const QString& path, QString* why) {
@@ -156,8 +155,7 @@ TrashTool::Bin TrashTool::systemBin(const QString& path) {
 }
 
 TrashTool::~TrashTool() {
-    cancel();
-    m_pool.waitForDone();
+    stopWork();
 }
 
 bool TrashTool::insideSystem(const QString& given) {
@@ -306,9 +304,9 @@ QString TrashTool::unavailable() const {
                           "turned that tool on. Tell them what you would remove and let them do it.");
 }
 
-void TrashTool::run(const ToolCall& call, const ToolContext&) {
-    cancel();
-    const quint64 run = m_run;
+// Comprueba las rutas y mide lo que pesan, para que la persona decida viéndolo.
+bool TrashTool::prepare(const ToolCall& call, const Work& work, ToolPermission* asked, QString* error) {
+    ToolPermission& ask = *asked;
     // Las rutas: una lista, o una sola como texto.
     QStringList paths;
     const QJsonValue given = call.arguments.value(QLatin1String("paths"));
@@ -323,14 +321,14 @@ void TrashTool::run(const ToolCall& call, const ToolContext&) {
     paths.removeAll(QString());
     paths.removeDuplicates();
     if (paths.isEmpty()) {
-        emit finished(failure(call, QStringLiteral("Error: paths is missing. Give the full paths of the files or folders.")));
-        return;
+        *error = QStringLiteral("Error: paths is missing. Give the full paths of the files or folders.");
+        return false;
     }
     if (paths.size() > kMaxPaths) {
-        emit finished(failure(call, QStringLiteral("Error: that is %1 things at once and the limit is %2. Send a "
-                                                   "folder instead of its files one by one, or fewer things.")
-                                        .arg(paths.size()).arg(kMaxPaths)));
-        return;
+        *error = QStringLiteral("Error: that is %1 things at once and the limit is %2. Send a "
+                                "folder instead of its files one by one, or fewer things.")
+                     .arg(paths.size()).arg(kMaxPaths);
+        return false;
     }
     // Si alguna no vale, no se pregunta por ninguna: la lista que ve la
     // persona es la que se mandaría entera.
@@ -342,23 +340,21 @@ void TrashTool::run(const ToolCall& call, const ToolContext&) {
         path = clean(path);
     }
     if (!refused.isEmpty()) {
-        emit finished(failure(call, QStringLiteral("Error: nothing was moved, because these cannot be sent to the "
-                                                   "recycle bin or deleted:\n%1\nLeave them out or tell the person.")
-                                        .arg(refused.join(QLatin1Char('\n')))));
-        return;
+        *error = QStringLiteral("Error: nothing was moved, because these cannot be sent to the "
+                                "recycle bin or deleted:\n%1\nLeave them out or tell the person.")
+                     .arg(refused.join(QLatin1Char('\n')));
+        return false;
     }
-    m_call = call;
+    // Las que verá la persona son las que se mandarán (`perform`, en este mismo hilo).
     m_paths = paths;
-    // Lo que pesa cada cosa, para que la persona decida viéndolo.
     Budget budget;
-    budget.stop = m_stop = std::make_shared<std::atomic_bool>(false);
+    budget.stop = work.stop;
     budget.ms = kMeasureMs;
     // Sin papelera de por medio no hay tope que mirar.
     const bool permanent = forGood();
     const BinOf binOf = permanent ? BinOf([](const QString&) { return Bin{}; }) : m_bin;
-    m_pool.start([this, run, call, paths, budget, binOf, permanent]() mutable {
+    {
         budget.clock.start();
-        ToolPermission ask;
         ask.permanent = permanent;
         ask.title = permanent ? tr("Delete for good?") : tr("Move to the recycle bin?");
         ask.text = permanent ? tr("The agent wants to delete this for good. It does not go to the recycle bin and "
@@ -411,94 +407,53 @@ void TrashTool::run(const ToolCall& call, const ToolContext&) {
                                 rows.value(it.key()).join(QLatin1Char('\n')));
         }
         if (!why.isEmpty()) {
-            const ToolResult refused = failure(call, QStringLiteral(
+            *error = QStringLiteral(
                 "Error: nothing was moved, because it cannot go to the recycle bin in a way that could be restored "
                 "afterwards.\n%1Send only what fits in that room, largest first. For the rest, ask the person whether "
                 "they want it deleted for good: if they do and you have delete_permanently, use it; if you do not "
-                "have it, tell them to turn on \"Delete for good\" in the tools or to delete it themselves.").arg(why));
-            QMetaObject::invokeMethod(this, [this, run, refused] {
-                if (run == m_run)
-                    emit finished(refused);
-            }, Qt::QueuedConnection);
-            return;
+                "have it, tell them to turn on \"Delete for good\" in the tools or to delete it themselves.").arg(why);
+            return false;
         }
-        QMetaObject::invokeMethod(this, [this, run, ask] {
-            if (run != m_run)
-                return;
-            m_waiting = true;
-            emit permissionNeeded(ask);
-        }, Qt::QueuedConnection);
-    });
+    }
+    return true;
 }
 
-void TrashTool::permit(bool allowed) {
-    if (!m_waiting)
-        return;
-    m_waiting = false;
-    const ToolCall call = m_call;
-    if (!allowed) {
-        ToolResult result = resultFor(call);
-        result.declined = true;
-        result.text = QStringLiteral("Nothing was moved or deleted: the person did not allow it. Do not ask again; "
-                                     "tell them briefly that nothing was removed.");
-        emit finished(result);
-        return;
-    }
-    const quint64 run = m_run;
+QString TrashTool::declined() const {
+    return QStringLiteral("Nothing was moved or deleted: the person did not allow it. Do not ask again; "
+                          "tell them briefly that nothing was removed.");
+}
+
+// Ya con el sí. Lo empezado se acaba aunque se pare el turno: no mira
+// `work.stop`, y lo hecho se dice igual.
+QString TrashTool::perform(const ToolCall&, const Work& work, bool* failed) {
     const QStringList paths = m_paths;
     const Mover mover = m_mover;
     const bool permanent = forGood();
-    m_performing = true;
-    emit activity({permanent ? tr("Deleting…") : tr("Moving to the recycle bin…"), QStringLiteral("disk")});
-    m_pool.start([this, run, call, paths, mover, permanent] {
-        QStringList moved, failed;
-        for (const QString& path : paths) {
-            // Entre la lista que vio la persona y su sí puede haber cambiado
-            // adónde lleva la ruta: se mira otra vez justo antes.
-            QString why = refusal(path);
-            if (why.isEmpty() && mover(path, &why))
-                moved.append(native(path));
-            else
-                failed.append(QStringLiteral("%1: %2").arg(native(path), why.isEmpty() ? QStringLiteral("it could not be moved") : why));
-        }
-        ToolResult result = resultFor(call);
-        result.failed = moved.isEmpty();
-        if (!moved.isEmpty() && permanent)
-            result.text = QStringLiteral("Deleted for good (%1), their space is free now:\n%2\n")
-                              .arg(moved.size()).arg(moved.join(QLatin1Char('\n')));
-        else if (!moved.isEmpty())
-            result.text = QStringLiteral("Moved to the recycle bin (%1). Their space on the disk is not free yet: it is freed "
-                                         "when the person empties the recycle bin. Say so.\n%2\n")
-                              .arg(moved.size()).arg(moved.join(QLatin1Char('\n')));
-        if (!failed.isEmpty())
-            result.text += (permanent ? QStringLiteral("Could not be deleted (%1):\n%2\n")
-                                      : QStringLiteral("Could not be moved (%1), they are still where they were:\n%2\n"))
-                               .arg(failed.size()).arg(failed.join(QLatin1Char('\n')));
-        result.text = result.text.trimmed();
-        // Lo ya empezado se acaba aunque se pare el turno (`wrapUp`), y lo
-        // hecho se dice igual.
-        QMetaObject::invokeMethod(this, [this, run, result] {
-            if (run != m_run)
-                return;
-            m_performing = false;
-            emit finished(result);
-        }, Qt::QueuedConnection);
-    });
-}
-
-void TrashTool::cancel() {
-    ++m_run;
-    m_waiting = false;
-    m_performing = false;
-    if (m_stop)
-        m_stop->store(true);
-}
-
-// Moviendo o borrando ya: se acaba la lista y el resultado sigue yendo al
-// turno, para que se sepa qué se quitó.
-void TrashTool::wrapUp() {
-    if (!m_performing)
-        cancel();
+    work.say(permanent ? tr("Deleting…") : tr("Moving to the recycle bin…"));
+    QStringList moved, left;
+    for (const QString& path : paths) {
+        // Entre la lista que vio la persona y su sí puede haber cambiado
+        // adónde lleva la ruta: se mira otra vez justo antes.
+        QString why = refusal(path);
+        if (why.isEmpty() && mover(path, &why))
+            moved.append(native(path));
+        else
+            left.append(QStringLiteral("%1: %2").arg(native(path), why.isEmpty() ? QStringLiteral("it could not be moved") : why));
+    }
+    *failed = moved.isEmpty();
+    QString text;
+    if (!moved.isEmpty() && permanent)
+        text = QStringLiteral("Deleted for good (%1), their space is free now:\n%2\n")
+                          .arg(moved.size()).arg(moved.join(QLatin1Char('\n')));
+    else if (!moved.isEmpty())
+        text = QStringLiteral("Moved to the recycle bin (%1). Their space on the disk is not free yet: it is freed "
+                                     "when the person empties the recycle bin. Say so.\n%2\n")
+                          .arg(moved.size()).arg(moved.join(QLatin1Char('\n')));
+    if (!left.isEmpty())
+        text += (permanent ? QStringLiteral("Could not be deleted (%1):\n%2\n")
+                                  : QStringLiteral("Could not be moved (%1), they are still where they were:\n%2\n"))
+                           .arg(left.size()).arg(left.join(QLatin1Char('\n')));
+    return text.trimmed();
 }
 
 }
