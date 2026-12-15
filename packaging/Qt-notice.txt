@@ -1,0 +1,5 @@
+Hex uses the Qt 6 framework (https://www.qt.io), copyright The Qt Company Ltd
+and other contributors, under the GNU Lesser General Public License version 3
+(https://www.gnu.org/licenses/lgpl-3.0.html). The Qt libraries are shipped
+next to the program as separate files and can be replaced by other builds of
+the same version. Their source code is at https://download.qt.io.

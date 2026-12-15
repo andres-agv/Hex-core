@@ -1154,7 +1154,10 @@ el `PATH`. Al configurar salen dos avisos inofensivos (`WrapVulkanHeaders` y
 `dist\Hex\` con `windeployqt` (sin `vc_redist`, `opengl32sw` ni `d3dcompiler_47`;
 con las cuatro DLL de VC sueltas) y hace `dist\Hex-setup-x64.exe` con Inno Setup 6
 (`packaging\windows\hex.iss`), más su `.sha256`. La versión sale del
-`project(HexCore VERSION …)` del CMakeLists.
+`project(HexCore VERSION …)` del CMakeLists. Los dos empaquetados llevan una
+carpeta `licenses` (en el AppImage, `usr/share/doc/hex-core/licenses`): la de
+Hex, la de cada carpeta de `third_party` (si a una le falta, el empaquetado
+falla) y el aviso de Qt (`packaging/Qt-notice.txt`).
 
 ```
 powershell -ExecutionPolicy Bypass -File packaging\windows\build-installer.ps1

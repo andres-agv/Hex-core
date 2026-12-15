@@ -78,6 +78,17 @@ foreach ($dll in "msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntim
     Copy-Item (Join-Path $crt.FullName $dll) $stage -ErrorAction Stop
 }
 
+# Las licencias: la de Hex y las de las piezas de terceros que lleva dentro.
+$licenses = Join-Path $stage "licenses"
+New-Item -ItemType Directory -Force $licenses -ErrorAction Stop | Out-Null
+Copy-Item (Join-Path $root "LICENSE") (Join-Path $licenses "Hex.txt") -ErrorAction Stop
+Copy-Item (Join-Path $root "packaging\Qt-notice.txt") (Join-Path $licenses "Qt.txt") -ErrorAction Stop
+foreach ($piece in Get-ChildItem (Join-Path $root "third_party") -Directory) {
+    $text = Get-ChildItem $piece.FullName -File -Filter "LICENSE*" | Select-Object -First 1
+    if (-not $text) { throw "A $($piece.Name) le falta su licencia en third_party." }
+    Copy-Item $text.FullName (Join-Path $licenses "$($piece.Name).txt") -ErrorAction Stop
+}
+
 # 3. El instalador.
 & $Iscc /Q "/DAppVersion=$version" "/DSourceDir=$stage" "/DOutputDir=$dist" (Join-Path $PSScriptRoot "hex.iss")
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup ha fallado." }

@@ -53,6 +53,16 @@ EXE="$BUILD/app/hex-core"
 [ -x "$EXE" ] || EXE="$BUILD/hex-core"
 cp "$EXE" "$APPDIR/usr/bin/"
 cp "$ROOT/app/assets/hex.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/hex-core.png"
+# Las licencias: la de Hex y las de las piezas de terceros que lleva dentro.
+LICENSES="$APPDIR/usr/share/doc/hex-core/licenses"
+mkdir -p "$LICENSES"
+cp "$ROOT/LICENSE" "$LICENSES/Hex.txt"
+cp "$ROOT/packaging/Qt-notice.txt" "$LICENSES/Qt.txt"
+for piece in "$ROOT"/third_party/*/; do
+    text="$(find "$piece" -maxdepth 1 -type f -name 'LICENSE*' | head -n 1)"
+    [ -n "$text" ] || { echo "A $(basename "$piece") le falta su licencia en third_party." >&2; exit 1; }
+    cp "$text" "$LICENSES/$(basename "$piece").txt"
+done
 # Wayland con GPU (wayland-egl): el plugin de Qt de linuxdeploy no lo pone.
 mkdir -p "$APPDIR/usr/plugins"
 cp -r "$QT/plugins/wayland-graphics-integration-client" "$APPDIR/usr/plugins/"
