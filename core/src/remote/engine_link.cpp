@@ -10,6 +10,7 @@
 #include <QUdpSocket>
 #include <QUrl>
 
+#include "hexcore/remote/engine_cipher.hpp"
 #include "hexcore/remote/engine_server.hpp"
 #include "hexcore/remote/remote_network.hpp"
 #include "hexcore/settings.hpp"
@@ -112,9 +113,11 @@ void EngineLink::readDiscovery() {
     }
 }
 
-void EngineLink::ask(const QStringList& hosts, const QJsonObject& request, Answer answer) {
+void EngineLink::ask(const QStringList& hosts, const QJsonObject& request, const QByteArray& serverKey,
+                     Answer answer, bool another) {
     if (hosts.isEmpty()) {
-        answer({}, {});
+        // Nadie; o solo contestó un equipo que no es el emparejado.
+        answer(another ? QJsonObject{{QStringLiteral("code"), QStringLiteral("hex_identity")}} : QJsonObject(), {}, {});
         return;
     }
     const QString host = hosts.first();
@@ -125,9 +128,10 @@ void EngineLink::ask(const QStringList& hosts, const QJsonObject& request, Answe
     timer->setSingleShot(true);
     auto buffer = std::make_shared<QByteArray>();
     auto done = std::make_shared<bool>(false);
+    auto cipher = std::make_shared<EngineCipher>(EngineCipher::client(serverKey));
     QPointer<EngineLink> self(this);
     // Sin respuesta de esta dirección: la siguiente.
-    auto next = [self, socket, done, rest, request, answer] {
+    auto next = [self, socket, done, rest, request, serverKey, answer, cipher, another] {
         if (*done)
             return;
         *done = true;
@@ -135,24 +139,35 @@ void EngineLink::ask(const QStringList& hosts, const QJsonObject& request, Answe
         socket->abort();
         socket->deleteLater();
         if (self)
-            self->ask(rest, request, answer);
+            self->ask(rest, request, serverKey, answer, another || cipher->mismatch());
     };
     connect(timer, &QTimer::timeout, socket, next);
-    connect(socket, &QTcpSocket::connected, socket, [socket, timer, request] {
+    connect(socket, &QTcpSocket::connected, socket, [socket, timer, request, cipher] {
         timer->start(kAnswerMs);
-        socket->write(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n');
+        // La pregunta sale, cifrada, en cuanto el otro equipo da sus claves.
+        socket->write(cipher->greeting());
+        cipher->seal(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n');
     });
-    connect(socket, &QTcpSocket::readyRead, socket, [socket, buffer, done, host, answer] {
-        *buffer += socket->readAll();
+    connect(socket, &QTcpSocket::readyRead, socket, [socket, buffer, done, host, answer, cipher, next] {
+        if (*done)
+            return;
+        QByteArray reply;
+        if (!cipher->feed(socket->readAll(), buffer.get(), &reply)) {
+            // No descifra, o no es el equipo emparejado.
+            next();
+            return;
+        }
+        if (!reply.isEmpty())
+            socket->write(reply);
         const qsizetype end = buffer->indexOf('\n');
-        if (end < 0 || *done)
+        if (end < 0)
             return;
         *done = true;
-        const QJsonObject reply = QJsonDocument::fromJson(buffer->left(end)).object();
+        const QJsonObject got = QJsonDocument::fromJson(buffer->left(end)).object();
         socket->disconnect();
         socket->disconnectFromHost();
         socket->deleteLater();
-        answer(reply, host);
+        answer(got, host, cipher->serverKey());
     });
     connect(socket, &QTcpSocket::errorOccurred, socket, next);
     timer->start(kConnectMs);
@@ -174,7 +189,9 @@ void EngineLink::pair(const QString& address, int port, const QString& user, con
          {QStringLiteral("user"), user},
          {QStringLiteral("password"), password},
          {QStringLiteral("create"), create}},
-        [this, address, port](const QJsonObject& reply, const QString&) {
+        // Aún no se sabe qué clave tiene ese equipo: vale la que dé, y se guarda.
+        {},
+        [this, address, port](const QJsonObject& reply, const QString&, const QByteArray& serverKey) {
             m_pairing = false;
             const QString key = reply.value(QStringLiteral("key")).toString();
             if (key.isEmpty()) {
@@ -185,7 +202,8 @@ void EngineLink::pair(const QString& address, int port, const QString& user, con
                 return;
             }
             const QString name = reply.value(QStringLiteral("name")).toString();
-            m_settings->setRemoteServer(name, address, reply.value(QStringLiteral("tailscale")).toString(), port, key);
+            m_settings->setRemoteServer(name, address, reply.value(QStringLiteral("tailscale")).toString(), port, key,
+                                        serverKey);
             emit pairingChanged();
             emit paired(name);
             refreshModels();
@@ -202,7 +220,8 @@ void EngineLink::refreshModels() {
     ask(hosts,
         {{QStringLiteral("hex_engine"), 1}, {QStringLiteral("op"), QStringLiteral("models")},
          {QStringLiteral("key"), m_settings->remoteKey()}},
-        [this, hosts](const QJsonObject& reply, const QString& host) {
+        m_settings->remoteServerKey(),
+        [this, hosts](const QJsonObject& reply, const QString& host, const QByteArray&) {
             if (reply.isEmpty() || reply.contains(QStringLiteral("code"))) {
                 m_modelsState = QStringLiteral("error");
                 m_modelsError = describe(reply.isEmpty() ? QStringLiteral("hex_unreachable")
@@ -250,6 +269,9 @@ QString EngineLink::describe(const QString& code, const QString& message) const 
         return tr("Pairing is only possible from the home network.");
     if (code == QLatin1String("hex_not_paired"))
         return tr("That computer does not know this one any more: pair them again.");
+    if (code == QLatin1String("hex_identity"))
+        return tr("The computer that answered is not the one this was paired with. If Hex was reinstalled there, "
+                  "forget it and pair them again.");
     if (code == QLatin1String("hex_unreachable"))
         return tr("No answer. Check that the other computer is on, lends its engine and is on this network.");
     return tr("The other computer refused (%1).").arg(code);

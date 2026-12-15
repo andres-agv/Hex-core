@@ -12,6 +12,7 @@
 #include <memory>
 
 #include "hexcore/remote/account_gate.hpp"
+#include "hexcore/remote/engine_cipher.hpp"
 #include "hexcore/remote/peer_policy.hpp"
 #include "hexcore/remote/remote_account.hpp"
 #include "hexcore/remote/remote_devices.hpp"
@@ -36,8 +37,10 @@ namespace hexcore {
 // da usuario y contraseña recibe su clave, que sale en la lista de equipos.
 // Sin `setAccount` (pruebas) se entra sin nada.
 //
-// Cada conexión lleva una primera línea JSON con lo que pide
-// (`{"hex_engine":1,"op":…}`):
+// Todo va cifrado, y quien pide comprueba que habla con este equipo y no con
+// otro que conteste en su lugar (`EngineCipher`, con la clave de
+// `openIdentity`). Dentro de eso, cada conexión lleva una primera línea JSON
+// con lo que pide (`{"hex_engine":1,"op":…}`):
 //   pair {device, user, password, create} → {key, name, tailscale}, o un error
 //       hex_setup (no hay cuenta: hay que crearla), hex_setup_home (se crea
 //       desde casa), hex_bad_user, hex_bad_password, hex_wrong_login, hex_wait
@@ -72,6 +75,11 @@ public:
 
     // Dónde se guardan los equipos emparejados; vacío, solo en memoria.
     void openDevices(const QString& file);
+    // Dónde se guarda la clave con que este equipo demuestra ser él; sin
+    // llamarla, una nueva cada vez (pruebas). Perderla obliga a emparejar de nuevo.
+    void openIdentity(const QString& file);
+    // Su parte pública: la que se queda quien se empareja.
+    QByteArray identityKey() const { return m_identity.publicKey; }
     // La cuenta con la que se entra; sin ella, se entra sin nada.
     void setAccount(RemoteAccount* account);
     void setEnabled(bool enabled);
@@ -120,6 +128,7 @@ signals:
 
 private:
     struct Link {
+        EngineCipher cipher;
         QByteArray buffer;
         bool hello = false;
         bool tailscale = false;
@@ -138,6 +147,8 @@ private:
     void readFrom(QTcpSocket* socket);
     void handleHello(QTcpSocket* socket, const QJsonObject& hello);
     void joinDevice(QTcpSocket* socket, const QJsonObject& hello);
+    // Lo que se le manda a quien conectó, cifrado.
+    void send(QTcpSocket* socket, const QByteArray& data);
     void replyAndClose(QTcpSocket* socket, const QJsonObject& reply);
     void refuse(QTcpSocket* socket, const QString& code, const QString& message = {});
     void lend(QTcpSocket* socket, const QString& model, const QString& context);
@@ -152,6 +163,7 @@ private:
     bool anyEngine() const;
 
     RemoteDevices m_devices;
+    EngineCipher::Identity m_identity = EngineCipher::newIdentity();
     // La cuenta y quién puede conectar: lo mismo que en el acceso del móvil.
     // Un equipo tiene la conexión de su motor y, de paso, alguna consulta suelta.
     AccountGate m_gate{&m_devices};

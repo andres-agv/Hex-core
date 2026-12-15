@@ -12,6 +12,7 @@
 
 #include <memory>
 
+#include "hexcore/remote/engine_cipher.hpp"
 #include "hexcore/tool_calls.hpp"
 
 namespace hexcore {
@@ -72,7 +73,8 @@ struct ModelInfo {
 // 100.64.0.2:47870») se conecta a ella en vez de lanzar nada, probando cada
 // dirección en su orden, y habla el mismo protocolo por la red. Del modelo
 // solo manda el nombre del fichero y del contexto lo pedido; el resto de
-// argumentos no salen de este equipo. La clave es `setRemoteKey`.
+// argumentos no salen de este equipo. La clave es `setRemoteKey`, y todo va
+// cifrado y solo con el equipo emparejado (`setRemoteServerKey`).
 //
 // No formatea prompts ni interpreta el texto: solo transporta.
 class RuntimeClient : public QObject {
@@ -98,6 +100,10 @@ public:
     // La clave con que este equipo se presenta al que le presta el motor.
     static void setRemoteKey(const QString& key);
     static QString remoteKey();
+    // La clave pública de ese equipo, la que se quedó al emparejar: quien
+    // conteste sin ser él no llega a oír nada. Sin ella no se conecta.
+    static void setRemoteServerKey(const QByteArray& key);
+    static QByteArray remoteServerKey();
     const ModelInfo& model() const { return m_model; }
 
     // Cada petición devuelve el `request_id` que se le asignó, o vacío si el
@@ -151,6 +157,8 @@ private:
     // runtime_client_remote.cpp: el motor de otro equipo.
     void startRemote(const QString& program, const QStringList& arguments);
     void connectNext();
+    QByteArray remoteRead();
+    void cipherFailed();
     void remoteEnded();
     QString refusal(const QString& code, const QString& message) const;
     void handle(const QJsonObject& event);
@@ -163,6 +171,7 @@ private:
     std::unique_ptr<QTcpSocket> m_socket;
     QStringList m_hosts;
     QByteArray m_hello;
+    EngineCipher m_cipher;
     QTimer m_connectTimer;
     bool m_remoteOpen = false;
     bool m_remoteConnected = false;

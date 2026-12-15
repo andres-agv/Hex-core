@@ -122,6 +122,8 @@ qt_add_library(hexcore STATIC
     include/hexcore/personality.hpp
     src/personality.cpp
     # El acceso desde el móvil: servidor HTTP propio sobre QTcpServer y su página.
+    include/hexcore/remote/engine_cipher.hpp
+    src/remote/engine_cipher.cpp
     include/hexcore/remote/engine_link.hpp
     src/remote/engine_link.cpp
     include/hexcore/remote/engine_server.hpp
@@ -154,7 +156,7 @@ target_include_directories(hexcore PUBLIC include)
 # minja y nlohmann/json solo se ven desde dentro: las cabeceras públicas usan tipos de Qt.
 target_include_directories(hexcore SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
 target_compile_definitions(hexcore PRIVATE HEXCORE_VERSION="${PROJECT_VERSION}")
-target_link_libraries(hexcore PUBLIC Qt6::Core Qt6::Network PRIVATE Qt6::Gui Qt6::Pdf Qt6::Sql)
+target_link_libraries(hexcore PUBLIC Qt6::Core Qt6::Network PRIVATE Qt6::Gui Qt6::Pdf Qt6::Sql hexsodium)
 if(WIN32)
     # gpu_info lee la VRAM de la tarjeta con DXGI.
     target_link_libraries(hexcore PRIVATE dxgi)

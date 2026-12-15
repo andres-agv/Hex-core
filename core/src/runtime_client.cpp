@@ -64,7 +64,7 @@ RuntimeClient::~RuntimeClient() {
     if (m_socket) {
         m_socket->disconnect(this);
         if (m_socket->state() == QAbstractSocket::ConnectedState) {
-            m_socket->write(kEngineBye);
+            m_socket->write(m_cipher.seal(kEngineBye));
             m_socket->flush();
             m_socket->disconnectFromHost();
         }
@@ -91,7 +91,7 @@ bool RuntimeClient::running() const {
 void RuntimeClient::write(const QByteArray& bytes) {
     if (m_remote) {
         if (m_socket)
-            m_socket->write(bytes);
+            m_socket->write(m_cipher.seal(bytes));
         return;
     }
     m_process.write(bytes);
@@ -195,7 +195,7 @@ void RuntimeClient::shutdown() {
 }
 
 void RuntimeClient::readEvents() {
-    m_stdout += m_remote ? (m_socket ? m_socket->readAll() : QByteArray()) : m_process.readAllStandardOutput();
+    m_stdout += m_remote ? remoteRead() : m_process.readAllStandardOutput();
     for (;;) {
         // Tras un `image_result` vienen sus bytes tal cual, y luego un salto de línea.
         if (m_binaryLeft > 0) {

@@ -6,6 +6,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QSignalSpy>
+#include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
@@ -63,6 +64,39 @@ struct Borrower {
     }
     QStringList arguments(const QString& model = QStringLiteral("modelo.hnf")) const {
         return {QStringLiteral("--model"), model, QStringLiteral("--ctx"), QStringLiteral("auto")};
+    }
+};
+
+// Alguien en medio de la red: pasa todo de un lado a otro y se queda copia.
+struct Eavesdropper {
+    QTcpServer server;
+    QByteArray seen;
+    explicit Eavesdropper(int target) {
+        server.listen(QHostAddress::LocalHost);
+        QObject::connect(&server, &QTcpServer::newConnection, &server, [this, target] {
+            while (QTcpSocket* inner = server.nextPendingConnection()) {
+                auto* outer = new QTcpSocket(inner);
+                auto* early = new QByteArray;
+                QObject::connect(inner, &QObject::destroyed, [early] { delete early; });
+                QObject::connect(outer, &QTcpSocket::connected, outer, [outer, early] { outer->write(std::exchange(*early, {})); });
+                QObject::connect(inner, &QTcpSocket::readyRead, outer, [this, inner, outer, early] {
+                    const QByteArray data = inner->readAll();
+                    seen += data;
+                    if (outer->state() == QAbstractSocket::ConnectedState)
+                        outer->write(data);
+                    else
+                        *early += data;
+                });
+                QObject::connect(outer, &QTcpSocket::readyRead, inner, [this, inner, outer] {
+                    const QByteArray data = outer->readAll();
+                    seen += data;
+                    inner->write(data);
+                });
+                QObject::connect(outer, &QTcpSocket::disconnected, inner, &QTcpSocket::disconnectFromHost);
+                QObject::connect(inner, &QTcpSocket::disconnected, inner, &QObject::deleteLater);
+                outer->connectToHost(QHostAddress::LocalHost, quint16(target));
+            }
+        });
     }
 };
 
@@ -396,6 +430,76 @@ private slots:
         QVERIFY(stopped.wait(5000));
     }
 
+    // Alguien que escucha la red de casa no ve ni la contraseña, ni la clave
+    // del equipo, ni la conversación.
+    void porLaRedNoSeVeNada() {
+        Lender lender;
+        RemoteAccount account;
+        account.setIterationsForTests(1000);
+        account.create(QStringLiteral("andres"), QStringLiteral("secreta-123"));
+        lender.server.setAccount(&account);
+        Eavesdropper spy(lender.server.port());
+        Borrower borrower;
+        QSignalSpy paired(&borrower.link, &EngineLink::paired);
+        borrower.link.pair(QStringLiteral("127.0.0.1"), spy.server.serverPort(), QStringLiteral("andres"),
+                           QStringLiteral("secreta-123"));
+        QVERIFY(paired.wait(5000));
+        QCOMPARE(borrower.settings.remoteServerKey(), lender.server.identityKey());
+        QTRY_COMPARE_WITH_TIMEOUT(borrower.link.modelsState(), QStringLiteral("ok"), 5000);
+
+        RuntimeClient client;
+        QVERIFY(startReady(client, RuntimeClient::remoteAddress(borrower.settings.remoteHosts()), borrower.arguments()));
+        QSignalSpy completed(&client, &RuntimeClient::turnCompleted);
+        QString text;
+        connect(&client, &RuntimeClient::textDelta, this, [&text](const QString&, const QString& piece) { text += piece; });
+        QVERIFY(!client.sendTurn(userMessage(QStringLiteral("esto es privado"))).isEmpty());
+        QVERIFY(completed.wait(5000));
+        QVERIFY(text.contains(QStringLiteral("esto es privado")));
+
+        QVERIFY(spy.seen.size() > 500);
+        for (const QByteArray& secret : {QByteArray("secreta-123"), QByteArray("andres"), QByteArray("esto es privado"),
+                                         borrower.settings.remoteKey().toUtf8(), QByteArray("hex_engine"),
+                                         QByteArray("modelo.hnf"), QByteArray("\"type\"")})
+            QVERIFY2(!spy.seen.contains(secret), secret.constData());
+    }
+
+    // En la dirección del equipo emparejado contesta otro (uno que se hace
+    // pasar por él): ni se le pide el motor ni se le dice la clave.
+    void siContestaOtroEquipoNoSeLeHabla() {
+        Lender lender;
+        Lender impostor;
+        Borrower borrower;
+        QVERIFY(borrower.pairWith(lender.server));
+        const QByteArray realKey = borrower.settings.remoteServerKey();
+        QCOMPARE(realKey, lender.server.identityKey());
+        QVERIFY(realKey != impostor.server.identityKey());
+        borrower.settings.setRemoteServer(QStringLiteral("el de siempre"), QStringLiteral("127.0.0.1"), {},
+                                          impostor.server.port(), borrower.settings.remoteKey(), realKey);
+        borrower.link.refreshModels();
+        QTRY_COMPARE_WITH_TIMEOUT(borrower.link.modelsState(), QStringLiteral("error"), 5000);
+        QVERIFY2(borrower.link.modelsError().contains(QStringLiteral("not the one this was paired with")),
+                 qPrintable(borrower.link.modelsError()));
+
+        RuntimeClient client;
+        QSignalSpy failed(&client, &RuntimeClient::failed);
+        client.start(RuntimeClient::remoteAddress(borrower.settings.remoteHosts()), borrower.arguments());
+        QVERIFY(failed.wait(5000));
+        QVERIFY2(failed.first().first().toString().contains(QStringLiteral("not the one this was paired with")),
+                 qPrintable(failed.first().first().toString()));
+        QVERIFY(!client.running());
+        QVERIFY(impostor.server.lentTo().isEmpty());
+
+        // Un emparejamiento de antes del cifrado no sabe con quién habla: no vale.
+        borrower.settings.setRemoteServer(QStringLiteral("el de siempre"), QStringLiteral("127.0.0.1"), {},
+                                          lender.server.port(), borrower.settings.remoteKey(), {});
+        QVERIFY(!borrower.settings.remotePaired());
+        RuntimeClient old;
+        QSignalSpy refused(&old, &RuntimeClient::failed);
+        old.start(RuntimeClient::remoteAddress(borrower.settings.remoteHosts()), borrower.arguments());
+        QTRY_VERIFY_WITH_TIMEOUT(!refused.isEmpty(), 3000);
+        QVERIFY(!old.running());
+    }
+
     // Quien conecta y no se presenta no se queda con la conexión abierta.
     void unaConexionMudaSeCorta() {
         Lender lender;
@@ -439,10 +543,16 @@ private slots:
         QTcpSocket guess;
         guess.connectToHost(QHostAddress::LocalHost, port);
         QVERIFY(guess.waitForConnected(3000));
-        guess.write(R"({"hex_engine":1,"op":"pair","user":"andres","password":"no-es-esta-1"})" "\n");
+        EngineCipher cipher = EngineCipher::client();
+        guess.write(cipher.greeting());
+        QTRY_VERIFY_WITH_TIMEOUT(guess.bytesAvailable() >= 88, 3000);
+        QByteArray plain;
+        QByteArray header;
+        QVERIFY(cipher.feed(guess.readAll(), &plain, &header));
+        guess.write(header + cipher.seal(R"({"hex_engine":1,"op":"pair","user":"andres","password":"no-es-esta-1"})" "\n"));
         const QByteArray filler(256 * 1024, 'x');
         for (int i = 0; i < 16 && guess.state() == QAbstractSocket::ConnectedState; ++i) {
-            guess.write(filler);
+            guess.write(cipher.seal(filler));
             guess.flush();
             QTest::qWait(10);
             QCOMPARE(lender.server.heldForTests(), 0);

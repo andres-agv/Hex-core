@@ -3994,6 +3994,11 @@
         <translation>No contesta. Comprueba que el otro equipo está encendido, presta su motor y está en esta red.</translation>
     </message>
     <message>
+        <location filename="../../core/src/remote/engine_link.cpp" line="266"/>
+        <source>The computer that answered is not the one this was paired with. If Hex was reinstalled there, forget it and pair them again.</source>
+        <translation>El equipo que ha contestado no es con el que se emparejó este. Si allí se reinstaló Hex, olvídalo y vuelve a emparejarlos.</translation>
+    </message>
+    <message>
         <location filename="../../core/src/remote/engine_link.cpp" line="255"/>
         <source>The other computer refused (%1).</source>
         <translation>El otro equipo no ha querido (%1).</translation>
@@ -4482,6 +4487,11 @@
         <location filename="../../core/src/runtime_client_remote.cpp" line="86"/>
         <source>Could not reach the computer that lends the engine. Check that it is on and that this one is on its network (or on Tailscale).</source>
         <translation>No se pudo llegar al equipo que presta el motor. Comprueba que está encendido y que este está en su red (o en Tailscale).</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/runtime_client_remote.cpp" line="150"/>
+        <source>The computer that answered is not the one this was paired with. If Hex was reinstalled there, forget it and pair them again in Settings › Engine and model.</source>
+        <translation>El equipo que ha contestado no es con el que se emparejó este. Si allí se reinstaló Hex, olvídalo y vuelve a emparejarlos en Configuración › Motor y modelo.</translation>
     </message>
     <message>
         <location filename="../../core/src/runtime_client_remote.cpp" line="129"/>

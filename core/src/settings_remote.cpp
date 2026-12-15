@@ -22,6 +22,7 @@ const QLatin1String kModel("engine/remote_model");
 const QLatin1String kImageModel("engine/remote_image_model");
 const QLatin1String kLend("remote/lend_engine");
 const QLatin1String kKey("key");
+const QLatin1String kServerKey("server_key");
 
 // Solo un nombre de fichero: los modelos del otro equipo se piden así.
 QString fileOnly(const QString& file) {
@@ -40,10 +41,13 @@ void Settings::openRemote() {
     m_remote.model = fileOnly(m_file->value(kModel).toString());
     m_remote.imageModel = fileOnly(m_file->value(kImageModel).toString());
     m_lendEngine = m_file->value(kLend, false).toBool();
-    if (!m_folder.isEmpty())
-        m_remote.key = QSettings(QDir(m_folder).filePath(QStringLiteral("engine-link.ini")), QSettings::IniFormat)
-                           .value(kKey).toString();
+    if (!m_folder.isEmpty()) {
+        const QSettings keys(QDir(m_folder).filePath(QStringLiteral("engine-link.ini")), QSettings::IniFormat);
+        m_remote.key = keys.value(kKey).toString();
+        m_remote.serverKey = QByteArray::fromBase64(keys.value(kServerKey).toString().toLatin1());
+    }
     RuntimeClient::setRemoteKey(m_remote.key);
+    RuntimeClient::setRemoteServerKey(m_remote.serverKey);
 }
 
 void Settings::storeRemote() {
@@ -60,8 +64,13 @@ void Settings::storeRemote() {
             keys.remove(kKey);
         else
             keys.setValue(kKey, m_remote.key);
+        if (m_remote.serverKey.isEmpty())
+            keys.remove(kServerKey);
+        else
+            keys.setValue(kServerKey, QString::fromLatin1(m_remote.serverKey.toBase64()));
     }
     RuntimeClient::setRemoteKey(m_remote.key);
+    RuntimeClient::setRemoteServerKey(m_remote.serverKey);
 }
 
 QStringList Settings::remoteHosts() const {
@@ -92,12 +101,13 @@ void Settings::setRemoteEngine(bool use) {
 }
 
 void Settings::setRemoteServer(const QString& name, const QString& lanAddress, const QString& tailscaleAddress,
-                               int port, const QString& key) {
+                               int port, const QString& key, const QByteArray& serverKey) {
     m_remote.name = name.trimmed();
     m_remote.lan = lanAddress.trimmed();
     m_remote.tailscale = tailscaleAddress.trimmed();
     m_remote.port = port > 0 ? port : EngineServer::kPort;
     m_remote.key = key;
+    m_remote.serverKey = serverKey;
     // Los modelos eran del equipo anterior.
     m_remote.model.clear();
     m_remote.imageModel.clear();

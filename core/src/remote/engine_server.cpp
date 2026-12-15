@@ -54,6 +54,10 @@ void EngineServer::openDevices(const QString& file) {
     m_devices.open(file);
 }
 
+void EngineServer::openIdentity(const QString& file) {
+    m_identity = EngineCipher::identity(file);
+}
+
 void EngineServer::setEnabled(bool enabled) {
     if (enabled == m_enabled)
         return;
@@ -148,6 +152,7 @@ void EngineServer::accept() {
         socket->setParent(nullptr);
         socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
         Link link;
+        link.cipher = EngineCipher::server(m_identity);
         link.tailscale = tailscale;
         m_links.insert(socket, link);
         connect(socket, &QTcpSocket::readyRead, this, [this, socket] { readFrom(socket); });
@@ -188,24 +193,34 @@ void EngineServer::readFrom(QTcpSocket* socket) {
     auto it = m_links.find(socket);
     if (it == m_links.end())
         return;
+    // Llega cifrado; lo que no descifra (o no es de este protocolo) corta.
+    QByteArray data;
+    QByteArray greeting;
+    const bool good = it->cipher.feed(socket->readAll(), &data, &greeting);
+    if (!greeting.isEmpty())
+        socket->write(greeting);
+    if (!good) {
+        drop(socket);
+        return;
+    }
+    if (data.isEmpty())
+        return;
     if (it->hello) {
         // Solo quien pidió el motor con su clave buena tiene algo más que
         // decir. Lo demás (emparejar, mientras se comprueba la contraseña;
         // preguntar por los modelos) no se guarda: se tira.
-        if (!it->engine) {
-            socket->readAll();
+        if (!it->engine)
             return;
-        }
         // Lo que llega es para el motor (guardado mientras se lanza).
         if (it->process)
-            toEngine(socket, socket->readAll());
+            toEngine(socket, data);
         else if (it->buffer.size() < 64 * 1024 * 1024)
-            it->buffer += socket->readAll();
+            it->buffer += data;
         else
             drop(socket);
         return;
     }
-    it->buffer += socket->readAll();
+    it->buffer += data;
     const qsizetype end = it->buffer.indexOf('\n');
     if (end < 0) {
         if (it->buffer.size() > kMaxHello)
@@ -288,8 +303,14 @@ void EngineServer::handleHello(QTcpSocket* socket, const QJsonObject& hello) {
     refuse(socket, QStringLiteral("hex_refused"));
 }
 
+void EngineServer::send(QTcpSocket* socket, const QByteArray& data) {
+    const auto it = m_links.find(socket);
+    if (it != m_links.end())
+        socket->write(it->cipher.seal(data));
+}
+
 void EngineServer::replyAndClose(QTcpSocket* socket, const QJsonObject& reply) {
-    socket->write(line(reply));
+    send(socket, line(reply));
     socket->disconnectFromHost();
 }
 
@@ -425,7 +446,7 @@ void EngineServer::relayOut(QTcpSocket* socket) {
         return;
     const QByteArray data = it->process->readAllStandardOutput();
     if (it->ready) {
-        socket->write(data);
+        send(socket, data);
         return;
     }
     it->out += data;
@@ -433,12 +454,12 @@ void EngineServer::relayOut(QTcpSocket* socket) {
     while (!it->ready && (end = it->out.indexOf('\n')) >= 0) {
         const QByteArray one = it->out.left(end + 1);
         it->out.remove(0, end + 1);
-        socket->write(one);
+        send(socket, one);
         if (QJsonDocument::fromJson(one.trimmed()).object().value(QStringLiteral("type")).toString() == QLatin1String("ready"))
             it->ready = true;
     }
     if (it->ready && !it->out.isEmpty())
-        socket->write(std::exchange(it->out, {}));
+        send(socket, std::exchange(it->out, {}));
 }
 
 // Lo que dice por stderr: antes de estar listo va a la conexión (es lo que
@@ -456,8 +477,8 @@ void EngineServer::relayErr(QTcpSocket* socket) {
             continue;
         qInfo().noquote() << "motor prestado:" << QString::fromUtf8(one);
         if (!it->ready)
-            socket->write(line({{QStringLiteral("type"), QStringLiteral("diagnostic")},
-                                {QStringLiteral("line"), QString::fromUtf8(one)}}));
+            send(socket, line({{QStringLiteral("type"), QStringLiteral("diagnostic")},
+                               {QStringLiteral("line"), QString::fromUtf8(one)}}));
     }
 }
 

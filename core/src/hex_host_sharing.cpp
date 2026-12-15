@@ -23,8 +23,10 @@ void HexHost::wireSharing() {
     // Prestar el de este equipo: su motor y su carpeta de modelos, nunca lo del otro.
     auto* lender = new EngineServer(this);
     m_lender = lender;
-    if (!settings.dataFolder().isEmpty())
+    if (!settings.dataFolder().isEmpty()) {
         lender->openDevices(QDir(settings.dataFolder()).filePath(QStringLiteral("engine-devices.json")));
+        lender->openIdentity(QDir(settings.dataFolder()).filePath(QStringLiteral("engine-identity.key")));
+    }
     // La misma cuenta que la del móvil.
     lender->setAccount(account);
     const auto followLocal = [lender, &settings, models] {

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(HexCore VERSION 0.9.0 LANGUAGES CXX)
+project(HexCore VERSION 0.9.0 LANGUAGES CXX C)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -8,6 +8,8 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Network Pdf Sql Quick QuickCon
 qt_standard_project_setup(REQUIRES 6.8)
 
 enable_testing()
+# libsodium (C), compilada con el programa: la usa el motor prestado.
+add_subdirectory(third_party/libsodium)
 add_subdirectory(core)
 add_subdirectory(app)
 add_subdirectory(tests)

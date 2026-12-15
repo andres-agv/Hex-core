@@ -234,12 +234,16 @@ public:
     bool remoteEngine() const { return m_remote.use; }
     Q_INVOKABLE void setRemoteEngine(bool use);
     QString remoteName() const { return m_remote.name; }
-    bool remotePaired() const { return !m_remote.key.isEmpty(); }
+    // Emparejado: tiene su clave y sabe con qué equipo habla. Un
+    // emparejamiento de antes del cifrado no lo sabe: hay que repetirlo.
+    bool remotePaired() const { return !m_remote.key.isEmpty() && !m_remote.serverKey.isEmpty(); }
     QString remoteKey() const { return m_remote.key; }
+    // La clave pública del equipo emparejado: la que se le exige al conectar.
+    QByteArray remoteServerKey() const { return m_remote.serverKey; }
     QStringList remoteHosts() const;
     // Lo que da el otro equipo al emparejar.
     void setRemoteServer(const QString& name, const QString& lanAddress, const QString& tailscaleAddress, int port,
-                         const QString& key);
+                         const QString& key, const QByteArray& serverKey);
     // La dirección de Tailscale cambia poco, pero se sabe cada vez que se le habla.
     void setRemoteTailscale(const QString& address);
     Q_INVOKABLE void forgetRemoteServer();
@@ -323,6 +327,7 @@ private:
     struct Remote {
         bool use = false;
         QString name, lan, tailscale, key, model, imageModel;
+        QByteArray serverKey;
         int port = 0;
     } m_remote;
     bool m_lendEngine = false;

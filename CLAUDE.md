@@ -1011,7 +1011,15 @@ Tailscale). Las negativas llevan código `hex_*` y un texto para la persona
 (`RuntimeClient::refusal`, `EngineLink::describe`). Quien presta contesta a la búsqueda por cada
 tarjeta que la recibe (también las de WSL o Hyper-V) con su huella
 (`machineId`) y sus direcciones de casa: quien busca lo cuenta una vez, por la
-dirección de casa, y no se ofrece a sí mismo. Pruebas: `EngineServerTest`
+dirección de casa, y no se ofrece a sí mismo. La conexión va cifrada
+(`EngineCipher`, con libsodium: X25519, BLAKE2b y el flujo XChaCha20-Poly1305):
+quien presta tiene una clave propia (`engine-identity.key` en su carpeta de
+datos; perderla obliga a emparejar otra vez), quien se empareja se queda con
+su parte pública (`server_key` en `engine-link.ini`) y la exige en cada
+conexión; si contesta otro equipo, `hex_identity`. La primera vez se fía de
+quien conteste. Un emparejamiento sin esa clave no cuenta (`remotePaired`), y
+no hay modo en claro: un Hex anterior no se entiende con este. Pruebas:
+`EngineCipherTest` (sin red), `EngineServerTest`
 (los dos lados en este equipo) y `MainWindowSharingTest`. Sin hacer: bajar
 modelos del otro desde el que lo usa, `hex-server` sin ventana para Ubuntu
 Server y el paso de la bienvenida. Con `HEXCORE_ENGINE_TRACE=<carpeta>` en quien presta, cada

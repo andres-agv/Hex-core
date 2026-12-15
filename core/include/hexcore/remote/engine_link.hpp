@@ -68,11 +68,14 @@ public:
     // Para pruebas: dejar que use el motor de este mismo equipo.
     void setSelfAllowedForTests(bool allowed) { m_selfAllowed = allowed; }
 
-    // Una pregunta de una línea a un `EngineServer`: prueba cada dirección
-    // («host:puerto») en orden y devuelve la respuesta y la que contestó, o un
-    // objeto vacío si ninguna.
-    using Answer = std::function<void(const QJsonObject& reply, const QString& host)>;
-    void ask(const QStringList& hosts, const QJsonObject& request, Answer answer);
+    // Una pregunta de una línea a un `EngineServer`, cifrada: prueba cada
+    // dirección («host:puerto») en orden y devuelve la respuesta, la que
+    // contestó y la clave pública de ese equipo, o un objeto vacío si ninguna.
+    // `serverKey` es la clave que se le exige; vacía (emparejar), vale la que
+    // dé. Si quien contesta es otro equipo, la respuesta es `hex_identity`.
+    using Answer = std::function<void(const QJsonObject& reply, const QString& host, const QByteArray& serverKey)>;
+    void ask(const QStringList& hosts, const QJsonObject& request, const QByteArray& serverKey, Answer answer,
+             bool another = false);
 
 signals:
     void serversChanged();

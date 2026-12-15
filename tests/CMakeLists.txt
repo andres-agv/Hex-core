@@ -18,6 +18,10 @@ target_compile_definitions(test_engine_server PRIVATE FAKE_RUNTIME="$<TARGET_FIL
 add_dependencies(test_engine_server fake_runtime)
 add_test(NAME EngineServerTest COMMAND test_engine_server)
 
+qt_add_executable(test_engine_cipher test_engine_cipher.cpp)
+target_link_libraries(test_engine_cipher PRIVATE Qt6::Test hexcore)
+add_test(NAME EngineCipherTest COMMAND test_engine_cipher)
+
 qt_add_executable(test_engine_host test_engine_host.cpp)
 target_link_libraries(test_engine_host PRIVATE Qt6::Test hexcore)
 target_compile_definitions(test_engine_host PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
