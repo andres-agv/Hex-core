@@ -15,7 +15,12 @@ struct AgentProfile;
 
 // Las herramientas del modo agente: el catálogo (las que trae Hex y las que
 // se enchufen), las que la persona tiene encendidas y la pregunta que una de
-// ellas le está haciendo. No sabe nada del turno: `ChatSession` le pregunta
+// ellas le está haciendo.
+//
+// Lo que la persona elige es una entrada del catálogo, no una herramienta:
+// varias con el mismo `info().id` son una sola entrada (la papelera: mandar
+// a ella y vaciarla), que se enseña con el título de la primera y las
+// enciende o apaga juntas. No sabe nada del turno: `ChatSession` le pregunta
 // cuáles valen en un mensaje y le pasa lo que una herramienta pide.
 class AgentToolset : public QObject {
     Q_OBJECT
@@ -25,16 +30,22 @@ public:
     const QList<ChatTool*>& tools() const { return m_tools; }
     // De cada una, `id`, `title`, `summary`, `changes`, `within` e `icon`.
     QVariantList catalog() const;
+    // La primera de esa entrada; nullptr si no hay.
     ChatTool* find(const QString& id) const;
-    // Detrás de las que hay. False sin `info().id` o si ese id ya está.
-    bool add(ChatTool* tool);
+    // Detrás de las que hay. False sin `info().id`, o si ese id ya está y no
+    // es `shared` (otra herramienta de una entrada que ya existe: solo las de
+    // Hex; una de fuera no se cuela en una entrada ajena).
+    bool add(ChatTool* tool, bool shared = false);
     // False si no estaba. Deja de estar elegida y, si preguntaba, ya no pregunta.
     bool remove(ChatTool* tool);
 
     // Las encendidas (sus ids), en el orden del catálogo.
     QStringList chosen() const { return m_chosen; }
     // Solo las que existen y, de las que cuelgan de otra, solo con esa puesta.
+    // Un id de antes (`renamed`) vale por el de ahora.
     void setChosen(const QStringList& ids);
+    // El id de ahora de una entrada que se llamó de otra manera.
+    static QString renamed(const QString& id);
     // Lo de entrada, mientras la persona no elija: las que solo leen.
     void chooseReadOnly();
     // Las encendidas que el perfil del modelo admite: las de un mensaje.

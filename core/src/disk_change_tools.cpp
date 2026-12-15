@@ -198,7 +198,8 @@ BinEmptier::BinEmptier(QObject* parent) : ConfirmedTool(parent) {
 }
 
 ToolInfo BinEmptier::info() const {
-    return {QStringLiteral("empty_bin"), tr("Empty the recycle bin"),
+    // De la entrada de la papelera (TrashTool): se enciende con ella.
+    return {QStringLiteral("trash"), tr("Empty the recycle bin"),
             tr("Empties the recycle bin, which is what frees the space of what was sent to it. It shows you how "
                "much there is first and does nothing until you accept."),
             true, QStringLiteral("disk_explore"), QStringLiteral("trash-2")};

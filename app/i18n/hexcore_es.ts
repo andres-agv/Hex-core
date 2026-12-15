@@ -4924,8 +4924,12 @@
     </message>
     <message>
         <location filename="../../core/src/trash_tool.cpp" line="203"/>
-        <source>Sends the files and folders you approve to the recycle bin. It shows you the list first and does nothing until you accept.</source>
-        <translation>Manda a la papelera los ficheros y carpetas que apruebes. Antes te enseña la lista y no hace nada hasta que aceptas.</translation>
+        <source>Sends the files and folders you approve to the recycle bin, and empties it, which is what frees their space. It shows you what first and does nothing until you accept.</source>
+        <translation>Manda a la papelera los ficheros y carpetas que apruebes, y la vacía, que es lo que libera su espacio. Antes te enseña qué y no hace nada hasta que aceptas.</translation>
+    </message>
+    <message>
+        <source>Recycle bin</source>
+        <translation>Papelera</translation>
     </message>
     <message>
         <location filename="../../core/src/trash_tool.cpp" line="254"/>

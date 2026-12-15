@@ -8,8 +8,13 @@ namespace hexcore {
 
 QVariantList AgentToolset::catalog() const {
     QVariantList catalog;
+    QStringList seen;
     for (const ChatTool* tool : m_tools) {
         const ToolInfo info = tool->info();
+        // Las demás de una entrada no salen: la enseña la primera.
+        if (seen.contains(info.id))
+            continue;
+        seen.append(info.id);
         catalog.append(QVariantMap{{QStringLiteral("id"), info.id},
                                    {QStringLiteral("title"), info.title},
                                    {QStringLiteral("summary"), info.summary},
@@ -27,8 +32,15 @@ ChatTool* AgentToolset::find(const QString& id) const {
     return nullptr;
 }
 
-bool AgentToolset::add(ChatTool* tool) {
-    if (!tool || tool->info().id.isEmpty() || find(tool->info().id))
+// «Vaciar la papelera» fue una entrada aparte hasta la 0.9: ahora va con la
+// de mandar a la papelera. Lo elegido entonces y lo que diga un perfil de
+// modelo con el id viejo siguen valiendo.
+QString AgentToolset::renamed(const QString& id) {
+    return id == QLatin1String("empty_bin") ? QStringLiteral("trash") : id;
+}
+
+bool AgentToolset::add(ChatTool* tool, bool shared) {
+    if (!tool || tool->info().id.isEmpty() || (!shared && find(tool->info().id)))
         return false;
     m_tools.append(tool);
     emit catalogChanged();
@@ -43,7 +55,7 @@ bool AgentToolset::remove(ChatTool* tool) {
     // Sin ella, lo elegido se queda en lo que sigue existiendo.
     QStringList left;
     for (const ChatTool* other : std::as_const(m_tools))
-        if (m_chosen.contains(other->info().id))
+        if (m_chosen.contains(other->info().id) && !left.contains(other->info().id))
             left.append(other->info().id);
     if (left != m_chosen) {
         m_chosen = left;
@@ -53,11 +65,15 @@ bool AgentToolset::remove(ChatTool* tool) {
     return true;
 }
 
-void AgentToolset::setChosen(const QStringList& ids) {
+void AgentToolset::setChosen(const QStringList& given) {
+    QStringList ids;
+    for (const QString& id : given)
+        ids.append(renamed(id));
     QStringList chosen;
     for (const ChatTool* tool : std::as_const(m_tools)) {
         const ToolInfo info = tool->info();
-        if (ids.contains(info.id) && (info.within.isEmpty() || ids.contains(info.within)))
+        if (ids.contains(info.id) && !chosen.contains(info.id) &&
+            (info.within.isEmpty() || ids.contains(info.within)))
             chosen.append(info.id);
     }
     if (chosen == m_chosen)

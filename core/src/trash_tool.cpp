@@ -231,9 +231,10 @@ ToolInfo TrashTool::info() const {
                 tr("Deletes the files and folders you approve, without the recycle bin: they cannot be restored. "
                    "It shows you the list first and does nothing until you accept."),
                 true, QStringLiteral("disk_explore"), QStringLiteral("circle-x")};
-    return {QStringLiteral("trash"), tr("Move to the recycle bin"),
-            tr("Sends the files and folders you approve to the recycle bin. It shows you the list first and "
-               "does nothing until you accept."),
+    // La entrada de la papelera: con ella va también vaciarla (BinEmptier).
+    return {QStringLiteral("trash"), tr("Recycle bin"),
+            tr("Sends the files and folders you approve to the recycle bin, and empties it, which is what frees "
+               "their space. It shows you what first and does nothing until you accept."),
             true, QStringLiteral("disk_explore"), QStringLiteral("trash-2")};
 }
 

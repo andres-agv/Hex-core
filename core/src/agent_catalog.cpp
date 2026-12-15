@@ -11,8 +11,10 @@
 namespace hexcore::detail {
 
 QList<ChatTool*> agentTools(QObject* parent) {
-    return {new DiskExplorer(parent), new TrashTool(parent), new TrashTool(parent, TrashTool::Mode::ForGood),
-            new BinEmptier(parent), new ItemMover(parent), new ProgramCloser(parent), new FileReader(parent)};
+    // La papelera es una entrada con dos herramientas: mandar a ella y vaciarla.
+    return {new DiskExplorer(parent), new TrashTool(parent), new BinEmptier(parent),
+            new TrashTool(parent, TrashTool::Mode::ForGood), new ItemMover(parent), new ProgramCloser(parent),
+            new FileReader(parent)};
 }
 
 }

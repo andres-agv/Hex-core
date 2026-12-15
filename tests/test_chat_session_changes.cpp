@@ -369,7 +369,7 @@ private slots:
     // que no tiene vuelta atrás. (Con papeleras de mentira.)
     void vaciaLaPapeleraConPermiso() {
         ChatSession chat;
-        auto* tool = qobject_cast<BinEmptier*>(chat.agentTool(QStringLiteral("empty_bin")));
+        auto* tool = chat.findChild<BinEmptier*>();
         QVERIFY(tool);
         QStringList emptied;
         tool->setBins([] { return QList<BinEmptier::Bin>{{"C:/", 3LL << 30}, {"D:/", 1LL << 30}}; });
@@ -381,7 +381,7 @@ private slots:
             emptied.append(root);
             return true;
         });
-        QVERIFY(agent(chat, {"disk_explore", "empty_bin"}, "empty_recycle_bin", {}));
+        QVERIFY(agent(chat, {"disk_explore", "trash"}, "empty_recycle_bin", {}));
         QVERIFY(asks(chat));
         QCOMPARE(chat.permission().value("title").toString(), QStringLiteral("Empty the recycle bin?"));
         QVERIFY(chat.permission().value("permanent").toBool());
@@ -402,11 +402,11 @@ private slots:
     void vaciaSoloLaDeUnDiscoYNoPreguntaSiEstaVacia() {
         {
             ChatSession chat;
-            auto* tool = qobject_cast<BinEmptier*>(chat.agentTool(QStringLiteral("empty_bin")));
+            auto* tool = chat.findChild<BinEmptier*>();
             QStringList emptied;
             tool->setBins([] { return QList<BinEmptier::Bin>{{"C:/", 3LL << 30}, {"D:/", 1LL << 30}}; });
             tool->setEmptier([&](const QString& root, QString*) { emptied.append(root); return true; });
-            QVERIFY(agent(chat, {"disk_explore", "empty_bin"}, "empty_recycle_bin", {{"drive", "d:"}}));
+            QVERIFY(agent(chat, {"disk_explore", "trash"}, "empty_recycle_bin", {{"drive", "d:"}}));
             QVERIFY(asks(chat));
             QCOMPARE(chat.permission().value("items").toList().size(), 1);
             chat.answerPermission(true);
@@ -414,10 +414,10 @@ private slots:
             QCOMPARE(emptied, QStringList{"D:/"});
         }
         ChatSession chat;
-        auto* tool = qobject_cast<BinEmptier*>(chat.agentTool(QStringLiteral("empty_bin")));
+        auto* tool = chat.findChild<BinEmptier*>();
         tool->setBins([] { return QList<BinEmptier::Bin>{}; });
         tool->setEmptier([](const QString&, QString*) { return true; });
-        QVERIFY(agent(chat, {"disk_explore", "empty_bin"}, "empty_recycle_bin", {}));
+        QVERIFY(agent(chat, {"disk_explore", "trash"}, "empty_recycle_bin", {}));
         QSignalSpy asked(&chat, &ChatSession::permissionChanged);
         chat.send(QStringLiteral("hazlo"));
         QVERIFY(ends(chat));

@@ -18,7 +18,7 @@ using namespace hexcore;
 namespace {
 
 QByteArray permissionBody(const QVariant& serial, bool allow) {
-    QJsonObject body{{"tool", "empty_bin"}, {"allow", allow}};
+    QJsonObject body{{"tool", "trash"}, {"allow", allow}};
     if (serial.isValid())
         body.insert("serial", QJsonValue::fromVariant(serial));
     return QJsonDocument(body).toJson(QJsonDocument::Compact);
@@ -34,13 +34,13 @@ private slots:
     // pantalla, no aprueba la nueva.
     void elPermisoSeContestaPorSuNumero() {
         ChatSession chat;
-        auto* tool = qobject_cast<BinEmptier*>(chat.agentTool(QStringLiteral("empty_bin")));
+        auto* tool = chat.findChild<BinEmptier*>();
         QVERIFY(tool);
         int emptied = 0;
         tool->setBins([] { return QList<BinEmptier::Bin>{{"C:/", 3LL << 30}}; });
         tool->setEmptier([&](const QString&, QString*) { ++emptied; return true; });
         chat.setMode(QStringLiteral("agent"));
-        chat.setAgentTools({"disk_explore", "empty_bin"});
+        chat.setAgentTools({"disk_explore", "trash"});
         QVERIFY(startReady(chat, withTools(QStringLiteral("[{\"name\":\"empty_recycle_bin\",\"arguments\":{}}]"))));
         RemoteServer server(&chat, nullptr);
         server.setPreferredPort(0);

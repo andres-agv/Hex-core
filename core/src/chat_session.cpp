@@ -65,7 +65,7 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     // Detrás, las del catálogo del modo agente: las que trae Hex. Las demás
     // (un plugin) llegan después por `addAgentTool`.
     for (ChatTool* tool : detail::agentTools(this)) {
-        m_agent.add(tool);
+        m_agent.add(tool, true);
         plug(tool);
     }
     m_agent.chooseReadOnly();
