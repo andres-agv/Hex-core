@@ -13,9 +13,10 @@
 namespace hexcore {
 
 // Las herramientas de la web que el modelo puede usar en el chat: `web_search`
-// (buscar), `web_read` (leer una página) y `web_download` (ofrecerle a la
+// (buscar), `web_read` (leer una página), `web_download` (ofrecerle a la
 // persona un archivo para que lo guarde: el archivo no se baja hasta que ella
-// lo pide y elige dónde). Las ejecuta sobre una `WebSource`, una cada vez. Lo
+// lo pide y elige dónde) y `web_open` (abrirle una página al lado de la
+// conversación: la ve ella, no el modelo). Las ejecuta sobre una `WebSource`, una cada vez. Lo
 // que devuelven es contenido ajeno: se le da al modelo como datos, y así se lo
 // dicen las instrucciones del chat.
 class WebTools : public ChatTool {
@@ -27,7 +28,7 @@ public:
     void setSource(WebSource* web);
     WebSource* source() const { return m_web; }
 
-    // Las tres funciones, su párrafo del mensaje de sistema y lo que se ve
+    // Las cuatro funciones, su párrafo del mensaje de sistema y lo que se ve
     // mientras trabajan (ver ChatTool).
     QJsonArray declarations() const override;
     QString instructions() const override;

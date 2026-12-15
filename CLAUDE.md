@@ -1082,25 +1082,47 @@ ni las fuentes), sin mayúsculas ni acentos y con todas las palabras, y de un
 mensaje devuelve el trozo donde salió, que se enseña bajo el título. Recorre los
 mensajes en C++, no con un índice: para un historial personal basta.
 
-El panel lateral (`SidePanel.qml`): ficheros del equipo abiertos al lado de la
-conversación, cada uno en su pestaña, con «volver a leer», «abrir fuera» y
-cerrar; la raya de su izquierda le cambia el ancho (`Settings::sidePanelWidth`)
-sin dejar la conversación en menos de 400. `FilePreview` (núcleo) dice cómo se
-enseña cada fichero: PDF (`PanelPdf`, Qt PDF), imagen, Markdown / código / texto
-(`PanelText`, con el `Markdown` del chat; hasta 400 KiB) y HTML (`PanelHtml`,
-Qt WebEngine); lo demás (un Word, un ZIP) dice que no se ve aquí y ofrece su
-programa. Se abre con «Ver» de un documento del modelo, con «Abrir» de un
-archivo guardado (`FileActions.open`), solo cuando el modelo crea un documento
-que se ve aquí, y cuando el modelo llama a `show_file` (tema `files` del agente;
-`ToolResult::extra["show"]` → `ChatSession::showRequested`): al modelo solo se le
-dice que está abierto, no lo que pone. El HTML corre encerrado: perfil sin
-disco, sin cambiar de página (los enlaces http/https van al navegador de la
-persona), sin ventanas ni portapapeles, y `WebGuard` filtra lo que pide —
-ficheros sí; Internet solo piezas, solo con la web permitida
-(`Settings::webAllowed`), puertos 80/443 y nunca a este equipo ni a la red de
-casa por nombre o número (un nombre de fuera que resuelva a casa no se
-detecta). `QtWebEngineQuick::initialize()` va antes de crear la aplicación
-(`main.cpp` y la prueba `test_main_window_panel`). El móvil no tiene panel.
+El panel lateral: ficheros del equipo y páginas de Internet abiertos al lado de
+la conversación, cada uno en su pestaña. Las piezas, cada una con lo suyo:
+
+- `PanelTabs` (C++, en `Main.qml`): qué hay abierto y cuál se ve. Para enseñar
+  algo se llama a `openFile` u `openPage`; nadie toca las vistas.
+- `SidePanel.qml`: pinta las pestañas y crea la vista de cada una la primera vez
+  que se mira; luego sigue viva detrás, donde estaba. El ancho, con la raya de
+  su izquierda (`Settings::sidePanelWidth`), sin dejar la conversación en menos
+  de 400.
+- `PanelView.qml`: la base de todas las vistas. Una clase de cosa nueva es una
+  vista que sale de ahí y una línea en `SidePanel.viewOf`. Hoy: `PanelPdf` (Qt
+  PDF), `PanelImage`, `PanelText` (Markdown, código y texto, hasta 400 KiB),
+  `PanelHtml` y `PanelWeb` (WebEngine) y `PanelNone` (un Word, un ZIP: ofrece su
+  programa). Qué es cada fichero lo dice `FilePreview`, en el núcleo.
+- `FileActions`: el único sitio que decide dónde se abre algo. `openLink` vale
+  para todo enlace (respuestas, fuentes, páginas del panel): Internet, en el
+  panel; con Ctrl, los de la red de casa y los correos, fuera; lo demás, a
+  ningún sitio. `open` para un fichero y `openOutside` para lo de fuera.
+- `WebGuard`: hace los dos perfiles de WebEngine, cada uno con su filtro, y no se
+  mezclan. El de un HTML del equipo ve ficheros y a Internet solo va a por
+  piezas, con la web permitida (`Settings::webAllowed`); no cambia de página. El
+  de Internet es uno para todas las pestañas (se crea con la primera), no guarda
+  nada en el disco y nunca ve ficheros. Ninguno llega a este equipo ni a la red
+  de casa (`isHomeAddress`), salvo el sitio que la persona escriba en la barra, y
+  entonces solo ella y ese sitio. Un nombre de fuera que resuelva a casa no se
+  detecta.
+
+No hacer de los perfiles un singleton de QML: obliga a cargar WebEngine al abrir
+la ventana. Y `navigationType` no vale para saber si alguien ha pulsado un
+enlace: lo que hace un script también llega como pulsado; se mira el que se
+señala (`pointed`). Una página no baja nada sola: se pregunta y lo baja
+`saveSource`, como siempre. Cámara, micrófono, ubicación y avisos, denegados.
+
+Además de la persona, abren el panel un documento que crea el modelo (si se ve
+aquí), `show_file` (tema `files` del agente) y `web_open` (con la web), por
+`ToolResult::extra` (`show`, `page`) → `ChatSession::showRequested`. Al modelo
+solo se le dice que está abierto, no lo que pone.
+`QtWebEngineQuick::initialize()` va antes de crear la aplicación (`main.cpp` y
+las pruebas `test_main_window_panel` y `_browser`; esta, con `HEXCORE_URL` y
+`HEXCORE_SCREENSHOT`, abre un sitio de verdad y deja la captura). El móvil no
+tiene panel.
 
 Lo que falta para el modo chat. De la web: filtro de fecha en la búsqueda y descargar ficheros
 que no sean PDF.

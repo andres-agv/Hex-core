@@ -339,8 +339,9 @@ signals:
     void asleepChanged();
     void sourceSaved(const QString& url, const QString& path, const QString& error);
     // Una herramienta quiere poner algo delante de la persona, al lado de la
-    // conversación: `path` (un fichero del equipo) o `document` (la ficha de
-    // un documento recién creado, como en `files`).
+    // conversación: `path` (un fichero del equipo), `page` (la dirección de
+    // una página) o `document` (la ficha de un documento recién creado, como en
+    // `files`).
     void showRequested(const QVariantMap& what);
     // Se borró una conversación guardada.
     void conversationRemoved(qint64 conversation);

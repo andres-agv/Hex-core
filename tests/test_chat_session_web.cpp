@@ -33,7 +33,7 @@ private slots:
         QCOMPARE(web.readUrls, QStringList{"https://example.org/precios"});
 
         const QString prompt = textAt(chat, 1);
-        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;weather;create_document;</tools><system>You are an assistant")),
+        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;web_open;weather;create_document;</tools><system>You are an assistant")),
                  qPrintable(prompt));
         QVERIFY(prompt.contains(QString::number(QDate::currentDate().year())));
         QVERIFY(prompt.contains(QStringLiteral("<user>cuanto cuesta el cafe\n<assistant>(tool_call){\"name\": \"web_search\"")));
@@ -100,7 +100,7 @@ private slots:
         chat.send(QStringLiteral("hola"), {}, {}, true);
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QVERIFY(web.asked.isEmpty());
-        QVERIFY(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;weather;create_document;</tools><system>")));
+        QVERIFY(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;web_open;weather;create_document;</tools><system>")));
         QVERIFY(textAt(chat, 1).endsWith(QStringLiteral("<user>hola\nñ")));
         QVERIFY(chat.messages()->data(chat.messages()->index(1), MessageModel::SourcesRole).toList().isEmpty());
         QVERIFY(store.messages(chat.currentConversation())[1].tools.isEmpty());
@@ -353,7 +353,7 @@ private slots:
 
         ChatSession other;
         other.setStore(&store);
-        QVERIFY(startReady(other, {"--bos", "<bos>", "--tools"}));
+        QVERIFY(startReady(other, {"--bos", "<bos>", "--ctx", "30000", "--tools"}));
         other.openConversation(chat.currentConversation());
         const QVariantList sources = other.messages()->data(other.messages()->index(1), MessageModel::SourcesRole).toList();
         QCOMPARE(sources.size(), 1);
@@ -413,7 +413,7 @@ private slots:
 
         ChatSession other;
         other.setStore(&store);
-        QVERIFY(startReady(other, {"--bos", "<bos>", "--tools"}));
+        QVERIFY(startReady(other, {"--bos", "<bos>", "--ctx", "30000", "--tools"}));
         other.openConversation(chat.currentConversation());
         files = other.messages()->data(other.messages()->index(1), MessageModel::FilesRole).toList();
         QCOMPARE(files.size(), 1);
@@ -452,7 +452,7 @@ private slots:
         ChatSession other;
         other.setStore(&store);
         other.setWeb(&web);
-        QVERIFY(startReady(other, {"--bos", "<bos>", "--tools"}));
+        QVERIFY(startReady(other, {"--bos", "<bos>", "--ctx", "30000", "--tools"}));
         other.openConversation(chat.currentConversation());
         QCOMPARE(other.messages()->data(other.messages()->index(1), MessageModel::FilesRole).toList()[0]
                      .toMap().value("said").toInt(), said.size());
@@ -503,7 +503,7 @@ private slots:
         chat.send(QStringLiteral("busca esto"), {}, {}, true);
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QVERIFY2(textAt(chat, 3, MessageModel::NoteRole).isEmpty(), qPrintable(textAt(chat, 3, MessageModel::NoteRole)));
-        QVERIFY2(textAt(chat, 3).startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;weather;create_document;</tools><system>")),
+        QVERIFY2(textAt(chat, 3).startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;web_open;weather;create_document;</tools><system>")),
                  qPrintable(textAt(chat, 3)));
         QVERIFY(textAt(chat, 3).contains(QStringLiteral("<user>(img)mira\n")));
         QVERIFY(textAt(chat, 3).endsWith(QStringLiteral("texto de a(/tool_response)\nñ")));

@@ -1,6 +1,8 @@
 #include "backend.hpp"
 
+#include "links.hpp"
 #include "markdown.hpp"
+#include "panel_tabs.hpp"
 #include "title_bar.hpp"
 #include "web_guard.hpp"
 
@@ -137,7 +139,11 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     qmlRegisterSingletonInstance("HexCore.Backend", 1, 0, "Markdown", &markdown);
     static TitleBar titleBar;
     qmlRegisterSingletonInstance("HexCore.Backend", 1, 0, "TitleBar", &titleBar);
-    // El panel lateral: qué clase de fichero es cada cosa y el filtro del HTML.
+    // El panel lateral: lo abierto, qué clase de fichero es cada cosa, dónde va
+    // un enlace y lo que puede pedir una página.
+    qmlRegisterType<PanelTabs>("HexCore.Backend", 1, 0, "PanelTabs");
+    static Links links;
+    qmlRegisterSingletonInstance("HexCore.Backend", 1, 0, "Links", &links);
     static hexcore::FilePreview filePreview;
     qmlRegisterSingletonInstance("HexCore.Backend", 1, 0, "FilePreview", &filePreview);
     static WebGuard webGuard;

@@ -1,7 +1,8 @@
 # La interfaz es una biblioteca aparte del ejecutable para que las pruebas puedan
 # cargar las mismas pantallas.
 qt_add_library(hexui STATIC backend.hpp backend.cpp markdown.hpp markdown.cpp markdown_highlight.cpp title_bar.hpp title_bar.cpp
-               desktop_entry.hpp desktop_entry.cpp web_guard.hpp web_guard.cpp)
+               desktop_entry.hpp desktop_entry.cpp web_guard.hpp web_guard.cpp
+               panel_tabs.hpp panel_tabs.cpp links.hpp links.cpp)
 set_source_files_properties(Theme.qml Helpers.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(hexui
     URI HexCore
@@ -18,7 +19,8 @@ qt_add_qml_module(hexui
               UserBubble.qml ImageInProgress.qml GeneratedImage.qml PictureButton.qml SourcesBlock.qml
               WebIcon.qml DocumentIcon.qml AnswerText.qml CodeBlock.qml FileCard.qml WeatherCard.qml SkyIcon.qml DocumentChip.qml
               FileActions.qml Composer.qml PopupCard.qml ChoiceRow.qml BrainIcon.qml ImageViewer.qml
-              SidePanel.qml PanelPdf.qml PanelText.qml PanelHtml.qml
+              SidePanel.qml PanelView.qml PanelPdf.qml PanelText.qml PanelImage.qml PanelNone.qml PanelHtml.qml
+              PanelWeb.qml BrowserBar.qml
               ThemeCard.qml AccentChip.qml Welcome.qml WelcomeIntro.qml WelcomeStory.qml WelcomeSteps.qml
               WelcomeModels.qml WelcomeDownloads.qml SetupResume.qml AlreadyOpen.qml
     RESOURCES assets/hector.png assets/hector-caballo.png assets/hex.png assets/hex-logo.png

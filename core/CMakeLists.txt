@@ -51,6 +51,8 @@ qt_add_library(hexcore STATIC
     src/document_content.cpp
     src/document_docx.cpp
     src/document_pdf.cpp
+    include/hexcore/web_address.hpp
+    src/web_address.cpp
     include/hexcore/web_text.hpp
     src/web_text.cpp
     include/hexcore/web_client.hpp

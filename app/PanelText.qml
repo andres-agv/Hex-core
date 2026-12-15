@@ -4,23 +4,20 @@ import HexCore.Backend
 
 // Un fichero de texto en el panel lateral: Markdown pintado como en el chat,
 // código con sus colores, o texto tal cual.
-Item {
+PanelView {
     id: view
-    property string path: ""
-    // "markdown", "code" o "text".
-    property string kind: "text"
     property var loaded: ({ text: "", truncated: false, error: "" })
     function reload() {
-        if (path !== "")
-            loaded = FilePreview.text(path)
+        loaded = FilePreview.text(location)
     }
-    onPathChanged: reload()
+    Component.onCompleted: reload()
 
     readonly property var pieces: kind === "markdown" ? Markdown.pieces(loaded.text, Theme.light, String(Theme.accent)) : []
 
     Component {
         id: textPiece
         AnswerText {
+            fileActions: view.fileActions
             piece: parent ? parent.piece : ({})
         }
     }
@@ -29,7 +26,7 @@ Item {
         CodeBlock {
             piece: parent ? parent.piece : ({})
             maxWidth: parent ? parent.maxWidth : 0
-            onSaveRequested: block => block.say("")
+            onSaveRequested: block => view.fileActions.askToSaveCode(block)
         }
     }
 
@@ -91,7 +88,7 @@ Item {
                 wrapMode: TextEdit.NoWrap
                 textFormat: TextEdit.RichText
                 text: view.kind === "code"
-                    ? Markdown.highlight(view.loaded.text, FilePreview.language(view.path), Theme.light) : ""
+                    ? Markdown.highlight(view.loaded.text, FilePreview.language(view.location), Theme.light) : ""
                 font.family: Qt.platform.os === "windows" ? "Consolas" : "DejaVu Sans Mono"
                 font.pixelSize: 14
                 color: Theme.text

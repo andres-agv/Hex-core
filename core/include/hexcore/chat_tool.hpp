@@ -46,6 +46,7 @@ struct ToolResult {
     //       quien la pinta pone las palabras en el idioma de la persona.
     //   `show`: la ruta de un fichero del equipo que se le pone delante a la
     //       persona, en el panel lateral de la ventana.
+    //   `page`: la dirección de una página que se le abre ahí mismo.
     // Otras claves se guardan igual, para quien las quiera leer después.
     QJsonObject extra;
     // Lo que contestó la persona si la herramienta pidió permiso: `allowed`, el

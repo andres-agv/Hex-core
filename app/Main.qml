@@ -226,24 +226,28 @@ ApplicationWindow {
     FileActions {
         id: fileActions
         chat: window.chat
-        onShowRequested: path => window.showInPanel(path)
+        tabs: panelTabs
     }
-    // Un fichero del equipo, al lado de la conversación (`SidePanel`).
-    function showInPanel(path) {
-        showSettings = false
-        sidePanel.show(path)
+    // Lo abierto al lado de la conversación (lo pinta `SidePanel`).
+    PanelTabs {
+        id: panelTabs
+        objectName: "openTabs"
+        onShown: window.showSettings = false
     }
-    // El modelo quiere enseñar algo: un fichero, o un documento que acaba de crear.
+    // El modelo quiere enseñar algo: un fichero, una página, o un documento que
+    // acaba de crear.
     Connections {
         target: window.chat
         function onShowRequested(what) {
             if (what.path)
-                window.showInPanel(what.path)
+                panelTabs.openFile(what.path)
+            else if (what.page)
+                panelTabs.openPage(what.page)
             else if (what.document) {
                 // Solo lo que se ve aquí: un Word no abre su programa sin pedirlo.
                 const path = window.chat.previewDocument(what.document)
                 if (path !== "" && FilePreview.kind(path) !== "none")
-                    window.showInPanel(path)
+                    panelTabs.openFile(path)
             }
         }
     }
@@ -417,6 +421,8 @@ ApplicationWindow {
                     }
                     SidePanel {
                         id: sidePanel
+                        tabs: panelTabs
+                        fileActions: fileActions
                         // Lo que se pide, y lo que cabe dejando sitio a la conversación.
                         property real wanted: window.settings.sidePanelWidth
                         readonly property real most: Math.max(300, parent.width - 400)

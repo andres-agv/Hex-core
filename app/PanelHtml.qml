@@ -2,32 +2,25 @@ import QtQuick
 import QtWebEngine
 import HexCore.Backend
 
-// Una página HTML en el panel lateral, con WebEngine. Corre encerrada (ver
-// `WebGuard`): no cambia de página, sus enlaces se abren en el navegador de la
-// persona y no guarda nada de una vez para otra. Este fichero solo se carga
-// cuando hay una página que enseñar: importa el navegador entero.
-Item {
+// Una página HTML del equipo en el panel lateral, con WebEngine. Corre
+// encerrada (ver `WebGuard`): no cambia de página, sus enlaces se abren aparte
+// y no guarda nada de una vez para otra. Este fichero solo se carga cuando hay
+// una que enseñar: importa el navegador entero.
+PanelView {
     id: view
-    // La ruta del fichero y si puede pedir piezas a Internet.
-    property string path: ""
-    property bool network: false
-    readonly property url home: Helpers.localFile(path)
+    readonly property string home: Helpers.localFile(location)
     function reload() {
         web.reload()
     }
-    onNetworkChanged: WebGuard.protect(profile, network)
+    onNetworkChanged: WebGuard.setNetwork(web.profile, network)
 
-    WebEngineProfile {
-        id: profile
-        offTheRecord: true
-        Component.onCompleted: WebGuard.protect(profile, view.network)
-    }
     WebEngineView {
         id: web
         objectName: "panelWeb"
+        // El enlace que hay bajo el ratón o con el foco del teclado.
+        property string pointed: ""
+        onLinkHovered: link => pointed = link.toString()
         anchors.fill: parent
-        profile: profile
-        url: view.home
         backgroundColor: "white"
         settings.localContentCanAccessRemoteUrls: false
         settings.localContentCanAccessFileUrls: false
@@ -39,17 +32,26 @@ Item {
             if (!request.isMainFrame)
                 return
             const target = request.url.toString()
-            // Ella misma (y sus anclas) sí; lo demás, fuera.
-            if (target.split("#")[0] === view.home.toString().split("#")[0])
+            // Ella misma (y sus anclas) sí; lo demás, aparte, y solo si es el
+            // enlace que la persona señala: para Qt, lo que hace un script por
+            // su cuenta también es «pulsar un enlace».
+            if (target.split("#")[0] === Qt.url(view.home).toString())
                 return
             request.reject()
-            if (/^https?:/i.test(target))
-                Qt.openUrlExternally(request.url)
+            if (target === pointed)
+                view.fileActions.openLink(target)
         }
         onNewWindowRequested: request => {
-            if (/^https?:/i.test(request.requestedUrl.toString()))
-                Qt.openUrlExternally(request.requestedUrl)
+            if (request.userInitiated)
+                view.fileActions.openLink(request.requestedUrl)
         }
+        onPermissionRequested: permission => permission.deny()
         onContextMenuRequested: request => request.accepted = true
+    }
+    // Primero las reglas y después la página. (Sin atar el perfil a `network`:
+    // al cambiarla se haría otro.)
+    Component.onCompleted: {
+        web.profile = WebGuard.fileProfile(view, network)
+        web.url = home
     }
 }

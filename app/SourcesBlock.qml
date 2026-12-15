@@ -5,7 +5,7 @@ import QtQuick.Effects
 // La búsqueda en la web, encima de la respuesta: mientras se
 // busca y se lee, lo que se está haciendo; después, cuántas
 // páginas se visitaron. Pulsarlo las despliega: cada una se abre
-// en el navegador, y un PDF se puede guardar.
+// al lado de la conversación, y un PDF se puede guardar.
 Column {
     id: webBlock
     objectName: "sources"
@@ -120,7 +120,7 @@ Column {
                              ? source.modelData.title.substring(0, 69) + "…" : source.modelData.title)
                           + "  ·  " + source.modelData.host
                     hint: source.modelData.url
-                    onClicked: Qt.openUrlExternally(source.modelData.url)
+                    onClicked: webBlock.fileActions.openLink(source.modelData.url)
                 }
                 HxButton {
                     objectName: "saveSource"

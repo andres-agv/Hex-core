@@ -1,30 +1,44 @@
 #pragma once
 
 #include <QObject>
+#include <QSet>
+#include <QUrl>
 
 namespace hexui {
 
-// El HTML que se enseña en el panel lateral lo ha escrito el modelo o ha
-// salido de un fichero cualquiera: corre encerrado. `protect` le pone a su
-// perfil de WebEngine el filtro de lo que puede pedir:
-//   - ficheros del equipo (él mismo y lo que tenga al lado): sí; sin red no
-//     hay por dónde sacarlos;
-//   - Internet (imágenes, hojas de estilo, bibliotecas de una CDN): solo si
-//     `network`, que es el interruptor de la web del chat, y nunca una
-//     dirección de casa ni de este equipo, por su nombre o su número (un
-//     nombre de fuera que lleve a un número de casa no se detecta aquí);
-//   - cambiar de página: no; los enlaces se abren en el navegador de la
-//     persona (eso lo hace `PanelHtml.qml`).
+// Lo que puede pedir lo que corre en WebEngine dentro del panel lateral. Hay
+// dos clases de página, cada una con su perfil y sus reglas, y no se mezclan:
+//
+// - Un HTML del equipo (`PanelHtml`), que ha escrito el modelo o ha salido de
+//   cualquier sitio. Ve ficheros; a Internet solo va a por piezas (imágenes,
+//   una biblioteca) y solo si la web está permitida; no cambia de página.
+// - Una página de Internet (`PanelWeb`). Va por Internet; nunca ve ficheros.
+//
+// Ninguna llega a este equipo ni a la red de casa (`hexcore::isHomeAddress`),
+// salvo el sitio que la persona escriba ella misma en la barra.
 class WebGuard : public QObject {
     Q_OBJECT
 public:
     using QObject::QObject;
 
-    // `profile` es un `WebEngineProfile` de QML. Se puede llamar otra vez
-    // para cambiar `network`.
-    Q_INVOKABLE static void protect(QObject* profile, bool network);
-    // Lo que se le contesta a una petición: vale para las pruebas sin navegador.
-    static bool allows(const QUrl& url, bool mainFrame, bool network);
+    // El perfil (`WebEngineProfile`) de un HTML del equipo, ya con sus reglas:
+    // uno para cada uno, que vive lo que `owner`. `setNetwork` las cambia.
+    Q_INVOKABLE static QObject* fileProfile(QObject* owner, bool network);
+    Q_INVOKABLE static void setNetwork(QObject* profile, bool network);
+    // El de las páginas de Internet: uno para todas las de la ventana, que
+    // comparten la sesión. Se crea con la primera. Ninguno guarda nada en el
+    // disco: al cerrar Hex no queda ni sesión ni cookies.
+    Q_INVOKABLE static QObject* browserProfile(QObject* view);
+    // La persona ha escrito esa dirección: si es de casa, ese sitio vale.
+    Q_INVOKABLE static void trust(QObject* profile, const QUrl& url);
+
+    // Las reglas, sin navegador, para las pruebas.
+    static bool fileMayAsk(const QUrl& url, bool mainFrame, bool network);
+    // `initiator`: la página que lo pide; vacío si no es ninguna (la persona) o
+    // si no dice cuál es.
+    static bool browserMayAsk(const QUrl& url, const QUrl& initiator, bool mainFrame, const QSet<QString>& trusted);
+    // Cómo se apunta un sitio de casa en `trusted`: nombre y puerto.
+    static QString site(const QUrl& url);
 };
 
 }

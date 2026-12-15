@@ -43,6 +43,8 @@ Item {
             "web_read": qsTr("Page read"),
             "weather": qsTr("Weather"),
             "web_download": qsTr("File offered"),
+            "web_open": qsTr("Page opened"),
+            "show_file": qsTr("File opened"),
             "create_document": qsTr("Document created"),
             "create_image": qsTr("Image created"),
             "disk_overview": qsTr("Drives seen"),
@@ -92,6 +94,7 @@ Item {
     Component {
         id: textPiece
         AnswerText {
+            fileActions: entry.fileActions
             piece: parent ? parent.piece : ({})
         }
     }

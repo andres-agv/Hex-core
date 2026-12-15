@@ -4,9 +4,8 @@ import QtQuick.Pdf
 
 // Un PDF en el panel lateral: sus páginas una debajo de otra, a lo ancho del
 // panel de entrada, con el tamaño y la página abajo.
-Item {
+PanelView {
     id: view
-    property string path: ""
     // Ajustado al ancho: sigue al panel cuando cambia de ancho, hasta que la
     // persona elige otro tamaño.
     property bool fitted: true
@@ -15,7 +14,7 @@ Item {
     property var table: null
     function reload() {
         document.source = ""
-        document.source = Helpers.localFile(path)
+        document.source = Helpers.localFile(location)
     }
     function fit() {
         if (document.status !== PdfDocument.Ready || pages.width <= 0 || document.maxPageWidth <= 0)
@@ -49,7 +48,7 @@ Item {
 
     PdfDocument {
         id: document
-        source: Helpers.localFile(view.path)
+        source: Helpers.localFile(view.location)
         onStatusChanged: if (document.status === PdfDocument.Ready) Qt.callLater(view.fit)
     }
     PdfMultiPageView {

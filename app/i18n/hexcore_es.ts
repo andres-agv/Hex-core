@@ -480,6 +480,51 @@
     </message>
 </context>
 <context>
+    <name>PanelNone</name>
+    <message>
+        <source>Hex cannot show this kind of file here.</source>
+        <translation>Hex no sabe enseñar aquí este tipo de archivo.</translation>
+    </message>
+    <message>
+        <source>Open with its program</source>
+        <translation>Abrir con su programa</translation>
+    </message>
+</context>
+<context>
+    <name>BrowserBar</name>
+    <message>
+        <source>Back</source>
+        <translation>Atrás</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>Adelante</translation>
+    </message>
+    <message>
+        <source>Address or search</source>
+        <translation>Dirección o búsqueda</translation>
+    </message>
+</context>
+<context>
+    <name>PanelWeb</name>
+    <message>
+        <source>This page offers a file: %1</source>
+        <translation>Esta página ofrece un archivo: %1</translation>
+    </message>
+    <message>
+        <source>%1 can only be downloaded from your browser.</source>
+        <translation>%1 solo se puede descargar desde tu navegador.</translation>
+    </message>
+    <message>
+        <source>Save…</source>
+        <translation>Guardar…</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Cerrar</translation>
+    </message>
+</context>
+<context>
     <name>SidePanel</name>
     <message>
         <source>Close</source>
@@ -498,12 +543,12 @@
         <translation>Cerrar el panel</translation>
     </message>
     <message>
-        <source>Hex cannot show this kind of file here.</source>
-        <translation>Hex no sabe enseñar aquí este tipo de archivo.</translation>
+        <source>Load the page again</source>
+        <translation>Volver a cargar la página</translation>
     </message>
     <message>
-        <source>Open with its program</source>
-        <translation>Abrir con su programa</translation>
+        <source>Open it in your browser</source>
+        <translation>Abrirla en tu navegador</translation>
     </message>
 </context>
 <context>
@@ -1956,6 +2001,14 @@
         <location filename="../MessageItem.qml" line="42"/>
         <source>File offered</source>
         <translation>Archivo ofrecido</translation>
+    </message>
+    <message>
+        <source>Page opened</source>
+        <translation>Página abierta</translation>
+    </message>
+    <message>
+        <source>File opened</source>
+        <translation>Archivo abierto</translation>
     </message>
     <message>
         <location filename="../MessageItem.qml" line="43"/>
@@ -4879,6 +4932,10 @@
         <location filename="../../core/src/web_tools.cpp" line="229"/>
         <source>Preparing the download: %1</source>
         <translation>Preparando la descarga: %1</translation>
+    </message>
+    <message>
+        <source>Opening %1</source>
+        <translation>Abriendo %1</translation>
     </message>
     <message>
         <location filename="../../core/src/web_tools.cpp" line="231"/>

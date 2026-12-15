@@ -2,56 +2,34 @@ import QtQuick
 import QtQuick.Controls
 import HexCore.Backend
 
-// El panel lateral: ficheros del equipo abiertos al lado de la conversación,
-// cada uno en su pestaña. Un PDF, una imagen, una página HTML, Markdown,
-// código o texto se ven aquí; lo demás (un Word, un ZIP) se abre con su
-// programa. Solo enseña: no cambia los ficheros ni le da nada al modelo.
+// El panel lateral: ficheros del equipo y páginas de Internet abiertos al lado
+// de la conversación, cada uno en su pestaña. Qué hay abierto lo lleva
+// `PanelTabs`; aquí se pintan las pestañas y, debajo, la vista de cada una, que
+// es un `PanelView`. Para enseñar una clase de cosa nueva: su vista, y su línea
+// en `viewOf`. Solo enseña: no cambia los ficheros ni le da nada al modelo.
 Item {
     id: side
     objectName: "sidePanel"
-    // Las páginas HTML pueden pedir piezas a Internet (el interruptor de la web).
+    required property PanelTabs tabs
+    required property FileActions fileActions
+    // Los HTML del equipo pueden pedir piezas a Internet (el interruptor de la web).
     property bool network: false
-    // Lo abierto: de cada cosa, `path`, `title` y `kind` (ver `FilePreview.kind`).
-    property var tabs: []
-    property int current: -1
-    readonly property bool open: tabs.length > 0
-    readonly property var tab: current >= 0 && current < tabs.length ? tabs[current] : null
+    readonly property bool open: tabs.count > 0
+    readonly property bool web: tabs.currentKind === "web"
 
-    // Abre el fichero (o vuelve a su pestaña, leyéndolo de nuevo).
-    function show(path) {
-        const clean = String(path)
-        if (clean === "")
-            return
-        for (let i = 0; i < tabs.length; ++i) {
-            if (tabs[i].path === clean) {
-                current = i
-                reload()
-                return
-            }
+    // La vista de cada clase. Cada una en su fichero: las de PDF y las de
+    // WebEngine traen módulos grandes que solo se cargan si hacen falta.
+    function viewOf(kind) {
+        switch (kind) {
+        case "web": return "PanelWeb.qml"
+        case "html": return "PanelHtml.qml"
+        case "pdf": return "PanelPdf.qml"
+        case "image": return "PanelImage.qml"
+        case "markdown":
+        case "code":
+        case "text": return "PanelText.qml"
         }
-        const list = tabs.slice()
-        list.push({ path: clean, title: FilePreview.title(clean), kind: FilePreview.kind(clean) })
-        tabs = list
-        current = list.length - 1
-    }
-    function closeTab(index) {
-        const list = tabs.slice()
-        list.splice(index, 1)
-        const next = Math.min(current > index ? current - 1 : current, list.length - 1)
-        tabs = list
-        current = next
-    }
-    function closeAll() {
-        tabs = []
-        current = -1
-    }
-    function reload() {
-        if (body.item && body.item.reload)
-            body.item.reload()
-    }
-    function openOutside() {
-        if (tab)
-            Qt.openUrlExternally(Helpers.localFile(tab.path))
+        return "PanelNone.qml"
     }
 
     // ---- Pestañas y botones ----
@@ -73,12 +51,12 @@ Item {
             spacing: 4
             clip: true
             model: side.tabs
-            currentIndex: side.current
+            currentIndex: side.tabs.current
             delegate: Rectangle {
                 id: chip
                 required property int index
-                required property var modelData
-                readonly property bool chosen: index === side.current
+                required property string title
+                readonly property bool chosen: index === side.tabs.current
                 objectName: "panelTab"
                 height: 28
                 width: Math.min(chipRow.implicitWidth + 16, 220)
@@ -88,7 +66,7 @@ Item {
                     id: chipArea
                     anchors.fill: parent
                     hoverEnabled: true
-                    onClicked: side.current = chip.index
+                    onClicked: side.tabs.current = chip.index
                 }
                 Row {
                     id: chipRow
@@ -97,7 +75,7 @@ Item {
                     spacing: 6
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: chip.modelData.title
+                        text: chip.title
                         elide: Text.ElideMiddle
                         width: Math.min(implicitWidth, 170)
                         font.pixelSize: Theme.fontSmall
@@ -112,7 +90,7 @@ Item {
                         rightPadding: 2
                         hint: qsTr("Close")
                         contentItem: HxIcon { name: "x"; size: 12; tone: Theme.textDim }
-                        onClicked: side.closeTab(chip.index)
+                        onClicked: side.tabs.close(chip.index)
                     }
                 }
             }
@@ -127,17 +105,18 @@ Item {
                 objectName: "panelReload"
                 kind: "quiet"
                 padding: 5
-                hint: qsTr("Read the file again")
+                hint: side.web ? qsTr("Load the page again") : qsTr("Read the file again")
                 contentItem: HxIcon { name: "refresh-cw"; size: 15; tone: Theme.textSoft }
-                onClicked: side.reload()
+                onClicked: side.tabs.reload()
             }
             HxButton {
                 objectName: "panelOutside"
                 kind: "quiet"
                 padding: 5
-                hint: qsTr("Open it with the program this computer uses for this kind of file")
+                hint: side.web ? qsTr("Open it in your browser")
+                               : qsTr("Open it with the program this computer uses for this kind of file")
                 contentItem: HxIcon { name: "external-link"; size: 15; tone: Theme.textSoft }
-                onClicked: side.openOutside()
+                onClicked: side.fileActions.openOutside(side.tabs.currentLocation)
             }
             HxButton {
                 objectName: "panelClose"
@@ -145,7 +124,7 @@ Item {
                 padding: 5
                 hint: qsTr("Close the panel")
                 contentItem: HxIcon { name: "x"; size: 16; tone: Theme.textSoft }
-                onClicked: side.closeAll()
+                onClicked: side.tabs.closeAll()
             }
         }
         Rectangle {
@@ -157,55 +136,9 @@ Item {
         }
     }
 
-    // ---- Lo que se enseña ----
-    Component {
-        id: imageView
-        Item {
-            property string path: ""
-            function reload() {
-                picture.source = ""
-                picture.source = Helpers.localFile(path)
-            }
-            Image {
-                id: picture
-                objectName: "panelImage"
-                anchors.fill: parent
-                anchors.margins: 12
-                source: Helpers.localFile(parent.path)
-                fillMode: Image.PreserveAspectFit
-                asynchronous: true
-                cache: false
-                mipmap: true
-            }
-        }
-    }
-    Component {
-        id: noView
-        Item {
-            property string path: ""
-            Column {
-                anchors.centerIn: parent
-                width: parent.width - 48
-                spacing: 12
-                Label {
-                    objectName: "panelNoView"
-                    width: parent.width
-                    wrapMode: Text.Wrap
-                    horizontalAlignment: Text.AlignHCenter
-                    text: qsTr("Hex cannot show this kind of file here.")
-                    color: Theme.textMuted
-                }
-                HxButton {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: qsTr("Open with its program")
-                    onClicked: side.openOutside()
-                }
-            }
-        }
-    }
-    Loader {
-        id: body
-        objectName: "panelBody"
+    // ---- Lo que se enseña: una vista por pestaña, que se crea la primera vez
+    // que se mira y sigue viva detrás de las demás, donde estaba ----
+    Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: header.bottom
@@ -213,33 +146,38 @@ Item {
         // Una página blanca no llega a la esquina redonda de la ventana.
         anchors.rightMargin: 5
         anchors.bottomMargin: 5
-        readonly property string kind: side.tab ? side.tab.kind : ""
-        // Las vistas de PDF y de HTML van en su fichero: traen módulos grandes
-        // de Qt que solo se cargan cuando hay algo así que enseñar.
-        onKindChanged: {
-            if (kind === "pdf")
-                setSource("PanelPdf.qml")
-            else if (kind === "html")
-                setSource("PanelHtml.qml")
-            else if (kind === "markdown" || kind === "code" || kind === "text")
-                setSource("PanelText.qml")
-            else if (kind === "image")
-                sourceComponent = imageView
-            else if (kind === "none")
-                sourceComponent = noView
-            else
-                sourceComponent = undefined
+        Repeater {
+            model: side.tabs
+            Loader {
+                id: page
+                required property int index
+                required property string kind
+                required property string location
+                readonly property bool chosen: index === side.tabs.current
+                anchors.fill: parent
+                visible: chosen
+                function prepare() {
+                    if (chosen && status === Loader.Null)
+                        setSource(side.viewOf(kind), { location: location, kind: kind,
+                                                       network: side.network, fileActions: side.fileActions })
+                }
+                onChosenChanged: prepare()
+                Component.onCompleted: prepare()
+                onLoaded: item.network = Qt.binding(() => side.network)
+                Connections {
+                    target: page.item
+                    function onMoved(address, title) {
+                        side.tabs.pageMoved(page.index, address, title)
+                    }
+                }
+                Connections {
+                    target: side.tabs
+                    function onReloadRequested(row) {
+                        if (row === page.index && page.item)
+                            page.item.reload()
+                    }
+                }
+            }
         }
-        function fill() {
-            if (!item || !side.tab)
-                return
-            if (item.hasOwnProperty("kind"))
-                item.kind = side.tab.kind
-            if (item.hasOwnProperty("network"))
-                item.network = Qt.binding(() => side.network)
-            item.path = side.tab.path
-        }
-        onLoaded: fill()
     }
-    onTabChanged: body.fill()
 }

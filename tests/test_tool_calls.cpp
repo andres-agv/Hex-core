@@ -6,6 +6,7 @@
 
 #include "canned_web.hpp"
 #include "hexcore/tool_calls.hpp"
+#include "hexcore/web_address.hpp"
 #include "hexcore/web_tools.hpp"
 
 using namespace hexcore;
@@ -235,13 +236,60 @@ private slots:
 
     void lasHerramientasSeDeclaranComoLasEsperanLasPlantillas() {
         const QJsonArray tools = WebTools().declarations();
-        QCOMPARE(tools.size(), 3);
+        QCOMPARE(tools.size(), 4);
         const QJsonObject search = tools.at(0)["function"].toObject();
         QCOMPARE(search.value("name").toString(), QStringLiteral("web_search"));
         QCOMPARE(search.value("parameters")["required"].toArray().first().toString(), QStringLiteral("query"));
         QCOMPARE(tools.at(1)["function"]["name"].toString(), QStringLiteral("web_read"));
         QCOMPARE(tools.at(2)["function"]["name"].toString(), QStringLiteral("web_download"));
         QCOMPARE(tools.at(2)["function"]["parameters"]["required"].toArray().first().toString(), QStringLiteral("url"));
+        QCOMPARE(tools.at(3)["function"]["name"].toString(), QStringLiteral("web_open"));
+    }
+
+    // Abrirle una página a la persona: solo de Internet, y sin leerla.
+    void abrirUnaPagina() {
+        CannedWeb web;
+        WebTools tools;
+        tools.setSource(&web);
+        QSignalSpy finished(&tools, &WebTools::finished);
+        const auto open = [&](const char* url) {
+            tools.run({QStringLiteral("c1"), QStringLiteral("web_open"), {{"url", QLatin1String(url)}}}, 5000);
+            return finished.wait(2000) ? finished.takeFirst().first().value<ToolResult>() : ToolResult{};
+        };
+        const ToolResult good = open("https://example.com/a?b=1");
+        QVERIFY(!good.failed);
+        QCOMPARE(good.extra.value("page").toString(), QStringLiteral("https://example.com/a?b=1"));
+        QVERIFY(!good.extra.contains("url"));   // no es una fuente leída
+        QVERIFY(good.text.contains(QStringLiteral("You have not read it")));
+        for (const char* bad : {"http://192.168.1.1/", "http://localhost:8080/", "http://nas.local/", "file:///C:/x", "example.com", ""}) {
+            const ToolResult got = open(bad);
+            QVERIFY2(got.failed && !got.extra.contains("page"), bad);
+        }
+        QCOMPARE(web.readUrls.size(), 0);
+    }
+
+    // Lo que se escribe en la barra del navegador.
+    void deTextoADireccion() {
+        const QList<QPair<QString, QString>> cases{
+            {"https://example.com/a b", "https://duckduckgo.com/?q=https%3A%2F%2Fexample.com%2Fa%20b"},
+            {" example.com ", "https://example.com"},
+            {"http://example.com/x?y=1#z", "http://example.com/x?y=1#z"},
+            {"example.com/ruta", "https://example.com/ruta"},
+            {"localhost:8080/a", "http://localhost:8080/a"},
+            {"192.168.1.1", "http://192.168.1.1"},
+            {"gatos & perros", "https://duckduckgo.com/?q=gatos%20%26%20perros"},
+            {"gatos", "https://duckduckgo.com/?q=gatos"},
+            {"file:///C:/Windows", "https://duckduckgo.com/?q=file%3A%2F%2F%2FC%3A%2FWindows"},
+            {"javascript:alert(1)", "https://duckduckgo.com/?q=javascript%3Aalert%281%29"},
+            {"yo@example.com", "https://duckduckgo.com/?q=yo%40example.com"},
+            {"", ""}};
+        for (const auto& [text, expected] : cases)
+            QCOMPARE(addressFromText(text).toString(QUrl::FullyEncoded), expected);
+        QVERIFY(isHomeAddress(QUrl("http://localhost./")));
+        QVERIFY(isHomeAddress(QUrl("http://[fe80::1]/")));
+        QVERIFY(isHomeAddress(QUrl("http://impresora/")));
+        QVERIFY(!isHomeAddress(QUrl("https://example.com/")));
+        QVERIFY(!isHomeAddress(QUrl("https://1.1.1.1/")));
     }
 
     // Lo que se lee de una página lleva los archivos que enlaza, con su

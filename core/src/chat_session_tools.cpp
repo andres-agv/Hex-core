@@ -411,6 +411,8 @@ void ChatSession::toolFinished(const ToolResult& result) {
     // (`show`) o el documento que acaba de crear.
     if (const QString show = result.extra.value(QStringLiteral("show")).toString(); !show.isEmpty())
         emit showRequested({{QStringLiteral("path"), show}});
+    if (const QString page = result.extra.value(QStringLiteral("page")).toString(); !page.isEmpty())
+        emit showRequested({{QStringLiteral("page"), page}});
     if (result.extra.contains(QStringLiteral("document")) && !labels.isEmpty())
         emit showRequested({{QStringLiteral("document"), labels.first()}});
     for (QVariantMap label : std::as_const(labels)) {

@@ -298,7 +298,7 @@ private slots:
     void losEnlacesSeAbren() {
         hexui::installTranslation(QLocale("es"));
         UrlCatcher catcher;
-        QDesktopServices::setUrlHandler(QStringLiteral("https"), &catcher, "open");
+        QDesktopServices::setUrlHandler(QStringLiteral("http"), &catcher, "open");
         QDesktopServices::setUrlHandler(QStringLiteral("file"), &catcher, "open");
         ChatSession chat;
         QQmlApplicationEngine engine;
@@ -307,17 +307,17 @@ private slots:
         QVERIFY(window);
         chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
-        chat.send(QStringLiteral("El [manual](https://archive.org/details/applei_manual)."));
+        chat.send(QStringLiteral("El [manual](http://nas.local/applei_manual)."));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QQuickItem* answer = nullptr;
         QTRY_VERIFY_WITH_TIMEOUT((answer = paintedWith(window->contentItem(), QStringLiteral("modelMessage"),
                                                        QStringLiteral("applei_manual"))), 5000);
         QVERIFY(QMetaObject::invokeMethod(answer, "linkActivated",
-                                          Q_ARG(QString, QStringLiteral("https://archive.org/details/applei_manual"))));
+                                          Q_ARG(QString, QStringLiteral("http://nas.local/applei_manual"))));
         QVERIFY(QMetaObject::invokeMethod(answer, "linkActivated", Q_ARG(QString, QStringLiteral("file:///C:/Windows"))));
-        QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
+        QDesktopServices::unsetUrlHandler(QStringLiteral("http"));
         QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
-        QCOMPARE(catcher.urls, QList<QUrl>{QUrl(QStringLiteral("https://archive.org/details/applei_manual"))});
+        QCOMPARE(catcher.urls, QList<QUrl>{QUrl(QStringLiteral("http://nas.local/applei_manual"))});
     }
 
     // El código va en su recuadro, con el lenguaje, sus colores y para copiarlo;

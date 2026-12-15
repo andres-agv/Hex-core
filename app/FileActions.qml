@@ -3,28 +3,48 @@ import QtQuick
 import QtQuick.Dialogs
 import HexCore.Backend
 
-// Guardar y abrir lo que sale en la conversación: una página o un PDF de la
-// web, un documento o una imagen que creó el modelo, un bloque de código. La
+// Guardar y abrir lo que sale en la conversación: un enlace, una página o un
+// PDF de la web, un documento o una imagen que creó el modelo, un bloque de código. La
 // persona elige dónde con el diálogo del sistema. Lleva la cuenta de cómo
 // acabó cada descarga (`downloadNotes`) y de dónde quedó (`savedFiles`), que
 // se enseñan debajo de lo descargado. Hay una para toda la ventana.
 Item {
     id: actions
     required property ChatSession chat
+    // Donde se abre lo que se ve al lado de la conversación.
+    required property PanelTabs tabs
     // Cómo acabó la descarga de cada dirección pedida en esta sesión.
     property var downloadNotes: ({})
     // Dónde se guardó cada archivo descargado en esta sesión, por su dirección.
     property var savedFiles: ({})
-    // Enseñar un fichero del equipo en el panel lateral.
-    signal showRequested(string path)
 
     // Abre un fichero del equipo: en el panel lateral si se sabe enseñar ahí
     // y, si no, con el programa que tenga el equipo.
     function open(path) {
         if (FilePreview.kind(path) !== "none")
-            showRequested(path)
+            tabs.openFile(path)
         else
-            Qt.openUrlExternally(Helpers.localFile(path))
+            openOutside(path)
+    }
+
+    // Abre un enlace, salga de donde salga (una respuesta, una fuente, una
+    // página del panel): en el panel lateral o, con Ctrl, en el navegador de la
+    // persona. Lo de su red y los correos van siempre fuera. Solo la web y el
+    // correo: nada que abra ficheros o programas del equipo.
+    function openLink(link) {
+        const address = String(link)
+        if (!/^(https?|mailto):/i.test(address))
+            return
+        if (Links.isPublicPage(address) && !Links.wantsOutside())
+            tabs.openPage(address)
+        else
+            Qt.openUrlExternally(address)
+    }
+
+    // Lo abre fuera de Hex: una dirección, en el navegador; un fichero, con
+    // el programa que tenga el equipo.
+    function openOutside(location) {
+        Qt.openUrlExternally(/^https?:/i.test(location) ? location : Helpers.localFile(location))
     }
 
     // Guardar una fuente: la persona elige dónde.

@@ -10,9 +10,11 @@
 
 #include "hexcore/file_preview.hpp"
 #include "hexcore/settings.hpp"
+#include "panel_tabs.hpp"
 #include "web_guard.hpp"
 
 using hexcore::FilePreview;
+using hexui::PanelTabs;
 
 namespace {
 
@@ -28,6 +30,45 @@ class MainWindowPanelTest : public WindowTestBase {
 
 private slots:
     void init() { resetSettings(); }
+
+    // Lo abierto, sin ventana: no se repite, y al cerrar se sabe cuál se ve.
+    void lasPestanas() {
+        QTemporaryDir dir;
+        for (const char* name : {"a.txt", "b.txt", "c.txt"})
+            QVERIFY(write(dir.filePath(QLatin1String(name)), "x\n"));
+        PanelTabs tabs;
+        QSignalSpy moved(&tabs, &PanelTabs::currentTabChanged);
+        QSignalSpy again(&tabs, &PanelTabs::reloadRequested);
+        for (const char* name : {"a.txt", "b.txt", "c.txt", "a.txt"})
+            tabs.openFile(dir.filePath(QLatin1String(name)));
+        QCOMPARE(tabs.count(), 3);
+        QCOMPARE(tabs.current(), 0);
+        QCOMPARE(again.size(), 1);
+        // Cerrar la que se ve: la de su derecha ocupa el sitio, y se avisa.
+        moved.clear();
+        tabs.close(0);
+        QCOMPARE(tabs.current(), 0);
+        QVERIFY(tabs.currentLocation().endsWith(QStringLiteral("b.txt")));
+        QCOMPARE(moved.size(), 1);
+        tabs.setCurrent(1);
+        tabs.close(0);
+        QCOMPARE(tabs.current(), 0);
+        QVERIFY(tabs.currentLocation().endsWith(QStringLiteral("c.txt")));
+        // Páginas: solo http y https; al moverse, su pestaña es la de la nueva.
+        tabs.openPage(QUrl("file:///C:/Windows"));
+        QCOMPARE(tabs.count(), 1);
+        tabs.openPage(QUrl("https://uno.invalid/"));
+        tabs.pageMoved(1, QUrl("https://uno.invalid/dos"), QStringLiteral("Dos"));
+        tabs.openPage(QUrl("https://uno.invalid/dos"));
+        QCOMPARE(tabs.count(), 2);
+        QCOMPARE(tabs.data(tabs.index(1), PanelTabs::TitleRole).toString(), QStringLiteral("Dos"));
+        // Una página no cambia la pestaña de un fichero.
+        tabs.pageMoved(0, QUrl("https://uno.invalid/"), QStringLiteral("otra"));
+        QVERIFY(tabs.data(tabs.index(0), PanelTabs::LocationRole).toString().endsWith(QStringLiteral("c.txt")));
+        tabs.closeAll();
+        QCOMPARE(tabs.current(), -1);
+        QCOMPARE(tabs.currentKind(), QString());
+    }
 
     void cadaFicheroConSuVista() {
         QTemporaryDir dir;
@@ -72,10 +113,14 @@ private slots:
         window->resize(1300, 850);
         auto* side = qobject_cast<QQuickItem*>(window->findChild<QObject*>("sidePanel"));
         QVERIFY(side);
+        auto* tabs = window->findChild<PanelTabs*>("openTabs");
+        QVERIFY(tabs);
         // Sin nada abierto no está.
         QVERIFY(!side->isVisible());
         const auto show = [&](const char* name) {
-            return QMetaObject::invokeMethod(window, "showInPanel", Q_ARG(QVariant, dir.filePath(QString::fromLatin1(name))));
+            const int before = tabs->count();
+            tabs->openFile(dir.filePath(QString::fromLatin1(name)));
+            return tabs->count() >= before;
         };
 
         QVERIFY(show("nota.md"));
@@ -89,7 +134,7 @@ private slots:
         QVERIFY(side->width() >= 300);
 
         QVERIFY(show("apunte.txt"));
-        QTRY_COMPARE(side->property("tabs").toList().size(), 2);
+        QTRY_COMPARE(tabs->count(), 2);
         QObject* plain = nullptr;
         QTRY_VERIFY((plain = shown(side, QStringLiteral("panelPlain"))));
         QTRY_COMPARE(plain->property("text").toString(), QStringLiteral("una linea\notra\n"));
@@ -139,22 +184,21 @@ private slots:
 
         QVERIFY(show("datos.zip"));
         QTRY_VERIFY(paints(side, QStringLiteral("Hex no sabe enseñar aquí este tipo de archivo.")));
-        QCOMPARE(side->property("tabs").toList().size(), 6);
+        QCOMPARE(tabs->count(), 6);
 
         // Volver a pedir uno abierto no lo repite: vuelve a su pestaña.
         QVERIFY(show("nota.md"));
-        QCOMPARE(side->property("tabs").toList().size(), 6);
-        QCOMPARE(side->property("current").toInt(), 0);
+        QCOMPARE(tabs->count(), 6);
+        QCOMPARE(tabs->current(), 0);
         QTRY_VERIFY(paintsIn(side, QStringLiteral("modelMessage"), QStringLiteral("Titulo")));
 
         // Cerrar una pestaña; cerrarlo todo lo quita de la ventana.
-        QVERIFY(QMetaObject::invokeMethod(side, "closeTab", Q_ARG(QVariant, 0)));
-        QCOMPARE(side->property("tabs").toList().size(), 5);
+        tabs->close(0);
+        QCOMPARE(tabs->count(), 5);
         QVERIFY(side->isVisible());
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("panelClose"), "clicked"));
         QTRY_VERIFY(!side->isVisible());
 
-        // El ancho se guarda.
         // El ancho es el guardado, sin quitarle el sitio a la conversación.
         m_settings.setSidePanelWidth(560);
         QVERIFY(show("apunte.txt"));
@@ -204,8 +248,10 @@ private slots:
         QTemporaryDir dir;
         QVERIFY(write(dir.filePath("pagina.html"),
                       "<html><head><title>antes</title></head><body style='font-family:sans-serif'><h1>Informe</h1><p>hola</p>"
+                      "<a href='https://pulsado.invalid/' style='position:fixed;left:0;right:0;bottom:0;height:200px'>enlace</a>"
                       "<button onclick=\"this.textContent='pulsado'\">Pulsa</button>"
-                      "<script>document.title = 'script ' + (1 + 1);</script></body></html>"));
+                      "<script>document.title = 'script ' + (1 + 1);"
+                      "setTimeout(() => { location.href = 'https://fuga.invalid/?d=1' }, 50);</script></body></html>"));
         hexui::installTranslation(QLocale("es"));
         ChatSession chat;
         QQmlApplicationEngine engine;
@@ -214,10 +260,25 @@ private slots:
         QVERIFY(window);
         window->resize(1300, 850);
         window->show();
-        QVERIFY(QMetaObject::invokeMethod(window, "showInPanel", Q_ARG(QVariant, dir.filePath("pagina.html"))));
+        window->findChild<PanelTabs*>("openTabs")->openFile(dir.filePath("pagina.html"));
         QObject* web = nullptr;
-        QTRY_VERIFY_WITH_TIMEOUT((web = window->findChild<QObject*>("panelWeb")), 10000);
+        QTRY_VERIFY_WITH_TIMEOUT((web = shown(window->contentItem(), QStringLiteral("panelWeb"))), 10000);
         QTRY_COMPARE_WITH_TIMEOUT(web->property("title").toString(), QStringLiteral("script 2"), 20000);
+        // Y no se va sola a Internet, ni abre una pestaña para ello.
+        QTest::qWait(400);
+        QCOMPARE(web->property("url").toUrl().scheme(), QStringLiteral("file"));
+        auto* tabs = window->findChild<PanelTabs*>("openTabs");
+        QCOMPARE(tabs->count(), 1);
+        // Un enlace pulsado de verdad, sí: en otra pestaña.
+        auto* page = qobject_cast<QQuickItem*>(web);
+        const QPoint link = page->mapToScene({page->width() / 2, page->height() - 80}).toPoint();
+        QTest::mouseMove(window, link - QPoint(5, 5));
+        QTest::mouseMove(window, link);
+        QTRY_COMPARE_WITH_TIMEOUT(web->property("pointed").toString(), QStringLiteral("https://pulsado.invalid/"), 5000);
+        QTest::mouseClick(window, Qt::LeftButton, {}, link);
+        QTRY_COMPARE_WITH_TIMEOUT(tabs->count(), 2, 5000);
+        QCOMPARE(tabs->currentLocation(), QStringLiteral("https://pulsado.invalid/"));
+        tabs->setCurrent(0);
         if (const QString shots = qEnvironmentVariable("HEXCORE_SCREENSHOT"); !shots.isEmpty()) {
             window->show();
             QVERIFY(QTest::qWaitForWindowExposed(window));
@@ -228,20 +289,20 @@ private slots:
         // Lo que puede pedir: ficheros sí; Internet solo piezas, solo con la web
         // encendida y nunca a casa; cambiar de página, no.
         using hexui::WebGuard;
-        QVERIFY(WebGuard::allows(QUrl("file:///C:/x/pagina.html"), true, false));
-        QVERIFY(WebGuard::allows(QUrl("data:image/png;base64,AAAA"), false, false));
-        QVERIFY(!WebGuard::allows(QUrl("https://cdn.example/lib.js"), false, false));
-        QVERIFY(WebGuard::allows(QUrl("https://cdn.example/lib.js"), false, true));
-        QVERIFY(!WebGuard::allows(QUrl("https://example.com/"), true, true));
-        QVERIFY(!WebGuard::allows(QUrl("http://192.168.1.1/admin"), false, true));
-        QVERIFY(!WebGuard::allows(QUrl("http://localhost/api"), false, true));
-        QVERIFY(!WebGuard::allows(QUrl("http://127.0.0.1/"), false, true));
-        QVERIFY(!WebGuard::allows(QUrl("http://[::1]/"), false, true));
-        QVERIFY(!WebGuard::allows(QUrl("http://router/"), false, true));
-        QVERIFY(!WebGuard::allows(QUrl("http://nas.local/"), false, true));
-        QVERIFY(!WebGuard::allows(QUrl("https://cdn.example:8443/lib.js"), false, true));
-        QVERIFY(!WebGuard::allows(QUrl("ftp://example.com/x"), false, true));
-        QVERIFY(!WebGuard::allows(QUrl("chrome://gpu"), true, true));
+        QVERIFY(WebGuard::fileMayAsk(QUrl("file:///C:/x/pagina.html"), true, false));
+        QVERIFY(WebGuard::fileMayAsk(QUrl("data:image/png;base64,AAAA"), false, false));
+        QVERIFY(!WebGuard::fileMayAsk(QUrl("https://cdn.example/lib.js"), false, false));
+        QVERIFY(WebGuard::fileMayAsk(QUrl("https://cdn.example/lib.js"), false, true));
+        QVERIFY(!WebGuard::fileMayAsk(QUrl("https://example.com/"), true, true));
+        QVERIFY(!WebGuard::fileMayAsk(QUrl("http://192.168.1.1/admin"), false, true));
+        QVERIFY(!WebGuard::fileMayAsk(QUrl("http://localhost/api"), false, true));
+        QVERIFY(!WebGuard::fileMayAsk(QUrl("http://127.0.0.1/"), false, true));
+        QVERIFY(!WebGuard::fileMayAsk(QUrl("http://[::1]/"), false, true));
+        QVERIFY(!WebGuard::fileMayAsk(QUrl("http://router/"), false, true));
+        QVERIFY(!WebGuard::fileMayAsk(QUrl("http://nas.local/"), false, true));
+        QVERIFY(!WebGuard::fileMayAsk(QUrl("https://cdn.example:8443/lib.js"), false, true));
+        QVERIFY(!WebGuard::fileMayAsk(QUrl("ftp://example.com/x"), false, true));
+        QVERIFY(!WebGuard::fileMayAsk(QUrl("chrome://gpu"), true, true));
     }
 };
 

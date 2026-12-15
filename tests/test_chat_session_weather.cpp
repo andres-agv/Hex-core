@@ -61,7 +61,7 @@ private slots:
         QVERIFY(web.asked.isEmpty());
 
         const QString prompt = textAt(chat, 1);
-        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;weather;create_document;</tools><system>")),
+        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;web_open;weather;create_document;</tools><system>")),
                  qPrintable(prompt.left(200)));
         QVERIFY2(prompt.contains(QStringLiteral("Weather in Toledo (Castilla-La Mancha, España), from Open-Meteo.")), qPrintable(prompt));
         QVERIFY(prompt.contains(WeatherWeb::day(1) + QStringLiteral(" (") +

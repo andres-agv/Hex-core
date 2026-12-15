@@ -15,12 +15,9 @@ TextEdit {
     color: Theme.text
     selectionColor: Theme.accent
     selectedTextColor: Theme.accentText
-    // Un enlace del modelo se abre en el navegador. Solo los de la web y
-    // el correo: nada que abra ficheros o programas del equipo.
-    onLinkActivated: link => {
-        if (/^(https?|mailto):/i.test(link))
-            Qt.openUrlExternally(link)
-    }
+    // Un enlace se abre donde digan las acciones de la ventana.
+    required property FileActions fileActions
+    onLinkActivated: link => fileActions.openLink(link)
     // Al copiar un trozo, sin los espacios sin ancho que parten las rutas de
     // las tablas: pegados en otro sitio, la ruta no valdría.
     Keys.onPressed: event => {
