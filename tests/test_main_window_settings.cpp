@@ -28,6 +28,7 @@ private slots:
         QCOMPARE(textOf(window, "openSettings"), QStringLiteral("Configuración"));
         auto* gear = window->findChild<QQuickItem*>("settingsGear");
         QVERIFY(gear && gear->isVisible() && gear->width() > 0);
+        visitSettings(window, {0, 2});
         QObject* model = window->findChild<QObject*>("settingsModel");
         QObject* contextAuto = window->findChild<QObject*>("settingsContextAuto");
         QObject* contextFixed = window->findChild<QObject*>("settingsContextFixed");
@@ -103,6 +104,7 @@ private slots:
 
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("openSettings"), "clicked"));
         QVERIFY(window->property("showSettings").toBool());
+        visitSettings(window, {4});
         QObject* language = window->findChild<QObject*>("settingsLanguage");
         QVERIFY(language);
         QCOMPARE(language->property("currentIndex").toInt(), 0);
@@ -477,6 +479,7 @@ private slots:
         QVERIFY(window);
         chat.start(m_settings.runtimePath(), m_settings.modelPath(), m_settings.engineArguments());
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        visitSettings(window, {2});
         QObject* topK = window->findChild<QObject*>("agentTopK");
         QObject* reset = window->findChild<QObject*>("agentProfileReset");
         QObject* group = window->findChild<QObject*>("agentProfileGroup");

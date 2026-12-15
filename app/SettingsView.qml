@@ -41,11 +41,16 @@ Item {
     readonly property int fontSize: Theme.fontSize
     // Para las pruebas: el modelo abierto en el catálogo y si Motor y modelo
     // tiene cambios sin guardar.
-    property alias openModel: modelsPage.openModel
-    property alias engineUnsaved: enginePage.engineUnsaved
+    property string openModel: ""
+    onOpenModelChanged: if (modelsSlot.item) modelsSlot.item.openModel = openModel
+    readonly property bool engineUnsaved: engineSlot.item ? engineSlot.item.engineUnsaved : false
 
     // Al abrir los ajustes se vuelve a poner lo guardado en los borradores.
-    onVisibleChanged: if (visible) { enginePage.load(); conversationPage.load(); lookAround() }
+    onVisibleChanged: if (visible) {
+        if (engineSlot.item) engineSlot.item.load()
+        if (conversationSlot.item) conversationSlot.item.load()
+        lookAround()
+    }
     onSectionChanged: lookAround()
 
     // Al abrir una página se mira lo que enseña: Modelos y Motor y modelo (donde
@@ -103,7 +108,17 @@ Item {
         }
     }
 
-    // Las páginas, en el orden de `page` en `sections` de Main.qml.
+    // Las páginas, en el orden de `page` en `sections` de Main.qml. Cada una se
+    // crea la primera vez que se entra en ella y ya se queda: con las diez
+    // hechas al arrancar, la ventana tardaba en salir por ajustes que quizá no
+    // se abran.
+    component Slot: Loader {
+        required property int page
+        readonly property bool wanted: view.visible && view.section === page
+        active: false
+        onWantedChanged: if (wanted) active = true
+        Component.onCompleted: if (wanted) active = true
+    }
     StackLayout {
         anchors.top: header.bottom
         anchors.bottom: parent.bottom
@@ -111,74 +126,93 @@ Item {
         anchors.right: parent.right
         currentIndex: view.section
 
-        // 0
-        EnginePage {
-            id: enginePage
-            chat: view.chat
-            settings: view.settings
-            models: view.models
-            engineManager: view.engineManager
-            engineLink: view.engineLink
-            nameOf: view.nameOf
-            loadedModelName: view.loadedModelName
-            imageModelName: view.imageModelName
-            dialogParent: view
-            onCatalogRequested: kind => {
-                modelsPage.libraryKind = kind
-                view.sectionRequested(1)
+        Slot {
+            id: engineSlot
+            page: 0
+            onLoaded: item.load()
+            sourceComponent: EnginePage {
+                chat: view.chat
+                settings: view.settings
+                models: view.models
+                engineManager: view.engineManager
+                engineLink: view.engineLink
+                nameOf: view.nameOf
+                loadedModelName: view.loadedModelName
+                imageModelName: view.imageModelName
+                dialogParent: view
+                onCatalogRequested: kind => {
+                    modelsSlot.active = true
+                    modelsSlot.item.libraryKind = kind
+                    view.sectionRequested(1)
+                }
             }
         }
-        // 1
-        ModelsPage {
-            id: modelsPage
-            settings: view.settings
-            models: view.models
-            onChooseRequested: kind => {
-                enginePage.installedKind = kind
-                view.sectionRequested(0)
+        Slot {
+            id: modelsSlot
+            page: 1
+            onLoaded: if (view.openModel !== "") item.openModel = view.openModel
+            sourceComponent: ModelsPage {
+                settings: view.settings
+                models: view.models
+                onOpenModelChanged: view.openModel = openModel
+                onChooseRequested: kind => {
+                    engineSlot.active = true
+                    engineSlot.item.installedKind = kind
+                    view.sectionRequested(0)
+                }
             }
         }
-        // 2
-        ConversationSettingsPage {
-            id: conversationPage
-            settings: view.settings
-            chat: view.chat
+        Slot {
+            id: conversationSlot
+            page: 2
+            onLoaded: item.load()
+            sourceComponent: ConversationSettingsPage {
+                settings: view.settings
+                chat: view.chat
+            }
         }
-        // 3
-        WebPage {
-            settings: view.settings
+        Slot {
+            page: 3
+            sourceComponent: WebPage { settings: view.settings }
         }
-        // 4
-        InterfacePage {
-            settings: view.settings
+        Slot {
+            page: 4
+            sourceComponent: InterfacePage { settings: view.settings }
         }
-        // 5
-        DataPage {
-            settings: view.settings
+        Slot {
+            page: 5
+            sourceComponent: DataPage { settings: view.settings }
         }
-        // 6
-        UpdatesPage {
-            chat: view.chat
-            settings: view.settings
-            engineManager: view.engineManager
-            updater: view.updater
-            onWelcomeRequested: view.welcomeRequested()
+        Slot {
+            page: 6
+            sourceComponent: UpdatesPage {
+                chat: view.chat
+                settings: view.settings
+                engineManager: view.engineManager
+                updater: view.updater
+                onWelcomeRequested: view.welcomeRequested()
+            }
         }
         // 7: Herramientas, aún sin página.
         Item {}
-        // 8
-        RemotePage {
-            settings: view.settings
-            remote: view.remote
-            lender: view.lender
+        Slot {
+            page: 8
+            sourceComponent: RemotePage {
+                settings: view.settings
+                remote: view.remote
+                lender: view.lender
+            }
         }
-        // 9 y 10
-        PersonalityPage {
-            settings: view.settings
+        Slot {
+            page: 9
+            sourceComponent: PersonalityPage { settings: view.settings }
         }
-        MemoryPage {
-            settings: view.settings
-            memory: view.memory
+        Slot {
+            page: 10
+            sourceComponent: MemoryPage {
+                settings: view.settings
+                memory: view.memory
+            }
         }
     }
 }

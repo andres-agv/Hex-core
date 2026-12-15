@@ -310,8 +310,7 @@ private slots:
             m_settings.setCatalogUrl(site.url(QStringLiteral("/c/catalog.json")));
             QVERIFY(QMetaObject::invokeMethod(library, "refreshCatalog"));
             QTRY_COMPARE(library->property("catalogState").toString(), QStringLiteral("ready"));
-            QTest::qWait(100);
-            QCOMPARE(box->property("currentText").toString(), QStringLiteral("FLUX.2 [klein] 4B"));
+            QTRY_COMPARE(box->property("currentText").toString(), QStringLiteral("FLUX.2 [klein] 4B"));
         }
         // El de chat también se elige por su nombre, con el que hay ahora aunque no esté en la carpeta.
         QQuickItem* chatBox = painted(root, QStringLiteral("settingsChatModel"));

@@ -162,8 +162,7 @@ private slots:
         QCOMPARE(extra.status(), 0);
         // Se va una: la siguiente entra.
         idle.pop_back();
-        QTest::qWait(200);
-        QCOMPARE(std::unique_ptr<Peer>(ask(port, "GET", "/api/account"))->status(), 200);
+        QTRY_COMPARE_WITH_TIMEOUT(std::unique_ptr<Peer>(ask(port, "GET", "/api/account"))->status(), 200, 5000);
     }
 
     // La contraseña nueva, de diez caracteres como poco.

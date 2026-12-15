@@ -65,6 +65,18 @@ protected:
     static QQuickItem* painted(QQuickItem* item, const QString& name, const QString& title = {});
     // Uno de los elementos con ese nombre que se ve (cada mensaje lleva los suyos).
     static QQuickItem* shown(QQuickItem* item, const QString& name);
+    // Las páginas de Ajustes se crean al entrar en ellas: entra en esas (por
+    // su número en `sections` de Main.qml) y deja la ventana como estaba,
+    // para poder buscar después lo que tienen dentro.
+    static void visitSettings(QQuickWindow* window, std::initializer_list<int> pages) {
+        const bool open = window->property("showSettings").toBool();
+        const int at = window->property("settingsSection").toInt();
+        window->setProperty("showSettings", true);
+        for (int page : pages)
+            window->setProperty("settingsSection", page);
+        window->setProperty("settingsSection", at);
+        window->setProperty("showSettings", open);
+    }
 
     // Lo que hacía el init() del fichero único: cada clase lo llama desde el suyo,
     // para que ningún caso herede los ajustes que tocó el anterior.

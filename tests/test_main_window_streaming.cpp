@@ -170,9 +170,11 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtEnd"));
         QTRY_VERIFY(list->property("following").toBool());
         chat.messages()->setText(row, kAnswer.left(1400));
-        QTest::qWait(50);
-        const qreal end = list->property("originY").toDouble() + list->property("contentHeight").toDouble();
-        QVERIFY(qAbs(end - (list->property("contentY").toDouble() + list->height())) < 1);
+        const auto atEnd = [&] {
+            const qreal end = list->property("originY").toDouble() + list->property("contentHeight").toDouble();
+            return qAbs(end - (list->property("contentY").toDouble() + list->height())) < 1;
+        };
+        QTRY_VERIFY(atEnd());
         chat.stop();
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
     }
@@ -221,10 +223,10 @@ private slots:
             model->setText(row, longAnswer.left(n));
             QTest::qWait(1);
         }
-        QTest::qWait(200);
-        QVERIFY2(gap() >= 0 && gap() <= 12, qPrintable(QString::number(gap())));
+        QTRY_VERIFY2(gap() >= 0 && gap() <= 12, qPrintable(QString::number(gap())));
         chat.stop();
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        // Al acabar se recoloca: se le da un momento y tiene que seguir en su sitio.
         QTest::qWait(300);
         QVERIFY2(gap() >= 0 && gap() <= 12, qPrintable(QString::number(gap())));
     }

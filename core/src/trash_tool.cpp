@@ -127,12 +127,24 @@ TrashTool::Bin TrashTool::systemBin(const QString& path) {
     }
 #ifdef Q_OS_WIN
     const QStorageInfo volume(path);
-    const QString root = QDir::toNativeSeparators(volume.rootPath());
+    // De una letra hecha con `subst` Qt no sabe decir el volumen: su raíz es la
+    // letra, y lo que mide el disco se le pregunta a Windows, que sí lo sabe.
+    QString root = QDir::toNativeSeparators(volume.rootPath());
+    qint64 total = volume.bytesTotal();
+    const QString clean = QDir::toNativeSeparators(QDir::cleanPath(path));
+    if ((root.isEmpty() || total <= 0) && clean.size() >= 2 && clean.at(1) == QLatin1Char(':')) {
+        root = clean.left(2) + QLatin1Char('\\');
+        ULARGE_INTEGER size = {};
+        if (GetDiskFreeSpaceExW(reinterpret_cast<const wchar_t*>(root.utf16()), nullptr, &size, nullptr))
+            total = qint64(size.QuadPart);
+    }
     const qint64 gb = 1024LL * 1024 * 1024;
     // Sin nada dicho en el registro, el tope de siempre de Windows. También si
-    // no se llega a saber qué volumen es (una letra hecha con `subst`, un
-    // montaje raro): sin tope conocido no se miraría si cabe.
-    bin.limit = qMin(volume.bytesTotal(), 40 * gb) / 10 + qMax<qint64>(0, volume.bytesTotal() - 40 * gb) / 20;
+    // no se llega a saber qué volumen es (esa letra de `subst`, un montaje
+    // raro): sin tope conocido no se miraría si cabe. Si ni el tamaño se
+    // sabe, el tope queda sin conocer (-1) en vez de en cero.
+    if (total > 0)
+        bin.limit = qMin(total, 40 * gb) / 10 + qMax<qint64>(0, total - 40 * gb) / 20;
     wchar_t name[64] = {};
     if (GetVolumeNameForVolumeMountPointW(reinterpret_cast<const wchar_t*>(root.utf16()), name, 64)) {
         // «\\?\Volume{guid}\» → «{guid}»

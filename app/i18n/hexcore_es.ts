@@ -139,13 +139,6 @@
     </message>
 </context>
 <context>
-    <name>AgentToolGroup</name>
-    <message>
-        <source>It asks you before changing anything.</source>
-        <translation type="vanished">Te pregunta antes de cambiar nada.</translation>
-    </message>
-</context>
-<context>
     <name>AgentToolsDialog</name>
     <message>
         <location filename="../AgentToolsDialog.qml" line="19"/>
@@ -424,25 +417,9 @@
         <translation>Reintentar</translation>
     </message>
     <message>
-        <source>Text model</source>
-        <translation type="vanished">Modelo de texto</translation>
-    </message>
-    <message>
         <location filename="../ConversationHeader.qml" line="167"/>
         <source>Image model</source>
         <translation>Modelo de imagen</translation>
-    </message>
-    <message>
-        <source>context %1 / %2</source>
-        <translation type="vanished">contexto %1 / %2</translation>
-    </message>
-    <message>
-        <source>Times trimmed to fit: %1</source>
-        <translation type="vanished">Veces que se ha recortado para caber: %1</translation>
-    </message>
-    <message>
-        <source>%1 tok/s</source>
-        <translation type="vanished">%1 tok/s</translation>
     </message>
 </context>
 <context>
@@ -1029,22 +1006,6 @@
         <translation>Memoria de la tarjeta</translation>
     </message>
     <message>
-        <source>Nothing loaded.</source>
-        <translation type="vanished">No hay nada cargado.</translation>
-    </message>
-    <message>
-        <source>Loaded now: %1</source>
-        <translation type="vanished">Cargado ahora: %1</translation>
-    </message>
-    <message>
-        <source>vision</source>
-        <translation type="vanished">visión</translation>
-    </message>
-    <message>
-        <source>text only</source>
-        <translation type="vanished">solo texto</translation>
-    </message>
-    <message>
         <location filename="../EnginePage.qml" line="368"/>
         <source>Not saved yet: press Save and reload to apply these changes. If you leave, they are lost.</source>
         <translation>Aún sin guardar: pulsa «Guardar y recargar» para aplicar estos cambios. Si sales, se pierden.</translation>
@@ -1144,10 +1105,6 @@
         <location filename="../EnginePage.qml" line="526"/>
         <source>Delete…</source>
         <translation>Borrar…</translation>
-    </message>
-    <message>
-        <source>Memory</source>
-        <translation type="vanished">Memoria</translation>
     </message>
     <message>
         <location filename="../EnginePage.qml" line="548"/>
@@ -1601,10 +1558,6 @@
         <translation>Lo puede usar cualquier equipo de casa o de tu Tailscale, sin emparejar nada. Por la red de casa va sin cifrar; por Tailscale, cifrado.</translation>
     </message>
     <message>
-        <source>Waiting: the first computer at home that pairs keeps it. In it, Settings › Engine and model › Another computer.</source>
-        <translation type="vanished">Esperando: el primer equipo de casa que se empareje se lo queda. En él, Configuración › Motor y modelo › Otro equipo.</translation>
-    </message>
-    <message>
         <location filename="../LendEngineGroup.qml" line="30"/>
         <source>Ready. While another computer uses it, this one releases its own model.</source>
         <translation>Listo. Mientras otro equipo lo usa, este suelta su propio modelo.</translation>
@@ -1618,30 +1571,6 @@
         <location filename="../LendEngineGroup.qml" line="43"/>
         <source>Off</source>
         <translation>Apagado</translation>
-    </message>
-    <message>
-        <source>Pair another computer</source>
-        <translation type="vanished">Emparejar otro equipo</translation>
-    </message>
-    <message>
-        <source>Open for ten minutes: pair it now from the other computer.</source>
-        <translation type="vanished">Abierto diez minutos: emparéjalo ahora desde el otro equipo.</translation>
-    </message>
-    <message>
-        <source>Only the computers already paired can use it. To add another, open pairing for a while.</source>
-        <translation type="vanished">Solo lo pueden usar los equipos ya emparejados. Para añadir otro, abre el emparejamiento un rato.</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="vanished">Cerrar</translation>
-    </message>
-    <message>
-        <source>Allow for 10 minutes</source>
-        <translation type="vanished">Permitir 10 minutos</translation>
-    </message>
-    <message>
-        <source>Through the home network it goes unencrypted; through Tailscale, encrypted, and only for computers already paired at home.</source>
-        <translation type="vanished">Por la red de casa va sin cifrar; por Tailscale, cifrado, y solo para equipos ya emparejados en casa.</translation>
     </message>
     <message>
         <location filename="../LendEngineGroup.qml" line="58"/>
@@ -1814,70 +1743,14 @@
         <translation>%1 está en pausa al %2 %. Se sigue en Configuración › Modelos.</translation>
     </message>
     <message>
-        <source>Details</source>
-        <translation type="vanished">Detalles</translation>
-    </message>
-    <message>
-        <source>Attach and web</source>
-        <translation type="vanished">Adjuntar y web</translation>
-    </message>
-    <message>
-        <source>Attach files, or search the web</source>
-        <translation type="vanished">Adjuntar archivos o buscar en la web</translation>
-    </message>
-    <message>
-        <source>Attach files</source>
-        <translation type="vanished">Adjuntar archivos</translation>
-    </message>
-    <message>
-        <source>Images, PDF or text</source>
-        <translation type="vanished">Imágenes, PDF o texto</translation>
-    </message>
-    <message>
-        <source>PDF or text</source>
-        <translation type="vanished">PDF o texto</translation>
-    </message>
-    <message>
-        <source>Search the web</source>
-        <translation type="vanished">Buscar en la web</translation>
-    </message>
-    <message>
-        <source>Before answering. What is searched goes to the search engine.</source>
-        <translation type="vanished">Antes de contestar. Lo que se busca va al buscador.</translation>
-    </message>
-    <message>
-        <source>Web search on. Press to turn it off.</source>
-        <translation type="vanished">Búsqueda web encendida. Pulsa para apagarla.</translation>
-    </message>
-    <message>
         <location filename="../Main.qml" line="79"/>
         <source>Web</source>
         <translation>Web</translation>
     </message>
     <message>
-        <source>Search the web before answering. What is searched is sent to the search engine.</source>
-        <translation type="vanished">Buscar en la web antes de contestar. Lo que se busca se envía al buscador.</translation>
-    </message>
-    <message>
         <location filename="../Main.qml" line="380"/>
         <source>Show the sidebar</source>
         <translation>Mostrar la barra lateral</translation>
-    </message>
-    <message>
-        <source>Write a message. Enter sends, Shift+Enter adds a line.</source>
-        <translation type="vanished">Escribe un mensaje. Intro envía, Mayús+Intro añade una línea.</translation>
-    </message>
-    <message>
-        <source>Attach</source>
-        <translation type="vanished">Adjuntar</translation>
-    </message>
-    <message>
-        <source>Attach images or documents (text, PDF)</source>
-        <translation type="vanished">Adjuntar imágenes o documentos (texto, PDF)</translation>
-    </message>
-    <message>
-        <source>Attach documents (text, PDF)</source>
-        <translation type="vanished">Adjuntar documentos (texto, PDF)</translation>
     </message>
 </context>
 <context>
@@ -1998,13 +1871,6 @@
 </context>
 <context>
     <name>MessageItem</name>
-    <message numerus="yes">
-        <source>%n items</source>
-        <translation type="vanished">
-            <numerusform>%n elemento</numerusform>
-            <numerusform>%n elementos</numerusform>
-        </translation>
-    </message>
     <message>
         <location filename="../MessageItem.qml" line="40"/>
         <source>Web search</source>
@@ -2189,10 +2055,6 @@
         <translation>Recomendada para tu tarjeta (%1 GB): %2.</translation>
     </message>
     <message>
-        <source>The catalog: models are downloaded only when you ask, and kept in the models folder. Once downloaded, choose which one is used for text and which for images in Engine and model. Without Internet, the ones already downloaded keep working.</source>
-        <translation type="vanished">El catálogo: los modelos se bajan solo cuando lo pides y se guardan en la carpeta de modelos. Una vez bajados, elige en Motor y modelo cuál se usa para texto y cuál para imágenes. Sin Internet, los que ya están bajados siguen funcionando.</translation>
-    </message>
-    <message>
         <location filename="../ModelsPage.qml" line="121"/>
         <source>Text</source>
         <translation>Texto</translation>
@@ -2211,10 +2073,6 @@
         <location filename="../ModelsPage.qml" line="129"/>
         <source>Models that create images</source>
         <translation>Modelos que crean imágenes</translation>
-    </message>
-    <message>
-        <source>Catalog</source>
-        <translation type="vanished">Catálogo</translation>
     </message>
     <message>
         <location filename="../ModelsPage.qml" line="143"/>
@@ -2375,10 +2233,6 @@
 <context>
     <name>PairingLink</name>
     <message>
-        <source>Without a camera (a laptop, another PC), open this link in its browser:</source>
-        <translation type="vanished">Sin cámara (un portátil, otro PC), abre este enlace en su navegador:</translation>
-    </message>
-    <message>
         <location filename="../PairingLink.qml" line="20"/>
         <source>Without a camera (a laptop, another PC), open this address in its browser:</source>
         <translation>Sin cámara (un portátil, otro PC), abre esta dirección en su navegador:</translation>
@@ -2405,49 +2259,6 @@
         <location filename="../PermissionCard.qml" line="101"/>
         <source>In total: %1</source>
         <translation>En total: %1</translation>
-    </message>
-</context>
-<context>
-    <name>PermissionDialog</name>
-    <message>
-        <source>Move to the recycle bin?</source>
-        <translation type="vanished">¿Mandar a la papelera?</translation>
-    </message>
-    <message>
-        <source>Delete for good?</source>
-        <translation type="vanished">¿Borrar del todo?</translation>
-    </message>
-    <message>
-        <source>The agent wants to delete this for good. It does not go to the recycle bin and cannot be restored.</source>
-        <translation type="vanished">El agente quiere borrar esto del todo. No va a la papelera y no se puede recuperar.</translation>
-    </message>
-    <message>
-        <source>The agent wants to send this to the recycle bin. You can restore it from there.</source>
-        <translation type="vanished">El agente quiere mandar esto a la papelera. Desde ahí se puede recuperar.</translation>
-    </message>
-    <message>
-        <source>%1 · %L2 files</source>
-        <translation type="vanished">%1 · %L2 ficheros</translation>
-    </message>
-    <message>
-        <source>In total: %1</source>
-        <translation type="vanished">En total: %1</translation>
-    </message>
-    <message>
-        <source>Move to the recycle bin</source>
-        <translation type="vanished">Mandar a la papelera</translation>
-    </message>
-    <message>
-        <source>Delete for good</source>
-        <translation type="vanished">Borrar del todo</translation>
-    </message>
-    <message>
-        <source>Do not move anything</source>
-        <translation type="vanished">No mover nada</translation>
-    </message>
-    <message>
-        <source>Do not delete anything</source>
-        <translation type="vanished">No borrar nada</translation>
     </message>
 </context>
 <context>
@@ -2731,21 +2542,9 @@
         <translation>Ese Hex aún no tiene cuenta. Créala aquí: con ella entrarán tu móvil y tus otros equipos.</translation>
     </message>
     <message>
-        <source>Choose the one to use. The first computer that pairs keeps it; for another one, allow it on that computer first.</source>
-        <translation type="vanished">Elige el que quieres usar. El primer equipo que se empareja se lo queda; para otro, permítelo antes en ese equipo.</translation>
-    </message>
-    <message>
         <location filename="../RemoteEngineGroup.qml" line="88"/>
         <source>Look again</source>
         <translation>Volver a buscar</translation>
-    </message>
-    <message>
-        <source>%1 · already paired with another computer</source>
-        <translation type="vanished">%1 · ya emparejado con otro equipo</translation>
-    </message>
-    <message>
-        <source>Pair</source>
-        <translation type="vanished">Emparejar</translation>
     </message>
     <message>
         <location filename="../RemoteEngineGroup.qml" line="162"/>
@@ -2977,30 +2776,6 @@
         <translation>Quitarlo lo desconecta; vuelve si abre Hex otra vez desde la red de casa o Tailscale. Para que no entre nadie, apaga el acceso.</translation>
     </message>
     <message>
-        <source>Pair a phone</source>
-        <translation type="vanished">Emparejar un móvil</translation>
-    </message>
-    <message>
-        <source>1. Connect the phone to the same Wi-Fi as this computer.
-2. Scan the code with the phone&apos;s camera.
-3. Hex opens in the phone&apos;s browser. From its menu you can add it to the home screen.</source>
-        <translation type="vanished">1. Conecta el móvil a la misma wifi que este ordenador.
-2. Escanea el código con la cámara del móvil.
-3. Hex se abre en el navegador del móvil. Desde su menú puedes añadirlo a la pantalla de inicio.</translation>
-    </message>
-    <message>
-        <source>The code works once and expires in %1 min.</source>
-        <translation type="vanished">El código vale una vez y caduca en %1 min.</translation>
-    </message>
-    <message>
-        <source>This code has been used or has expired. Make a new one to pair another phone.</source>
-        <translation type="vanished">Este código ya se usó o ha caducado. Genera otro para emparejar otro móvil.</translation>
-    </message>
-    <message>
-        <source>New code</source>
-        <translation type="vanished">Código nuevo</translation>
-    </message>
-    <message>
         <location filename="../RemotePage.qml" line="197"/>
         <source>On the local network the connection is not encrypted: someone on the same network could read what is sent. Use it at home, not on a shared or public Wi-Fi. The first time, Windows may ask whether Hex can use the network: allow it on private networks.</source>
         <translation>En la red local la conexión no va cifrada: alguien en la misma red podría leer lo que se manda. Úsalo en casa, no en una wifi compartida o pública. La primera vez, Windows puede preguntar si Hex puede usar la red: permítelo en redes privadas.</translation>
@@ -3032,141 +2807,14 @@
         <translation>Conseguir Tailscale</translation>
     </message>
     <message>
-        <source>1. Install Tailscale on the phone and sign in with the same account as on this computer.
-2. With Tailscale connected on the phone, scan the code with its camera.
-3. Hex opens in the phone&apos;s browser. From its menu you can add it to the home screen.</source>
-        <translation type="vanished">1. Instala Tailscale en el móvil e inicia sesión con la misma cuenta que en este ordenador.
-2. Con Tailscale conectado en el móvil, escanea el código con su cámara.
-3. Hex se abre en el navegador del móvil. Desde su menú puedes añadirlo a la pantalla de inicio.</translation>
-    </message>
-    <message>
-        <source>Tailscale encrypts the connection, so it also works away from home. Only the devices of your Tailscale account can reach this computer, and they still need the code to pair.</source>
-        <translation type="vanished">Tailscale cifra la conexión, así que también funciona fuera de casa. Solo los aparatos de tu cuenta de Tailscale llegan a este ordenador, y aun así necesitan el código para emparejarse.</translation>
-    </message>
-    <message>
-        <source>Paired devices</source>
-        <translation type="vanished">Aparatos emparejados</translation>
-    </message>
-    <message>
         <location filename="../RemotePage.qml" line="315"/>
         <source>None yet.</source>
         <translation>Ninguno todavía.</translation>
     </message>
     <message>
-        <source>Paired on %1 · connected now</source>
-        <translation type="vanished">Emparejado el %1 · conectado ahora</translation>
-    </message>
-    <message>
-        <source>Paired on %1 · last seen %2</source>
-        <translation type="vanished">Emparejado el %1 · visto por última vez el %2</translation>
-    </message>
-    <message>
         <location filename="../RemotePage.qml" line="332"/>
         <source>Remove</source>
         <translation>Quitar</translation>
-    </message>
-    <message>
-        <source>A removed phone stops working at once and needs a new code to come back. Turning off the network does not remove them.</source>
-        <translation type="vanished">Un móvil quitado deja de funcionar al momento y necesita un código nuevo para volver. Apagar la red no los quita.</translation>
-    </message>
-</context>
-<context>
-    <name>SettingsView</name>
-    <message>
-        <source>tools</source>
-        <translation type="vanished">herramientas</translation>
-    </message>
-    <message>
-        <source>thinks</source>
-        <translation type="vanished">piensa</translation>
-    </message>
-    <message>
-        <source>The HNF file with the weights of the model you talk to.</source>
-        <translation type="vanished">El archivo HNF con los pesos del modelo con el que hablas.</translation>
-    </message>
-    <message>
-        <source>There are no image models in this folder yet.</source>
-        <translation type="vanished">Aún no hay modelos de imagen en esta carpeta.</translation>
-    </message>
-    <message>
-        <source>You said: “%1”</source>
-        <translation type="vanished">Dijiste: «%1»</translation>
-    </message>
-    <message>
-        <source>Engine and model</source>
-        <translation type="vanished">Motor y modelo</translation>
-    </message>
-    <message>
-        <source>Installed.</source>
-        <translation type="vanished">Instalado.</translation>
-    </message>
-    <message>
-        <source>Model</source>
-        <translation type="vanished">Modelo</translation>
-    </message>
-    <message>
-        <source>Path to the HNF model</source>
-        <translation type="vanished">Ruta del modelo HNF</translation>
-    </message>
-    <message>
-        <source>tokens</source>
-        <translation type="vanished">tokens</translation>
-    </message>
-    <message>
-        <source>The conversation on screen is kept.</source>
-        <translation type="vanished">La conversación en pantalla se conserva.</translation>
-    </message>
-    <message>
-        <source>Models</source>
-        <translation type="vanished">Modelos</translation>
-    </message>
-    <message>
-        <source>Models are downloaded from the catalog only when you ask, and kept in the models folder. Without Internet, the ones already downloaded keep working.</source>
-        <translation type="vanished">Los modelos se bajan del catálogo solo cuando lo pides y se guardan en la carpeta de modelos. Sin Internet, los que ya están bajados siguen funcionando.</translation>
-    </message>
-    <message>
-        <source>On this computer</source>
-        <translation type="vanished">En este equipo</translation>
-    </message>
-    <message>
-        <source>There are no models in this folder yet.</source>
-        <translation type="vanished">Todavía no hay modelos en esta carpeta.</translation>
-    </message>
-    <message>
-        <source>The HNF file with the model&apos;s weights.</source>
-        <translation type="vanished">El fichero HNF con los pesos del modelo.</translation>
-    </message>
-    <message>
-        <source>Conversation</source>
-        <translation type="vanished">Conversación</translation>
-    </message>
-    <message>
-        <source>When needed</source>
-        <translation type="vanished">Cuando haga falta</translation>
-    </message>
-    <message>
-        <source>With the Web button on, the model can search and read pages before answering. Choose the search engine: DuckDuckGo needs nothing, the others need your key or your own server. Keys are kept in a separate file on this computer and are not shown again.</source>
-        <translation type="vanished">Con el botón Web encendido, el modelo puede buscar y leer páginas antes de contestar. Elige el buscador: DuckDuckGo no necesita nada; los demás, tu clave o tu propio servidor. Las claves se guardan en un fichero aparte en este equipo y no se vuelven a enseñar.</translation>
-    </message>
-    <message>
-        <source>With the Web button on, Hex-core searches before answering: the model writes the query, the first pages are read and given to it as sources. Searches go to DuckDuckGo, or to Tavily if you put your own key here. The key is kept in the settings file on this computer.</source>
-        <translation type="vanished">Con el botón Web puesto, Hex-core busca antes de contestar: el modelo escribe la consulta, se leen las primeras páginas y se le dan como fuentes. Las búsquedas van a DuckDuckGo, o a Tavily si pones aquí tu clave. La clave se guarda en el fichero de ajustes de este equipo.</translation>
-    </message>
-    <message>
-        <source>Tavily key</source>
-        <translation type="vanished">Clave de Tavily</translation>
-    </message>
-    <message>
-        <source>None: DuckDuckGo</source>
-        <translation type="vanished">Sin clave: DuckDuckGo</translation>
-    </message>
-    <message>
-        <source>Interface</source>
-        <translation type="vanished">Interfaz</translation>
-    </message>
-    <message>
-        <source>Data</source>
-        <translation type="vanished">Datos</translation>
     </message>
 </context>
 <context>
@@ -3200,10 +2848,6 @@
         <location filename="../Sidebar.qml" line="185"/>
         <source>New conversation</source>
         <translation>Conversación nueva</translation>
-    </message>
-    <message>
-        <source>Conversations</source>
-        <translation type="vanished">Conversaciones</translation>
     </message>
     <message>
         <location filename="../Sidebar.qml" line="39"/>
@@ -3264,10 +2908,6 @@
         <location filename="../Sidebar.qml" line="320"/>
         <source>None turned on.</source>
         <translation>Ninguna encendida.</translation>
-    </message>
-    <message>
-        <source>%1 Asks before changing anything.</source>
-        <translation type="vanished">%1 Pregunta antes de cambiar nada.</translation>
     </message>
     <message>
         <location filename="../Sidebar.qml" line="330"/>
@@ -3693,10 +3333,6 @@
         <location filename="../WelcomeModels.qml" line="52"/>
         <source>Choose your first model</source>
         <translation>Elige tu primer modelo</translation>
-    </message>
-    <message>
-        <source>These fit your card. It starts downloading as soon as you pick it; you can carry on meanwhile.</source>
-        <translation type="vanished">Estos caben en tu tarjeta. Empieza a bajar en cuanto lo eliges, y mientras puedes seguir.</translation>
     </message>
     <message>
         <location filename="../WelcomeModels.qml" line="60"/>
@@ -4216,26 +3852,6 @@
         <translation>El motor se ha detenido.</translation>
     </message>
     <message>
-        <source>the model chosen for images is not an image model</source>
-        <translation type="vanished">el modelo elegido para imágenes no es un modelo de imagen</translation>
-    </message>
-    <message>
-        <source>the image engine stopped</source>
-        <translation type="vanished">el motor de imagen se paró</translation>
-    </message>
-    <message>
-        <source>Creating the image… %1 of %2</source>
-        <translation type="vanished">Creando la imagen… %1 de %2</translation>
-    </message>
-    <message>
-        <source>Finishing the image…</source>
-        <translation type="vanished">Terminando la imagen…</translation>
-    </message>
-    <message>
-        <source>Making room for the image model…</source>
-        <translation type="vanished">Haciendo sitio al modelo de imagen…</translation>
-    </message>
-    <message>
         <location filename="../../core/src/chat_session_turn.cpp" line="96"/>
         <source>Image</source>
         <translation>Imagen</translation>
@@ -4247,41 +3863,9 @@
         <translation>eso no es una carpeta de este equipo</translation>
     </message>
     <message>
-        <source>Creating the document…</source>
-        <translation type="vanished">Creando el documento…</translation>
-    </message>
-    <message>
         <location filename="../../core/src/chat_session_images.cpp" line="162"/>
         <source>Preparing the image…</source>
         <translation>Preparando la imagen…</translation>
-    </message>
-    <message>
-        <source>Using the web…</source>
-        <translation type="vanished">Usando la web…</translation>
-    </message>
-    <message>
-        <source>Writing the answer…</source>
-        <translation type="vanished">Escribiendo la respuesta…</translation>
-    </message>
-    <message>
-        <source>Writing the document…</source>
-        <translation type="vanished">Escribiendo el documento…</translation>
-    </message>
-    <message>
-        <source>Loading the image model…</source>
-        <translation type="vanished">Cargando el modelo de imagen…</translation>
-    </message>
-    <message>
-        <source>Creating the image…</source>
-        <translation type="vanished">Creando la imagen…</translation>
-    </message>
-    <message>
-        <source>the image engine sent an incomplete image</source>
-        <translation type="vanished">el motor de imagen mandó una imagen incompleta</translation>
-    </message>
-    <message>
-        <source>the image could not be saved</source>
-        <translation type="vanished">no se pudo guardar la imagen</translation>
     </message>
     <message>
         <location filename="../../core/src/chat_session_images.cpp" line="79"/>
@@ -4298,37 +3882,9 @@
         <source>The model tried to use a tool but wrote the call wrong.</source>
         <translation>El modelo intentó usar una herramienta pero escribió mal la llamada.</translation>
     </message>
-    <message>
-        <source>The search returned nothing.</source>
-        <translation type="vanished">La búsqueda no devolvió nada.</translation>
-    </message>
-    <message>
-        <source>Searching the web…</source>
-        <translation type="vanished">Buscando en la web…</translation>
-    </message>
-    <message>
-        <source>Searching the web: %1</source>
-        <translation type="vanished">Buscando en la web: %1</translation>
-    </message>
-    <message>
-        <source>Reading pages: %1</source>
-        <translation type="vanished">Leyendo páginas: %1</translation>
-    </message>
-    <message>
-        <source>None of the pages could be read.</source>
-        <translation type="vanished">No se pudo leer ninguna de las páginas.</translation>
-    </message>
-    <message>
-        <source>Reading the sources…</source>
-        <translation type="vanished">Leyendo las fuentes…</translation>
-    </message>
 </context>
 <context>
     <name>hexcore::DiskExplorer</name>
-    <message>
-        <source>Explore the disk</source>
-        <translation type="vanished">Explorar el disco</translation>
-    </message>
     <message>
         <location filename="../../core/src/disk_tools.cpp" line="352"/>
         <source>Disk</source>

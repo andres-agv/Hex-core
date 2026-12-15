@@ -5,6 +5,8 @@
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QProcess>
+#include <QScopeGuard>
 #include <QStorageInfo>
 #include <QThread>
 
@@ -428,6 +430,35 @@ private slots:
     // Salir con una de estas trabajando: se espera a que acabe antes de
     // destruir lo que usa, no después. El testigo va dentro de la función que
     // la herramienta guarda: se destruye con sus miembros.
+    // Una letra hecha con `subst` no es un volumen: Windows no dice cuál es su
+    // papelera. Aun así se le da el tope de siempre, para mirar si cabe, en
+    // vez de darla por quitada o sin tope.
+    void laPapeleraDeUnaLetraDeSubst() {
+#ifndef Q_OS_WIN
+        QSKIP("Solo en Windows");
+#else
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QString letter;
+        for (char c = 'Z'; c >= 'G' && letter.isEmpty(); --c)
+            if (!QDir(QStringLiteral("%1:/").arg(QLatin1Char(c))).exists())
+                letter = QStringLiteral("%1:").arg(QLatin1Char(c));
+        if (letter.isEmpty())
+            QSKIP("No queda ninguna letra de unidad libre");
+        if (QProcess::execute(QStringLiteral("subst"), {letter, QDir::toNativeSeparators(dir.path())}) != 0)
+            QSKIP("subst no se pudo usar");
+        const auto undo = qScopeGuard([&] { QProcess::execute(QStringLiteral("subst"), {letter, QStringLiteral("/d")}); });
+        QVERIFY(QDir(letter + QLatin1Char('/')).exists());
+        const hexcore::TrashTool::Bin real = hexcore::TrashTool::systemBin(dir.path());
+        const hexcore::TrashTool::Bin bin = hexcore::TrashTool::systemBin(letter + QStringLiteral("/fichero.bin"));
+        QVERIFY(!bin.off);
+        QVERIFY2(bin.limit > 0, qPrintable(QString::number(bin.limit)));
+        // Es el mismo disco que la carpeta de verdad: un tope del mismo orden.
+        QVERIFY2(real.limit <= 0 || (bin.limit >= real.limit / 4 && bin.limit <= real.limit * 4),
+                 qPrintable(QStringLiteral("%1 frente a %2").arg(bin.limit).arg(real.limit)));
+#endif
+    }
+
     void salirConLaHerramientaTrabajandoEsperaAntes() {
         struct Witness {
             std::shared_ptr<std::atomic_bool> gone;

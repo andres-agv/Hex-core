@@ -220,8 +220,7 @@ private slots:
         rig.service.setEnabled(false);
         rig.chat.send(QStringLiteral("Recuerda que mi hermana se llama Lucía."));
         QVERIFY(rig.idle());
-        QTest::qWait(200);
-        QCOMPARE(rig.memory.facts().size(), 1);
+        QTRY_COMPARE_WITH_TIMEOUT(rig.memory.facts().size(), 1, 5000);
         const QString answer = rig.chat.messages()->data(rig.chat.messages()->index(1), hexcore::MessageModel::TextRole).toString();
         QVERIFY2(!answer.contains(QStringLiteral("vegetariano")), qPrintable(answer));
         QVERIFY2(!answer.contains(hexcore::memory::rememberNote()), qPrintable(answer));
