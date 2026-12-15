@@ -89,7 +89,11 @@ details.thinking div { white-space: pre-wrap; font-size: 14px; color: var(--mute
 .banner { background: var(--card); color: var(--soft); font-size: 13.5px; padding: 8px 14px; text-align: center; }
 footer { background: var(--window); padding: 6px 10px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
 .composer { background: var(--surface); border-radius: 22px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
-.attach-row { display: flex; gap: 6px; flex-wrap: wrap; padding: 4px 4px 0; }
+.attach-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 4px 4px 0; }
+.doc-chip { display: flex; align-items: center; gap: 6px; font-size: 13px; background: var(--card); color: var(--soft);
+  padding: 5px 6px 5px 12px; border-radius: 999px; max-width: 100%; }
+.doc-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-chip button { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); color: var(--text); }
 .thumb { position: relative; }
 .thumb img { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; display: block; }
 .thumb button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%;

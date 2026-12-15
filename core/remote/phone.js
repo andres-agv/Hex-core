@@ -7,6 +7,8 @@ const $ = id => document.getElementById(id);
 let key = localStorage.getItem("hexKey") || "";
 let state = {}, messages = [], conversations = { current: 0, list: [] };
 let pending = [];          // fotos elegidas: {data (base64), url}
+let pendingDocs = [];      // ficheros elegidos: {name, data (base64)}
+const MAX_DOCS = 4, MAX_DOC_BYTES = 8 * 1024 * 1024;
 let imageCache = new Map();
 let streamAbort = null, retry = 0;
 // La respuesta en curso sale letra a letra entre un evento y el siguiente,
@@ -217,7 +219,7 @@ function updateComposer() {
   btn.classList.toggle("stop", generating);
   $("sendIcon").innerHTML = generating ? '<rect x="5" y="5" width="14" height="14" rx="2"/>'
                                        : '<path d="M12 19V5M5 12l7-7 7 7"/>';
-  const hasContent = $("input").value.trim() !== "" || pending.length > 0;
+  const hasContent = $("input").value.trim() !== "" || pending.length > 0 || pendingDocs.length > 0;
   btn.disabled = !generating && (state.state !== "ready" || !hasContent);
 }
 
@@ -300,18 +302,23 @@ async function post(path, body) {
 async function send() {
   if (working()) { post("/api/stop"); return; }
   const text = $("input").value;
-  if (!text.trim() && !pending.length) return;
+  if (!text.trim() && !pending.length && !pendingDocs.length) return;
   const images = pending.map(p => p.data);
   $("sendBtn").disabled = true;
-  const r = await post("/api/send", { text, images });
+  const r = await post("/api/send", { text, images, documents: pendingDocs });
   if (r && r.ok) {
     $("input").value = "";
     pending = [];
+    pendingDocs = [];
     renderAttachments();
     autosize();
     scrollDown();
   } else if (r && r.status === 413) {
-    flash(t("tooBig"));
+    flash(t(pendingDocs.length ? "fileTooBig" : "tooBig"));
+  } else if (r && r.status === 400) {
+    // Un fichero que Hex no sabe leer: dice cuál y por qué.
+    const why = await r.json().catch(() => ({}));
+    flash(why.error === "document" ? t("fileUnreadable") + (why.why ? " " + why.why : "") : t("sendFailed"));
   } else if (r) {
     flash(t("sendFailed"));
   }
@@ -350,7 +357,7 @@ function shrink(file) {
 function renderAttachments() {
   const row = $("attachRow");
   row.innerHTML = "";
-  row.classList.toggle("hidden", pending.length === 0);
+  row.classList.toggle("hidden", pending.length === 0 && pendingDocs.length === 0);
   pending.forEach((p, k) => {
     const th = el("div", "thumb");
     const img = el("img"); img.src = p.url; th.appendChild(img);
@@ -358,6 +365,14 @@ function renderAttachments() {
     x.onclick = () => { pending.splice(k, 1); renderAttachments(); updateComposer(); };
     th.appendChild(x);
     row.appendChild(th);
+  });
+  pendingDocs.forEach((d, k) => {
+    const chip = el("div", "doc-chip");
+    chip.appendChild(el("span", "", d.name));
+    const x = el("button", "", "×");
+    x.onclick = () => { pendingDocs.splice(k, 1); renderAttachments(); updateComposer(); };
+    chip.appendChild(x);
+    row.appendChild(chip);
   });
 }
 
@@ -381,6 +396,26 @@ async function addPhotos(e) {
   renderAttachments();
   updateComposer();
 }
+// Un fichero (PDF o texto) va tal cual: Hex le saca el texto en el ordenador.
+function readFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({ name: file.name, data: String(reader.result).split(",")[1] || "" });
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+async function addDocs(e) {
+  for (const f of e.target.files) {
+    if (pendingDocs.length >= MAX_DOCS) { flash(t("fileTooMany")); break; }
+    if (f.size > MAX_DOC_BYTES) { flash(t("fileTooBig")); continue; }
+    try { pendingDocs.push(await readFile(f)); } catch (err) {}
+  }
+  e.target.value = "";
+  renderAttachments();
+  updateComposer();
+}
+$("docInput").onchange = addDocs;
 $("fileInput").onchange = addPhotos;
 $("cameraInput").onchange = addPhotos;
 $("input").addEventListener("input", () => { autosize(); updateComposer(); });

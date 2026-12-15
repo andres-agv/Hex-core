@@ -360,6 +360,30 @@ private slots:
         std::unique_ptr<Peer> none(ask(port, "GET", "/api/image?row=1&i=0", key.toUtf8()));
         QCOMPARE(none->status(), 404);
 
+        // Un fichero de texto va con el mensaje, con su nombre (sin la ruta
+        // que traiga) y su texto para el modelo.
+        const auto withFile = [&](const QString& name, const QByteArray& bytes) {
+            const QJsonObject file{{"name", name}, {"data", QString::fromLatin1(bytes.toBase64())}};
+            const QByteArray body = QJsonDocument(QJsonObject{{"text", "lee esto"}, {"documents", QJsonArray{file}}})
+                                        .toJson(QJsonDocument::Compact);
+            return std::unique_ptr<Peer>(ask(port, "POST", "/api/send", key.toUtf8(), body));
+        };
+        const int before = chat.messages()->rowCount();
+        QCOMPARE(withFile(QStringLiteral("../../notas de la obra.txt"), "El hormigon llega el martes.")->status(), 200);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        const QVariantList shown = chat.messages()->index(before).data(MessageModel::DocumentsRole).toList();
+        QCOMPARE(shown.size(), 1);
+        QVERIFY2(shown.first().toMap().value("name").toString() == QStringLiteral("notas de la obra.txt") ||
+                     shown.first().toString() == QStringLiteral("notas de la obra.txt"),
+                 qPrintable(QVariant(shown).toString()));
+        QVERIFY(chat.messages()->index(before + 1).data(MessageModel::TextRole).toString().contains("El hormigon llega el martes."));
+        // Uno que no se sabe leer no manda nada, y se dice cuál.
+        const int rows = chat.messages()->rowCount();
+        std::unique_ptr<Peer> unread = withFile(QStringLiteral("foto.bin"), QByteArray("\x00\x01\x02\xff\xfe\x00\x00\x03", 8).repeated(50));
+        QCOMPARE(unread->status(), 400);
+        QVERIFY(unread->read().contains("\"error\":\"document\"") && unread->read().contains("foto.bin"));
+        QCOMPARE(chat.messages()->rowCount(), rows);
+
         // Un documento creado por el modelo se baja desde el móvil; un archivo
         // de la red no pasa por Hex: el móvil recibe su dirección.
         chat.messages()->setFiles(1, {QVariantMap{{"name", "nota.md"}, {"url", "document:abc123"}, {"document", true},

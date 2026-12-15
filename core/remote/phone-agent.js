@@ -186,17 +186,7 @@ function renderSettings(body) {
   if (busy) body.appendChild(el("p", "sheet-note", t("modelBusy")));
 
   const answer = card(t("answers"), body);
-  if (state.canThink) {
-    const seg = el("div", "segments");
-    seg.style.margin = "10px 12px";
-    ["thinkNo", "thinkLight", "thinkMedium", "thinkHigh"].forEach((k, i) => {
-      const b = el("button", state.thinking === i ? "on" : "", t(k));
-      b.onclick = () => setOption("thinking", i);
-      seg.appendChild(b);
-    });
-    answer.appendChild(row(t("thinkLevel"), t("thinkingHow")));
-    answer.appendChild(seg);
-  }
+  // El razonamiento no va aquí: se elige en el + de la caja, junto al mensaje.
   answer.appendChild(row(t("useWeb"), o.webAvailable === false ? t("webUnavailable") : t("useWebHow"),
                          switchButton(!!o.web, () => setOption("web", !o.web))));
 
@@ -229,7 +219,6 @@ function updatePlus(s) {
   $("cameraBtn").classList.toggle("hidden", !s.vision);
   $("libraryBtn").classList.toggle("hidden", !s.vision);
   $("thinkRow").classList.toggle("hidden", !s.canThink);
-  $("plusBtn").classList.toggle("hidden", !s.vision && !s.canThink);
   // Con razonamiento puesto, el + lleva el acento, como el cerebro del PC.
   $("plusBtn").classList.toggle("thinking", !!s.canThink && s.thinking > 0);
   const bar = $("thinkBar");
@@ -239,12 +228,12 @@ function updatePlus(s) {
     b.onclick = () => { setOption("thinking", i); closePlus(); };
     bar.appendChild(b);
   });
-  if ($("plusBtn").classList.contains("hidden")) closePlus();
 }
 function closePlus() { $("plusMenu").classList.add("hidden"); }
 $("plusBtn").onclick = e => { e.stopPropagation(); $("plusMenu").classList.toggle("hidden"); };
 $("cameraBtn").onclick = () => { closePlus(); $("cameraInput").click(); };
 $("libraryBtn").onclick = () => { closePlus(); $("fileInput").click(); };
+$("docBtn").onclick = () => { closePlus(); $("docInput").click(); };
 document.addEventListener("click", e => {
   if (!$("plusMenu").contains(e.target)) closePlus();
 });

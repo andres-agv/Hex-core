@@ -19,6 +19,7 @@
 
 #include "hexcore/chat_session.hpp"
 #include "hexcore/conversation_store.hpp"
+#include "hexcore/document.hpp"
 #include "hexcore/message_model.hpp"
 
 namespace hexcore {
@@ -27,6 +28,22 @@ namespace {
 
 // Lo más que se aceptan de fotos en un mensaje.
 constexpr int kMaxImages = 6;
+// Ficheros (PDF, texto) por mensaje desde el móvil, y cuánto pesa cada uno.
+constexpr int kMaxDocuments = 4;
+constexpr qsizetype kMaxDocumentBytes = 8 * 1024 * 1024;
+
+// El nombre de un fichero subido, sin nada que lo saque de su carpeta: es lo
+// que se enseña con el mensaje y con lo que se guarda en la carpeta temporal.
+QString uploadName(const QString& given) {
+    QString name = given.section(QLatin1Char('/'), -1).section(QLatin1Char('\\'), -1);
+    for (QChar& c : name)
+        if (c.unicode() < 0x20 || QStringLiteral("<>:\"|?*").contains(c))
+            c = QLatin1Char('_');
+    name = name.trimmed().left(120);
+    while (name.startsWith(QLatin1Char('.')))
+        name.remove(0, 1);
+    return name.isEmpty() ? QStringLiteral("document.txt") : name;
+}
 constexpr int kMaxConversations = 200;
 // Cuánto se espera a que este equipo baje un archivo de la red para el móvil.
 constexpr int kDownloadWaitMs = 120000;
@@ -336,13 +353,41 @@ void RemoteServer::handleSend(QTcpSocket* socket, const HttpRequest& request) {
         }
         paths.append(path);
     }
-    if (text.trimmed().isEmpty() && paths.isEmpty()) {
+    // Los ficheros: se comprueba aquí que se pueden leer (un PDF con texto, o
+    // texto), para decírselo al móvil en vez de mandar un mensaje a medias.
+    const QJsonArray documents = o.value(QLatin1String("documents")).toArray();
+    if (documents.size() > kMaxDocuments) {
+        replyJson(socket, 400, {{QStringLiteral("error"), QStringLiteral("documents")}});
+        return;
+    }
+    QStringList papers;
+    for (const QJsonValue& value : documents) {
+        const QString name = uploadName(value[QLatin1String("name")].toString());
+        const QByteArray data = QByteArray::fromBase64(value[QLatin1String("data")].toString().toLatin1());
+        Document read;
+        QString why;
+        if (data.isEmpty() || data.size() > kMaxDocumentBytes || !loadDocumentData(name, data, &read, &why)) {
+            replyJson(socket, data.size() > kMaxDocumentBytes ? 413 : 400,
+                      {{QStringLiteral("error"), QStringLiteral("document")},
+                       {QStringLiteral("why"), why.isEmpty() ? name : QStringLiteral("%1: %2").arg(name, why)}});
+            return;
+        }
+        // Cada uno en su carpeta: dos con el mismo nombre no se pisan.
+        const QString folder = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        QFile file(m_uploads->filePath(folder + QLatin1Char('/') + name));
+        if (!QDir(m_uploads->path()).mkpath(folder) || !file.open(QIODevice::WriteOnly) || file.write(data) != data.size()) {
+            replyJson(socket, 500, {{QStringLiteral("error"), QStringLiteral("document")}});
+            return;
+        }
+        papers.append(file.fileName());
+    }
+    if (text.trimmed().isEmpty() && paths.isEmpty() && papers.isEmpty()) {
         replyJson(socket, 400, {{QStringLiteral("error"), QStringLiteral("empty")}});
         return;
     }
     // Los ficheros se quedan hasta que se cierra Hex (`m_uploads` es temporal):
     // si el almacén no pudo copiar una, el mensaje sigue apuntando a ella.
-    m_chat->send(text, paths, {}, m_webAllowed && m_chat->webAvailable());
+    m_chat->send(text, paths, papers, m_webAllowed && m_chat->webAvailable());
     replyJson(socket, 200, {{QStringLiteral("ok"), m_chat->state() != ChatSession::State::Ready}});
 }
 
