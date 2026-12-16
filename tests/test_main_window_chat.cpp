@@ -213,7 +213,7 @@ private slots:
         QTRY_VERIFY(window->findChild<QQuickItem*>("agentTools")->isVisible());
         QQuickItem* tool = paintedWith(window->contentItem(), QStringLiteral("agentTool"), QStringLiteral("Disco"));
         QVERIFY(tool);
-        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "files"}));
+        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "open_programs", "files"}));
 
         // Trabaja con ella, y su conversación queda en la lista del agente.
         QVERIFY(say(QStringLiteral("que ocupa sitio aqui")));
@@ -281,7 +281,7 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         // En la barra, el tema encendido con lo suyo que esté encendido.
         QQuickItem* side = window->contentItem();
-        QTRY_VERIFY(paintedWith(side, QStringLiteral("agentToolExtras"), QStringLiteral("1/4")));
+        QTRY_VERIFY(paintedWith(side, QStringLiteral("agentToolExtras"), QStringLiteral("1/3")));
 
         // La pregunta sale en la respuesta, donde se paró, no en una ventana aparte.
         const auto card = [&] { return shown(side, QStringLiteral("permissionCard")); };
@@ -326,7 +326,7 @@ private slots:
         QVERIFY(window);
         chat.setMode(QStringLiteral("agent"));
         QVERIFY(!m_settings.agentToolsChosen());
-        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "files"}));
+        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "open_programs", "files"}));
         QObject* dialog = window->findChild<QObject*>("agentToolsDialog");
         QVERIFY(dialog && !dialog->property("visible").toBool());
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("agentToolsChoose"), "clicked"));
@@ -334,17 +334,19 @@ private slots:
         auto* content = qobject_cast<QQuickItem*>(dialog->property("contentItem").value<QObject*>());
         // El catálogo entero: el tema y lo que cuelga de él, cada cosa con su interruptor.
         for (const char* title : {"Disco", "Papelera", "Borrar del todo",
-                                  "Mover y crear carpetas", "Ficheros"})
+                                  "Mover y crear carpetas", "Abrir programas", "Ficheros"})
             QVERIFY2(paintedWith(content, QStringLiteral("agentToolTitle"), QString::fromUtf8(title)), title);
         const auto toggle = [&](const QString& title) { return paintedWith(content, QStringLiteral("agentToolSwitch"), title); };
         QQuickItem* disk = toggle(QStringLiteral("Disco"));
         QQuickItem* bin = toggle(QStringLiteral("Papelera"));
         QQuickItem* forGood = toggle(QStringLiteral("Borrar del todo"));
         QQuickItem* files = toggle(QStringLiteral("Ficheros"));
-        QVERIFY(disk && bin && forGood && files);
-        // Los temas que solo leen vienen puestos; el de ficheros se quita aquí.
-        QVERIFY(disk->property("on").toBool() && files->property("on").toBool());
+        QQuickItem* programs = toggle(QStringLiteral("Abrir programas"));
+        QVERIFY(disk && bin && forGood && files && programs);
+        // Los temas que no cambian nada vienen puestos; ficheros y programas se quitan aquí.
+        QVERIFY(disk->property("on").toBool() && files->property("on").toBool() && programs->property("on").toBool());
         QVERIFY(QMetaObject::invokeMethod(files, "clicked"));
+        QVERIFY(QMetaObject::invokeMethod(programs, "clicked"));
         QCOMPARE(chat.agentTools(), QStringList{"disk_explore"});
         QVERIFY(!bin->property("on").toBool() && bin->isEnabled());
         QVERIFY(QMetaObject::invokeMethod(bin, "clicked"));
@@ -354,8 +356,8 @@ private slots:
         QVERIFY(m_settings.agentToolsChosen());
         QCOMPARE(m_settings.agentTools(), (QStringList{"disk_explore", "trash"}));
         QTRY_COMPARE(paintedWith(window->contentItem(), QStringLiteral("agentTool"), QStringLiteral("Disco"))
-                         ->property("extras").toString(), QStringLiteral("1 de 4 permisos activos"));
-        QTRY_VERIFY(paintedWith(window->contentItem(), QStringLiteral("agentToolExtras"), QStringLiteral("1/4")));
+                         ->property("extras").toString(), QStringLiteral("1 de 3 permisos activos"));
+        QTRY_VERIFY(paintedWith(window->contentItem(), QStringLiteral("agentToolExtras"), QStringLiteral("1/3")));
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
         if (!folder.isEmpty()) {
             window->resize(1280, 800);

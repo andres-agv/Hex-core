@@ -33,6 +33,10 @@ qt_add_library(hexcore STATIC
     src/running_programs.cpp
     include/hexcore/program_closer.hpp
     src/program_closer.cpp
+    include/hexcore/installed_apps.hpp
+    src/installed_apps.cpp
+    include/hexcore/program_opener.hpp
+    src/program_opener.cpp
     include/hexcore/file_preview.hpp
     src/file_preview.cpp
     include/hexcore/file_tools.hpp
@@ -172,6 +176,8 @@ if(WIN32)
     target_link_libraries(hexcore PRIVATE dxgi)
     # running_programs pregunta al Gestor de reinicio quién tiene un fichero abierto.
     target_link_libraries(hexcore PRIVATE rstrtmgr)
+    # installed_apps lee y abre el menú de aplicaciones del shell (COM).
+    target_link_libraries(hexcore PRIVATE ole32 shell32 uuid)
 endif()
 if(MSVC)
     set_source_files_properties(src/chat_template.cpp PROPERTIES COMPILE_OPTIONS "/bigobj")

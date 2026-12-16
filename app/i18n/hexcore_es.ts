@@ -1913,61 +1913,76 @@
     </message>
     <message>
         <location filename="../MessageItem.qml" line="61"/>
+        <source>Program opened</source>
+        <translation>Programa abierto</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="62"/>
+        <source>Programs listed</source>
+        <translation>Programas mirados</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="63"/>
         <source>Folder created</source>
         <translation>Carpeta creada</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="62"/>
+        <location filename="../MessageItem.qml" line="64"/>
         <source>File read</source>
         <translation>Fichero leído</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="63"/>
+        <location filename="../MessageItem.qml" line="65"/>
         <source>Searched inside files</source>
         <translation>Buscado dentro de ficheros</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="72"/>
+        <location filename="../MessageItem.qml" line="66"/>
+        <source>File created</source>
+        <translation>Fichero creado</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="75"/>
         <source>failed</source>
         <translation>falló</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="72"/>
+        <location filename="../MessageItem.qml" line="75"/>
         <source>%1 failed</source>
         <translation>%1 fallaron</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="86"/>
+        <location filename="../MessageItem.qml" line="89"/>
         <source>Stopped.</source>
         <translation>Detenido.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="87"/>
+        <location filename="../MessageItem.qml" line="90"/>
         <source>Interrupted: Hex closed before the answer was finished.</source>
         <translation>Interrumpida: Hex se cerró antes de acabar la respuesta.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="88"/>
+        <location filename="../MessageItem.qml" line="91"/>
         <source>Cut off: it reached the answer length limit.</source>
         <translation>Cortado: llegó al límite de longitud de la respuesta.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="89"/>
+        <location filename="../MessageItem.qml" line="92"/>
         <source>Cut off: the context is full.</source>
         <translation>Cortado: el contexto está lleno.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="91"/>
+        <location filename="../MessageItem.qml" line="94"/>
         <source>Error: %1</source>
         <translation>Error: %1</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="386"/>
+        <location filename="../MessageItem.qml" line="389"/>
         <source>Copied</source>
         <translation>Copiado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="386"/>
+        <location filename="../MessageItem.qml" line="389"/>
         <source>Copy the answer</source>
         <translation>Copiar la respuesta</translation>
     </message>
@@ -4568,64 +4583,101 @@
 <context>
     <name>hexcore::ProgramCloser</name>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="69"/>
+        <location filename="../../core/src/program_closer.cpp" line="100"/>
         <source>Close programs</source>
         <translation>Cerrar programas</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="70"/>
         <source>Closes the programs that keep a file open when that stops it from being deleted or moved. It shows you which programs first and closes nothing until you accept.</source>
-        <translation>Cierra los programas que tienen un archivo abierto cuando eso impide borrarlo o moverlo. Antes te enseña qué programas son y no cierra nada hasta que aceptas.</translation>
+        <translation type="vanished">Cierra los programas que tienen un archivo abierto cuando eso impide borrarlo o moverlo. Antes te enseña qué programas son y no cierra nada hasta que aceptas.</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="112"/>
+        <location filename="../../core/src/program_closer.cpp" line="101"/>
+        <source>Closes the programs you ask for by name, and the ones that keep a file open when that stops it from being deleted or moved. It shows you which programs first and closes nothing until you accept.</source>
+        <translation>Cierra los programas que le pidas por su nombre y los que tienen abierto un fichero cuando eso no deja borrarlo o moverlo. Antes te enseña cuáles y no cierra nada hasta que aceptes.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_closer.cpp" line="148"/>
         <source>Looking for the programs that use it…</source>
         <translation>Buscando qué programas lo usan…</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="120"/>
+        <location filename="../../core/src/program_closer.cpp" line="156"/>
         <source>Writing the answer…</source>
         <translation>Escribiendo la respuesta…</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="180"/>
+        <location filename="../../core/src/program_closer.cpp" line="227"/>
         <source>process %1</source>
         <translation>proceso %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="184"/>
+        <location filename="../../core/src/program_closer.cpp" line="231"/>
         <source>Close this program?</source>
         <translation>¿Cerrar este programa?</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="184"/>
+        <location filename="../../core/src/program_closer.cpp" line="231"/>
         <source>Close these programs?</source>
         <translation>¿Cerrar estos programas?</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="185"/>
+        <location filename="../../core/src/program_closer.cpp" line="232"/>
         <source>The agent wants to close them so it can carry on. Anything not saved in them is lost.</source>
         <translation>El agente quiere cerrarlos para poder seguir. Lo que no esté guardado en ellos se pierde.</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="186"/>
+        <location filename="../../core/src/program_closer.cpp" line="233"/>
         <source>Close it</source>
         <translation>Cerrarlo</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="186"/>
+        <location filename="../../core/src/program_closer.cpp" line="233"/>
         <source>Close them</source>
         <translation>Cerrarlos</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="187"/>
+        <location filename="../../core/src/program_closer.cpp" line="234"/>
         <source>Do not close anything</source>
         <translation>No cerrar nada</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="193"/>
+        <location filename="../../core/src/program_closer.cpp" line="240"/>
         <source>Closing programs…</source>
         <translation>Cerrando programas…</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::ProgramOpener</name>
+    <message>
+        <location filename="../../core/src/program_opener.cpp" line="170"/>
+        <source>Open programs</source>
+        <translation>Abrir programas</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_opener.cpp" line="171"/>
+        <source>Opens the programs installed on this computer when you ask for one: the same ones as in the start menu. It does not change anything.</source>
+        <translation>Abre los programas instalados en este equipo cuando le pides uno: los mismos que en el menú Inicio. No cambia nada.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_opener.cpp" line="212"/>
+        <source>Looking for the program…</source>
+        <translation>Buscando el programa…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_opener.cpp" line="218"/>
+        <source>Opening %1…</source>
+        <translation>Abriendo %1…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_opener.cpp" line="219"/>
+        <source>Looking at the installed programs…</source>
+        <translation>Mirando los programas instalados…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_opener.cpp" line="223"/>
+        <source>Writing the answer…</source>
+        <translation>Escribiendo la respuesta…</translation>
     </message>
 </context>
 <context>
@@ -4715,27 +4767,27 @@
 <context>
     <name>hexcore::Settings</name>
     <message>
-        <location filename="../../core/src/settings.cpp" line="451"/>
+        <location filename="../../core/src/settings.cpp" line="456"/>
         <source>Unknown search engine.</source>
         <translation>Buscador desconocido.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="460"/>
+        <location filename="../../core/src/settings.cpp" line="465"/>
         <source>That is not a server address: it should look like https://searx.example.org or http://192.168.1.20:8888.</source>
         <translation>Eso no es la dirección de un servidor: tiene que ser como https://searx.example.org o http://192.168.1.20:8888.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="468"/>
+        <location filename="../../core/src/settings.cpp" line="473"/>
         <source>That does not look like a key: between 8 and 512 characters, without spaces.</source>
         <translation>Eso no parece una clave: entre 8 y 512 caracteres, sin espacios.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="471"/>
+        <location filename="../../core/src/settings.cpp" line="476"/>
         <source>That does not look like a %1 key: theirs start with “%2”. It was not saved.</source>
         <translation>Eso no parece una clave de %1: las suyas empiezan por «%2». No se ha guardado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="489"/>
+        <location filename="../../core/src/settings.cpp" line="494"/>
         <source>There is nothing saved for it yet.</source>
         <translation>Todavía no hay nada guardado para él.</translation>
     </message>

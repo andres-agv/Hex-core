@@ -1,4 +1,4 @@
-﻿# Hex-core: notas para trabajar en el repositorio
+# Hex-core: notas para trabajar en el repositorio
 
 ## Qué es
 
@@ -152,9 +152,13 @@ que portar.
     Mover nunca pisa nada; en el mismo disco cambia de sitio y a otro copia
     a trozos y solo con la copia entera quita el original (parado a medias,
     deshace la copia); comprueba antes que cabe.
-  - Sexta, `close_programs` (`ProgramCloser`, `program_closer.cpp`): cierra
+  - `close_programs` (`ProgramCloser`, `program_closer.cpp`; colgó del disco hasta el 2026-12-16 y ahora cuelga de "Abrir programas", más abajo; `Settings` añade `open_programs` a quien lo tenía puesto): cierra
     los programas que tienen abierto lo que no se deja borrar o mover, por
-    ruta o por pid, con permiso (lo no guardado se pierde). Quién tiene algo
+    ruta o por pid, con permiso (lo no guardado se pierde). También por
+    `name` («cierra el RustDesk», 2026-12-16: tras abrirlo con `open_program`
+    no había forma de cerrarlo): `runningPrograms` y se compara con el
+    ejecutable sin tildes, espacios ni mayúsculas; si ninguno es igual, los
+    que lo llevan dentro («word» → WINWORD) o van dentro de lo pedido. Quién tiene algo
     abierto lo dice `running_programs.cpp` (`programsUsing`: en Windows el
     Gestor de reinicio, `rstrtmgr`, hasta 5000 ficheros de una carpeta; en
     Linux, /proc). Nunca cierra Hex, su motor, los procesos del sistema por
@@ -179,6 +183,19 @@ que portar.
     al lado y renombra, que no sobrescribe. Deja su ficha como `show_file`
     (por `ConfirmedTool::performed`, que añade `extra` tras `perform`). Antes
     el agente no podía crear ficheros y creaba una carpeta en su lugar.
+  - Tema "Abrir programas" (`ProgramOpener`, id `open_programs`,
+    `program_opener.cpp`, 2026-12-16): `open_program(name)` y
+    `list_programs(name?)`. Solo lo del menú del sistema (`installed_apps.cpp`:
+    en Windows la carpeta `shell:AppsFolder` por COM, que junta escritorio y
+    tienda, y se abre con `ShellExecuteEx("shell:AppsFolder\<id>")`; en Linux
+    los `.desktop` de XDG, sin ocultos ni de terminal, y su `Exec` sin códigos
+    de campo), nunca una ruta ni argumentos. El nombre se compara sin tildes
+    ni mayúsculas; si vale para varios no abre ninguno y se los da al modelo.
+    De este tema cuelga `close_programs` (ver arriba). No se ofrecen desinstaladores, «léeme», documentos, páginas web ni Hex
+    (dos a la vez se pisan); los enlaces de lanzadores sí (`steam://…` son
+    los juegos). No cambia nada: `changes` false, va puesta de entrada y no
+    pide permiso. Pensada para el público general: es lo primero que se le
+    pide a un asistente. Linux sin probar en un equipo de verdad.
   - **Un tema, una entrada, y se elige una vez.** `ToolInfo::within` dice de
     cuál cuelga cada herramienta: la que no cuelga de nadie es el tema
     («Disco») y las demás solo se cargan con él (`setAgentTools`). Se eligen

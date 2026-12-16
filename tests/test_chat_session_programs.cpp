@@ -10,9 +10,15 @@
 #include <QProcess>
 #include <QTemporaryDir>
 
+#include "hexcore/installed_apps.hpp"
 #include "hexcore/program_closer.hpp"
+#include "hexcore/program_opener.hpp"
 #include "hexcore/running_programs.hpp"
 
+using hexcore::InstalledApp;
+using hexcore::ToolCall;
+using hexcore::ToolResult;
+using hexcore::ProgramOpener;
 using hexcore::RunningProgram;
 
 namespace {
@@ -58,6 +64,23 @@ bool holdOpen(QProcess& child, const QString& path) {
 #endif
     return child.waitForStarted(10000) &&
            QTest::qWaitFor([&] { return listed(hexcore::programsUsing({path}), child.processId()); }, 20000);
+}
+
+ToolResult openerRun(ProgramOpener& tool, const QString& name, const QJsonObject& arguments) {
+    ToolResult got;
+    bool done = false;
+    const auto link = QObject::connect(&tool, &ProgramOpener::finished, &tool, [&](const ToolResult& result) {
+        got = result;
+        done = true;
+    });
+    ToolCall call;
+    call.id = QStringLiteral("o1");
+    call.name = name;
+    call.arguments = arguments;
+    tool.run(call, {});
+    [&] { QTRY_VERIFY_WITH_TIMEOUT(done, 30000); }();
+    QObject::disconnect(link);
+    return got;
 }
 
 }
@@ -168,7 +191,7 @@ private slots:
         QProcess child;
         QVERIFY(holdOpen(child, file));
         ChatSession chat;
-        QVERIFY(agent(chat, {"disk_explore", "close_programs"}, "close_programs",
+        QVERIFY(agent(chat, {"disk_explore", "open_programs", "close_programs"}, "close_programs",
                       {{"path", QDir::toNativeSeparators(dir.path())}}));
         QVERIFY(asks(chat));
         const QVariantMap asked = chat.permission();
@@ -185,16 +208,175 @@ private slots:
         QVERIFY2(textAt(chat, 1).contains(QStringLiteral("(tool_response)Closed (")), qPrintable(textAt(chat, 1)));
     }
 
+    // Por su nombre, como lo dice la persona («cierra el RustDesk»): se busca por
+    // el ejecutable, sin espacios ni mayúsculas, y se pregunta igual. Con una
+    // copia de un programa del sistema con un nombre que no tiene nadie más.
+    void cierraUnProgramaPorSuNombre() {
+        QTemporaryDir dir;
+#ifdef Q_OS_WIN
+        const QString exe = dir.filePath("HexPrueba.exe");
+        QVERIFY(QFile::copy(QDir(qEnvironmentVariable("SystemRoot")).filePath("System32/PING.EXE"), exe));
+        const QStringList arguments{"-n", "120", "127.0.0.1"};
+#else
+        const QString exe = dir.filePath("HexPrueba");
+        QVERIFY(QFile::copy(QStringLiteral("/bin/sleep"), exe));
+        QFile(exe).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        const QStringList arguments{"120"};
+#endif
+        QProcess child;
+        child.start(exe, arguments);
+        QVERIFY(child.waitForStarted(10000));
+        const auto running = hexcore::runningPrograms();
+        QVERIFY(listed(running, child.processId()));
+
+        ChatSession chat;
+        QVERIFY(agent(chat, {"disk_explore", "open_programs", "close_programs"}, "close_programs", {{"name", "hex prueba"}}));
+        QVERIFY(asks(chat));
+        const QVariantList items = chat.permission().value("items").toList();
+        QCOMPARE(items.size(), 1);
+        QCOMPARE(items.first().toMap().value("size").toString(), QStringLiteral("process %1").arg(child.processId()));
+        chat.answerPermission(true);
+        QVERIFY(ends(chat));
+        QTRY_COMPARE_WITH_TIMEOUT(child.state(), QProcess::NotRunning, 10000);
+        const QString said = textAt(chat, 1);
+        QVERIFY2(said.contains(QStringLiteral("(tool_response)Closed (1)")), qPrintable(said));
+        QVERIFY2(!said.contains(QStringLiteral("Now try again")), qPrintable(said));
+
+        // Lo que no está en marcha se dice, sin preguntar nada.
+        ChatSession none;
+        QVERIFY(agent(none, {"disk_explore", "open_programs", "close_programs"}, "close_programs", {{"name", "programa que no existe"}}));
+        QSignalSpy asked(&none, &ChatSession::permissionChanged);
+        none.send(QStringLiteral("cierra"));
+        QVERIFY(ends(none));
+        QCOMPARE(asked.count(), 0);
+        QVERIFY2(textAt(none, 1).contains(QStringLiteral("No running program is called")), qPrintable(textAt(none, 1)));
+    }
+
     // Por número: Hex mismo no se ofrece, y entonces no hay nada que preguntar.
     void aHexNoLoCierra() {
         ChatSession chat;
-        QVERIFY(agent(chat, {"disk_explore", "close_programs"}, "close_programs",
+        QVERIFY(agent(chat, {"disk_explore", "open_programs", "close_programs"}, "close_programs",
                       {{"pids", QJsonArray{QCoreApplication::applicationPid()}}}));
         QSignalSpy asked(&chat, &ChatSession::permissionChanged);
         chat.send(QStringLiteral("cierra"));
         QVERIFY(ends(chat));
         QCOMPARE(asked.count(), 0);
         QVERIFY2(textAt(chat, 1).contains(QStringLiteral("it is Hex itself, so it is not closed")), qPrintable(textAt(chat, 1)));
+    }
+    // Abre por el nombre del menú, sin tildes ni mayúsculas; si vale para
+    // varios no abre ninguno; lo que no es un programa, y Hex, no se ofrecen.
+    void abreProgramasPorSuNombre() {
+        ProgramOpener tool;
+        tool.setLister([] {
+            return QList<InstalledApp>{{"Calculadora", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"},
+                                       {"Word", "C:\\Program Files\\Microsoft Office\\WINWORD.EXE"},
+                                       {"WordPad", "Microsoft.Windows.WordPad"},
+                                       {"Steam", "C:\\Games\\Steam\\steam.exe"},
+                                       {"Steam VR", "Valve.SteamVR"},
+                                       {"Desinstalar Steam", "C:\\Games\\Steam\\uninstall.exe"},
+                                       {"Léame", "C:\\Games\\Steam\\readme.txt"},
+                                       {"Manual", "C:\\Games\\Steam\\manual.pdf"},
+                                       {"Hex", "C:\\Program Files\\Hex\\hex-core.exe"},
+                                       {"Steam web", "https://store.steampowered.com"},
+                                       {"Fallout 76", "steam://rungameid/1151340"}};
+        });
+        QStringList opened;
+        bool works = true;
+        tool.setLauncher([&](const InstalledApp& app, QString* why) {
+            if (!works) {
+                *why = QStringLiteral("no way");
+                return false;
+            }
+            opened.append(app.name);
+            return true;
+        });
+
+        ToolResult result = openerRun(tool, "open_program", {{"name", "calculadora"}});
+        QVERIFY(!result.failed);
+        QCOMPARE(opened, (QStringList{"Calculadora"}));
+        QVERIFY2(result.text.startsWith(QStringLiteral("Calculadora is opening")), qPrintable(result.text));
+        // Igual gana a parecido; lo que trae palabras de más, al que las tiene todas.
+        openerRun(tool, "open_program", {{"name", "Word"}});
+        openerRun(tool, "open_program", {{"name", "Microsoft Word"}});
+        openerRun(tool, "open_program", {{"name", "STEAM"}});
+        // Un juego del menú, que es un enlace de su lanzador.
+        openerRun(tool, "open_program", {{"name", "fallout"}});
+        QCOMPARE(opened, (QStringList{"Calculadora", "Word", "Word", "Steam", "Fallout 76"}));
+
+        result = openerRun(tool, "open_program", {{"name", "ste"}});
+        QVERIFY(!result.failed);
+        QCOMPARE(opened.size(), 5);
+        QVERIFY2(result.text.startsWith(QStringLiteral("Several installed programs match «ste»")), qPrintable(result.text));
+        QVERIFY(result.text.contains(QStringLiteral("\nSteam\nSteam VR\n")));
+
+        for (const char* name : {"hex", "Léame", "Manual", "web store"}) {
+            result = openerRun(tool, "open_program", {{"name", QString::fromUtf8(name)}});
+            QVERIFY2(result.failed && result.text.startsWith(QStringLiteral("No installed program")), name);
+        }
+        QCOMPARE(opened.size(), 5);
+        QVERIFY(openerRun(tool, "open_program", {}).failed);
+
+        works = false;
+        result = openerRun(tool, "open_program", {{"name", "wordpad"}});
+        QVERIFY(result.failed);
+        QCOMPARE(result.text, QStringLiteral("WordPad could not be opened: no way."));
+
+        result = openerRun(tool, "list_programs", {});
+        QVERIFY(!result.failed);
+        QCOMPARE(result.text, QStringLiteral("Installed programs (6):\nCalculadora\nFallout 76\nSteam\nSteam VR\nWord\nWordPad"));
+        result = openerRun(tool, "list_programs", {{"name", "word"}});
+        QCOMPARE(result.text, QStringLiteral("Installed programs called like «word» (2):\nWord\nWordPad"));
+        result = openerRun(tool, "list_programs", {{"name", "photoshop"}});
+        QVERIFY(!result.failed && result.text.startsWith(QStringLiteral("No installed program")));
+    }
+
+    // Lo de Linux: el nombre en el idioma de la persona y la orden sin los
+    // códigos de campo; lo oculto o para una terminal no se ofrece.
+    void leeLosDesktopDeLinux() {
+        QTemporaryDir dir;
+        const auto entry = [&](const QString& name, const QByteArray& text) {
+            const QString path = dir.filePath(name);
+            QFile out(path);
+            return out.open(QIODevice::WriteOnly) && out.write(text) == text.size() ? path : QString();
+        };
+        const QString editor = entry("editor.desktop",
+            "# un editor\n[Desktop Entry]\nType=Application\nName=Text Editor\nName[es]=Editor de texto\n"
+            "Exec=\"/opt/my editor/bin\" --new-window %U\nIcon=editor\n"
+            "[Desktop Action new]\nName=New Window\nExec=other\n");
+        InstalledApp app;
+        QStringList command;
+        QVERIFY(hexcore::desktopEntry(editor, QStringLiteral("es_ES"), &app, &command));
+        QCOMPARE(app, (InstalledApp{"Editor de texto", editor}));
+        QCOMPARE(command, (QStringList{"/opt/my editor/bin", "--new-window"}));
+        QVERIFY(hexcore::desktopEntry(editor, QStringLiteral("de_DE"), &app, &command));
+        QCOMPARE(app.name, QStringLiteral("Text Editor"));
+
+        const QString escaped = entry("escaped.desktop",
+            "[Desktop Entry]\nType=Application\nName=Game\nExec=game\\s--level 100%% %f\n");
+        QVERIFY(hexcore::desktopEntry(escaped, QString(), &app, &command));
+        QCOMPARE(command, (QStringList{"game", "--level", "100%"}));
+
+        for (const QByteArray& extra : {QByteArray("NoDisplay=true\n"), QByteArray("Hidden=true\n"),
+                                        QByteArray("Terminal=true\n")}) {
+            const QString hidden = entry("hidden.desktop",
+                "[Desktop Entry]\nType=Application\nName=Hidden\nExec=hidden\n" + extra);
+            QVERIFY2(!hexcore::desktopEntry(hidden, QString(), &app, &command), extra.constData());
+        }
+        QVERIFY(!hexcore::desktopEntry(entry("link.desktop", "[Desktop Entry]\nType=Link\nName=Web\nURL=x\n"),
+                                       QString(), &app, &command));
+        QVERIFY(!hexcore::desktopEntry(dir.filePath("missing.desktop"), QString(), &app, &command));
+    }
+
+    // Los de verdad de este equipo, sin abrir ninguno.
+    void losProgramasDeEsteEquipo() {
+#if defined(Q_OS_WIN)
+        const QList<InstalledApp> apps = hexcore::installedApps();
+        QVERIFY(!apps.isEmpty());
+        QVERIFY(std::all_of(apps.cbegin(), apps.cend(),
+                            [](const InstalledApp& app) { return !app.name.isEmpty() && !app.id.isEmpty(); }));
+#else
+        QSKIP("el menú de verdad solo se mira en Windows");
+#endif
     }
 };
 

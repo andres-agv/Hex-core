@@ -27,6 +27,9 @@ struct RunningProgram {
 // de inventárselo (2026-12-12: «un .venv activo», y era el conector godot-ai).
 QList<RunningProgram> programsUsing(const QStringList& paths);
 
+// Todos los programas en marcha que se dejan ver, para buscarlos por nombre.
+QList<RunningProgram> runningPrograms();
+
 // El programa con ese número, si sigue en marcha.
 bool runningProgram(qint64 pid, RunningProgram* program);
 

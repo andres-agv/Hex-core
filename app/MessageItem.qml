@@ -58,9 +58,12 @@ Item {
             "empty_recycle_bin": qsTr("Recycle bin emptied"),
             "move_items": qsTr("Moved"),
             "close_programs": qsTr("Programs closed"),
+            "open_program": qsTr("Program opened"),
+            "list_programs": qsTr("Programs listed"),
             "create_folder": qsTr("Folder created"),
             "read_text_file": qsTr("File read"),
-            "search_in_files": qsTr("Searched inside files")
+            "search_in_files": qsTr("Searched inside files"),
+            "create_file": qsTr("File created")
         }
         let parts = []
         let ms = 0

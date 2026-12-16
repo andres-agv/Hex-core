@@ -145,6 +145,24 @@ std::vector<std::wstring> filesIn(const QStringList& paths) {
 
 }
 
+QList<RunningProgram> runningPrograms() {
+    QList<RunningProgram> programs;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE)
+        return programs;
+    PROCESSENTRY32W entry = {};
+    entry.dwSize = sizeof(entry);
+    for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry)) {
+        RunningProgram program;
+        program.pid = qint64(entry.th32ProcessID);
+        program.name = QString::fromWCharArray(entry.szExeFile);
+        describe(entry.th32ProcessID, &program);
+        programs.append(program);
+    }
+    CloseHandle(snapshot);
+    return programs;
+}
+
 bool runningProgram(qint64 pid, RunningProgram* program) {
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snapshot == INVALID_HANDLE_VALUE)
@@ -309,6 +327,18 @@ bool runningProgram(qint64 pid, RunningProgram* program) {
     return true;
 }
 
+QList<RunningProgram> runningPrograms() {
+    QList<RunningProgram> programs;
+    for (const QString& name : QDir(QStringLiteral("/proc")).entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        bool number = false;
+        const qint64 pid = name.toLongLong(&number);
+        RunningProgram program;
+        if (number && alive(pid) && runningProgram(pid, &program))
+            programs.append(program);
+    }
+    return programs;
+}
+
 QList<RunningProgram> programsUsing(const QStringList& paths) {
     QStringList targets;
     for (const QString& path : paths) {
@@ -378,6 +408,7 @@ bool closeProgram(const RunningProgram& program, QString* why) {
 
 #else
 
+QList<RunningProgram> runningPrograms() { return {}; }
 bool runningProgram(qint64, RunningProgram*) { return false; }
 QList<RunningProgram> programsUsing(const QStringList&) { return {}; }
 bool closeProgram(const RunningProgram&, QString* why) {

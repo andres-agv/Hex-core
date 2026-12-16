@@ -40,10 +40,41 @@ QList<qint64> pidsOf(const QJsonValue& given) {
     return pids;
 }
 
+// Para comparar un nombre con un ejecutable: sin tildes, en minúsculas y solo
+// letras y números. «Rust Desk» y «RustDesk.exe» quedan los dos «rustdesk».
+QString squeezed(const QString& text) {
+    QString out;
+    for (const QChar c : text.normalized(QString::NormalizationForm_KD))
+        if (c.isLetterOrNumber())
+            out += c.toLower();
+    return out;
+}
+
+// Los que se llaman así: los de ese ejecutable y, si no hay ninguno, los que
+// lo llevan dentro («word» es WINWORD.EXE) o cuyo nombre va dentro de lo
+// pedido («google chrome» es chrome.exe). La persona ve la lista antes.
+QList<RunningProgram> programsCalled(const QList<RunningProgram>& running, const QString& asked) {
+    const QString wanted = squeezed(asked);
+    QList<RunningProgram> same, near;
+    if (wanted.isEmpty())
+        return same;
+    for (const RunningProgram& program : running) {
+        const QString name = squeezed(QFileInfo(program.name).completeBaseName());
+        if (name.isEmpty())
+            continue;
+        if (name == wanted)
+            same.append(program);
+        else if ((wanted.size() >= 3 && name.contains(wanted)) || (name.size() >= 4 && wanted.contains(name)))
+            near.append(program);
+    }
+    return same.isEmpty() ? near : same;
+}
+
 }
 
 ProgramCloser::ProgramCloser(QObject* parent) : ConfirmedTool(parent) {
     m_finder = programsUsing;
+    m_lister = runningPrograms;
     // Entre la pregunta y el sí pueden pasar minutos, y el número de un proceso
     // se reutiliza: se mira otra vez qué hay ahora con ese número. Si ya es
     // otro programa (u otro arranque del mismo), o es de los que no se cierran
@@ -67,9 +98,9 @@ ProgramCloser::ProgramCloser(QObject* parent) : ConfirmedTool(parent) {
 
 ToolInfo ProgramCloser::info() const {
     return {QStringLiteral("close_programs"), tr("Close programs"),
-            tr("Closes the programs that keep a file open when that stops it from being deleted or moved. It "
-               "shows you which programs first and closes nothing until you accept."),
-            true, QStringLiteral("disk_explore"), QStringLiteral("power")};
+            tr("Closes the programs you ask for by name, and the ones that keep a file open when that stops it "
+               "from being deleted or moved. It shows you which programs first and closes nothing until you accept."),
+            true, QStringLiteral("open_programs"), QStringLiteral("power")};
 }
 
 QJsonArray ProgramCloser::declarations() const {
@@ -83,14 +114,19 @@ QJsonArray ProgramCloser::declarations() const {
          QJsonObject{{QStringLiteral("type"), QStringLiteral("array")},
                      {QStringLiteral("items"), QJsonObject{{QStringLiteral("type"), QStringLiteral("integer")}}},
                      {QStringLiteral("description"),
-                      QStringLiteral("Process ids (pid) that a tool reported, instead of a path.")}}}};
+                      QStringLiteral("Process ids (pid) that a tool reported, instead of a path.")}}},
+        {QStringLiteral("name"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
+                     {QStringLiteral("description"),
+                      QStringLiteral("The name of a program to close, as the person calls it (\"RustDesk\", "
+                                     "\"Chrome\"), instead of a path or pids.")}}}};
     return {QJsonObject{
         {QStringLiteral("type"), QStringLiteral("function")},
         {QStringLiteral("function"),
          QJsonObject{{QStringLiteral("name"), QStringLiteral("close_programs")},
                      {QStringLiteral("description"),
-                      QStringLiteral("Closes the programs that keep files open, so that those files can be deleted "
-                                     "or moved. Give path or pids. When you call it, the app asks the person for "
+                      QStringLiteral("Closes programs: the ones the person names, or the ones that keep files "
+                                     "open so that those files can be deleted or moved. Give name, path or pids. When you call it, the app asks the person for "
                                      "permission and tells you whether they gave it: call it directly, without "
                                      "asking them yourself first.")},
                      {QStringLiteral("parameters"),
@@ -101,11 +137,11 @@ QJsonArray ProgramCloser::declarations() const {
 
 QString ProgramCloser::instructions() const {
     return QStringLiteral(
-        "You can close programs with close_programs. Use it only when a tool reported that something the "
-        "person wants deleted or moved is in use by programs and the person wants it done, or when they ask "
-        "you to close those programs; never on your own for anything else. Give the same path, or the pids the "
-        "tool reported. The person sees the list and decides; anything unsaved in those programs is lost. If "
-        "they allow it, try the deletion or move again afterwards.\n");
+        "You can close programs with close_programs. Use it when the person asks you to close a program (give "
+        "its name), or when a tool reported that something the person wants deleted or moved is in use by "
+        "programs and the person wants it done; never on your own for anything else. For files in use, give "
+        "the same path, or the pids the tool reported. The person sees the list and decides; anything unsaved in those programs is lost. If "
+        "they allow it for something in use, try the deletion or move again afterwards.\n");
 }
 
 ToolActivity ProgramCloser::writing() const {
@@ -127,6 +163,7 @@ QString ProgramCloser::unavailable() const {
 
 bool ProgramCloser::prepare(const ToolCall& call, const Work&, ToolPermission* ask, QString* error) {
     m_asked.clear();
+    m_byName = false;
     const QString path = QDir::cleanPath(QDir::fromNativeSeparators(
         call.arguments.value(QLatin1String("path")).toString().trimmed()));
     const QList<qint64> pids = pidsOf(call.arguments.value(QLatin1String("pids")));
@@ -154,8 +191,18 @@ bool ProgramCloser::prepare(const ToolCall& call, const Work&, ToolPermission* a
                                     "rights), not in use.").arg(native(path));
             return false;
         }
+    } else if (const QString asked = call.arguments.value(QLatin1String("name")).toString().trimmed();
+               !asked.isEmpty()) {
+        found = programsCalled(m_lister(), asked);
+        m_byName = true;
+        if (found.isEmpty()) {
+            *error = QStringLiteral("No running program is called «%1»: it may be closed already. Tell the person; "
+                                    "if they see it open, ask how it is called.").arg(asked);
+            return false;
+        }
     } else {
-        *error = QStringLiteral("Error: give path (the file or folder that is in use) or pids.");
+        *error = QStringLiteral("Error: give name (the program to close), path (the file or folder that is in "
+                                "use) or pids.");
         return false;
     }
     int over = 0;
@@ -202,8 +249,9 @@ QString ProgramCloser::perform(const ToolCall&, const Work& work, bool* failed) 
     *failed = closed.isEmpty();
     QString text;
     if (!closed.isEmpty())
-        text += QStringLiteral("Closed (%1): %2. Now try again what was in use.\n")
-                    .arg(closed.size()).arg(closed.join(QStringLiteral(", ")));
+        text += QStringLiteral("Closed (%1): %2.%3\n")
+                    .arg(closed.size())
+                    .arg(closed.join(QStringLiteral(", ")), m_byName ? QString() : QStringLiteral(" Now try again what was in use."));
     if (!open.isEmpty())
         text += QStringLiteral("Could not be closed (%1):\n%2\n").arg(open.size()).arg(open.join(QLatin1Char('\n')));
     if (!m_notes.isEmpty())

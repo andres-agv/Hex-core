@@ -48,6 +48,10 @@ const TEXT = {
     tool_create_folder: "Folder created",
     tool_read_text_file: "File read",
     tool_search_in_files: "Searched inside files",
+    tool_close_programs: "Programs closed",
+    tool_create_file: "File created",
+    tool_open_program: "Program opened",
+    tool_list_programs: "Programs listed",
     toolFailed: "failed", unsecured: ""
   },
   es: {
@@ -95,6 +99,10 @@ const TEXT = {
     tool_create_folder: "Carpeta creada",
     tool_read_text_file: "Fichero leído",
     tool_search_in_files: "Buscado dentro de ficheros",
+    tool_close_programs: "Programas cerrados",
+    tool_create_file: "Fichero creado",
+    tool_open_program: "Programa abierto",
+    tool_list_programs: "Programas mirados",
     toolFailed: "falló", unsecured: ""
   }
 };

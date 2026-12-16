@@ -105,8 +105,8 @@ private slots:
         QCOMPARE(modeChanged.count(), 1);
         // El catálogo trae la de mirar el disco, que solo lee y va puesta de entrada.
         // Las que cambian cosas están en el catálogo, pero no puestas.
-        // Siete entradas con ocho herramientas: vaciar la papelera va con mandar a ella.
-        QCOMPARE(chat.agentCatalog().size(), 7);
+        // Ocho entradas con nueve herramientas: vaciar la papelera va con mandar a ella.
+        QCOMPARE(chat.agentCatalog().size(), 8);
         QCOMPARE(chat.agentCatalog().at(1).toMap().value("id").toString(), QStringLiteral("trash"));
         QVERIFY(chat.agentCatalog().at(1).toMap().value("changes").toBool());
         QCOMPARE(chat.agentCatalog().first().toMap().value("id").toString(), QStringLiteral("disk_explore"));
@@ -114,9 +114,11 @@ private slots:
         QCOMPARE(chat.agentCatalog().at(2).toMap().value("id").toString(), QStringLiteral("delete"));
         QCOMPARE(chat.agentCatalog().at(3).toMap().value("id").toString(), QStringLiteral("move"));
         QVERIFY(chat.agentCatalog().at(3).toMap().value("changes").toBool());
-        QCOMPARE(chat.agentCatalog().at(4).toMap().value("id").toString(), QStringLiteral("close_programs"));
-        QCOMPARE(chat.agentCatalog().at(4).toMap().value("within").toString(), QStringLiteral("disk_explore"));
-        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "files"}));
+        QCOMPARE(chat.agentCatalog().at(4).toMap().value("id").toString(), QStringLiteral("open_programs"));
+        QCOMPARE(chat.agentCatalog().at(4).toMap().value("within").toString(), QString());
+        QCOMPARE(chat.agentCatalog().at(5).toMap().value("id").toString(), QStringLiteral("close_programs"));
+        QCOMPARE(chat.agentCatalog().at(5).toMap().value("within").toString(), QStringLiteral("open_programs"));
+        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "open_programs", "files"}));
         // Lo que alguien tenía elegido con la entrada de antes sigue valiendo.
         chat.setAgentTools({"disk_explore", "empty_bin"});
         QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "trash"}));

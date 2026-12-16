@@ -111,6 +111,11 @@ void Settings::open(const QString& file) {
     m_agentToolsChosen = m_file->contains(kAgentTools);
     // Como texto: una lista vacía también es una elección.
     m_agentTools = m_file->value(kAgentTools).toString().split(QLatin1Char(','), Qt::SkipEmptyParts);
+    // Cerrar programas colgó del disco hasta el 2026-12-16; ahora cuelga de
+    // abrirlos. Sin su tema se descartaría: quien lo tenía puesto se queda con
+    // los dos (abrir no cambia nada). Desde entonces nunca se guarda sin él.
+    if (m_agentTools.contains(QLatin1String("close_programs")) && !m_agentTools.contains(QLatin1String("open_programs")))
+        m_agentTools.append(QStringLiteral("open_programs"));
     m_agentOverrides = QJsonDocument::fromJson(m_file->value(kAgentOverrides).toString().toUtf8()).object();
     m_memoryEnabled = m_file->value(kMemoryEnabled, true).toBool();
     m_lanAccess = m_file->value(kLanAccess, false).toBool();

@@ -121,6 +121,14 @@ private slots:
             empty.open(file);
             QVERIFY(empty.agentToolsChosen() && empty.agentTools().isEmpty());
         }
+        // Cerrar programas colgaba del disco; ahora de abrirlos, que se añade.
+        again.setAgentTools({"disk_explore", "close_programs", "files"});
+        {
+            Settings older;
+            older.open(file);
+            QCOMPARE(older.agentTools(), (QStringList{"disk_explore", "close_programs", "files", "open_programs"}));
+        }
+        again.setAgentTools({});
         QCOMPARE(again.searchCredential("brave"), QStringLiteral("BSAclave-de-prueba"));
         // La clave no está en el fichero de ajustes, sino en el suyo.
         QFile ini(file);
