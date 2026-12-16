@@ -431,7 +431,40 @@ private slots:
             QTest::qWait(600);
             QVERIFY(window->grabWindow().save(QDir(shots).filePath("hex-core_flecha.png")));
         }
+        // El índice: una raya por cada mensaje de la persona, en el margen;
+        // arriba se lee el primero, y pulsar la tercera lleva a ella.
+        auto* index = qobject_cast<QQuickItem*>(window->findChild<QObject*>("chatIndex"));
+        QVERIFY(index);
+        QTRY_COMPARE(index->property("marks").toInt(), 4);
+        QTRY_VERIFY(index->isVisible() && index->opacity() == 1);
+        // Pegado al borde derecho, sin salirse.
+        QVERIFY(index->x() + index->width() <= index->parentItem()->width());
+        QVERIFY(index->x() >= index->parentItem()->width() - 60);
+        QTRY_COMPARE(index->property("current").toInt(), 0);
+        // Las rayas cuelgan del índice como piezas visuales, no como hijos.
+        QList<QObject*> shown;
+        for (QQuickItem* mark : index->childItems())
+            for (QQuickItem* inside : mark->childItems())
+                if (inside->objectName() == QStringLiteral("chatIndexMark") && mark->isVisible())
+                    shown.append(inside);
+        QCOMPARE(shown.size(), 4);
+        std::sort(shown.begin(), shown.end(), [](QObject* a, QObject* b) {
+            return qobject_cast<QQuickItem*>(a)->parentItem()->y() < qobject_cast<QQuickItem*>(b)->parentItem()->y();
+        });
+        QVERIFY(QMetaObject::invokeMethod(qobject_cast<QQuickItem*>(shown.at(2))->parentItem(), "jump"));
+        QTRY_VERIFY2(index->property("current").toInt() >= 4 && index->property("current").toInt() <= 5,
+                     qPrintable(index->property("current").toString()));
+        if (const QString shots = qEnvironmentVariable("HEXCORE_SCREENSHOT"); !shots.isEmpty()) {
+            QTest::qWait(400);
+            QVERIFY(window->grabWindow().save(QDir(shots).filePath("hex-core_indice.png")));
+        }
+        // En una ventana estrecha sigue ahí, pegado al borde, y sin pisar la
+        // columna del texto: sus rayas quedan a la derecha de ella.
         window->resize(700, 800);
+        QTRY_VERIFY(index->x() + index->width() <= index->parentItem()->width());
+        QTRY_VERIFY2(index->x() + index->width() - 6 - 16 >= edge() + 4,
+                     qPrintable(QStringLiteral("%1 / %2").arg(index->x() + index->width() - 22).arg(edge())));
+        QVERIFY(index->isVisible() && index->opacity() == 1);
         QTRY_VERIFY(arrow->x() + arrow->width() <= arrow->parentItem()->width());
         QVERIFY(QMetaObject::invokeMethod(arrow, "clicked"));
         QTRY_VERIFY(!arrow->isVisible());

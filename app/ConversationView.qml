@@ -40,7 +40,9 @@ Item {
     signal sent()
 
     // La columna de lectura: el mismo ancho para mensajes, avisos y escritura.
-    readonly property int column: Math.max(200, Math.min(width - 48, Theme.readingWidth))
+    // Deja 40 px a cada lado: a la derecha va el índice (`ChatIndex`), que no
+    // debe pisar el texto en una ventana estrecha.
+    readonly property int column: Math.max(200, Math.min(width - 80, Theme.readingWidth))
     // Conversación vacía: la pantalla de inicio.
     readonly property bool home: list.count === 0
 
@@ -175,6 +177,20 @@ Item {
             fileActions: conversation.fileActions
             onImageOpened: picture => imageViewer.show(picture)
         }
+    }
+
+    // El índice: una raya por mensaje de la persona, pegado al borde derecho
+    // (dejando sitio a la barra de desplazamiento), a pantalla completa y en
+    // ventana: las rayas son finas y no tapan.
+    ChatIndex {
+        id: chatIndex
+        objectName: "chatIndex"
+        view: list
+        messages: conversation.chat.messages
+        x: conversation.width - width - 10
+        y: list.y + Math.max(0, (list.height - height) / 2 - 20)
+        opacity: conversation.progress === 1 ? 1 : 0
+        enabled: opacity > 0
     }
 
     // Subido a leer lo de antes: una flecha, sobre la caja, para volver al final.

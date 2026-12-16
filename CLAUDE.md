@@ -227,6 +227,14 @@ que portar.
     `CommandsRole` (y `roundCommands` al reabrir) y se ve en `CommandsBlock`
     como una línea que se despliega; en el móvil, un `<details>`. Tope 15 min;
     el modelo lee el código de salida y los últimos 6000 caracteres.
+  - **Índice de la conversación** (`ChatIndex.qml`, 2026-12-16): pegado al
+    borde derecho (sitio para la barra de desplazamiento), siempre, también en
+    ventana estrecha; una raya por cada mensaje de
+    la persona, repartidas por su posición en la lista. La del trozo que se
+    lee (`current`, por `indexAt` cerca de arriba) va del acento; encima de una
+    raya, el principio del mensaje; pulsarla (`jump()`) lleva a él. Solo con
+    dos mensajes o más. Las rayas salen de un
+    `Repeater` sobre el mismo modelo: son hijos visuales, no `QObject`.
   - **Buscar e instalar programas** (`program_installer`, `package_catalog`):
     el tema «Buscar programas» (`find_programs`: `search_programs`,
     `program_details`, de entrada, solo lee) y «Instalar programas»

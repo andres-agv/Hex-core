@@ -198,6 +198,14 @@
     </message>
 </context>
 <context>
+    <name>ChatIndex</name>
+    <message>
+        <location filename="../ChatIndex.qml" line="92"/>
+        <source>(image or file)</source>
+        <translation>(imagen o archivo)</translation>
+    </message>
+</context>
+<context>
     <name>CodeBlock</name>
     <message>
         <location filename="../CodeBlock.qml" line="79"/>
@@ -366,57 +374,57 @@
         <translation>Permisos: preguntar siempre</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="261"/>
+        <location filename="../Composer.qml" line="258"/>
         <source>Automatic</source>
         <translation>Automático</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="278"/>
+        <location filename="../Composer.qml" line="275"/>
         <source>Permissions of the agent</source>
         <translation>Permisos del agente</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="285"/>
+        <location filename="../Composer.qml" line="282"/>
         <source>Always ask</source>
         <translation>Preguntar siempre</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="286"/>
+        <location filename="../Composer.qml" line="283"/>
         <source>Every change waits for your yes.</source>
         <translation>Cada cambio espera a que digas que sí.</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="293"/>
+        <location filename="../Composer.qml" line="290"/>
         <source>Accept the safe ones</source>
         <translation>Aceptar lo seguro</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="294"/>
+        <location filename="../Composer.qml" line="291"/>
         <source>Commands not marked in red and new files run on their own. Deleting, moving, closing programs, red commands and administrator ones still ask.</source>
         <translation>Los comandos que no salen en rojo y los ficheros nuevos se hacen solos. Borrar, mover, cerrar programas, los comandos en rojo y los de administrador siguen preguntando.</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="310"/>
+        <location filename="../Composer.qml" line="307"/>
         <source>Thinking: %1</source>
         <translation>Pensar: %1</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="315"/>
+        <location filename="../Composer.qml" line="312"/>
         <source>How much the model reasons before it answers</source>
         <translation>Cuánto razona el modelo antes de contestar</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="357"/>
+        <location filename="../Composer.qml" line="351"/>
         <source>Thinking before answering</source>
         <translation>Pensar antes de contestar</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="387"/>
+        <location filename="../Composer.qml" line="381"/>
         <source>Send</source>
         <translation>Enviar</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="398"/>
+        <location filename="../Composer.qml" line="392"/>
         <source>Stop</source>
         <translation>Parar</translation>
     </message>
@@ -578,7 +586,7 @@
 <context>
     <name>ConversationView</name>
     <message>
-        <location filename="../ConversationView.qml" line="195"/>
+        <location filename="../ConversationView.qml" line="209"/>
         <source>Go to the latest message</source>
         <translation>Ir al último mensaje</translation>
     </message>
@@ -613,7 +621,7 @@
         <translation>Mensajes antiguos que ya no se envían al modelo, para caber en su contexto: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="242"/>
+        <location filename="../ConversationView.qml" line="256"/>
         <source>Little context left: the oldest turns will stop being sent to the model to make room.</source>
         <translation>Queda poco contexto: los turnos más antiguos dejarán de enviarse al modelo para hacer sitio.</translation>
     </message>
@@ -4889,62 +4897,62 @@
         <translation>Instala el programa que elijas del catálogo del sistema. Antes te enseña cuál es, quién lo publica y de dónde se baja, con un botón ▶: siempre pregunta.</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_installer.cpp" line="244"/>
+        <location filename="../../core/src/program_installer.cpp" line="247"/>
         <source>Preparing the installation…</source>
         <translation>Preparando la instalación…</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_installer.cpp" line="248"/>
+        <location filename="../../core/src/program_installer.cpp" line="251"/>
         <source>Reading the card of %1…</source>
         <translation>Mirando la ficha de %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_installer.cpp" line="252"/>
+        <location filename="../../core/src/program_installer.cpp" line="255"/>
         <source>Writing the answer…</source>
         <translation>Escribiendo la respuesta…</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_installer.cpp" line="298"/>
+        <location filename="../../core/src/program_installer.cpp" line="301"/>
         <source>Install this program?</source>
         <translation>¿Instalar este programa?</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_installer.cpp" line="303"/>
+        <location filename="../../core/src/program_installer.cpp" line="306"/>
         <source>Website: %1</source>
         <translation>Web: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_installer.cpp" line="305"/>
+        <location filename="../../core/src/program_installer.cpp" line="308"/>
         <source>License: %1</source>
         <translation>Licencia: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_installer.cpp" line="307"/>
+        <location filename="../../core/src/program_installer.cpp" line="310"/>
         <source>Downloads from: %1</source>
         <translation>Se baja de: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_installer.cpp" line="309"/>
+        <location filename="../../core/src/program_installer.cpp" line="312"/>
         <source>If the installer needs administrator rights, Windows will ask you.</source>
         <translation>Si el instalador necesita ser administrador, Windows te lo pedirá.</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_installer.cpp" line="313"/>
+        <location filename="../../core/src/program_installer.cpp" line="316"/>
         <source>▶ Install</source>
         <translation>▶ Instalar</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_installer.cpp" line="314"/>
+        <location filename="../../core/src/program_installer.cpp" line="317"/>
         <source>Do not install</source>
         <translation>No instalar</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_installer.cpp" line="324"/>
+        <location filename="../../core/src/program_installer.cpp" line="327"/>
         <source>Installing %1…</source>
         <translation>Instalando %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_installer.cpp" line="330"/>
+        <location filename="../../core/src/program_installer.cpp" line="333"/>
         <source>Installing %1… %2%</source>
         <translation>Instalando %1… %2 %</translation>
     </message>
