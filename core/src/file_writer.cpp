@@ -1,0 +1,178 @@
+#include "hexcore/file_writer.hpp"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonObject>
+#include <QUrl>
+#include <QVariantMap>
+
+#include "disk_walk.hpp"
+#include "hexcore/document_writer.hpp"
+#include "hexcore/trash_tool.hpp"
+
+namespace hexcore {
+
+using namespace detail;
+
+namespace {
+
+// Lo más largo que se escribe, como `create_document`.
+const int kMaxChars = 200000;
+
+QJsonObject text(const QString& description) {
+    return {{QStringLiteral("type"), QStringLiteral("string")}, {QStringLiteral("description"), description}};
+}
+
+}
+
+FileWriter::FileWriter(QObject* parent) : ConfirmedTool(parent) {}
+
+ToolInfo FileWriter::info() const {
+    return {QStringLiteral("write_files"), tr("Create files"),
+            tr("Writes a document where you say (text, Markdown, Word or PDF) and offers it under the answer, "
+               "also on the phone. It never overwrites anything, and asks you first."),
+            true, QStringLiteral("files"), QStringLiteral("save")};
+}
+
+QJsonArray FileWriter::declarations() const {
+    return {QJsonObject{
+        {QStringLiteral("type"), QStringLiteral("function")},
+        {QStringLiteral("function"),
+         QJsonObject{{QStringLiteral("name"), QStringLiteral("create_file")},
+                     {QStringLiteral("description"),
+                      QStringLiteral("Creates a document on this computer. When you call it, the app asks the person "
+                                     "for permission and tells you whether they gave it: call it directly, without "
+                                     "asking them yourself first.")},
+                     {QStringLiteral("parameters"),
+                      QJsonObject{{QStringLiteral("type"), QStringLiteral("object")},
+                                  {QStringLiteral("properties"),
+                                   QJsonObject{{QStringLiteral("path"),
+                                                text(QStringLiteral("Full path of the new file. Its extension is the "
+                                                                    "format: .txt, .md, .docx (Word) or .pdf."))},
+                                               {QStringLiteral("content"),
+                                                text(QStringLiteral("The whole document, written in Markdown."))},
+                                               {QStringLiteral("title"),
+                                                text(QStringLiteral("Optional title of the document."))}}},
+                                  {QStringLiteral("required"),
+                                   QJsonArray{QStringLiteral("path"), QStringLiteral("content")}}}}}}}};
+}
+
+QString FileWriter::instructions() const {
+    return QStringLiteral(
+        "You can create a document on this computer with create_file: give the full path, with the extension "
+        "of the format (.txt, .md, .docx or .pdf; .txt if the person does not say), and the whole text in "
+        "content. Call it when the person asks you to write, save or leave a file somewhere; to make a note or "
+        "a reminder, write what they told you, and ask what it should say only if they did not say. Nothing is "
+        "ever overwritten: if the file exists, choose another name. The file is offered under your answer, "
+        "where they can open it or download it from the phone.\n");
+}
+
+ToolActivity FileWriter::writing() const {
+    return {tr("Writing the file…"), QStringLiteral("disk")};
+}
+
+ToolActivity FileWriter::running(const ToolCall& call) const {
+    const QString path = native(call.arguments.value(QLatin1String("path")).toString().trimmed());
+    if (!path.isEmpty())
+        return {tr("Preparing %1…").arg(path), QStringLiteral("disk")};
+    return writing();
+}
+
+ToolActivity FileWriter::afterwards() const {
+    return {tr("Writing the answer…"), QStringLiteral("disk")};
+}
+
+QString FileWriter::unavailable() const {
+    return QStringLiteral("Error: files cannot be created in this conversation: the person has not turned that on. "
+                          "Give them the text in your answer instead.");
+}
+
+bool FileWriter::prepare(const ToolCall& call, const Work&, ToolPermission* ask, QString* error) {
+    const QString path = QDir::cleanPath(QDir::fromNativeSeparators(call.arguments.value(QLatin1String("path")).toString().trimmed()));
+    const QString content = call.arguments.value(QLatin1String("content")).toString();
+    const QFileInfo info(path);
+    if (path.isEmpty() || !info.isAbsolute() || info.fileName().isEmpty()) {
+        *error = QStringLiteral("Error: path must be the full path of the new file, with its name.");
+        return false;
+    }
+    const QString format = normalizedDocumentFormat(info.suffix());
+    if (format.isEmpty()) {
+        *error = QStringLiteral("Error: %1 does not end in a format that can be written: use .txt, .md, .docx or .pdf.")
+                     .arg(native(path));
+        return false;
+    }
+    if (content.trimmed().isEmpty()) {
+        *error = QStringLiteral("Error: content is empty. Put the whole text of the document in content.");
+        return false;
+    }
+    if (content.size() > kMaxChars) {
+        *error = QStringLiteral("Error: the document has %L1 characters and the limit is %L2. Make it shorter.")
+                     .arg(content.size())
+                     .arg(kMaxChars);
+        return false;
+    }
+    if (QFileInfo::exists(path) || info.isSymLink()) {
+        *error = QStringLiteral("Error: %1 already exists, and nothing is overwritten. Choose another name.").arg(native(path));
+        return false;
+    }
+    if (TrashTool::landsInSystem(path)) {
+        *error = QStringLiteral("Error: %1 is inside the operating system's folders; nothing is created there.").arg(native(path));
+        return false;
+    }
+    m_path = path;
+    m_format = format;
+    m_title = call.arguments.value(QLatin1String("title")).toString().trimmed();
+    m_content = content;
+    const bool folder = QFileInfo(info.absolutePath()).isDir();
+    ask->items.append(QVariantMap{{QStringLiteral("path"), native(path)}, {QStringLiteral("size"), QString()},
+                                  {QStringLiteral("folder"), false}, {QStringLiteral("files"), 0}});
+    ask->title = tr("Create this file?");
+    ask->text = (folder ? tr("The agent wants to create this %1 document with what it wrote.")
+                        : tr("The agent wants to create this %1 document with what it wrote, and its folder."))
+                    .arg(format.toUpper());
+    ask->accept = tr("Create it");
+    ask->decline = tr("Do not create it");
+    return true;
+}
+
+QString FileWriter::perform(const ToolCall&, const Work&, bool* failed) {
+    const QFileInfo info(m_path);
+    if (!QDir().mkpath(info.absolutePath())) {
+        *failed = true;
+        return QStringLiteral("Error: nothing was created: the folder %1 could not be created.").arg(native(info.absolutePath()));
+    }
+    // Se escribe al lado con otro nombre y luego se le pone el suyo: renombrar
+    // no pisa nada, así que si mientras tanto apareció uno igual, se queda.
+    const QString partial = info.absolutePath() + QStringLiteral("/.%1.hex-partial").arg(info.fileName());
+    QFile::remove(partial);
+    const QString why = writeDocument(m_format, m_title, m_content, partial);
+    if (!why.isEmpty()) {
+        QFile::remove(partial);
+        *failed = true;
+        return QStringLiteral("Error: %1 could not be written: %2").arg(native(m_path), why);
+    }
+    if (!QFile::rename(partial, m_path)) {
+        QFile::remove(partial);
+        *failed = true;
+        return QFileInfo::exists(m_path)
+                   ? QStringLiteral("Error: %1 appeared meanwhile, and nothing is overwritten. Choose another name.").arg(native(m_path))
+                   : QStringLiteral("Error: %1 could not be written.").arg(native(m_path));
+    }
+    return QStringLiteral("Created %1 (%2, %3). It is offered under your answer, where the person can open it or "
+                          "download it from the phone.")
+        .arg(native(m_path), m_format.toUpper(), sizeText(QFileInfo(m_path).size()));
+}
+
+// Su ficha, como la de `show_file`: un fichero de este equipo.
+void FileWriter::performed(const ToolCall&, ToolResult* result) {
+    if (result->failed)
+        return;
+    const QFileInfo info(m_path);
+    result->extra.insert(QStringLiteral("file"),
+                         QJsonObject{{QStringLiteral("name"), info.fileName()},
+                                     {QStringLiteral("url"), QUrl::fromLocalFile(m_path).toString()},
+                                     {QStringLiteral("size"), double(info.size())}});
+}
+
+}

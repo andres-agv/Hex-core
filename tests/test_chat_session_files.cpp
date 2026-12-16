@@ -7,6 +7,7 @@
 #include <QJsonObject>
 #include <QSignalSpy>
 #include <QStandardPaths>
+#include <QUrl>
 
 #include "hexcore/file_tools.hpp"
 
@@ -212,9 +213,15 @@ private slots:
         QVERIFY(got.text.contains(QStringLiteral("is now open beside the conversation")));
         QVERIFY(!got.text.contains(QStringLiteral("secreto")));
         QCOMPARE(QDir::cleanPath(got.extra.value("show").toString()), QDir::cleanPath(dir.filePath("informe.pdf")));
+        // Y su ficha bajo la respuesta, para verlo o bajarlo también desde el móvil.
+        const QJsonObject offered = got.extra.value("file").toObject();
+        QCOMPARE(offered.value("name").toString(), QStringLiteral("informe.pdf"));
+        QCOMPARE(QDir::cleanPath(QUrl(offered.value("url").toString()).toLocalFile()), QDir::cleanPath(dir.filePath("informe.pdf")));
+        QCOMPARE(offered.value("size").toDouble(), 17.0);
         got = runTool(tool, "show_file", {{"path", dir.path()}});
         QVERIFY(got.failed);
         QVERIFY(!got.extra.contains("show"));
+        QVERIFY(!got.extra.contains("file"));
         got = runTool(tool, "show_file", {{"path", dir.filePath("no-esta.pdf")}});
         QVERIFY(got.failed);
 
@@ -232,6 +239,12 @@ private slots:
         QCOMPARE(QDir::cleanPath(shown.first().first().toMap().value("path").toString()),
                  QDir::cleanPath(dir.filePath("informe.pdf")));
         QVERIFY(!textAt(chat, 1).contains(QStringLiteral("secreto")));
+        // La respuesta lleva su ficha: un fichero de este equipo, con su ruta.
+        const QVariantList files = chat.messages()->index(1).data(MessageModel::FilesRole).toList();
+        QCOMPARE(files.size(), 1);
+        QCOMPARE(files.first().toMap().value("name").toString(), QStringLiteral("informe.pdf"));
+        QVERIFY(files.first().toMap().value("local").toBool());
+        QCOMPARE(QDir::cleanPath(files.first().toMap().value("path").toString()), QDir::cleanPath(dir.filePath("informe.pdf")));
     }
 
     // En la sesión: es un tema aparte del disco, y con él puesto el modelo
@@ -245,11 +258,18 @@ private slots:
         {
             ChatSession chat;
             chat.setMode(QStringLiteral("agent"));
-            QCOMPARE(chat.agentCatalog().last().toMap().value("id").toString(), QStringLiteral("files"));
-            QCOMPARE(chat.agentCatalog().last().toMap().value("within").toString(), QString());
-            QVERIFY(!chat.agentCatalog().last().toMap().value("changes").toBool());
+            const QVariantMap files = chat.agentCatalog().at(chat.agentCatalog().size() - 2).toMap();
+            QCOMPARE(files.value("id").toString(), QStringLiteral("files"));
+            QCOMPARE(files.value("within").toString(), QString());
+            QVERIFY(!files.value("changes").toBool());
             // Como solo lee, va puesta de entrada, igual que la del disco.
             QVERIFY(chat.agentTools().contains("files"));
+            // Crear ficheros cuelga de ella, cambia cosas y no va puesta.
+            const QVariantMap writes = chat.agentCatalog().last().toMap();
+            QCOMPARE(writes.value("id").toString(), QStringLiteral("write_files"));
+            QCOMPARE(writes.value("within").toString(), QStringLiteral("files"));
+            QVERIFY(writes.value("changes").toBool());
+            QVERIFY(!chat.agentTools().contains("write_files"));
             chat.setAgentTools({"files"});
             QCOMPARE(chat.agentTools(), QStringList{"files"});
             QVERIFY(startReady(chat, withTools(calls)));
@@ -273,6 +293,85 @@ private slots:
         QVERIFY(QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 20000));
         QVERIFY(!textAt(chat, 1).contains(QStringLiteral("patata")));
         QVERIFY2(textAt(chat, 1).contains(QStringLiteral("reading files is not turned on")), qPrintable(textAt(chat, 1)));
+    }
+
+    // Crear un documento: pregunta, y con el sí lo escribe en el formato de su
+    // extensión y deja su ficha bajo la respuesta, como un fichero de aquí.
+    void creaUnFicheroConPermiso() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("notas/recordatorio.txt");
+        ChatSession chat;
+        QVERIFY(createFile(chat, {{"path", path}, {"content", "# Recordatorio\n\nLlamar al **fontanero** el lunes."}}));
+        QCOMPARE(chat.permission().value("title").toString(), QStringLiteral("Create this file?"));
+        QVERIFY(!QFileInfo::exists(path));
+        chat.answerPermission(true);
+        QVERIFY(QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 20000));
+        QFile written(path);
+        QVERIFY(written.open(QIODevice::ReadOnly));
+        const QString text = QString::fromUtf8(written.readAll());
+        QVERIFY2(text.contains(QStringLiteral("Llamar al fontanero el lunes.")), qPrintable(text));   // sin marcas
+        QVERIFY(QDir(dir.filePath("notas")).entryList(QDir::Files | QDir::Hidden).size() == 1);      // ni a medias
+        QVERIFY2(textAt(chat, 1).contains(QStringLiteral("(tool_response)Created %1 (TXT").arg(QDir::toNativeSeparators(path))),
+                 qPrintable(textAt(chat, 1)));
+        const QVariantList files = chat.messages()->index(1).data(MessageModel::FilesRole).toList();
+        QCOMPARE(files.size(), 1);
+        QCOMPARE(files.first().toMap().value("name").toString(), QStringLiteral("recordatorio.txt"));
+        QVERIFY(files.first().toMap().value("local").toBool());
+
+        // Un PDF, que se maqueta en el hilo de la herramienta.
+        const QString pdf = dir.filePath("informe.pdf");
+        ChatSession other;
+        QVERIFY(createFile(other, {{"path", pdf}, {"content", "# Informe\n\nTodo en orden."}, {"title", "Informe"}}));
+        other.answerPermission(true);
+        QVERIFY(QTest::qWaitFor([&] { return other.state() == ChatSession::State::Ready; }, 20000));
+        QFile made(pdf);
+        QVERIFY(made.open(QIODevice::ReadOnly));
+        QVERIFY(made.read(5) == "%PDF-");
+    }
+
+    // Nunca pisa nada, solo los formatos que sabe, y con un no no hace nada.
+    void crearUnFicheroNoPisaNada() {
+        QTemporaryDir dir;
+        const QString kept = dir.filePath("ya.txt");
+        QVERIFY(write(kept, "lo de antes"));
+        {
+            ChatSession chat;
+            QVERIFY(createFile(chat, {{"path", kept}, {"content", "lo nuevo"}}, false));
+            QVERIFY(QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 20000));
+            QVERIFY(chat.permission().isEmpty());
+            QVERIFY2(textAt(chat, 1).contains(QStringLiteral("already exists, and nothing is overwritten")), qPrintable(textAt(chat, 1)));
+            QFile old(kept);
+            QVERIFY(old.open(QIODevice::ReadOnly) && old.readAll() == "lo de antes");
+        }
+        {
+            ChatSession chat;
+            QVERIFY(createFile(chat, {{"path", dir.filePath("hoja.xlsx")}, {"content", "a"}}, false));
+            QVERIFY(QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 20000));
+            QVERIFY2(textAt(chat, 1).contains(QStringLiteral("use .txt, .md, .docx or .pdf")), qPrintable(textAt(chat, 1)));
+            QVERIFY(!QFileInfo::exists(dir.filePath("hoja.xlsx")));
+        }
+        {
+            ChatSession chat;
+            QVERIFY(createFile(chat, {{"path", dir.filePath("no.md")}, {"content", "a"}}));
+            chat.answerPermission(false);
+            QVERIFY(QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 20000));
+            QVERIFY(!QFileInfo::exists(dir.filePath("no.md")));
+            QVERIFY(chat.messages()->index(1).data(MessageModel::FilesRole).toList().isEmpty());
+        }
+    }
+
+private:
+    // El modo agente con "Ficheros" y crear ficheros, y una llamada a create_file;
+    // con `asks`, espera a que pregunte.
+    static bool createFile(ChatSession& chat, const QJsonObject& arguments, bool asks = true) {
+        const QString calls = QString::fromUtf8(
+            QJsonDocument(QJsonArray{QJsonObject{{"name", "create_file"}, {"arguments", arguments}}}).toJson(QJsonDocument::Compact));
+        chat.setMode(QStringLiteral("agent"));
+        chat.setAgentTools({"files", "write_files"});
+        if (!startReady(chat, withTools(calls)))
+            return false;
+        chat.send(QStringLiteral("déjame un recordatorio"));
+        return !asks || QTest::qWaitFor([&] { return !chat.permission().isEmpty(); }, 10000);
     }
 };
 

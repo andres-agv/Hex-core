@@ -73,10 +73,12 @@ Rectangle {
                 color: Theme.textDim
             }
         }
-        // Un documento creado: verlo, o guardarlo donde se quiera.
+        // Un documento creado: verlo, o guardarlo donde se quiera. Un fichero de
+        // este equipo que el modelo enseñó (`local`): verlo, sin más, que ya
+        // está aquí.
         HxButton {
             objectName: "viewDocument"
-            visible: card.file.document === true
+            visible: card.file.document === true || card.file.local === true
             anchors.verticalCenter: parent.verticalCenter
             kind: "quiet"
             text: qsTr("View")
@@ -85,10 +87,11 @@ Rectangle {
             leftPadding: 12
             rightPadding: 12
             hint: qsTr("Open it beside the conversation")
-            onClicked: card.fileActions.viewDocument(card.file)
+            onClicked: card.file.local ? card.fileActions.open(card.file.path) : card.fileActions.viewDocument(card.file)
         }
         HxButton {
             objectName: "saveFile"
+            visible: card.file.local !== true
             anchors.verticalCenter: parent.verticalCenter
             text: card.file.document ? qsTr("Save…") : qsTr("Download…")
             font.pixelSize: Theme.fontSmall

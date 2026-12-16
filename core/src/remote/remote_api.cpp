@@ -11,6 +11,7 @@
 #include <QMimeDatabase>
 #include <QPointer>
 #include <QStandardPaths>
+#include <QStringDecoder>
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -227,6 +228,11 @@ QJsonObject RemoteServer::messageJson(int row) const {
         }
         if (m.value(QStringLiteral("document")).toBool())
             file.insert(QStringLiteral("document"), true);
+        // Un fichero del PC que el modelo enseñó: también por `/api/file`, sin su ruta.
+        if (m.value(QStringLiteral("local")).toBool()) {
+            file.insert(QStringLiteral("local"), true);
+            file.insert(QStringLiteral("size"), m.value(QStringLiteral("size"), -1.0).toDouble());
+        }
         files.append(file);
     }
     // Las tarjetas (el tiempo) van tal cual: son datos, y el móvil pone las palabras.
@@ -432,7 +438,18 @@ void RemoteServer::sendFile(QTcpSocket* socket, const QString& path) {
         return;
     }
     const QByteArray name = QUrl::toPercentEncoding(QFileInfo(path).fileName());
-    socket->write(httpHead(200, QMimeDatabase().mimeTypeForFile(path).name().toLatin1(), file->size(),
+    // Un texto sin su codificación, el navegador del móvil lo lee como Latin-1
+    // («maÃ±ana»): si el principio es UTF-8 válido, se dice.
+    const QMimeType mime = QMimeDatabase().mimeTypeForFile(path);
+    QByteArray type = mime.name().toLatin1();
+    if (mime.inherits(QStringLiteral("text/plain"))) {
+        const QByteArray head = file->peek(64 * 1024);
+        QStringDecoder utf8(QStringDecoder::Utf8);
+        (void)utf8.decode(head.left(head.size() - 3));   // un carácter partido al final no cuenta
+        if (!utf8.hasError())
+            type += "; charset=utf-8";
+    }
+    socket->write(httpHead(200, type, file->size(),
                            {{"Content-Disposition", "attachment; filename*=UTF-8''" + name}}));
     // A trozos, según los va llevándose la conexión: un archivo de cientos de
     // megas no se lee entero de golpe (ni en memoria ni parando la ventana).
@@ -463,6 +480,12 @@ void RemoteServer::handleFile(QTcpSocket* socket, const HttpRequest& request) {
     const QVariantMap entry = files.value(request.query.queryItemValue(QStringLiteral("i")).toInt()).toMap();
     if (entry.value(QStringLiteral("document")).toBool()) {
         sendFile(socket, m_chat->previewDocument(entry));   // lo escribió el modelo
+        return;
+    }
+    // Uno de este equipo que el modelo enseñó (`show_file`): la ruta es la que
+    // quedó guardada con la llamada, nunca una que traiga la petición.
+    if (entry.value(QStringLiteral("local")).toBool()) {
+        sendFile(socket, entry.value(QStringLiteral("path")).toString());
         return;
     }
     // Uno de la red lo baja este equipo, como al guardarlo desde la ventana, y

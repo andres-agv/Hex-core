@@ -103,9 +103,11 @@ function renderMessage(i) {
         const info = el("div", "file-info");
         info.appendChild(el("span", "file-name", shortName(f.name)));
         info.appendChild(el("span", "file-from", f.document ? t("fileByModel")
-          : f.url ? [sizeText(f.size), f.host].filter(x => x).join(" · ") : t("fileOnPc")));
+          : f.url ? [sizeText(f.size), f.host].filter(x => x).join(" · ")
+          : [sizeText(f.size), t("fileOnPc")].filter(x => x).join(" · ")));
         card.appendChild(info);
-        if (f.url || f.document) {
+        // Uno del ordenador que el modelo enseñó (`local`) se pide a Hex, como un documento.
+        if (f.url || f.document || f.local) {
           const acts = el("div", "file-acts");
           const view = el("a", "file-btn", t("fileView")), save = el("a", "file-btn", t("fileSave"));
           if (f.url) {

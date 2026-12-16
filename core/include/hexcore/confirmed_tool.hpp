@@ -41,6 +41,12 @@ protected:
     // En su hilo, ya con el sí. Devuelve lo que lee el modelo; `failed` si no
     // se hizo nada de lo pedido.
     virtual QString perform(const ToolCall& call, const Work& work, bool* failed) = 0;
+    // En su hilo, justo después de `perform`: lo que deja además del texto
+    // (`ToolResult::extra`, como la ficha de un fichero creado).
+    virtual void performed(const ToolCall& call, ToolResult* result) {
+        Q_UNUSED(call);
+        Q_UNUSED(result);
+    }
     // Lo que lee el modelo si la persona dice que no.
     virtual QString declined() const;
     // El tipo de la línea de actividad (el icono).

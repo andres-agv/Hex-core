@@ -37,6 +37,8 @@ qt_add_library(hexcore STATIC
     src/file_preview.cpp
     include/hexcore/file_tools.hpp
     src/file_tools.cpp
+    include/hexcore/file_writer.hpp
+    src/file_writer.cpp
     src/disk_cleanup.hpp
     src/disk_cleanup.cpp
     include/hexcore/trash_tool.hpp

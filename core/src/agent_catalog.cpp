@@ -5,6 +5,7 @@
 #include "hexcore/disk_change_tools.hpp"
 #include "hexcore/disk_tools.hpp"
 #include "hexcore/file_tools.hpp"
+#include "hexcore/file_writer.hpp"
 #include "hexcore/program_closer.hpp"
 #include "hexcore/trash_tool.hpp"
 
@@ -14,7 +15,7 @@ QList<ChatTool*> agentTools(QObject* parent) {
     // La papelera es una entrada con dos herramientas: mandar a ella y vaciarla.
     return {new DiskExplorer(parent), new TrashTool(parent), new BinEmptier(parent),
             new TrashTool(parent, TrashTool::Mode::ForGood), new ItemMover(parent), new ProgramCloser(parent),
-            new FileReader(parent)};
+            new FileReader(parent), new FileWriter(parent)};
 }
 
 }

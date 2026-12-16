@@ -108,11 +108,18 @@ QVariantList sourceLabels(const QJsonArray& documents) {
 
 QVariantMap fileLabel(const QJsonObject& file) {
     const QString url = file[QLatin1String("url")].toString();
-    return QVariantMap{{QStringLiteral("name"), file[QLatin1String("name")].toString()},
-                       {QStringLiteral("url"), url},
-                       {QStringLiteral("host"), QUrl(url).host()},
-                       {QStringLiteral("size"), file[QLatin1String("size")].toDouble(-1)},
-                       {QStringLiteral("type"), file[QLatin1String("type")].toString()}};
+    QVariantMap label{{QStringLiteral("name"), file[QLatin1String("name")].toString()},
+                      {QStringLiteral("url"), url},
+                      {QStringLiteral("host"), QUrl(url).host()},
+                      {QStringLiteral("size"), file[QLatin1String("size")].toDouble(-1)},
+                      {QStringLiteral("type"), file[QLatin1String("type")].toString()}};
+    // Un fichero de este equipo (`show_file`): su ruta, para abrirlo aquí.
+    // Al móvil no se le da: lo pide por su posición (`/api/file`).
+    if (const QUrl address(url); address.isLocalFile()) {
+        label.insert(QStringLiteral("local"), true);
+        label.insert(QStringLiteral("path"), address.toLocalFile());
+    }
+    return label;
 }
 
 QVariantMap documentLabel(const QJsonObject& document) {

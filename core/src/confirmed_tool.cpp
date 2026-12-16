@@ -60,6 +60,7 @@ void ConfirmedTool::permit(bool allowed) {
         bool failed = false;
         result.text = perform(call, work, &failed);
         result.failed = failed;
+        performed(call, &result);
         back([this, result] {
             m_performing = false;
             emit finished(result);

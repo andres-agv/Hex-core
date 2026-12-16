@@ -394,6 +394,8 @@ private slots:
         const QByteArray asFile = "attachment; filename*=UTF-8\x27\x27nota.md";
         QVERIFY(note->read().contains(asFile));
         QVERIFY(note->read().contains("mundo"));
+        // Un texto lleva su codificación: sin ella el móvil leía «maÃ±ana».
+        QVERIFY2(note->read().contains("; charset=utf-8\r\n"), note->read().left(300).constData());
         // Uno grande sale a trozos y llega entero.
         const QString big = QString(3 * 1024 * 1024, QLatin1Char('a')) + QStringLiteral("FIN");
         chat.messages()->setFiles(1, {QVariantMap{{"name", "grande.md"}, {"url", "document:def456"}, {"document", true},
@@ -431,6 +433,34 @@ private slots:
         QCOMPARE(web.downloads.size(), 1);   // ya estaba: no se baja otra vez
         QFile::remove(landed);
         chat.setWeb(nullptr);
+        // Un fichero de este equipo que el modelo enseñó: se entrega desde el
+        // disco, por su posición; al móvil no se le cuenta la ruta.
+        QTemporaryDir here;
+        const QString onPc = here.filePath(QStringLiteral("plano de la casa.pdf"));
+        {
+            QFile plan(onPc);
+            QVERIFY(plan.open(QIODevice::WriteOnly));
+            plan.write("%PDF-1.4 plano");
+        }
+        chat.messages()->setFiles(1, {QVariantMap{{"name", "plano de la casa.pdf"}, {"url", QUrl::fromLocalFile(onPc).toString()},
+                                                  {"local", true}, {"path", onPc}, {"size", 14.0}}});
+        std::unique_ptr<Peer> plan(ask(port, "GET", "/api/file?row=1&i=0", key.toUtf8()));
+        QCOMPARE(plan->status(), 200);
+        QVERIFY(plan->read().contains("Content-Type: application/pdf"));
+        QVERIFY(plan->read().contains("%PDF-1.4 plano"));
+        {
+            Peer events(port);
+            QVERIFY(events.send("GET", "/api/events", key.toUtf8()));
+            const QByteArray snapshot = events.read("\n\n");
+            QVERIFY2(snapshot.contains("\"local\":true"), snapshot.left(400).constData());
+            QVERIFY(!snapshot.contains(QFileInfo(here.path()).fileName().toUtf8()));   // ni la carpeta
+        }
+        // Si ya no está, no se entrega nada.
+        QFile::remove(onPc);
+        QCOMPARE(std::unique_ptr<Peer>(ask(port, "GET", "/api/file?row=1&i=0", key.toUtf8()))->status(), 404);
+        chat.messages()->setFiles(1, {QVariantMap{{"name", "nota.md"}, {"url", "document:abc123"}, {"document", true},
+                                                  {"format", "md"}, {"title", "Nota"}, {"content", "hola **mundo**"}},
+                                      QVariantMap{{"name", "manual.pdf"}, {"url", "https://example.org/manual.pdf"}}});
         QCOMPARE(std::unique_ptr<Peer>(ask(port, "GET", "/api/file?row=1&i=7", key.toUtf8()))->status(), 404);
         QCOMPARE(std::unique_ptr<Peer>(ask(port, "GET", "/api/file?row=1&i=0"))->status(), 401);
         chat.messages()->setToolsUsed(1, {QVariantMap{{"name", "web_search"}, {"count", 2}, {"failed", 0}, {"ms", 1500}}});

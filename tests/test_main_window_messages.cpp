@@ -256,6 +256,20 @@ private slots:
             QTest::qWait(300);
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_archivo.png")));
         }
+
+        // Un fichero de este equipo que el modelo enseñó (`show_file`): se ve,
+        // y no se ofrece bajarlo, que ya está aquí.
+        chat.messages()->setFiles(chat.messages()->rowCount() - 1,
+                                  {QVariantMap{{"name", "plano.pdf"}, {"url", QUrl::fromLocalFile(manual).toString()},
+                                               {"local", true}, {"path", manual}, {"size", 2048.0}}});
+        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("fileName"), QStringLiteral("plano.pdf")));
+        QQuickItem* look = paintedWith(window->contentItem(), QStringLiteral("viewDocument"), QStringLiteral("Ver"));
+        QVERIFY(look && look->isVisible());
+        QQuickItem* noSave = nullptr;
+        for (QQuickItem* item : window->contentItem()->findChildren<QQuickItem*>(QStringLiteral("saveFile")))
+            if (item->isVisible())
+                noSave = item;
+        QVERIFY(!noSave);
     }
 
     // La respuesta se pinta como Markdown, pero una imagen enlazada en ella no

@@ -180,6 +180,24 @@
     </message>
 </context>
 <context>
+    <name>BrowserBar</name>
+    <message>
+        <location filename="../BrowserBar.qml" line="34"/>
+        <source>Back</source>
+        <translation>Atrás</translation>
+    </message>
+    <message>
+        <location filename="../BrowserBar.qml" line="45"/>
+        <source>Forward</source>
+        <translation>Adelante</translation>
+    </message>
+    <message>
+        <location filename="../BrowserBar.qml" line="61"/>
+        <source>Address or search</source>
+        <translation>Dirección o búsqueda</translation>
+    </message>
+</context>
+<context>
     <name>CodeBlock</name>
     <message>
         <location filename="../CodeBlock.qml" line="79"/>
@@ -480,134 +498,9 @@
     </message>
 </context>
 <context>
-    <name>PanelNone</name>
-    <message>
-        <source>Hex cannot show this kind of file here.</source>
-        <translation>Hex no sabe enseñar aquí este tipo de archivo.</translation>
-    </message>
-    <message>
-        <source>Open with its program</source>
-        <translation>Abrir con su programa</translation>
-    </message>
-</context>
-<context>
-    <name>BrowserBar</name>
-    <message>
-        <source>Back</source>
-        <translation>Atrás</translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation>Adelante</translation>
-    </message>
-    <message>
-        <source>Address or search</source>
-        <translation>Dirección o búsqueda</translation>
-    </message>
-</context>
-<context>
-    <name>PanelWeb</name>
-    <message>
-        <source>This page offers a file: %1</source>
-        <translation>Esta página ofrece un archivo: %1</translation>
-    </message>
-    <message>
-        <source>%1 can only be downloaded from your browser.</source>
-        <translation>%1 solo se puede descargar desde tu navegador.</translation>
-    </message>
-    <message>
-        <source>Save…</source>
-        <translation>Guardar…</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation>Cerrar</translation>
-    </message>
-</context>
-<context>
-    <name>hexcore::detail::DocumentReader</name>
-    <message>
-        <source>Looking at the document…</source>
-        <translation>Mirando el documento…</translation>
-    </message>
-    <message>
-        <source>Reading the document…</source>
-        <translation>Leyendo el documento…</translation>
-    </message>
-    <message>
-        <source>Searching the document: %1</source>
-        <translation>Buscando en el documento: %1</translation>
-    </message>
-    <message>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
-    </message>
-</context>
-<context>
-    <name>SidePanel</name>
-    <message>
-        <source>Close</source>
-        <translation>Cerrar</translation>
-    </message>
-    <message>
-        <source>Read the file again</source>
-        <translation>Volver a leer el archivo</translation>
-    </message>
-    <message>
-        <source>Open it with the program this computer uses for this kind of file</source>
-        <translation>Abrirlo con el programa que usa este equipo para este tipo de archivo</translation>
-    </message>
-    <message>
-        <source>Close the panel</source>
-        <translation>Cerrar el panel</translation>
-    </message>
-    <message>
-        <source>Load the page again</source>
-        <translation>Volver a cargar la página</translation>
-    </message>
-    <message>
-        <source>Open it in your browser</source>
-        <translation>Abrirla en tu navegador</translation>
-    </message>
-</context>
-<context>
-    <name>PanelPdf</name>
-    <message>
-        <source>This PDF could not be opened.</source>
-        <translation>No se ha podido abrir este PDF.</translation>
-    </message>
-    <message>
-        <source>Smaller</source>
-        <translation>Más pequeño</translation>
-    </message>
-    <message>
-        <source>Larger</source>
-        <translation>Más grande</translation>
-    </message>
-    <message>
-        <source>Fit width</source>
-        <translation>Ajustar al ancho</translation>
-    </message>
-    <message>
-        <source>%1 of %2</source>
-        <translation>%1 de %2</translation>
-    </message>
-</context>
-<context>
-    <name>PanelText</name>
-    <message>
-        <source>This file could not be read: %1</source>
-        <translation>No se ha podido leer este archivo: %1</translation>
-    </message>
-    <message>
-        <source>Only the beginning is shown: the file is long.</source>
-        <translation>Solo se enseña el principio: el archivo es largo.</translation>
-    </message>
-</context>
-<context>
     <name>ConversationView</name>
     <message>
-        <location filename="../ConversationView.qml" line="168"/>
+        <location filename="../ConversationView.qml" line="183"/>
         <source>Go to the latest message</source>
         <translation>Ir al último mensaje</translation>
     </message>
@@ -642,7 +535,7 @@
         <translation>Mensajes antiguos que ya no se envían al modelo, para caber en su contexto: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="188"/>
+        <location filename="../ConversationView.qml" line="230"/>
         <source>Little context left: the oldest turns will stop being sent to the model to make room.</source>
         <translation>Queda poco contexto: los turnos más antiguos dejarán de enviarse al modelo para hacer sitio.</translation>
     </message>
@@ -1270,129 +1163,51 @@
 <context>
     <name>FileActions</name>
     <message>
-        <location filename="../FileActions.qml" line="49"/>
+        <location filename="../FileActions.qml" line="80"/>
         <source>image</source>
         <translation>imagen</translation>
     </message>
     <message>
-        <location filename="../FileActions.qml" line="62"/>
+        <location filename="../FileActions.qml" line="93"/>
         <source>Could not open the document</source>
         <translation>No se pudo abrir el documento</translation>
     </message>
     <message>
-        <location filename="../FileActions.qml" line="85"/>
-        <location filename="../FileActions.qml" line="115"/>
+        <location filename="../FileActions.qml" line="116"/>
+        <location filename="../FileActions.qml" line="146"/>
         <source>Saved to %1</source>
         <translation>Guardado en %1</translation>
     </message>
     <message>
-        <location filename="../FileActions.qml" line="86"/>
-        <location filename="../FileActions.qml" line="115"/>
+        <location filename="../FileActions.qml" line="117"/>
+        <location filename="../FileActions.qml" line="146"/>
         <source>Could not save: %1</source>
         <translation>No se pudo guardar: %1</translation>
     </message>
     <message>
-        <location filename="../FileActions.qml" line="87"/>
+        <location filename="../FileActions.qml" line="118"/>
         <source>Could not download: %1</source>
         <translation>No se pudo descargar: %1</translation>
     </message>
     <message>
-        <location filename="../FileActions.qml" line="97"/>
+        <location filename="../FileActions.qml" line="128"/>
         <source>Save the image</source>
         <translation>Guardar la imagen</translation>
     </message>
     <message>
-        <location filename="../FileActions.qml" line="97"/>
+        <location filename="../FileActions.qml" line="128"/>
         <source>Save the document</source>
         <translation>Guardar el documento</translation>
     </message>
     <message>
-        <location filename="../FileActions.qml" line="97"/>
+        <location filename="../FileActions.qml" line="128"/>
         <source>Save the file</source>
         <translation>Guardar el fichero</translation>
     </message>
     <message>
-        <location filename="../FileActions.qml" line="108"/>
+        <location filename="../FileActions.qml" line="139"/>
         <source>Save the code</source>
         <translation>Guardar el código</translation>
-    </message>
-</context>
-<context>
-    <name>WeatherCard</name>
-    <message>
-        <location filename="../WeatherCard.qml"/>
-        <source>en</source>
-        <translation>es</translation>
-    </message>
-    <message>
-        <location filename="../WeatherCard.qml"/>
-        <source>Today, %1</source>
-        <translation>Hoy, %1</translation>
-    </message>
-    <message>
-        <location filename="../WeatherCard.qml"/>
-        <source>Tomorrow, %1</source>
-        <translation>Mañana, %1</translation>
-    </message>
-    <message>
-        <location filename="../WeatherCard.qml"/>
-        <source>dddd, MMMM d</source>
-        <translation>dddd d 'de' MMMM</translation>
-    </message>
-    <message>
-        <location filename="../WeatherCard.qml"/>
-        <source>Clear</source>
-        <translation>Despejado</translation>
-    </message>
-    <message>
-        <location filename="../WeatherCard.qml"/>
-        <source>Partly cloudy</source>
-        <translation>Parcialmente nublado</translation>
-    </message>
-    <message>
-        <location filename="../WeatherCard.qml"/>
-        <source>Overcast</source>
-        <translation>Nublado</translation>
-    </message>
-    <message>
-        <location filename="../WeatherCard.qml"/>
-        <source>Fog</source>
-        <translation>Niebla</translation>
-    </message>
-    <message>
-        <location filename="../WeatherCard.qml"/>
-        <source>Drizzle</source>
-        <translation>Llovizna</translation>
-    </message>
-    <message>
-        <location filename="../WeatherCard.qml"/>
-        <source>Rain</source>
-        <translation>Lluvia</translation>
-    </message>
-    <message>
-        <location filename="../WeatherCard.qml"/>
-        <source>Snow</source>
-        <translation>Nieve</translation>
-    </message>
-    <message>
-        <location filename="../WeatherCard.qml"/>
-        <source>Thunderstorm</source>
-        <translation>Tormenta</translation>
-    </message>
-    <message>
-        <location filename="../WeatherCard.qml"/>
-        <source>checked today at %1</source>
-        <translation>consultado hoy a las %1</translation>
-    </message>
-    <message>
-        <location filename="../WeatherCard.qml"/>
-        <source>checked on %1 at %2</source>
-        <translation>consultado el %1 a las %2</translation>
-    </message>
-    <message>
-        <location filename="../WeatherCard.qml"/>
-        <source>MMM d</source>
-        <translation>d MMM</translation>
     </message>
 </context>
 <context>
@@ -1428,42 +1243,42 @@
         <translation>Escrito por el modelo</translation>
     </message>
     <message>
-        <location filename="../FileCard.qml" line="82"/>
+        <location filename="../FileCard.qml" line="84"/>
         <source>View</source>
         <translation>Ver</translation>
     </message>
     <message>
-        <location filename="../FileCard.qml" line="87"/>
+        <location filename="../FileCard.qml" line="89"/>
         <source>Open it beside the conversation</source>
         <translation>Abrirlo al lado de la conversación</translation>
     </message>
     <message>
-        <location filename="../FileCard.qml" line="93"/>
+        <location filename="../FileCard.qml" line="96"/>
         <source>Save…</source>
         <translation>Guardar…</translation>
     </message>
     <message>
-        <location filename="../FileCard.qml" line="93"/>
+        <location filename="../FileCard.qml" line="96"/>
         <source>Download…</source>
         <translation>Descargar…</translation>
     </message>
     <message>
-        <location filename="../FileCard.qml" line="98"/>
+        <location filename="../FileCard.qml" line="101"/>
         <source>Save the document where you choose</source>
         <translation>Guardar el documento donde elijas</translation>
     </message>
     <message>
-        <location filename="../FileCard.qml" line="99"/>
+        <location filename="../FileCard.qml" line="102"/>
         <source>Download this file from %1 and save it where you choose</source>
         <translation>Descarga este fichero de %1 y lo guarda donde elijas</translation>
     </message>
     <message>
-        <location filename="../FileCard.qml" line="113"/>
+        <location filename="../FileCard.qml" line="116"/>
         <source>Open folder</source>
         <translation>Abrir carpeta</translation>
     </message>
     <message>
-        <location filename="../FileCard.qml" line="113"/>
+        <location filename="../FileCard.qml" line="116"/>
         <source>Open</source>
         <translation>Abrir</translation>
     </message>
@@ -1514,12 +1329,12 @@
 <context>
     <name>Helpers</name>
     <message>
-        <location filename="../Helpers.qml" line="9"/>
+        <location filename="../Helpers.qml" line="15"/>
         <source>%1 GB</source>
         <translation>%1 GB</translation>
     </message>
     <message>
-        <location filename="../Helpers.qml" line="13"/>
+        <location filename="../Helpers.qml" line="19"/>
         <source>%1 MB</source>
         <translation>%1 MB</translation>
     </message>
@@ -1573,74 +1388,74 @@
         <translation>Los colores de toda la ventana.</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="24"/>
+        <location filename="../Theme.qml" line="52"/>
         <source>Graphite</source>
         <translation>Grafito</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="25"/>
+        <location filename="../Theme.qml" line="53"/>
         <source>Black</source>
         <translation>Negro</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="26"/>
+        <location filename="../Theme.qml" line="54"/>
         <source>Light</source>
         <comment>theme</comment>
         <translation>Claro</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="41"/>
+        <location filename="../InterfacePage.qml" line="37"/>
         <source>Accent colour</source>
         <translation>Color de acento</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="42"/>
+        <location filename="../InterfacePage.qml" line="38"/>
         <source>For the selection, the main buttons and the links.</source>
         <translation>Para lo elegido, los botones principales y los enlaces.</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="50"/>
+        <location filename="../Theme.qml" line="57"/>
         <source>Mint</source>
         <translation>Menta</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="51"/>
+        <location filename="../Theme.qml" line="58"/>
         <source>Blue</source>
         <translation>Azul</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="52"/>
+        <location filename="../Theme.qml" line="59"/>
         <source>Violet</source>
         <translation>Violeta</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="53"/>
+        <location filename="../Theme.qml" line="60"/>
         <source>Amber</source>
         <translation>Ámbar</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="54"/>
+        <location filename="../Theme.qml" line="61"/>
         <source>Rose</source>
         <translation>Rosa</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="55"/>
+        <location filename="../Theme.qml" line="62"/>
         <source>Neutral</source>
         <comment>accent</comment>
         <translation>Neutro</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="69"/>
+        <location filename="../InterfacePage.qml" line="58"/>
         <source>Language</source>
         <translation>Idioma</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="70"/>
+        <location filename="../InterfacePage.qml" line="59"/>
         <source>It changes at once, without reloading anything.</source>
         <translation>Cambia al momento, sin recargar nada.</translation>
     </message>
     <message>
-        <location filename="../InterfacePage.qml" line="77"/>
+        <location filename="../InterfacePage.qml" line="66"/>
         <source>System</source>
         <translation>El del sistema</translation>
     </message>
@@ -1721,7 +1536,7 @@
 <context>
     <name>Main</name>
     <message>
-        <location filename="../Main.qml" line="394"/>
+        <location filename="../Main.qml" line="459"/>
         <source>New conversation</source>
         <translation>Conversación nueva</translation>
     </message>
@@ -1878,7 +1693,7 @@
         <translation>Web</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="380"/>
+        <location filename="../Main.qml" line="445"/>
         <source>Show the sidebar</source>
         <translation>Mostrar la barra lateral</translation>
     </message>
@@ -2002,154 +1817,157 @@
 <context>
     <name>MessageItem</name>
     <message>
-        <location filename="../MessageItem.qml" line="40"/>
+        <location filename="../MessageItem.qml" line="42"/>
         <source>Web search</source>
         <translation>Búsqueda web</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="41"/>
+        <location filename="../MessageItem.qml" line="43"/>
         <source>Page read</source>
         <translation>Página leída</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml"/>
+        <location filename="../MessageItem.qml" line="44"/>
         <source>Weather</source>
         <translation>El tiempo</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="42"/>
+        <location filename="../MessageItem.qml" line="45"/>
         <source>File offered</source>
         <translation>Archivo ofrecido</translation>
     </message>
     <message>
+        <location filename="../MessageItem.qml" line="46"/>
         <source>Page opened</source>
         <translation>Página abierta</translation>
     </message>
     <message>
+        <location filename="../MessageItem.qml" line="47"/>
         <source>File opened</source>
         <translation>Archivo abierto</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="43"/>
+        <location filename="../MessageItem.qml" line="49"/>
         <source>Document read</source>
         <translation>Documento leído</translation>
     </message>
     <message>
+        <location filename="../MessageItem.qml" line="48"/>
         <source>Document created</source>
         <translation>Documento creado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="44"/>
+        <location filename="../MessageItem.qml" line="50"/>
         <source>Image created</source>
         <translation>Imagen creada</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="45"/>
+        <location filename="../MessageItem.qml" line="51"/>
         <source>Drives seen</source>
         <translation>Discos vistos</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="46"/>
+        <location filename="../MessageItem.qml" line="52"/>
         <source>Folder measured</source>
         <translation>Carpeta medida</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="47"/>
+        <location filename="../MessageItem.qml" line="53"/>
         <source>File search</source>
         <translation>Búsqueda de ficheros</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="48"/>
+        <location filename="../MessageItem.qml" line="54"/>
         <source>Identical files</source>
         <translation>Ficheros repetidos</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="49"/>
+        <location filename="../MessageItem.qml" line="55"/>
         <source>What could be cleaned</source>
         <translation>Lo que se podría limpiar</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="50"/>
+        <location filename="../MessageItem.qml" line="56"/>
         <source>Sent to the recycle bin</source>
         <translation>Mandado a la papelera</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="51"/>
+        <location filename="../MessageItem.qml" line="57"/>
         <source>Deleted for good</source>
         <translation>Borrado del todo</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="52"/>
+        <location filename="../MessageItem.qml" line="58"/>
         <source>Recycle bin emptied</source>
         <translation>Papelera vaciada</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="53"/>
+        <location filename="../MessageItem.qml" line="59"/>
         <source>Moved</source>
         <translation>Movido</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="54"/>
+        <location filename="../MessageItem.qml" line="60"/>
         <source>Programs closed</source>
         <translation>Programas cerrados</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="55"/>
+        <location filename="../MessageItem.qml" line="61"/>
         <source>Folder created</source>
         <translation>Carpeta creada</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="56"/>
+        <location filename="../MessageItem.qml" line="62"/>
         <source>File read</source>
         <translation>Fichero leído</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="57"/>
+        <location filename="../MessageItem.qml" line="63"/>
         <source>Searched inside files</source>
         <translation>Buscado dentro de ficheros</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="66"/>
+        <location filename="../MessageItem.qml" line="72"/>
         <source>failed</source>
         <translation>falló</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="66"/>
+        <location filename="../MessageItem.qml" line="72"/>
         <source>%1 failed</source>
         <translation>%1 fallaron</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="80"/>
+        <location filename="../MessageItem.qml" line="86"/>
         <source>Stopped.</source>
         <translation>Detenido.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="81"/>
+        <location filename="../MessageItem.qml" line="87"/>
         <source>Interrupted: Hex closed before the answer was finished.</source>
         <translation>Interrumpida: Hex se cerró antes de acabar la respuesta.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="82"/>
+        <location filename="../MessageItem.qml" line="88"/>
         <source>Cut off: it reached the answer length limit.</source>
         <translation>Cortado: llegó al límite de longitud de la respuesta.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="83"/>
+        <location filename="../MessageItem.qml" line="89"/>
         <source>Cut off: the context is full.</source>
         <translation>Cortado: el contexto está lleno.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="85"/>
+        <location filename="../MessageItem.qml" line="91"/>
         <source>Error: %1</source>
         <translation>Error: %1</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="370"/>
+        <location filename="../MessageItem.qml" line="386"/>
         <source>Copied</source>
         <translation>Copiado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="370"/>
+        <location filename="../MessageItem.qml" line="386"/>
         <source>Copy the answer</source>
         <translation>Copiar la respuesta</translation>
     </message>
@@ -2262,112 +2080,112 @@
         <translation>El catálogo está vacío.</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="245"/>
+        <location filename="../ModelsPage.qml" line="247"/>
         <source>Sees images</source>
         <translation>Ve imágenes</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="246"/>
+        <location filename="../ModelsPage.qml" line="248"/>
         <source>Uses tools</source>
         <translation>Usa herramientas</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="247"/>
+        <location filename="../ModelsPage.qml" line="249"/>
         <source>Thinks before answering</source>
         <translation>Piensa antes de responder</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="266"/>
+        <location filename="../ModelsPage.qml" line="268"/>
         <source>Paused</source>
         <translation>En pausa</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="267"/>
+        <location filename="../ModelsPage.qml" line="269"/>
         <source>Downloaded</source>
         <translation>Descargado</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="307"/>
+        <location filename="../ModelsPage.qml" line="309"/>
         <source>recommended</source>
         <translation>recomendada</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="308"/>
+        <location filename="../ModelsPage.qml" line="310"/>
         <source>downloaded</source>
         <translation>descargada</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="326"/>
+        <location filename="../ModelsPage.qml" line="328"/>
         <source>Converted with: %1</source>
         <translation>Convertido con: %1</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="339"/>
+        <location filename="../ModelsPage.qml" line="341"/>
         <source>Checking what was already downloaded… %1 of %2</source>
         <translation>Comprobando lo ya bajado… %1 de %2</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="341"/>
+        <location filename="../ModelsPage.qml" line="343"/>
         <source>Downloading… %1 of %2</source>
         <translation>Descargando… %1 de %2</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="344"/>
+        <location filename="../ModelsPage.qml" line="346"/>
         <source>Paused at %1 of %2.</source>
         <translation>En pausa en %1 de %2.</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="345"/>
+        <location filename="../ModelsPage.qml" line="347"/>
         <source>Downloaded.</source>
         <translation>Descargado.</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="354"/>
+        <location filename="../ModelsPage.qml" line="356"/>
         <source>Pause</source>
         <translation>Pausa</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="355"/>
+        <location filename="../ModelsPage.qml" line="357"/>
         <source>Resume</source>
         <translation>Reanudar</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="356"/>
+        <location filename="../ModelsPage.qml" line="358"/>
         <source>Try again</source>
         <translation>Reintentar</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="357"/>
+        <location filename="../ModelsPage.qml" line="359"/>
         <source>Download</source>
         <translation>Descargar</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="363"/>
+        <location filename="../ModelsPage.qml" line="365"/>
         <source>Discard</source>
         <translation>Descartar</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="370"/>
+        <location filename="../ModelsPage.qml" line="372"/>
         <source>Choose in Engine and model</source>
         <translation>Elegir en Motor y modelo</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="388"/>
+        <location filename="../ModelsPage.qml" line="390"/>
         <source>Advanced: catalog address</source>
         <translation>Avanzado: dirección del catálogo</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="396"/>
+        <location filename="../ModelsPage.qml" line="398"/>
         <source>Catalog address</source>
         <translation>Dirección del catálogo</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="397"/>
+        <location filename="../ModelsPage.qml" line="399"/>
         <source>A catalog.json with the models that can be downloaded.</source>
         <translation>Un catalog.json con los modelos que se pueden bajar.</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="399"/>
+        <location filename="../ModelsPage.qml" line="401"/>
         <source>Save</source>
         <translation>Guardar</translation>
     </message>
@@ -2388,6 +2206,83 @@
         <location filename="../PairingLink.qml" line="46"/>
         <source>Copy</source>
         <translation>Copiar</translation>
+    </message>
+</context>
+<context>
+    <name>PanelNone</name>
+    <message>
+        <location filename="../PanelNone.qml" line="16"/>
+        <source>Hex cannot show this kind of file here.</source>
+        <translation>Hex no sabe enseñar aquí este tipo de archivo.</translation>
+    </message>
+    <message>
+        <location filename="../PanelNone.qml" line="21"/>
+        <source>Open with its program</source>
+        <translation>Abrir con su programa</translation>
+    </message>
+</context>
+<context>
+    <name>PanelPdf</name>
+    <message>
+        <location filename="../PanelPdf.qml" line="75"/>
+        <source>This PDF could not be opened.</source>
+        <translation>No se ha podido abrir este PDF.</translation>
+    </message>
+    <message>
+        <location filename="../PanelPdf.qml" line="88"/>
+        <source>Smaller</source>
+        <translation>Más pequeño</translation>
+    </message>
+    <message>
+        <location filename="../PanelPdf.qml" line="104"/>
+        <source>Larger</source>
+        <translation>Más grande</translation>
+    </message>
+    <message>
+        <location filename="../PanelPdf.qml" line="115"/>
+        <source>Fit width</source>
+        <translation>Ajustar al ancho</translation>
+    </message>
+    <message>
+        <location filename="../PanelPdf.qml" line="123"/>
+        <source>%1 of %2</source>
+        <translation>%1 de %2</translation>
+    </message>
+</context>
+<context>
+    <name>PanelText</name>
+    <message>
+        <location filename="../PanelText.qml" line="37"/>
+        <source>This file could not be read: %1</source>
+        <translation>No se ha podido leer este archivo: %1</translation>
+    </message>
+    <message>
+        <location filename="../PanelText.qml" line="66"/>
+        <source>Only the beginning is shown: the file is long.</source>
+        <translation>Solo se enseña el principio: el archivo es largo.</translation>
+    </message>
+</context>
+<context>
+    <name>PanelWeb</name>
+    <message>
+        <location filename="../PanelWeb.qml" line="64"/>
+        <source>This page offers a file: %1</source>
+        <translation>Esta página ofrece un archivo: %1</translation>
+    </message>
+    <message>
+        <location filename="../PanelWeb.qml" line="65"/>
+        <source>%1 can only be downloaded from your browser.</source>
+        <translation>%1 solo se puede descargar desde tu navegador.</translation>
+    </message>
+    <message>
+        <location filename="../PanelWeb.qml" line="77"/>
+        <source>Save…</source>
+        <translation>Guardar…</translation>
+    </message>
+    <message>
+        <location filename="../PanelWeb.qml" line="83"/>
+        <source>Close</source>
+        <translation>Cerrar</translation>
     </message>
 </context>
 <context>
@@ -2545,7 +2440,7 @@
     </message>
     <message>
         <location filename="../../core/src/engine_manager.cpp" line="102"/>
-        <location filename="../../core/src/app_updater.cpp" line="112"/>
+        <location filename="../../core/src/app_updater.cpp" line="113"/>
         <source>unknown</source>
         <translation>desconocido</translation>
     </message>
@@ -2565,37 +2460,37 @@
         <translation>La lista de motores no dice cuál de los ficheros es el motor.</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="61"/>
+        <location filename="../../core/src/app_updater.cpp" line="62"/>
         <source>Could not write next to %1.</source>
         <translation>No se ha podido escribir junto a %1.</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="73"/>
+        <location filename="../../core/src/app_updater.cpp" line="74"/>
         <source>Could not replace %1.</source>
         <translation>No se ha podido cambiar %1.</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="96"/>
+        <location filename="../../core/src/app_updater.cpp" line="97"/>
         <source>The update list is not valid JSON: %1</source>
         <translation>La lista de actualizaciones no es JSON válido: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="100"/>
+        <location filename="../../core/src/app_updater.cpp" line="101"/>
         <source>The update list has a format this version of Hex does not know.</source>
         <translation>La lista de actualizaciones tiene un formato que esta versión de Hex no conoce.</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="109"/>
+        <location filename="../../core/src/app_updater.cpp" line="110"/>
         <source>The update list has no valid version.</source>
         <translation>La lista de actualizaciones no trae una versión válida.</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="111"/>
+        <location filename="../../core/src/app_updater.cpp" line="112"/>
         <source>The published version of Hex is for %1, not for this computer (%2).</source>
         <translation>La versión publicada de Hex es para %1, no para este equipo (%2).</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="123"/>
+        <location filename="../../core/src/app_updater.cpp" line="124"/>
         <source>The update list has an installer that is not valid.</source>
         <translation>La lista de actualizaciones trae un instalador que no vale.</translation>
     </message>
@@ -2960,6 +2855,39 @@
     </message>
 </context>
 <context>
+    <name>SidePanel</name>
+    <message>
+        <location filename="../SidePanel.qml" line="91"/>
+        <source>Close</source>
+        <translation>Cerrar</translation>
+    </message>
+    <message>
+        <location filename="../SidePanel.qml" line="108"/>
+        <source>Read the file again</source>
+        <translation>Volver a leer el archivo</translation>
+    </message>
+    <message>
+        <location filename="../SidePanel.qml" line="117"/>
+        <source>Open it with the program this computer uses for this kind of file</source>
+        <translation>Abrirlo con el programa que usa este equipo para este tipo de archivo</translation>
+    </message>
+    <message>
+        <location filename="../SidePanel.qml" line="125"/>
+        <source>Close the panel</source>
+        <translation>Cerrar el panel</translation>
+    </message>
+    <message>
+        <location filename="../SidePanel.qml" line="108"/>
+        <source>Load the page again</source>
+        <translation>Volver a cargar la página</translation>
+    </message>
+    <message>
+        <location filename="../SidePanel.qml" line="116"/>
+        <source>Open it in your browser</source>
+        <translation>Abrirla en tu navegador</translation>
+    </message>
+</context>
+<context>
     <name>Sidebar</name>
     <message>
         <location filename="../Sidebar.qml" line="55"/>
@@ -3283,6 +3211,84 @@
     </message>
 </context>
 <context>
+    <name>WeatherCard</name>
+    <message>
+        <location filename="../WeatherCard.qml" line="12"/>
+        <source>en</source>
+        <translation>es</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml" line="32"/>
+        <source>Today, %1</source>
+        <translation>Hoy, %1</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml" line="34"/>
+        <source>Tomorrow, %1</source>
+        <translation>Mañana, %1</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml" line="35"/>
+        <source>dddd, MMMM d</source>
+        <translation>dddd d &apos;de&apos; MMMM</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml" line="39"/>
+        <source>Clear</source>
+        <translation>Despejado</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml" line="39"/>
+        <source>Partly cloudy</source>
+        <translation>Parcialmente nublado</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml" line="39"/>
+        <source>Overcast</source>
+        <translation>Nublado</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml" line="39"/>
+        <source>Fog</source>
+        <translation>Niebla</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml" line="40"/>
+        <source>Drizzle</source>
+        <translation>Llovizna</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml" line="40"/>
+        <source>Rain</source>
+        <translation>Lluvia</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml" line="40"/>
+        <source>Snow</source>
+        <translation>Nieve</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml" line="40"/>
+        <source>Thunderstorm</source>
+        <translation>Tormenta</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml" line="48"/>
+        <source>checked today at %1</source>
+        <translation>consultado hoy a las %1</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml" line="49"/>
+        <source>checked on %1 at %2</source>
+        <translation>consultado el %1 a las %2</translation>
+    </message>
+    <message>
+        <location filename="../WeatherCard.qml" line="49"/>
+        <source>MMM d</source>
+        <translation>d MMM</translation>
+    </message>
+</context>
+<context>
     <name>WebPage</name>
     <message>
         <location filename="../WebPage.qml" line="15"/>
@@ -3497,52 +3503,52 @@
         <translation>Cargando el catálogo…</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="148"/>
+        <location filename="../WelcomeModels.qml" line="149"/>
         <source>Recommended</source>
         <translation>Recomendado</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="150"/>
+        <location filename="../WelcomeModels.qml" line="151"/>
         <source>Already on this computer</source>
         <translation>Ya en este equipo</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="152"/>
+        <location filename="../WelcomeModels.qml" line="153"/>
         <source>Sees images</source>
         <translation>Ve imágenes</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="154"/>
+        <location filename="../WelcomeModels.qml" line="155"/>
         <source>Web</source>
         <translation>Web</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="156"/>
+        <location filename="../WelcomeModels.qml" line="157"/>
         <source>Reasons</source>
         <translation>Razona</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="158"/>
+        <location filename="../WelcomeModels.qml" line="159"/>
         <source>Doesn&apos;t fit in %1 GB</source>
         <translation>No cabe en %1 GB</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="209"/>
+        <location filename="../WelcomeModels.qml" line="210"/>
         <source>I already have a .hnf model</source>
         <translation>Ya tengo un modelo .hnf</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="223"/>
+        <location filename="../WelcomeModels.qml" line="224"/>
         <source>Choose the model</source>
         <translation>Elige el modelo</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="224"/>
+        <location filename="../WelcomeModels.qml" line="225"/>
         <source>HNF models</source>
         <translation>Modelos HNF</translation>
     </message>
     <message>
-        <location filename="../WelcomeModels.qml" line="224"/>
+        <location filename="../WelcomeModels.qml" line="225"/>
         <source>All files</source>
         <translation>Todos los ficheros</translation>
     </message>
@@ -3570,99 +3576,90 @@
         <translation>Tema y color de acento. Se aplica al momento.</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="158"/>
         <source>Graphite</source>
-        <translation>Grafito</translation>
+        <translation type="vanished">Grafito</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="159"/>
         <source>Black</source>
-        <translation>Negro</translation>
+        <translation type="vanished">Negro</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="160"/>
         <source>Light</source>
         <comment>theme</comment>
-        <translation>Claro</translation>
+        <translation type="vanished">Claro</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="178"/>
         <source>Mint</source>
-        <translation>Menta</translation>
+        <translation type="vanished">Menta</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="179"/>
         <source>Blue</source>
-        <translation>Azul</translation>
+        <translation type="vanished">Azul</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="180"/>
         <source>Violet</source>
-        <translation>Violeta</translation>
+        <translation type="vanished">Violeta</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="181"/>
         <source>Amber</source>
-        <translation>Ámbar</translation>
+        <translation type="vanished">Ámbar</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="182"/>
         <source>Rose</source>
-        <translation>Rosa</translation>
+        <translation type="vanished">Rosa</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="183"/>
         <source>Neutral</source>
         <comment>accent</comment>
-        <translation>Neutro</translation>
+        <translation type="vanished">Neutro</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="213"/>
+        <location filename="../WelcomeSteps.qml" line="202"/>
         <source>Almost there</source>
         <translation>Casi listo</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="220"/>
+        <location filename="../WelcomeSteps.qml" line="209"/>
         <source>What should I call you? (optional)</source>
         <translation>¿Cómo quieres que te llame? (opcional)</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="232"/>
+        <location filename="../WelcomeSteps.qml" line="221"/>
         <source>Your name</source>
         <translation>Tu nombre</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="249"/>
+        <location filename="../WelcomeSteps.qml" line="238"/>
         <source>Everything downloaded and checked.</source>
         <translation>Todo bajado y comprobado.</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="251"/>
+        <location filename="../WelcomeSteps.qml" line="240"/>
         <source>You haven&apos;t chosen a model: you can do it later in Settings › Models.</source>
         <translation>No has elegido modelo: puedes hacerlo luego en Configuración › Modelos.</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="252"/>
+        <location filename="../WelcomeSteps.qml" line="241"/>
         <source>You can go in now: the model loads as soon as it finishes downloading.</source>
         <translation>Puedes entrar ya: el modelo se cargará en cuanto termine de bajar.</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="273"/>
+        <location filename="../WelcomeSteps.qml" line="262"/>
         <source>Back</source>
         <translation>Atrás</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="284"/>
+        <location filename="../WelcomeSteps.qml" line="273"/>
         <source>Enter Hex</source>
         <translation>Entrar en Hex</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="285"/>
+        <location filename="../WelcomeSteps.qml" line="274"/>
         <source>Choose later</source>
         <translation>Elegir luego</translation>
     </message>
     <message>
-        <location filename="../WelcomeSteps.qml" line="286"/>
+        <location filename="../WelcomeSteps.qml" line="275"/>
         <source>Next</source>
         <translation>Siguiente</translation>
     </message>
@@ -3881,48 +3878,48 @@
 <context>
     <name>hexcore::AppUpdater</name>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="235"/>
+        <location filename="../../core/src/app_updater.cpp" line="236"/>
         <source>There is no version of Hex published for this computer yet.</source>
         <translation>Todavía no hay una versión de Hex publicada para este equipo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="236"/>
+        <location filename="../../core/src/app_updater.cpp" line="237"/>
         <source>Could not look for updates: %1</source>
         <translation>No se pudo buscar actualizaciones: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="237"/>
+        <location filename="../../core/src/app_updater.cpp" line="238"/>
         <source>the server answered %1</source>
         <translation>el servidor contestó %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="274"/>
+        <location filename="../../core/src/app_updater.cpp" line="275"/>
         <source>The updates folder cannot be used.</source>
         <translation>No se puede usar la carpeta de actualizaciones.</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="291"/>
+        <location filename="../../core/src/app_updater.cpp" line="292"/>
         <source>There is not enough free space to download the update.</source>
         <translation>No hay espacio libre suficiente para descargar la actualización.</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="351"/>
-        <location filename="../../core/src/app_updater.cpp" line="367"/>
+        <location filename="../../core/src/app_updater.cpp" line="371"/>
+        <location filename="../../core/src/app_updater.cpp" line="387"/>
         <source>Could not open the new version.</source>
         <translation>No se ha podido abrir la versión nueva.</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="358"/>
+        <location filename="../../core/src/app_updater.cpp" line="378"/>
         <source>Hex was updated, but could not open again. Open it yourself.</source>
         <translation>Hex se ha actualizado, pero no ha podido volver a abrirse. Ábrelo tú.</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="378"/>
+        <location filename="../../core/src/app_updater.cpp" line="398"/>
         <source>Could not open the installer.</source>
         <translation>No se pudo abrir el instalador.</translation>
     </message>
     <message>
-        <location filename="../../core/src/app_updater.cpp" line="356"/>
+        <location filename="../../core/src/app_updater.cpp" line="360"/>
         <source>The downloaded file is not the one that was checked. Download it again.</source>
         <translation>El archivo descargado ya no es el que se comprobó. Descárgalo otra vez.</translation>
     </message>
@@ -3930,52 +3927,52 @@
 <context>
     <name>hexcore::BinEmptier</name>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="201"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="203"/>
         <source>Empty the recycle bin</source>
         <translation>Vaciar la papelera</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="202"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="204"/>
         <source>Empties the recycle bin, which is what frees the space of what was sent to it. It shows you how much there is first and does nothing until you accept.</source>
         <translation>Vacía la papelera, que es lo que libera el sitio de lo que se mandó a ella. Antes te enseña cuánto hay y no hace nada hasta que aceptas.</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="226"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="228"/>
         <source>Looking at the recycle bin…</source>
         <translation>Mirando la papelera…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="234"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="236"/>
         <source>Writing the answer…</source>
         <translation>Escribiendo la respuesta…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="256"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="258"/>
         <source>Recycle bin of %1</source>
         <translation>Papelera de %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="267"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="269"/>
         <source>Empty the recycle bin?</source>
         <translation>¿Vaciar la papelera?</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="268"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="270"/>
         <source>The agent wants to empty the recycle bin. Everything in it is deleted for good and cannot be restored.</source>
         <translation>El agente quiere vaciar la papelera. Todo lo que hay dentro se borra del todo y no se puede recuperar.</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="270"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="272"/>
         <source>Empty it</source>
         <translation>Vaciarla</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="271"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="273"/>
         <source>Do not empty it</source>
         <translation>No vaciarla</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="276"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="278"/>
         <source>Emptying the recycle bin…</source>
         <translation>Vaciando la papelera…</translation>
     </message>
@@ -3983,23 +3980,23 @@
 <context>
     <name>hexcore::ChatSession</name>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="55"/>
+        <location filename="../../core/src/chat_session.cpp" line="31"/>
         <source>Waiting for your permission…</source>
         <translation>Esperando tu permiso…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="86"/>
-        <location filename="../../core/src/chat_session.cpp" line="95"/>
+        <location filename="../../core/src/chat_session.cpp" line="100"/>
+        <location filename="../../core/src/chat_session.cpp" line="109"/>
         <source>The engine stopped.</source>
         <translation>El motor se ha detenido.</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="96"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="101"/>
         <source>Image</source>
         <translation>Imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_tools.cpp" line="60"/>
+        <location filename="../../core/src/chat_session_tools.cpp" line="62"/>
         <location filename="../../core/src/chat_session_images.cpp" line="181"/>
         <source>that is not a folder on this computer</source>
         <translation>eso no es una carpeta de este equipo</translation>
@@ -4020,7 +4017,7 @@
         <translation>no se pudo copiar la imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="478"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="484"/>
         <source>The model tried to use a tool but wrote the call wrong.</source>
         <translation>El modelo intentó usar una herramienta pero escribió mal la llamada.</translation>
     </message>
@@ -4028,52 +4025,52 @@
 <context>
     <name>hexcore::DiskExplorer</name>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="352"/>
+        <location filename="../../core/src/disk_tools.cpp" line="349"/>
         <source>Disk</source>
         <translation>Disco</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="353"/>
+        <location filename="../../core/src/disk_tools.cpp" line="350"/>
         <source>Sees the drives, what takes up space in a folder and finds files by name, size or age. It only reads names and sizes.</source>
         <translation>Ve los discos, qué ocupa sitio en una carpeta y busca ficheros por nombre, tamaño o antigüedad. Solo lee nombres y tamaños.</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="422"/>
+        <location filename="../../core/src/disk_tools.cpp" line="419"/>
         <source>Looking at the disk…</source>
         <translation>Mirando el disco…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="428"/>
+        <location filename="../../core/src/disk_tools.cpp" line="425"/>
         <source>Measuring %1…</source>
         <translation>Midiendo %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="430"/>
+        <location filename="../../core/src/disk_tools.cpp" line="427"/>
         <source>Searching in %1…</source>
         <translation>Buscando en %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="432"/>
+        <location filename="../../core/src/disk_tools.cpp" line="429"/>
         <source>Looking for identical files in %1…</source>
         <translation>Buscando ficheros repetidos en %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="434"/>
+        <location filename="../../core/src/disk_tools.cpp" line="431"/>
         <source>Measuring what could be cleaned…</source>
         <translation>Midiendo lo que se podría limpiar…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="439"/>
+        <location filename="../../core/src/disk_tools.cpp" line="436"/>
         <source>Reading what was found…</source>
         <translation>Leyendo lo encontrado…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="456"/>
+        <location filename="../../core/src/disk_tools.cpp" line="453"/>
         <source>Measuring… %L1 files</source>
         <translation>Midiendo… %L1 ficheros</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_tools.cpp" line="457"/>
+        <location filename="../../core/src/disk_tools.cpp" line="454"/>
         <source>Looking in %1… %L2 files</source>
         <translation>Mirando en %1… %L2 ficheros</translation>
     </message>
@@ -4081,67 +4078,67 @@
 <context>
     <name>hexcore::EngineLink</name>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="219"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="248"/>
         <source>That is this same computer. Forget it and pair with the computer that has the graphics card.</source>
         <translation>Ese es este mismo equipo. Olvídalo y empareja con el equipo que tiene la tarjeta gráfica.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="235"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="264"/>
         <source>That computer has no account yet: create it.</source>
         <translation>Ese equipo aún no tiene cuenta: créala.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="237"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="266"/>
         <source>The account is created from the home network. Through Tailscale you can only sign in with one that already exists.</source>
         <translation>La cuenta se crea desde la red de casa. Por Tailscale solo se entra con una que ya existe.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="239"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="268"/>
         <source>Choose a user name (up to 40 characters).</source>
         <translation>Elige un nombre de usuario (hasta 40 caracteres).</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="241"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="270"/>
         <source>The password needs at least 10 characters.</source>
         <translation>La contraseña necesita al menos 10 caracteres.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="243"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="272"/>
         <source>Wrong user or password.</source>
         <translation>Usuario o contraseña incorrectos.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="245"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="274"/>
         <source>Too many tries. Wait %1 s and try again.</source>
         <translation>Demasiados intentos. Espera %1 s y vuelve a probar.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="247"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="276"/>
         <source>That computer is already paired with another one. On it, open Settings › External access and allow pairing another computer.</source>
         <translation>Ese equipo ya está emparejado con otro. En él, abre Configuración › Acceso externo y permite emparejar otro equipo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="250"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="279"/>
         <source>Pairing is only possible from the home network.</source>
         <translation>Solo se puede emparejar desde la red de casa.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="252"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="281"/>
         <source>That computer does not know this one any more: pair them again.</source>
         <translation>Ese equipo ya no conoce a este: vuelve a emparejarlos.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="254"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="286"/>
         <source>No answer. Check that the other computer is on, lends its engine and is on this network.</source>
         <translation>No contesta. Comprueba que el otro equipo está encendido, presta su motor y está en esta red.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="266"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="283"/>
         <source>The computer that answered is not the one this was paired with. If Hex was reinstalled there, forget it and pair them again.</source>
         <translation>El equipo que ha contestado no es con el que se emparejó este. Si allí se reinstaló Hex, olvídalo y vuelve a emparejarlos.</translation>
     </message>
     <message>
-        <location filename="../../core/src/remote/engine_link.cpp" line="255"/>
+        <location filename="../../core/src/remote/engine_link.cpp" line="287"/>
         <source>The other computer refused (%1).</source>
         <translation>El otro equipo no ha querido (%1).</translation>
     </message>
@@ -4182,7 +4179,7 @@
 <context>
     <name>hexcore::EngineServer</name>
     <message>
-        <location filename="../../core/src/remote/engine_server.cpp" line="239"/>
+        <location filename="../../core/src/remote/engine_server.cpp" line="254"/>
         <source>Computer</source>
         <translation>Equipo</translation>
     </message>
@@ -4239,43 +4236,97 @@
 <context>
     <name>hexcore::FileReader</name>
     <message>
+        <location filename="../../core/src/file_tools.cpp" line="366"/>
         <source>Opening %1 beside the conversation…</source>
         <translation>Abriendo %1 al lado de la conversación…</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="272"/>
+        <location filename="../../core/src/file_tools.cpp" line="308"/>
         <source>Files</source>
         <translation>Ficheros</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="273"/>
+        <location filename="../../core/src/file_tools.cpp" line="309"/>
         <source>Reads text files on this computer, finds in which files a text appears and can open a file beside the conversation for you to see. It only reads: it changes nothing.</source>
         <translation>Lee ficheros de texto de este equipo y encuentra en cuáles sale un texto. Solo lee: no cambia nada.</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="314"/>
+        <location filename="../../core/src/file_tools.cpp" line="358"/>
         <source>Looking at the files…</source>
         <translation>Mirando los ficheros…</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="320"/>
+        <location filename="../../core/src/file_tools.cpp" line="364"/>
         <source>Searching inside the files of %1…</source>
         <translation>Buscando dentro de los ficheros de %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="322"/>
+        <location filename="../../core/src/file_tools.cpp" line="368"/>
         <source>Reading %1…</source>
         <translation>Leyendo %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="327"/>
+        <location filename="../../core/src/file_tools.cpp" line="373"/>
         <source>Reading what was found…</source>
         <translation>Leyendo lo encontrado…</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="344"/>
+        <location filename="../../core/src/file_tools.cpp" line="390"/>
         <source>Searching in %1… %L2 files</source>
         <translation>Buscando en %1… %L2 ficheros</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::FileWriter</name>
+    <message>
+        <location filename="../../core/src/file_writer.cpp" line="32"/>
+        <source>Create files</source>
+        <translation>Crear ficheros</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/file_writer.cpp" line="33"/>
+        <source>Writes a document where you say (text, Markdown, Word or PDF) and offers it under the answer, also on the phone. It never overwrites anything, and asks you first.</source>
+        <translation>Escribe un documento donde le digas (texto, Markdown, Word o PDF) y lo deja bajo la respuesta, también en el móvil. Nunca sobrescribe nada, y te pregunta antes.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/file_writer.cpp" line="72"/>
+        <source>Writing the file…</source>
+        <translation>Escribiendo el fichero…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/file_writer.cpp" line="78"/>
+        <source>Preparing %1…</source>
+        <translation>Preparando %1…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/file_writer.cpp" line="83"/>
+        <source>Writing the answer…</source>
+        <translation>Escribiendo la respuesta…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/file_writer.cpp" line="130"/>
+        <source>Create this file?</source>
+        <translation>¿Crear este fichero?</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/file_writer.cpp" line="131"/>
+        <source>The agent wants to create this %1 document with what it wrote.</source>
+        <translation>El agente quiere crear este documento %1 con lo que ha escrito.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/file_writer.cpp" line="132"/>
+        <source>The agent wants to create this %1 document with what it wrote, and its folder.</source>
+        <translation>El agente quiere crear este documento %1 con lo que ha escrito, y su carpeta.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/file_writer.cpp" line="134"/>
+        <source>Create it</source>
+        <translation>Crearlo</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/file_writer.cpp" line="135"/>
+        <source>Do not create it</source>
+        <translation>No crearlo</translation>
     </message>
 </context>
 <context>
@@ -4340,87 +4391,87 @@
 <context>
     <name>hexcore::ItemMover</name>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="294"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="296"/>
         <source>Move and create folders</source>
         <translation>Mover y crear carpetas</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="295"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="297"/>
         <source>Moves the files and folders you approve to another folder, on this or another drive, and creates folders. It never overwrites anything, and asks you first.</source>
         <translation>Mueve los ficheros y carpetas que apruebes a otra carpeta, de este disco o de otro, y crea carpetas. Nunca pisa nada, y te pregunta antes.</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="330"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="332"/>
         <source>Preparing what to move…</source>
         <translation>Preparando lo que se movería…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="334"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="336"/>
         <source>Measuring what would be moved…</source>
         <translation>Midiendo lo que se movería…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="338"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="340"/>
         <source>Writing the answer…</source>
         <translation>Escribiendo la respuesta…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="364"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="366"/>
         <source>Create this folder?</source>
         <translation>¿Crear esta carpeta?</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="365"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="367"/>
         <source>The agent wants to create this folder.</source>
         <translation>El agente quiere crear esta carpeta.</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="366"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="368"/>
         <source>Create it</source>
         <translation>Crearla</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="367"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="369"/>
         <source>Do not create it</source>
         <translation>No crearla</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="441"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="449"/>
         <source>Move this?</source>
         <translation>¿Mover esto?</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="442"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="450"/>
         <source>The agent wants to move this to %1. Nothing there is overwritten.</source>
         <translation>El agente quiere mover esto a %1. No se pisa nada de lo que haya allí.</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="443"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="451"/>
         <source>The agent wants to move this to %1, a folder that will be created.</source>
         <translation>El agente quiere mover esto a %1, una carpeta que se creará.</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="445"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="453"/>
         <source>It goes to another drive, so it is copied first: it can take a while.</source>
         <translation>Va a otro disco, así que primero se copia: puede tardar un rato.</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="447"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="455"/>
         <source>Move</source>
         <translation>Mover</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="448"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="456"/>
         <source>Do not move anything</source>
         <translation>No mover nada</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="459"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="467"/>
         <source>Moving…</source>
         <translation>Moviendo…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="468"/>
+        <location filename="../../core/src/disk_change_tools.cpp" line="476"/>
         <source>Moving… %1 of %2</source>
         <translation>Moviendo… %1 de %2</translation>
     </message>
@@ -4438,87 +4489,78 @@
         <translation>El catálogo está en un formato más nuevo; actualiza Hex-core para leerlo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="127"/>
+        <location filename="../../core/src/model_library.cpp" line="119"/>
         <source>There is no catalog address.</source>
         <translation>No hay dirección del catálogo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="151"/>
+        <location filename="../../core/src/model_library.cpp" line="143"/>
         <source>The catalog is too big.</source>
         <translation>El catálogo es demasiado grande.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="152"/>
+        <location filename="../../core/src/model_library.cpp" line="144"/>
         <source>Could not get the catalog: %1</source>
         <translation>No se pudo leer el catálogo: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="338"/>
+        <location filename="../../core/src/model_library.cpp" line="347"/>
         <source>The models folder cannot be used.</source>
         <translation>No se puede usar la carpeta de modelos.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="353"/>
+        <location filename="../../core/src/model_library.cpp" line="354"/>
         <source>There is not enough free space: it needs %1 GB and there are %2 GB free.</source>
         <translation>No hay sitio suficiente: hacen falta %1 GB y hay %2 GB libres.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="360"/>
         <source>Could not write in the models folder: %1</source>
-        <translation>No se pudo escribir en la carpeta de modelos: %1</translation>
+        <translation type="vanished">No se pudo escribir en la carpeta de modelos: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="382"/>
         <source>Could not read what was already downloaded.</source>
-        <translation>No se pudo leer lo que ya estaba bajado.</translation>
+        <translation type="vanished">No se pudo leer lo que ya estaba bajado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="433"/>
         <source>Could not write the model: %1</source>
-        <translation>No se pudo escribir el modelo: %1</translation>
+        <translation type="vanished">No se pudo escribir el modelo: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="439"/>
         <source>The file is bigger than the catalog says; it was thrown away.</source>
-        <translation>El archivo es más grande de lo que dice el catálogo; se ha tirado.</translation>
+        <translation type="vanished">El archivo es más grande de lo que dice el catálogo; se ha tirado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="457"/>
         <source>the server answered %1</source>
-        <translation>el servidor contestó %1</translation>
+        <translation type="vanished">el servidor contestó %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="458"/>
         <source>The download stopped (%1). What was downloaded is kept; it can go on later.</source>
-        <translation>La descarga se cortó (%1). Lo bajado se guarda; se puede seguir luego.</translation>
+        <translation type="vanished">La descarga se cortó (%1). Lo bajado se guarda; se puede seguir luego.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="463"/>
         <source>The download ended early. What was downloaded is kept; it can go on later.</source>
-        <translation>La descarga acabó antes de tiempo. Lo bajado se guarda; se puede seguir luego.</translation>
+        <translation type="vanished">La descarga acabó antes de tiempo. Lo bajado se guarda; se puede seguir luego.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="478"/>
         <source>The downloaded file does not match the catalog, so it was thrown away. Try again.</source>
-        <translation>Lo bajado no coincide con el catálogo, así que se ha tirado. Prueba otra vez.</translation>
+        <translation type="vanished">Lo bajado no coincide con el catálogo, así que se ha tirado. Prueba otra vez.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="484"/>
         <source>Could not put the model in its place: %1</source>
-        <translation>No se pudo dejar el modelo en su sitio: %1</translation>
+        <translation type="vanished">No se pudo dejar el modelo en su sitio: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="539"/>
+        <location filename="../../core/src/model_library.cpp" line="412"/>
         <source>That is not a model of this folder.</source>
         <translation>Eso no es un modelo de esta carpeta.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="542"/>
+        <location filename="../../core/src/model_library.cpp" line="415"/>
         <source>It is not there any more.</source>
         <translation>Ya no está.</translation>
     </message>
     <message>
-        <location filename="../../core/src/model_library.cpp" line="544"/>
+        <location filename="../../core/src/model_library.cpp" line="417"/>
         <source>Could not delete it: %1</source>
         <translation>No se pudo borrar: %1</translation>
     </message>
@@ -4605,7 +4647,7 @@
     </message>
     <message>
         <location filename="../../core/src/runtime_client.cpp" line="54"/>
-        <location filename="../../core/src/runtime_client_remote.cpp" line="132"/>
+        <location filename="../../core/src/runtime_client_remote.cpp" line="194"/>
         <source>The engine could not load the model: %1</source>
         <translation>El motor no pudo cargar el modelo: %1</translation>
     </message>
@@ -4630,42 +4672,42 @@
         <translation>El motor habla el protocolo %1 y este cliente el %2.</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client_remote.cpp" line="86"/>
+        <location filename="../../core/src/runtime_client_remote.cpp" line="106"/>
         <source>Could not reach the computer that lends the engine. Check that it is on and that this one is on its network (or on Tailscale).</source>
         <translation>No se pudo llegar al equipo que presta el motor. Comprueba que está encendido y que este está en su red (o en Tailscale).</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client_remote.cpp" line="150"/>
+        <location filename="../../core/src/runtime_client_remote.cpp" line="168"/>
         <source>The computer that answered is not the one this was paired with. If Hex was reinstalled there, forget it and pair them again in Settings › Engine and model.</source>
         <translation>El equipo que ha contestado no es con el que se emparejó este. Si allí se reinstaló Hex, olvídalo y vuelve a emparejarlos en Configuración › Motor y modelo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client_remote.cpp" line="129"/>
+        <location filename="../../core/src/runtime_client_remote.cpp" line="191"/>
         <source>The graphics card of the other computer has no room for this model. If another program is using it, close it there and press Retry; if not, choose a smaller variant.</source>
         <translation>La tarjeta gráfica del otro equipo no tiene sitio para este modelo. Si otro programa la está usando, ciérralo allí y pulsa Reintentar; si no, elige una variante más pequeña.</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client_remote.cpp" line="134"/>
+        <location filename="../../core/src/runtime_client_remote.cpp" line="196"/>
         <source>The connection with the computer that lends the engine was cut before it was ready.</source>
         <translation>La conexión con el equipo que presta el motor se cortó antes de estar listo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client_remote.cpp" line="144"/>
+        <location filename="../../core/src/runtime_client_remote.cpp" line="206"/>
         <source>The other computer does not know this one any more: pair them again in Settings › Engine and model.</source>
         <translation>El otro equipo ya no conoce a este: vuelve a emparejarlos en Configuración › Motor y modelo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client_remote.cpp" line="146"/>
+        <location filename="../../core/src/runtime_client_remote.cpp" line="208"/>
         <source>The other computer does not have the model %1.</source>
         <translation>El otro equipo no tiene el modelo %1.</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client_remote.cpp" line="148"/>
+        <location filename="../../core/src/runtime_client_remote.cpp" line="210"/>
         <source>The other computer has no engine installed.</source>
         <translation>El otro equipo no tiene el motor instalado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/runtime_client_remote.cpp" line="150"/>
+        <location filename="../../core/src/runtime_client_remote.cpp" line="212"/>
         <source>The other computer is using its engine and cannot lend it now.</source>
         <translation>El otro equipo está usando su motor y ahora no puede prestarlo.</translation>
     </message>
@@ -4673,27 +4715,27 @@
 <context>
     <name>hexcore::Settings</name>
     <message>
-        <location filename="../../core/src/settings.cpp" line="432"/>
+        <location filename="../../core/src/settings.cpp" line="451"/>
         <source>Unknown search engine.</source>
         <translation>Buscador desconocido.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="441"/>
+        <location filename="../../core/src/settings.cpp" line="460"/>
         <source>That is not a server address: it should look like https://searx.example.org or http://192.168.1.20:8888.</source>
         <translation>Eso no es la dirección de un servidor: tiene que ser como https://searx.example.org o http://192.168.1.20:8888.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="449"/>
+        <location filename="../../core/src/settings.cpp" line="468"/>
         <source>That does not look like a key: between 8 and 512 characters, without spaces.</source>
         <translation>Eso no parece una clave: entre 8 y 512 caracteres, sin espacios.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="452"/>
+        <location filename="../../core/src/settings.cpp" line="471"/>
         <source>That does not look like a %1 key: theirs start with “%2”. It was not saved.</source>
         <translation>Eso no parece una clave de %1: las suyas empiezan por «%2». No se ha guardado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="470"/>
+        <location filename="../../core/src/settings.cpp" line="489"/>
         <source>There is nothing saved for it yet.</source>
         <translation>Todavía no hay nada guardado para él.</translation>
     </message>
@@ -4701,269 +4743,295 @@
 <context>
     <name>hexcore::TrashTool</name>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="198"/>
-        <location filename="../../core/src/trash_tool.cpp" line="333"/>
+        <location filename="../../core/src/trash_tool.cpp" line="258"/>
+        <location filename="../../core/src/trash_tool.cpp" line="392"/>
         <source>Delete for good</source>
         <translation>Borrar del todo</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="199"/>
+        <location filename="../../core/src/trash_tool.cpp" line="259"/>
         <source>Deletes the files and folders you approve, without the recycle bin: they cannot be restored. It shows you the list first and does nothing until you accept.</source>
         <translation>Borra los ficheros y carpetas que apruebes, sin pasar por la papelera: no se pueden recuperar. Antes te enseña la lista y no hace nada hasta que aceptas.</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="202"/>
-        <location filename="../../core/src/trash_tool.cpp" line="333"/>
+        <location filename="../../core/src/trash_tool.cpp" line="392"/>
         <source>Move to the recycle bin</source>
         <translation>Mandar a la papelera</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="203"/>
+        <location filename="../../core/src/trash_tool.cpp" line="264"/>
         <source>Sends the files and folders you approve to the recycle bin, and empties it, which is what frees their space. It shows you what first and does nothing until you accept.</source>
         <translation>Manda a la papelera los ficheros y carpetas que apruebes, y la vacía, que es lo que libera su espacio. Antes te enseña qué y no hace nada hasta que aceptas.</translation>
     </message>
     <message>
+        <location filename="../../core/src/trash_tool.cpp" line="263"/>
         <source>Recycle bin</source>
         <translation>Papelera</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="254"/>
+        <location filename="../../core/src/trash_tool.cpp" line="315"/>
         <source>Preparing what to move to the recycle bin…</source>
         <translation>Preparando lo que iría a la papelera…</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="254"/>
+        <location filename="../../core/src/trash_tool.cpp" line="315"/>
         <source>Preparing what to delete…</source>
         <translation>Preparando lo que se borraría…</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="259"/>
+        <location filename="../../core/src/trash_tool.cpp" line="320"/>
         <source>Measuring what would go to the recycle bin…</source>
         <translation>Midiendo lo que iría a la papelera…</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="259"/>
+        <location filename="../../core/src/trash_tool.cpp" line="320"/>
         <source>Measuring what would be deleted…</source>
         <translation>Midiendo lo que se borraría…</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="264"/>
+        <location filename="../../core/src/trash_tool.cpp" line="325"/>
         <source>Writing the answer…</source>
         <translation>Escribiendo la respuesta…</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="329"/>
+        <location filename="../../core/src/trash_tool.cpp" line="388"/>
         <source>Delete for good?</source>
         <translation>¿Borrar del todo?</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="329"/>
+        <location filename="../../core/src/trash_tool.cpp" line="388"/>
         <source>Move to the recycle bin?</source>
         <translation>¿Mandar a la papelera?</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="330"/>
+        <location filename="../../core/src/trash_tool.cpp" line="389"/>
         <source>The agent wants to delete this for good. It does not go to the recycle bin and cannot be restored.</source>
         <translation>El agente quiere borrar esto del todo. No va a la papelera y no se puede recuperar.</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="332"/>
+        <location filename="../../core/src/trash_tool.cpp" line="391"/>
         <source>The agent wants to send this to the recycle bin. You can restore it from there.</source>
         <translation>El agente quiere mandar esto a la papelera. Desde ahí se puede recuperar.</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="334"/>
+        <location filename="../../core/src/trash_tool.cpp" line="393"/>
         <source>Do not delete anything</source>
         <translation>No borrar nada</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="334"/>
+        <location filename="../../core/src/trash_tool.cpp" line="393"/>
         <source>Do not move anything</source>
         <translation>No mover nada</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="418"/>
+        <location filename="../../core/src/trash_tool.cpp" line="461"/>
         <source>Moving to the recycle bin…</source>
         <translation>Mandando a la papelera…</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="418"/>
+        <location filename="../../core/src/trash_tool.cpp" line="461"/>
         <source>Deleting…</source>
         <translation>Borrando…</translation>
     </message>
 </context>
 <context>
-    <name>hexcore::WebClient</name>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="44"/>
-        <source>The site asks to sign in (HTTP 401).</source>
-        <translation>El sitio pide identificarse (HTTP 401).</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="45"/>
-        <source>The site refuses automated reading (HTTP 403).</source>
-        <translation>El sitio rechaza la lectura automática (HTTP 403).</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="46"/>
-        <source>The site limits automated reading (HTTP 429).</source>
-        <translation>El sitio limita las lecturas automáticas (HTTP 429).</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="47"/>
-        <source>The site is not available for legal reasons (HTTP 451).</source>
-        <translation>El sitio no está disponible por motivos legales (HTTP 451).</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="49"/>
-        <source>The site answered HTTP %1.</source>
-        <translation>El sitio respondió HTTP %1.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="59"/>
-        <source>Tavily: the plan&apos;s searches are used up, or too many at once.</source>
-        <translation>Tavily: se han acabado las búsquedas del plan, o hay demasiadas a la vez.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="62"/>
-        <source>Brave did not accept the key.</source>
-        <translation>Brave no aceptó la clave.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="64"/>
-        <source>Brave: the plan&apos;s searches are used up, or too many at once.</source>
-        <translation>Brave: se han acabado las búsquedas del plan, o hay demasiadas a la vez.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="67"/>
-        <source>The SearXNG server did not answer at that address.</source>
-        <translation>El servidor SearXNG no contestó en esa dirección.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="69"/>
-        <source>SearXNG refused the search: the JSON format must be enabled on the server (search: formats: json).</source>
-        <translation>SearXNG rechazó la búsqueda: hay que activar el formato JSON en el servidor (search: formats: json).</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="72"/>
-        <source>SearXNG limits automated searches.</source>
-        <translation>SearXNG limita las búsquedas automáticas.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="73"/>
-        <source>SearXNG answered HTTP %1.</source>
-        <translation>SearXNG contestó HTTP %1.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="139"/>
-        <source>Too many redirections.</source>
-        <translation>Demasiadas redirecciones.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="156"/>
-        <source>Could not find the site %1.</source>
-        <translation>No se encontró el sitio %1.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="162"/>
-        <source>Addresses on this computer or on the home network are not read.</source>
-        <translation>No se leen direcciones de este equipo ni de la red de casa.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="199"/>
-        <source>The site did not answer: %1</source>
-        <translation>El sitio no respondió: %1</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="259"/>
-        <source>The PDF is too large to read here.</source>
-        <translation>El PDF es demasiado grande para leerlo aquí.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="270"/>
-        <source>The site answered with an anti-bot check instead of its content.</source>
-        <translation>El sitio respondió con una comprobación antirrobots en vez de su contenido.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="274"/>
-        <source>This kind of file cannot be read as text (%1).</source>
-        <translation>Este tipo de fichero no se puede leer como texto (%1).</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="277"/>
-        <source>The page has no readable text.</source>
-        <translation>La página no tiene texto legible.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="57"/>
-        <source>Tavily did not accept the key.</source>
-        <translation>Tavily no aceptó la clave.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="75"/>
-        <source>The search engine did not answer.</source>
-        <translation>El buscador no respondió.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="333"/>
-        <source>The SearXNG address is not valid.</source>
-        <translation>La dirección de SearXNG no es válida.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="387"/>
-        <source>The search returned no readable results.</source>
-        <translation>La búsqueda no devolvió resultados legibles.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/web_client.cpp" line="395"/>
-        <source>The file is too large to download.</source>
-        <translation>El fichero es demasiado grande para descargarlo.</translation>
-    </message>
-</context>
-<context>
     <name>hexcore::WeatherTool</name>
     <message>
-        <location filename="../../core/src/weather_tool.cpp"/>
+        <location filename="../../core/src/weather_tool.cpp" line="174"/>
+        <location filename="../../core/src/weather_tool.cpp" line="178"/>
+        <location filename="../../core/src/weather_tool.cpp" line="183"/>
         <source>Checking the weather…</source>
         <translation>Mirando el tiempo…</translation>
     </message>
     <message>
-        <location filename="../../core/src/weather_tool.cpp"/>
+        <location filename="../../core/src/weather_tool.cpp" line="183"/>
         <source>Checking the weather in %1</source>
         <translation>Mirando el tiempo en %1</translation>
     </message>
 </context>
 <context>
+    <name>hexcore::WebClient</name>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="46"/>
+        <source>The site asks to sign in (HTTP 401).</source>
+        <translation>El sitio pide identificarse (HTTP 401).</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="47"/>
+        <source>The site refuses automated reading (HTTP 403).</source>
+        <translation>El sitio rechaza la lectura automática (HTTP 403).</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="48"/>
+        <source>The site limits automated reading (HTTP 429).</source>
+        <translation>El sitio limita las lecturas automáticas (HTTP 429).</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="49"/>
+        <source>The site is not available for legal reasons (HTTP 451).</source>
+        <translation>El sitio no está disponible por motivos legales (HTTP 451).</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="51"/>
+        <source>The site answered HTTP %1.</source>
+        <translation>El sitio respondió HTTP %1.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="61"/>
+        <source>Tavily: the plan&apos;s searches are used up, or too many at once.</source>
+        <translation>Tavily: se han acabado las búsquedas del plan, o hay demasiadas a la vez.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="64"/>
+        <source>Brave did not accept the key.</source>
+        <translation>Brave no aceptó la clave.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="66"/>
+        <source>Brave: the plan&apos;s searches are used up, or too many at once.</source>
+        <translation>Brave: se han acabado las búsquedas del plan, o hay demasiadas a la vez.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="69"/>
+        <source>The SearXNG server did not answer at that address.</source>
+        <translation>El servidor SearXNG no contestó en esa dirección.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="71"/>
+        <source>SearXNG refused the search: the JSON format must be enabled on the server (search: formats: json).</source>
+        <translation>SearXNG rechazó la búsqueda: hay que activar el formato JSON en el servidor (search: formats: json).</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="74"/>
+        <source>SearXNG limits automated searches.</source>
+        <translation>SearXNG limita las búsquedas automáticas.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="75"/>
+        <source>SearXNG answered HTTP %1.</source>
+        <translation>SearXNG contestó HTTP %1.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="154"/>
+        <source>Too many redirections.</source>
+        <translation>Demasiadas redirecciones.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="171"/>
+        <source>Could not find the site %1.</source>
+        <translation>No se encontró el sitio %1.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="177"/>
+        <source>Addresses on this computer or on the home network are not read.</source>
+        <translation>No se leen direcciones de este equipo ni de la red de casa.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="238"/>
+        <source>The site did not answer: %1</source>
+        <translation>El sitio no respondió: %1</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="305"/>
+        <source>The PDF is too large to read here.</source>
+        <translation>El PDF es demasiado grande para leerlo aquí.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="316"/>
+        <source>The site answered with an anti-bot check instead of its content.</source>
+        <translation>El sitio respondió con una comprobación antirrobots en vez de su contenido.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="320"/>
+        <source>This kind of file cannot be read as text (%1).</source>
+        <translation>Este tipo de fichero no se puede leer como texto (%1).</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="323"/>
+        <source>The page has no readable text.</source>
+        <translation>La página no tiene texto legible.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="59"/>
+        <source>Tavily did not accept the key.</source>
+        <translation>Tavily no aceptó la clave.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="77"/>
+        <source>The search engine did not answer.</source>
+        <translation>El buscador no respondió.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="379"/>
+        <source>The SearXNG address is not valid.</source>
+        <translation>La dirección de SearXNG no es válida.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="433"/>
+        <source>The search returned no readable results.</source>
+        <translation>La búsqueda no devolvió resultados legibles.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/web_client.cpp" line="441"/>
+        <source>The file is too large to download.</source>
+        <translation>El fichero es demasiado grande para descargarlo.</translation>
+    </message>
+</context>
+<context>
     <name>hexcore::WebTools</name>
     <message>
-        <location filename="../../core/src/web_tools.cpp" line="208"/>
-        <location filename="../../core/src/web_tools.cpp" line="212"/>
+        <location filename="../../core/src/web_tools.cpp" line="221"/>
+        <location filename="../../core/src/web_tools.cpp" line="225"/>
         <source>Using the web…</source>
         <translation>Usando la web…</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_tools.cpp" line="221"/>
+        <location filename="../../core/src/web_tools.cpp" line="234"/>
         <source>Searching the web: %1</source>
         <translation>Buscando en la web: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_tools.cpp" line="224"/>
+        <location filename="../../core/src/web_tools.cpp" line="237"/>
         <source>Reading %1</source>
         <translation>Leyendo %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_tools.cpp" line="229"/>
+        <location filename="../../core/src/web_tools.cpp" line="242"/>
         <source>Preparing the download: %1</source>
         <translation>Preparando la descarga: %1</translation>
     </message>
     <message>
+        <location filename="../../core/src/web_tools.cpp" line="246"/>
         <source>Opening %1</source>
         <translation>Abriendo %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/web_tools.cpp" line="231"/>
+        <location filename="../../core/src/web_tools.cpp" line="248"/>
         <source>Using %1</source>
         <translation>Usando %1</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::detail::DocumentReader</name>
+    <message>
+        <location filename="../../core/src/document_reader.cpp" line="119"/>
+        <source>Looking at the document…</source>
+        <translation>Mirando el documento…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/document_reader.cpp" line="124"/>
+        <source>Reading the document…</source>
+        <translation>Leyendo el documento…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/document_reader.cpp" line="124"/>
+        <source>Searching the document: %1</source>
+        <translation>Buscando en el documento: %1</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/document_reader.cpp" line="129"/>
+        <source>Writing the answer…</source>
+        <translation>Escribiendo la respuesta…</translation>
     </message>
 </context>
 <context>

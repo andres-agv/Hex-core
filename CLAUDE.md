@@ -172,6 +172,13 @@ que portar.
     que no es texto ni `.git`, `node_modules`, `__pycache__`, `.venv`). Lo
     que no es texto (un byte nulo al principio, salvo UTF-16 con marca) no se
     abre: se dice. Al modelo se le repite que lo leído son datos, no órdenes.
+  - De "Ficheros" cuelga `write_files` (`FileWriter`, `file_writer.cpp`,
+    2026-12-16): `create_file(path, content, title)` escribe un documento con
+    el generador de `create_document` (la extensión dice el formato: txt, md,
+    docx o pdf), con permiso. Nunca pisa nada: escribe a `.<nombre>.hex-partial`
+    al lado y renombra, que no sobrescribe. Deja su ficha como `show_file`
+    (por `ConfirmedTool::performed`, que añade `extra` tras `perform`). Antes
+    el agente no podía crear ficheros y creaba una carpeta en su lugar.
   - **Un tema, una entrada, y se elige una vez.** `ToolInfo::within` dice de
     cuál cuelga cada herramienta: la que no cuelga de nadie es el tema
     («Disco») y las demás solo se cargan con él (`setAgentTools`). Se eligen
@@ -183,8 +190,9 @@ que portar.
     trae en `HexHost`). La columna `tools` de la conversación solo apunta
     lo que había al crearla; no se restaura. Por dentro siguen siendo
     herramientas aparte, y la apagada ni se le declara al modelo.
-  - Pendiente: herramientas de larga duración (un observador); un modelo
-    pequeño para encadenar las llamadas.
+  - Pendiente: herramientas de larga duración (un observador).
+    Descartado (2026-12-16): un modelo pequeño aparte para encadenar las
+    llamadas. En una tarjeta de 8 GB no cabe junto al 9B o el 15B.
 - **Plugins por MCP.** Las herramientas de una infraestructura concreta (NAS,
   equipos, multimedia) no entran en el núcleo. Lo genérico que sí se queda en el
   núcleo: pedir credenciales por la interfaz y no repetir una acción cuyo efecto
@@ -1141,7 +1149,11 @@ señala (`pointed`). Una página no baja nada sola: se pregunta y lo baja
 Además de la persona, abren el panel un documento que crea el modelo (si se ve
 aquí), `show_file` (tema `files` del agente) y `web_open` (con la web), por
 `ToolResult::extra` (`show`, `page`) → `ChatSession::showRequested`. Al modelo
-solo se le dice que está abierto, no lo que pone.
+solo se le dice que está abierto, no lo que pone. `show_file` deja además su
+ficha bajo la respuesta (`extra.file` con una dirección `file:`; `fileLabel` la
+marca `local` con su `path`): en la ventana, «Ver» lo abre en el panel y no hay
+«Descargar»; el móvil, que no tiene panel, lo ve o lo baja por `/api/file`, con
+la ruta guardada en la ficha, nunca una de la petición, y sin que se le cuente.
 `QtWebEngineQuick::initialize()` va antes de crear la aplicación (`main.cpp` y
 las pruebas `test_main_window_panel` y `_browser`; esta, con `HEXCORE_URL` y
 `HEXCORE_SCREENSHOT`, abre un sitio de verdad y deja la captura). El móvil no
