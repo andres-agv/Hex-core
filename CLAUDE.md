@@ -1164,7 +1164,11 @@ que no sean PDF.
 
 ## Pruebas
 
-CTest, siempre con `-j 1`.
+CTest, siempre con `-j 1` (`ctest --test-dir build-ui`), y sin
+`QT_QPA_PLATFORM=offscreen`: con él las fuentes maquetan distinto y fallan
+`DocumentWriterTest` (el PDF sale sin texto), `MarkdownTest` (la ruta de la
+tabla) y `MainWindowChatTest` (la flecha). En paralelo falla a veces
+`MainWindowImagesTest`.
 
 - `ChatTemplateTest`, `ThinkingTest`, `ToolCallsTest` (lector de llamadas y
   `WebTools` con una web de mentira), `DocumentTest`, `SettingsTest` y
