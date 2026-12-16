@@ -196,6 +196,22 @@ que portar.
     los juegos). No cambia nada: `changes` false, va puesta de entrada y no
     pide permiso. Pensada para el público general: es lo primero que se le
     pide a un asistente. Linux sin probar en un equipo de verdad.
+  - Tema "Estado del equipo" (`SystemMonitor`, id `system_status`,
+    `system_monitor.cpp`, 2026-12-16): `system_status` mide un segundo
+    (`system_stats.cpp`: en Windows `GetSystemTimes`, `GlobalMemoryStatusEx`,
+    `GetSystemPowerStatus` y por proceso `GetProcessTimes` y la memoria
+    privada; en Linux /proc y /sys) y dice sistema, procesador y su uso,
+    memoria, gráfica (`detectGpu`, una vez), batería y dos tablas de los
+    programas que más memoria y procesador gastan, con todos sus procesos
+    juntos; Hex y su motor van señalados para no proponer cerrarlos. Para «¿por
+    qué va lento?»: lo que se quiera cerrar, `close_programs` por nombre. Sin
+    temperaturas (en Windows piden administrador). Solo lee: puesta de entrada.
+  - Lo de Hex no se toca (`own_folders.cpp`, 2026-12-16): `HexHost` pone con
+    `setOwnFolders` la carpeta de datos, la de modelos, la del motor y los
+    ficheros del motor y modelo puestos; la del programa va siempre.
+    `TrashTool::protectedWhy` rechaza lo que está dentro o lo contiene
+    (papelera, borrar y mover), y `folder_sizes`, `find_files`,
+    `find_duplicates` lo marcan con `hexMark`; `disk_overview` lo lista.
   - **Un tema, una entrada, y se elige una vez.** `ToolInfo::within` dice de
     cuál cuelga cada herramienta: la que no cuelga de nadie es el tema
     («Disco») y las demás solo se cargan con él (`setAgentTools`). Se eligen

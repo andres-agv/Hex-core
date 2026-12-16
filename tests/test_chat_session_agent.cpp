@@ -11,6 +11,7 @@
 #include <QStandardPaths>
 
 #include "hexcore/disk_tools.hpp"
+#include "hexcore/own_folders.hpp"
 #include "hexcore/trash_tool.hpp"
 
 using hexcore::DiskExplorer;
@@ -105,8 +106,8 @@ private slots:
         QCOMPARE(modeChanged.count(), 1);
         // El catálogo trae la de mirar el disco, que solo lee y va puesta de entrada.
         // Las que cambian cosas están en el catálogo, pero no puestas.
-        // Ocho entradas con nueve herramientas: vaciar la papelera va con mandar a ella.
-        QCOMPARE(chat.agentCatalog().size(), 8);
+        // Nueve entradas con diez herramientas: vaciar la papelera va con mandar a ella.
+        QCOMPARE(chat.agentCatalog().size(), 9);
         QCOMPARE(chat.agentCatalog().at(1).toMap().value("id").toString(), QStringLiteral("trash"));
         QVERIFY(chat.agentCatalog().at(1).toMap().value("changes").toBool());
         QCOMPARE(chat.agentCatalog().first().toMap().value("id").toString(), QStringLiteral("disk_explore"));
@@ -118,7 +119,7 @@ private slots:
         QCOMPARE(chat.agentCatalog().at(4).toMap().value("within").toString(), QString());
         QCOMPARE(chat.agentCatalog().at(5).toMap().value("id").toString(), QStringLiteral("close_programs"));
         QCOMPARE(chat.agentCatalog().at(5).toMap().value("within").toString(), QStringLiteral("open_programs"));
-        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "open_programs", "files"}));
+        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "open_programs", "system_status", "files"}));
         // Lo que alguien tenía elegido con la entrada de antes sigue valiendo.
         chat.setAgentTools({"disk_explore", "empty_bin"});
         QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "trash"}));
@@ -493,6 +494,35 @@ private slots:
         QVERIFY(trash.moved.isEmpty());
         QVERIFY2(textAt(chat, 1).contains(QStringLiteral("Error: nothing was moved, because these cannot be sent")),
                  qPrintable(textAt(chat, 1)));
+    }
+
+    // Lo de Hex (sus datos, los modelos, el motor, el programa) no se manda a la
+    // papelera, ni se borra ni se mueve, y al medir sale marcado.
+    void loDeHexNoSeToca() {
+        QTemporaryDir dir;
+        QDir().mkpath(dir.filePath("datos/models"));
+        QFile model(dir.filePath("datos/models/grande.hnf"));
+        QVERIFY(model.open(QIODevice::WriteOnly));
+        model.write(QByteArray(4096, 'x'));
+        model.close();
+        QDir().mkpath(dir.filePath("otra"));
+        hexcore::setOwnFolders({QDir::toNativeSeparators(dir.filePath("datos"))});
+        const QString inside = TrashTool::refusal(dir.filePath("datos/models/grande.hnf"));
+        const QString whole = TrashTool::refusal(dir.path());
+        const QString program = TrashTool::refusal(QCoreApplication::applicationFilePath());
+        const QString other = TrashTool::refusal(dir.filePath("otra"));
+        DiskExplorer tool;
+        const ToolResult sizes = runTool(tool, "folder_sizes", {{"path", dir.path()}});
+        const ToolResult overview = runTool(tool, "disk_overview", {});
+        hexcore::setOwnFolders({});
+        QVERIFY2(inside.contains(QStringLiteral("belongs to Hex")), qPrintable(inside));
+        QVERIFY2(whole.contains(QStringLiteral("belongs to Hex")), qPrintable(whole));
+        QVERIFY2(program.contains(QStringLiteral("belongs to Hex")), qPrintable(program));
+        QVERIFY2(other.isEmpty(), qPrintable(other));
+        QVERIFY2(sizes.text.contains(QStringLiteral("datos/ [Hex's own: never suggest removing it]")), qPrintable(sizes.text));
+        QVERIFY2(!sizes.text.contains(QStringLiteral("otra/ [")), qPrintable(sizes.text));
+        QVERIFY2(overview.text.contains(QStringLiteral("Hex's own folders")), qPrintable(overview.text));
+        QVERIFY(overview.text.contains(QDir::toNativeSeparators(dir.filePath("datos"))));
     }
 
     // ---- Las herramientas del disco, solas ----

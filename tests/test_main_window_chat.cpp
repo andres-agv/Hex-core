@@ -216,7 +216,7 @@ private slots:
         QTRY_VERIFY(window->findChild<QQuickItem*>("agentTools")->isVisible());
         QQuickItem* tool = paintedWith(window->contentItem(), QStringLiteral("agentTool"), QStringLiteral("Disco"));
         QVERIFY(tool);
-        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "open_programs", "files"}));
+        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "open_programs", "system_status", "files"}));
 
         // Trabaja con ella, y su conversación queda en la lista del agente.
         QVERIFY(say(QStringLiteral("que ocupa sitio aqui")));
@@ -329,7 +329,7 @@ private slots:
         QVERIFY(window);
         chat.setMode(QStringLiteral("agent"));
         QVERIFY(!m_settings.agentToolsChosen());
-        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "open_programs", "files"}));
+        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "open_programs", "system_status", "files"}));
         QObject* dialog = window->findChild<QObject*>("agentToolsDialog");
         QVERIFY(dialog && !dialog->property("visible").toBool());
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("agentToolsChoose"), "clicked"));
@@ -337,7 +337,7 @@ private slots:
         auto* content = qobject_cast<QQuickItem*>(dialog->property("contentItem").value<QObject*>());
         // El catálogo entero: el tema y lo que cuelga de él, cada cosa con su interruptor.
         for (const char* title : {"Disco", "Papelera", "Borrar del todo",
-                                  "Mover y crear carpetas", "Abrir programas", "Ficheros"})
+                                  "Mover y crear carpetas", "Abrir programas", "Estado del equipo", "Ficheros"})
             QVERIFY2(paintedWith(content, QStringLiteral("agentToolTitle"), QString::fromUtf8(title)), title);
         const auto toggle = [&](const QString& title) { return paintedWith(content, QStringLiteral("agentToolSwitch"), title); };
         QQuickItem* disk = toggle(QStringLiteral("Disco"));
@@ -345,11 +345,14 @@ private slots:
         QQuickItem* forGood = toggle(QStringLiteral("Borrar del todo"));
         QQuickItem* files = toggle(QStringLiteral("Ficheros"));
         QQuickItem* programs = toggle(QStringLiteral("Abrir programas"));
-        QVERIFY(disk && bin && forGood && files && programs);
-        // Los temas que no cambian nada vienen puestos; ficheros y programas se quitan aquí.
+        QQuickItem* status = toggle(QStringLiteral("Estado del equipo"));
+        QVERIFY(disk && bin && forGood && files && programs && status);
+        // Los temas que no cambian nada vienen puestos; ficheros, programas y estado se quitan aquí.
         QVERIFY(disk->property("on").toBool() && files->property("on").toBool() && programs->property("on").toBool());
         QVERIFY(QMetaObject::invokeMethod(files, "clicked"));
         QVERIFY(QMetaObject::invokeMethod(programs, "clicked"));
+        QVERIFY(status->property("on").toBool());
+        QVERIFY(QMetaObject::invokeMethod(status, "clicked"));
         QCOMPARE(chat.agentTools(), QStringList{"disk_explore"});
         QVERIFY(!bin->property("on").toBool() && bin->isEnabled());
         QVERIFY(QMetaObject::invokeMethod(bin, "clicked"));

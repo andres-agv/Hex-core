@@ -37,6 +37,12 @@ qt_add_library(hexcore STATIC
     src/installed_apps.cpp
     include/hexcore/program_opener.hpp
     src/program_opener.cpp
+    include/hexcore/system_stats.hpp
+    src/system_stats.cpp
+    include/hexcore/system_monitor.hpp
+    src/system_monitor.cpp
+    include/hexcore/own_folders.hpp
+    src/own_folders.cpp
     include/hexcore/file_preview.hpp
     src/file_preview.cpp
     include/hexcore/file_tools.hpp
@@ -178,6 +184,8 @@ if(WIN32)
     target_link_libraries(hexcore PRIVATE rstrtmgr)
     # installed_apps lee y abre el menú de aplicaciones del shell (COM).
     target_link_libraries(hexcore PRIVATE ole32 shell32 uuid)
+    # system_stats lee la memoria de cada proceso.
+    target_link_libraries(hexcore PRIVATE psapi)
 endif()
 if(MSVC)
     set_source_files_properties(src/chat_template.cpp PROPERTIES COMPILE_OPTIONS "/bigobj")

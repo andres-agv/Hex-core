@@ -60,6 +60,7 @@ Item {
             "close_programs": qsTr("Programs closed"),
             "open_program": qsTr("Program opened"),
             "list_programs": qsTr("Programs listed"),
+            "system_status": qsTr("Computer measured"),
             "create_folder": qsTr("Folder created"),
             "read_text_file": qsTr("File read"),
             "search_in_files": qsTr("Searched inside files"),

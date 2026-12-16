@@ -52,6 +52,7 @@ const TEXT = {
     tool_create_file: "File created",
     tool_open_program: "Program opened",
     tool_list_programs: "Programs listed",
+    tool_system_status: "Computer measured",
     toolFailed: "failed", unsecured: ""
   },
   es: {
@@ -103,6 +104,7 @@ const TEXT = {
     tool_create_file: "Fichero creado",
     tool_open_program: "Programa abierto",
     tool_list_programs: "Programas mirados",
+    tool_system_status: "Equipo medido",
     toolFailed: "falló", unsecured: ""
   }
 };

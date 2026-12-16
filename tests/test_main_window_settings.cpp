@@ -521,7 +521,7 @@ private slots:
         const int topics = int(std::count_if(catalog.cbegin(), catalog.cend(),
             [](const QVariant& tool) { return tool.toMap().value("within").toString().isEmpty(); }));
         QCOMPARE(notOffered, topics - 1);
-        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "open_programs", "files"}));
+        QCOMPARE(chat.agentTools(), (QStringList{"disk_explore", "open_programs", "system_status", "files"}));
 
         QVERIFY(QMetaObject::invokeMethod(reset, "clicked"));
         QVERIFY(m_settings.agentOverride(chat.modelPath()).isEmpty());

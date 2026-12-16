@@ -165,8 +165,9 @@ QString findDuplicates(const QString& folder, const QJsonObject& arguments, Budg
                                          : QStringLiteral(" (same size and same start, middle and end, but there was "
                                                           "no time to compare them whole: say so)"));
             for (size_t c = 0; c < group.copies.size() && c < size_t(kMaxCopies); ++c)
-                text += QStringLiteral("  %1 | last changed %2\n")
-                            .arg(native(fromFs(group.copies[c])), changed(group.copies[c]));
+                text += QStringLiteral("  %1 | last changed %2%3\n")
+                            .arg(native(fromFs(group.copies[c])), changed(group.copies[c]),
+                                 hexMark(fromFs(group.copies[c])));
             if (group.copies.size() > size_t(kMaxCopies))
                 text += QStringLiteral("  … and %1 more copies\n").arg(group.copies.size() - kMaxCopies);
         }

@@ -1,10 +1,12 @@
 #include "hexcore/hex_host.hpp"
 
 #include "hexcore/gpu_info.hpp"
+#include "hexcore/own_folders.hpp"
 #include "hexcore/personality.hpp"
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFileInfo>
 #include <QPointer>
 #include <QThread>
 #include <QTimer>
@@ -15,6 +17,20 @@ namespace hexcore {
 HexHost::HexHost(ChatSession& chat, Settings& settings, memory::MemoryService* memory, RemoteServer* remote,
                  QObject* parent)
     : QObject(parent), m_chat(chat), m_settings(settings), m_memory(memory), m_remote(remote) {
+    // Lo que es de Hex, para que el agente no lo quite ni lo mueva: los datos,
+    // los modelos, el motor, y los ficheros del motor y del modelo puestos aunque
+    // estén fuera (solo esos ficheros, no la carpeta donde estén).
+    const auto followOwn = [&settings] {
+        QStringList folders{settings.dataFolder(), settings.modelsFolder(), settings.engineFolder()};
+        for (const QString& file : {settings.runtimePath(), settings.modelPath()})
+            if (!file.isEmpty() && QFileInfo(file).isFile())
+                folders.append(QFileInfo(file).absoluteFilePath());
+        setOwnFolders(folders);
+    };
+    followOwn();
+    QObject::connect(&settings, &Settings::dataFolderChanged, this, followOwn);
+    QObject::connect(&settings, &Settings::modelsChanged, this, followOwn);
+    QObject::connect(&settings, &Settings::engineChanged, this, followOwn);
     wireModels();
     wireEngines();
     wireUpdater();

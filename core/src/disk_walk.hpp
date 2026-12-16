@@ -16,10 +16,22 @@
 #include <memory>
 #include <vector>
 
+#include "hexcore/own_folders.hpp"
+
 namespace hexcore::detail {
 
 inline QString native(const QString& path) {
     return QDir::toNativeSeparators(path);
+}
+
+// Lo que se añade a una ruta que es de Hex (o tiene algo de Hex dentro), para
+// que el modelo no proponga quitarla: las herramientas tampoco lo harían.
+inline QString hexMark(const QString& path) {
+    if (insideHex(path))
+        return QStringLiteral(" [Hex's own: never suggest removing it]");
+    if (touchesHex(path))
+        return QStringLiteral(" [has Hex's own folders inside: never suggest removing it whole]");
+    return {};
 }
 
 // «1.4 GB», siempre con punto: lo lee el modelo, no la persona.

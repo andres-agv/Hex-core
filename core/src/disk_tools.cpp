@@ -161,6 +161,14 @@ QString overview() {
         if (!path.isEmpty() && QFileInfo(path).isDir())
             text += QStringLiteral("%1: %2\n").arg(QLatin1String(label), native(path));
     }
+    // Lo de Hex, dicho de entrada: aunque pese mucho, no es para limpiar.
+    const QStringList own = ownFolders();
+    if (!own.isEmpty()) {
+        text += QStringLiteral("Hex's own folders (its settings, conversations, models, engine and the program; "
+                               "never suggest removing them, models are removed in Hex's settings):\n");
+        for (const QString& folder : own)
+            text += native(folder) + QLatin1Char('\n');
+    }
     return text.trimmed();
 }
 
@@ -225,7 +233,8 @@ QString folderSizes(const QString& folder, Budget& budget) {
         text += QStringLiteral("%1%2 | %3 | %4%5\n")
                     .arg(row.partial ? QStringLiteral("at least ") : QString(), sizeText(row.bytes))
                     .arg(row.files)
-                    .arg(row.name, row.folder ? QStringLiteral("/") : QString());
+                    .arg(row.name, (row.folder ? QStringLiteral("/") : QString()) +
+                                       hexMark(folder + QLatin1Char('/') + row.name));
     }
     if (rows.size() > kMaxFolderRows)
         text += QStringLiteral("(the %1 largest of %2; the rest add up to %3)\n")
@@ -245,7 +254,10 @@ QString folderSizes(const QString& folder, Budget& budget) {
         text += QStringLiteral("Folders at any depth whose own files take the most (not counting their subfolders):\n"
                                "Size | Path\n");
         for (size_t i = 0; i < shown; ++i)
-            text += QStringLiteral("%1 | %2\n").arg(sizeText(heavy[i].first), native(fromFs(fs::path(*heavy[i].second))));
+        {
+            const QString path = fromFs(fs::path(*heavy[i].second));
+            text += QStringLiteral("%1 | %2%3\n").arg(sizeText(heavy[i].first), native(path), hexMark(path));
+        }
     }
     if (!complete)
         text += QStringLiteral("(it took too long and was stopped: the sizes marked \"at least\" are not "
@@ -311,9 +323,9 @@ QString findFiles(const QString& folder, const QJsonObject& arguments, Budget& b
             text += QStringLiteral("The %1 largest:\n").arg(kMaxFileRows);
         text += QStringLiteral("Size | Last changed | Path\n");
         for (size_t i = 0; i < found.size() && i < size_t(kMaxFileRows); ++i)
-            text += QStringLiteral("%1 | %2 | %3\n")
+            text += QStringLiteral("%1 | %2 | %3%4\n")
                         .arg(sizeText(found[i].bytes), found[i].modified.toString(QStringLiteral("yyyy-MM-dd")),
-                             native(fromFs(found[i].path)));
+                             native(fromFs(found[i].path)), hexMark(fromFs(found[i].path)));
     }
     if (!complete)
         text += QStringLiteral("(it took too long and was stopped before looking everywhere: search a smaller "

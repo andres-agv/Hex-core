@@ -14,6 +14,8 @@
 #include "hexcore/program_closer.hpp"
 #include "hexcore/program_opener.hpp"
 #include "hexcore/running_programs.hpp"
+#include "hexcore/system_monitor.hpp"
+#include "hexcore/system_stats.hpp"
 
 using hexcore::InstalledApp;
 using hexcore::ToolCall;
@@ -376,6 +378,76 @@ private slots:
                             [](const InstalledApp& app) { return !app.name.isEmpty() && !app.id.isEmpty(); }));
 #else
         QSKIP("el menú de verdad solo se mira en Windows");
+#endif
+    }
+    // Lo que lee el modelo: el equipo, la memoria y la batería, y los programas
+    // que más gastan por cada cosa, con Hex y su motor señalados.
+    void elEstadoDelEquipo() {
+        hexcore::SystemSnapshot snapshot;
+        hexcore::SystemStats& s = snapshot.stats;
+        s.os = QStringLiteral("Windows 11 Pro");
+        s.cpuName = QStringLiteral("AMD Ryzen 9");
+        s.threads = 16;
+        s.cpuPercent = 23.4;
+        s.memoryTotal = 32LL << 30;
+        s.memoryUsed = 24LL << 30;
+        s.uptimeSeconds = 3 * 86400 + 4 * 3600;
+        s.hasBattery = true;
+        s.batteryPercent = 64;
+        s.batteryMinutesLeft = 130;
+        snapshot.programs = {{"chrome.exe", 32, 3LL << 30, 4.2},
+                             {"helios_runtime.exe", 1, 9LL << 30, 0.2},
+                             {"game.exe", 3, 1LL << 30, 41.0},
+                             {"idle.exe", 1, 1LL << 20, 0}};
+        hexcore::SystemMonitor tool;
+        tool.setSampler([&] { return snapshot; });
+        tool.setGpu({QStringLiteral("NVIDIA GeForce RTX 4060"), 8LL << 30});
+        ToolResult got;
+        bool done = false;
+        connect(&tool, &hexcore::SystemMonitor::finished, this, [&](const ToolResult& r) { got = r; done = true; });
+        ToolCall call;
+        call.id = QStringLiteral("s1");
+        call.name = QStringLiteral("system_status");
+        tool.run(call, {});
+        QTRY_VERIFY_WITH_TIMEOUT(done, 10000);
+        const QString text = got.text;
+        QVERIFY(!got.failed);
+        for (const char* part : {"Computer: Windows 11 Pro, on for 3 d 4 h",
+                                 "Processor: AMD Ryzen 9, 16 threads; 23% in use now.",
+                                 "Memory: 24.0 GB of 32.0 GB in use (75%).",
+                                 "Graphics card: NVIDIA GeForce RTX 4060, 8.0 GB",
+                                 "Battery: 64%, running on battery, about 2 h 10 min left.",
+                                 "| helios_runtime.exe (the engine running you, the model) | 1 | 9.0 GB | 0.2% |",
+                                 "| game.exe | 3 | 1.0 GB | 41% |"})
+            QVERIFY2(text.contains(QString::fromUtf8(part)), qPrintable(part + QStringLiteral("\n\n") + text));
+        // Por memoria va primero el motor; por procesador, el juego, y lo que no
+        // gastó nada no sale.
+        const qsizetype byCpu = text.indexOf(QStringLiteral("most processor"));
+        QVERIFY(text.indexOf(QStringLiteral("helios_runtime")) < text.indexOf(QStringLiteral("chrome.exe")));
+        QVERIFY(text.indexOf(QStringLiteral("game.exe"), byCpu) < text.indexOf(QStringLiteral("chrome.exe"), byCpu));
+        QVERIFY(!text.mid(byCpu).contains(QStringLiteral("idle.exe")));
+
+        s.hasBattery = false;
+        QVERIFY(hexcore::SystemMonitor::describe(snapshot, {}).contains(QStringLiteral("Battery: none")));
+    }
+
+    // La medida de verdad: este mismo programa sale, con su memoria.
+    void midaEsteEquipo() {
+        const hexcore::SystemSnapshot snapshot = hexcore::takeSnapshot(300);
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
+        QVERIFY(snapshot.stats.memoryTotal > 0 && snapshot.stats.memoryUsed > 0);
+        QVERIFY(snapshot.stats.cpuPercent >= 0 && snapshot.stats.cpuPercent <= 100);
+        QVERIFY(snapshot.stats.uptimeSeconds > 0);
+        QVERIFY(snapshot.stats.threads > 0);
+        const QString self = QFileInfo(QCoreApplication::applicationFilePath()).fileName();
+        const auto me = std::find_if(snapshot.programs.cbegin(), snapshot.programs.cend(),
+                                     [&](const hexcore::ProgramLoad& p) { return self.startsWith(p.name, Qt::CaseInsensitive); });
+        QVERIFY2(me != snapshot.programs.cend(), qPrintable(self));
+        QVERIFY(me->memory > 0);
+        // Para mirarlo a ojo: lo que leería el modelo en este equipo.
+        qInfo().noquote() << hexcore::SystemMonitor::describe(snapshot, hexcore::detectGpu());
+#else
+        QSKIP("solo Windows y Linux");
 #endif
     }
 };

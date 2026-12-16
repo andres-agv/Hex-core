@@ -10,6 +10,7 @@
 
 #include "disk_walk.hpp"
 #include "hexcore/disk_tools.hpp"
+#include "hexcore/own_folders.hpp"
 #include "hexcore/running_programs.hpp"
 
 #include <QSettings>
@@ -250,6 +251,12 @@ QString TrashTool::protectedWhy(const QString& path) {
     // Lo que contiene la carpeta de la persona (C:\Users, /home).
     if (within(home, path))
         return QStringLiteral("it contains the person's own folder");
+    // Lo de Hex: sus ajustes y conversaciones, los modelos, el motor y el
+    // programa. Ni lo de dentro ni lo que lo contiene.
+    if (touchesHex(path))
+        return QStringLiteral("it belongs to Hex, the app you are running in (its settings, conversations, models, "
+                              "engine or the program itself), and you never remove or move it; models are "
+                              "removed by the person in Hex's settings");
     return {};
 }
 

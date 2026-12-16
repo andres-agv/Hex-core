@@ -500,7 +500,7 @@
 <context>
     <name>ConversationView</name>
     <message>
-        <location filename="../ConversationView.qml" line="183"/>
+        <location filename="../ConversationView.qml" line="195"/>
         <source>Go to the latest message</source>
         <translation>Ir al último mensaje</translation>
     </message>
@@ -535,7 +535,7 @@
         <translation>Mensajes antiguos que ya no se envían al modelo, para caber en su contexto: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="230"/>
+        <location filename="../ConversationView.qml" line="242"/>
         <source>Little context left: the oldest turns will stop being sent to the model to make room.</source>
         <translation>Queda poco contexto: los turnos más antiguos dejarán de enviarse al modelo para hacer sitio.</translation>
     </message>
@@ -1923,71 +1923,76 @@
     </message>
     <message>
         <location filename="../MessageItem.qml" line="63"/>
+        <source>Computer measured</source>
+        <translation>Equipo medido</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="64"/>
         <source>Folder created</source>
         <translation>Carpeta creada</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="64"/>
+        <location filename="../MessageItem.qml" line="65"/>
         <source>File read</source>
         <translation>Fichero leído</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="65"/>
+        <location filename="../MessageItem.qml" line="66"/>
         <source>Searched inside files</source>
         <translation>Buscado dentro de ficheros</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="66"/>
+        <location filename="../MessageItem.qml" line="67"/>
         <source>File created</source>
         <translation>Fichero creado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="75"/>
+        <location filename="../MessageItem.qml" line="76"/>
         <source>failed</source>
         <translation>falló</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="75"/>
+        <location filename="../MessageItem.qml" line="76"/>
         <source>%1 failed</source>
         <translation>%1 fallaron</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="89"/>
+        <location filename="../MessageItem.qml" line="90"/>
         <source>Stopped.</source>
         <translation>Detenido.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="90"/>
+        <location filename="../MessageItem.qml" line="91"/>
         <source>Interrupted: Hex closed before the answer was finished.</source>
         <translation>Interrumpida: Hex se cerró antes de acabar la respuesta.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="91"/>
+        <location filename="../MessageItem.qml" line="92"/>
         <source>Cut off: it reached the answer length limit.</source>
         <translation>Cortado: llegó al límite de longitud de la respuesta.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="92"/>
+        <location filename="../MessageItem.qml" line="93"/>
         <source>Cut off: the context is full.</source>
         <translation>Cortado: el contexto está lleno.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="94"/>
+        <location filename="../MessageItem.qml" line="95"/>
         <source>Error: %1</source>
         <translation>Error: %1</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="258"/>
+        <location filename="../MessageItem.qml" line="257"/>
         <source>Reading…</source>
         <translation>Leyendo…</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="432"/>
+        <location filename="../MessageItem.qml" line="431"/>
         <source>Copied</source>
         <translation>Copiado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="432"/>
+        <location filename="../MessageItem.qml" line="431"/>
         <source>Copy the answer</source>
         <translation>Copiar la respuesta</translation>
     </message>
@@ -4795,6 +4800,34 @@
         <location filename="../../core/src/settings.cpp" line="494"/>
         <source>There is nothing saved for it yet.</source>
         <translation>Todavía no hay nada guardado para él.</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::SystemMonitor</name>
+    <message>
+        <location filename="../../core/src/system_monitor.cpp" line="74"/>
+        <source>Computer status</source>
+        <translation>Estado del equipo</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/system_monitor.cpp" line="75"/>
+        <source>Tells how the computer is doing: how much processor and memory are in use, the battery and the programs that use the most. It only reads.</source>
+        <translation>Dice cómo va el equipo: cuánto procesador y memoria se usan, la batería y los programas que más gastan. Solo mira.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/system_monitor.cpp" line="105"/>
+        <source>Looking at the computer…</source>
+        <translation>Mirando el equipo…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/system_monitor.cpp" line="109"/>
+        <source>Measuring the computer…</source>
+        <translation>Midiendo el equipo…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/system_monitor.cpp" line="113"/>
+        <source>Writing the answer…</source>
+        <translation>Escribiendo la respuesta…</translation>
     </message>
 </context>
 <context>
