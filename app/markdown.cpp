@@ -130,26 +130,62 @@ QString Markdown::toHtml(const QString& text, bool light, const QString& link, c
         }
     }
 
-    // Las tablas, con su rejilla fina y aire en las celdas: tal como salen del
-    // Markdown van sin bordes y con el texto pegado. La cabecera ya va en negrita.
-    const QColor rule(light ? QStringLiteral("#d3d6db") : QStringLiteral("#3b3e45"));
+    // Las tablas, limpias: sin rejilla ni marco, solo una raya fina bajo cada
+    // fila (algo más marcada bajo la cabecera) y aire en las celdas. La
+    // cabecera ya va en negrita. Qt Quick no pinta los bordes de cada celda
+    // (solo la rejilla entera) ni su fondo, pero sí el de un párrafo: cada raya
+    // es una fila de un píxel con un párrafo de fondo, entre las de verdad.
+    const QColor rule(light ? QStringLiteral("#e1e3e7") : QStringLiteral("#2c2f35"));
+    const QColor headRule(light ? QStringLiteral("#c4c8ce") : QStringLiteral("#43474f"));
     const QList<QTextFrame*> frames = document.rootFrame()->childFrames();
     for (QTextFrame* frame : frames) {
         auto* table = qobject_cast<QTextTable*>(frame);
         if (!table)
             continue;
         QTextTableFormat format = table->format();
-        format.setCellPadding(kCellPadding);
+        format.setCellPadding(0);
         format.setCellSpacing(0);
-        format.setBorder(1);
-        format.setBorderStyle(QTextFrameFormat::BorderStyle_Solid);
-        format.setBorderBrush(rule);
+        format.setBorder(0);
+        format.setBorderStyle(QTextFrameFormat::BorderStyle_None);
         format.setBorderCollapse(true);
         format.setTopMargin(0);
         format.setBottomMargin(kParagraphGap);
         table->setFormat(format);
+        const int columns = table->columns();
+        for (int row = 0; row < table->rows(); ++row)
+            for (int column = 0; column < columns; ++column) {
+                QTextTableCell cell = table->cellAt(row, column);
+                QTextTableCellFormat look = cell.format().toTableCellFormat();
+                look.setTopPadding(kCellPadding + 2);
+                look.setBottomPadding(kCellPadding + 2);
+                look.setLeftPadding(column == 0 ? 0 : kCellPadding * 2);
+                look.setRightPadding(kCellPadding * 2);
+                cell.setFormat(look);
+            }
+        // De abajo arriba, para que los índices no se muevan al meter filas.
+        for (int row = table->rows() - 2; row >= 0; --row) {
+            table->insertRows(row + 1, 1);
+            for (int column = 0; column < columns; ++column) {
+                QTextTableCell line = table->cellAt(row + 1, column);
+                QTextTableCellFormat look = line.format().toTableCellFormat();
+                look.setPadding(0);
+                line.setFormat(look);
+                QTextCursor inside = line.firstCursorPosition();
+                QTextBlockFormat thin = inside.blockFormat();
+                thin.setLineHeight(1, QTextBlockFormat::FixedHeight);
+                thin.setTopMargin(0);
+                thin.setBottomMargin(0);
+                thin.setBackground(row == 0 ? headRule : rule);
+                inside.setBlockFormat(thin);
+                QTextCharFormat tiny;
+                tiny.setFontPointSize(1);
+                inside.setBlockCharFormat(tiny);
+                // Vacía, al pasar a HTML se perdería con su color: un espacio
+                // sin ancho (al copiar se quita).
+                inside.insertText(QString(QChar(0x200b)), tiny);
+            }
+        }
     }
-
     // En una celda, una ruta larga no tiene espacios y se partía por cualquier
     // letra. Tras cada barra va un espacio sin ancho: ahí es donde puede
     // cortarse. (Al copiar se quita: ver AnswerText.qml.)

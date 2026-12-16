@@ -230,7 +230,7 @@ Rectangle {
                 readonly property string hint: on ? qsTr("Permissions: accept the safe ones")
                                                   : qsTr("Permissions: always ask")
                 implicitHeight: 34
-                implicitWidth: on ? permissionsContent.implicitWidth + 26 : 34
+                implicitWidth: on ? permissionsContent.implicitWidth + 20 : 34
                 Accessible.name: hint
                 ToolTip.text: hint
                 ToolTip.visible: hovered && !permissionsMenu.visible
@@ -239,9 +239,6 @@ Rectangle {
                 background: Rectangle {
                     radius: height / 2
                     color: permissionsButton.hovered || permissionsMenu.visible ? Theme.surfaceHover : "transparent"
-                    border.width: 1
-                    border.color: permissionsButton.on ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35)
-                                                       : Theme.surfaceHover
                 }
                 contentItem: Item {
                     Row {
@@ -310,7 +307,7 @@ Rectangle {
                 readonly property string hint: qsTr("Thinking: %1").arg(composerBox.thinkingLevels[composerBox.settings.thinking])
                 text: on ? composerBox.capitalized(composerBox.thinkingLevels[composerBox.settings.thinking]) : ""
                 implicitHeight: 34
-                implicitWidth: on ? pillContent.implicitWidth + 26 : 34
+                implicitWidth: on ? pillContent.implicitWidth + 20 : 34
                 Accessible.name: hint
                 ToolTip.text: hint + ". " + qsTr("How much the model reasons before it answers")
                 ToolTip.visible: hovered && !thinkingMenu.visible
@@ -320,9 +317,6 @@ Rectangle {
                 background: Rectangle {
                     radius: height / 2
                     color: thinkingButton.hovered || thinkingMenu.visible ? Theme.surfaceHover : "transparent"
-                    border.width: 1
-                    border.color: thinkingButton.on ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35)
-                                                    : Theme.surfaceHover
                 }
                 contentItem: Item {
                     Row {

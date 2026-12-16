@@ -30,15 +30,18 @@ private slots:
         QVERIFY(at(pieces, 2).value("html").toString().contains("Y ya está."));
     }
 
-    // Una tabla sale como tabla, con su rejilla y aire en las celdas.
-    void unaTablaLlevaRejilla() {
+    // Una tabla sale como tabla, limpia: sin rejilla, aire en las celdas y
+    // una raya fina entre filas (una fila de un píxel con fondo).
+    void unaTablaSaleLimpia() {
         const QString html = Markdown::toHtml(QStringLiteral(
             "Lo que ocupa:\n\n| Carpeta | Tamaño |\n|---|---|\n| modelos | 105.8 GB |\n| Steam | 97.0 GB |\n\nY ya."));
         QVERIFY2(html.contains(QStringLiteral("<table")), qPrintable(html));
-        QVERIFY(html.contains(QStringLiteral("cellpadding=\"7\"")));
-        QVERIFY(html.contains(QStringLiteral("border-collapse:collapse")));
+        QVERIFY(html.contains(QStringLiteral("border=\"0\"")));
+        QVERIFY(html.contains(QStringLiteral("padding-top:9")));
         QVERIFY(html.contains(QStringLiteral("105.8 GB")));
-        QCOMPARE(html.count(QStringLiteral("<tr>")), 3);
+        // Tres filas y dos rayas entre ellas.
+        QCOMPARE(html.count(QStringLiteral("<tr>")), 5);
+        QCOMPARE(html.count(QStringLiteral("-qt-line-height-type: fixed")), 4);
         QVERIFY(html.contains(QStringLiteral("Y ya.")));
         // Mientras sale, lo de dentro de la tabla no se desvanece: se vería toda gris.
         const QString coming = Markdown::toHtml(QStringLiteral(

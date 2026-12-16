@@ -2011,71 +2011,86 @@
     </message>
     <message>
         <location filename="../MessageItem.qml" line="67"/>
+        <source>Programs searched</source>
+        <translation>Programas buscados</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="68"/>
+        <source>Program card read</source>
+        <translation>Ficha mirada</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="69"/>
+        <source>Program installed</source>
+        <translation>Programa instalado</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="70"/>
         <source>Folder created</source>
         <translation>Carpeta creada</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="68"/>
+        <location filename="../MessageItem.qml" line="71"/>
         <source>File read</source>
         <translation>Fichero leído</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="69"/>
+        <location filename="../MessageItem.qml" line="72"/>
         <source>Searched inside files</source>
         <translation>Buscado dentro de ficheros</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="70"/>
+        <location filename="../MessageItem.qml" line="73"/>
         <source>File created</source>
         <translation>Fichero creado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="79"/>
+        <location filename="../MessageItem.qml" line="82"/>
         <source>failed</source>
         <translation>falló</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="79"/>
+        <location filename="../MessageItem.qml" line="82"/>
         <source>%1 failed</source>
         <translation>%1 fallaron</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="93"/>
+        <location filename="../MessageItem.qml" line="96"/>
         <source>Stopped.</source>
         <translation>Detenido.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="94"/>
+        <location filename="../MessageItem.qml" line="97"/>
         <source>Interrupted: Hex closed before the answer was finished.</source>
         <translation>Interrumpida: Hex se cerró antes de acabar la respuesta.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="95"/>
+        <location filename="../MessageItem.qml" line="98"/>
         <source>Cut off: it reached the answer length limit.</source>
         <translation>Cortado: llegó al límite de longitud de la respuesta.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="96"/>
+        <location filename="../MessageItem.qml" line="99"/>
         <source>Cut off: the context is full.</source>
         <translation>Cortado: el contexto está lleno.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="98"/>
+        <location filename="../MessageItem.qml" line="101"/>
         <source>Error: %1</source>
         <translation>Error: %1</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="260"/>
+        <location filename="../MessageItem.qml" line="263"/>
         <source>Reading…</source>
         <translation>Leyendo…</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="439"/>
+        <location filename="../MessageItem.qml" line="442"/>
         <source>Copied</source>
         <translation>Copiado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="439"/>
+        <location filename="../MessageItem.qml" line="442"/>
         <source>Copy the answer</source>
         <translation>Copiar la respuesta</translation>
     </message>
@@ -4826,6 +4841,112 @@
         <location filename="../../core/src/program_closer.cpp" line="240"/>
         <source>Closing programs…</source>
         <translation>Cerrando programas…</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::ProgramFinder</name>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="81"/>
+        <source>Search programs</source>
+        <translation>Buscar programas</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="82"/>
+        <source>Finds programs to install in the system&apos;s catalog (winget on Windows, Flathub on Linux) and tells where each one comes from: publisher, website and license. It only reads.</source>
+        <translation>Busca programas para instalar en el catálogo del sistema (winget en Windows, Flathub en Linux) y dice de dónde viene cada uno: editorial, web y licencia. Solo mira.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="125"/>
+        <source>Looking in the catalog…</source>
+        <translation>Mirando el catálogo…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="130"/>
+        <source>Reading the card of %1…</source>
+        <translation>Mirando la ficha de %1…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="131"/>
+        <source>Searching programs…</source>
+        <translation>Buscando programas…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="135"/>
+        <source>Writing the answer…</source>
+        <translation>Escribiendo la respuesta…</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::ProgramInstaller</name>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="212"/>
+        <source>Install programs</source>
+        <translation>Instalar programas</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="213"/>
+        <source>Installs the program you choose from the system&apos;s catalog. First it shows you which one, who publishes it and where it downloads from, with a ▶ button: it always asks.</source>
+        <translation>Instala el programa que elijas del catálogo del sistema. Antes te enseña cuál es, quién lo publica y de dónde se baja, con un botón ▶: siempre pregunta.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="244"/>
+        <source>Preparing the installation…</source>
+        <translation>Preparando la instalación…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="248"/>
+        <source>Reading the card of %1…</source>
+        <translation>Mirando la ficha de %1…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="252"/>
+        <source>Writing the answer…</source>
+        <translation>Escribiendo la respuesta…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="298"/>
+        <source>Install this program?</source>
+        <translation>¿Instalar este programa?</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="303"/>
+        <source>Website: %1</source>
+        <translation>Web: %1</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="305"/>
+        <source>License: %1</source>
+        <translation>Licencia: %1</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="307"/>
+        <source>Downloads from: %1</source>
+        <translation>Se baja de: %1</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="309"/>
+        <source>If the installer needs administrator rights, Windows will ask you.</source>
+        <translation>Si el instalador necesita ser administrador, Windows te lo pedirá.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="313"/>
+        <source>▶ Install</source>
+        <translation>▶ Instalar</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="314"/>
+        <source>Do not install</source>
+        <translation>No instalar</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="324"/>
+        <source>Installing %1…</source>
+        <translation>Instalando %1…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="330"/>
+        <source>Installing %1… %2%</source>
+        <translation>Instalando %1… %2 %</translation>
     </message>
 </context>
 <context>

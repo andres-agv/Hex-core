@@ -22,7 +22,7 @@ TextEdit {
     // las tablas: pegados en otro sitio, la ruta no valdría.
     Keys.onPressed: event => {
         if (event.matches(StandardKey.Copy) && selectedText !== "") {
-            Markdown.copy(selectedText.replace(/\u200b/g, "").replace(/[\u2028\u2029]/g, "\n"))
+            Markdown.copy(selectedText.replace(/[\u2028\u2029\n]\u200b(?=[\u2028\u2029\n]|$)/g, "").replace(/\u200b/g, "").replace(/[\u2028\u2029]/g, "\n"))
             event.accepted = true
         }
     }

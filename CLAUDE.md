@@ -227,6 +227,17 @@ que portar.
     `CommandsRole` (y `roundCommands` al reabrir) y se ve en `CommandsBlock`
     como una línea que se despliega; en el móvil, un `<details>`. Tope 15 min;
     el modelo lee el código de salida y los últimos 6000 caracteres.
+  - **Buscar e instalar programas** (`program_installer`, `package_catalog`):
+    el tema «Buscar programas» (`find_programs`: `search_programs`,
+    `program_details`, de entrada, solo lee) y «Instalar programas»
+    (`install_programs`: `install_program`, cuelga de él). winget en Windows,
+    Flathub con `flatpak --user` en Linux (sin contraseña). El id se valida
+    (sin espacios ni nada raro) y va como argumento, nunca por una shell. La
+    tarjeta enseña nombre, editorial, web, licencia, el dominio desde el que
+    baja y el comando; pregunta siempre (no es `safe`). Lo que escribe el
+    instalador, sin las barras de progreso, queda en el chat como un comando
+    (`extra.command`); el progreso sale como «Instalando X… 40 %». Los
+    lectores de la salida de winget se prueban con texto real capturado.
   - «Aceptar lo seguro» (2026-12-16): píldora con el escudo junto a la del
     razonamiento, solo en modo agente (`Composer`, `Settings::acceptSafe`,
     `agent/accept_safe`, `ChatSession::setAcceptSafe`). Lo que la herramienta
