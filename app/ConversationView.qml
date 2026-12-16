@@ -153,7 +153,19 @@ Item {
             toEnd();
         }
         onContentHeightChanged: if (following && conversation.chat.state === ChatSession.Generating) toEnd()
-        onContentYChanged: if (!pinning) following = contentY + height >= originY + contentHeight - 4
+        // Volver al final se nota al momento; dejarlo, cuando todo se ha
+        // recolocado: la respuesta que encoge un poco (se va el «Leyendo…»)
+        // mueve la vista sin que la persona haya subido.
+        function atEnd() { return contentY + height >= originY + contentHeight - 4 }
+        function recheck() { if (!pinning) following = atEnd() }
+        onContentYChanged: {
+            if (pinning)
+                return
+            if (atEnd())
+                following = true
+            else
+                Qt.callLater(recheck)
+        }
         ScrollBar.vertical: ScrollBar {}
 
         delegate: MessageItem {

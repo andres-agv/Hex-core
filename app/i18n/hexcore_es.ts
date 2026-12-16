@@ -430,7 +430,7 @@
         <translation>Configuración del motor y el modelo…</translation>
     </message>
     <message>
-        <location filename="../ConversationHeader.qml" line="242"/>
+        <location filename="../ConversationHeader.qml" line="245"/>
         <source>Retry</source>
         <translation>Reintentar</translation>
     </message>
@@ -1977,12 +1977,17 @@
         <translation>Error: %1</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="389"/>
+        <location filename="../MessageItem.qml" line="258"/>
+        <source>Reading…</source>
+        <translation>Leyendo…</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="432"/>
         <source>Copied</source>
         <translation>Copiado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="389"/>
+        <location filename="../MessageItem.qml" line="432"/>
         <source>Copy the answer</source>
         <translation>Copiar la respuesta</translation>
     </message>

@@ -210,8 +210,11 @@ RowLayout {
     }
     Label {
         objectName: "status"
-        // Listo no hace falta decirlo: lo dice el icono.
-        visible: header.chat.state !== ChatSession.Ready || header.chat.asleep || !header.settings.activeConfigured
+        // Listo no hace falta decirlo: lo dice el icono. Mientras contesta
+        // tampoco: lo dice el chat (el logo girando con «Leyendo…» y luego lo
+        // que hace), y aquí arriba se repetía.
+        visible: (header.chat.state !== ChatSession.Ready && header.chat.state !== ChatSession.Generating)
+                 || header.chat.asleep || !header.settings.activeConfigured
         text: header.statusText()
         font.pixelSize: Theme.fontSmall
         color: header.chat.state === ChatSession.Failed ? Theme.danger : Theme.textDim

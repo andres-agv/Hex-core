@@ -57,6 +57,8 @@ class MainWindowChatTest : public WindowTestBase {
         input->setProperty("text", QStringLiteral("¿qué tal?"));
         QVERIFY(sendButton->property("enabled").toBool());
         QVERIFY(QMetaObject::invokeMethod(sendButton, "clicked"));
+        // Mientras contesta, la cabecera no repite «Respondiendo…»: lo dice el chat.
+        QVERIFY(chat.state() != ChatSession::State::Generating || !window->findChild<QQuickItem*>("status")->isVisible());
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QCOMPARE(list->property("count").toInt(), 2);
         QCOMPARE(input->property("text").toString(), QString());
@@ -128,7 +130,8 @@ private slots:
         window->findChild<QObject*>("input")->setProperty(
             "text", QStringLiteral("¿Cuál es la capital de Francia? Responde en una frase corta."));
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
-        QCOMPARE(textOf(window, "status"), QStringLiteral("Respondiendo…"));
+        // Mientras contesta, arriba no se dice nada: lo dice el chat.
+        QVERIFY(!window->findChild<QQuickItem*>("status")->isVisible());
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
         const QString answer =
             chat.messages()->data(chat.messages()->index(1), hexcore::MessageModel::TextRole).toString();

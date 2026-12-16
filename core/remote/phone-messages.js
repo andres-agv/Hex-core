@@ -42,6 +42,14 @@ function renderMessage(i) {
       a.appendChild(spinner);
       a.appendChild(el("span", "", m.activity));
       fresh.appendChild(a);
+    } else if (last && !m.thinking && !m.text && !m.generating) {
+      // Aún no ha salido nada: está leyendo la conversación.
+      const a = el("div", "activity");
+      const spinner = el("span", "spinner");
+      spinner.style.animationDelay = -(performance.now() % SPIN_MS) + "ms";
+      a.appendChild(spinner);
+      a.appendChild(el("span", "", t("reading")));
+      fresh.appendChild(a);
     } else if (m.tools && m.tools.length) {
       const used = toolsText(m.tools);
       if (used) fresh.appendChild(el("div", "sources", used));

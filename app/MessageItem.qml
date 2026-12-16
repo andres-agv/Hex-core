@@ -115,24 +115,20 @@ Item {
     // entre dos filas y salen rayas finas.
     height: Math.ceil(body.height)
 
-    // El logo de Hex en un círculo, en el margen izquierdo de la columna;
+    // El logo de Hex, suelto y en gris, en el margen izquierdo de la columna;
     // solo si hay sitio para él fuera de ella.
-    Rectangle {
+    Item {
         objectName: "answerAvatar"
         visible: entry.role !== "user" && body.x >= width + 14
         x: body.x - width - 14
         y: 0
         width: 30
         height: 30
-        radius: width / 2
-        color: Qt.tint(Theme.window, Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.10))
-        border.width: 1
-        border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.28)
         Image {
             id: avatarLogo
             anchors.centerIn: parent
-            width: 17
-            height: 17
+            width: 20
+            height: 20
             source: "assets/hex-logo.png"
             sourceSize.width: 64
             sourceSize.height: 64
@@ -144,7 +140,7 @@ Item {
             anchors.fill: avatarLogo
             source: avatarLogo
             colorization: 1
-            colorizationColor: Theme.accent
+            colorizationColor: Theme.textSoft
         }
     }
 
@@ -216,6 +212,51 @@ Item {
             width: parent.width
             text: entry.thinking
             busy: entry.generating && entry.text === ""
+        }
+        // Antes de que salga nada (está leyendo la conversación): el logo de
+        // Hex girando. En cuanto razona, escribe o usa algo, lo dice eso.
+        Row {
+            id: reading
+            objectName: "answerReading"
+            // Sigue hasta que se pinta el primer trozo (no la primera letra: el
+            // texto se pinta a ratos), para que la respuesta no encoja entre medias.
+            visible: !body.mine && entry.generating && answer.pieces.length === 0 && entry.thinking === ""
+                     && entry.activity === "" && !entry.drawing
+            spacing: 8
+            Item {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 16
+                height: 16
+                Image {
+                    id: readingLogo
+                    anchors.fill: parent
+                    source: "assets/hex-logo.png"
+                    sourceSize.width: 64
+                    sourceSize.height: 64
+                    smooth: true
+                    mipmap: true
+                    visible: false
+                }
+                MultiEffect {
+                    anchors.fill: parent
+                    source: readingLogo
+                    colorization: 1
+                    colorizationColor: Theme.accent
+                }
+                RotationAnimation on rotation {
+                    running: reading.visible
+                    from: 0
+                    to: 360
+                    duration: 2400
+                    loops: Animation.Infinite
+                }
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Reading…")
+                font.pixelSize: Theme.fontSmall + 1
+                color: Theme.textSoft
+            }
         }
         UserBubble {
             objectName: "userBubble"
