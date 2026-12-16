@@ -10,7 +10,10 @@ let pending = [];          // fotos elegidas: {data (base64), url}
 let pendingDocs = [];      // ficheros elegidos: {name, data (base64)}
 const MAX_DOCS = 4, MAX_DOC_BYTES = 8 * 1024 * 1024;
 let imageCache = new Map();
-let streamAbort = null, retry = 0;
+// Una sola conexión viva y un solo reintento pendiente: la que se corta porque
+// otra la sustituye no reintenta (si no, las dos se cortaban la una a la otra
+// sin fin tras reiniciar Hex).
+let streamAbort = null, retry = 0, retryTimer = 0;
 // La respuesta en curso sale letra a letra entre un evento y el siguiente,
 // en vez de a saltos: `shown` es cuánto se enseña de la fila `row`.
 let pace = { row: -1, shown: 0, frame: 0, last: 0, painted: -1 };
@@ -111,17 +114,21 @@ function start() {
 }
 
 async function connect() {
+  clearTimeout(retryTimer);
+  retryTimer = 0;
   if (streamAbort) streamAbort.abort();
-  streamAbort = new AbortController();
+  const mine = streamAbort = new AbortController();
+  const lost = () => { if (streamAbort === mine) reconnect(); };
   let response;
   try {
-    response = await fetch("/api/events", { headers: { Authorization: "Bearer " + key }, signal: streamAbort.signal });
-  } catch (e) { return reconnect(); }
+    response = await fetch("/api/events", { headers: { Authorization: "Bearer " + key }, signal: mine.signal });
+  } catch (e) { return lost(); }
+  if (streamAbort !== mine) return;
   if (response.status === 401) {
     key = ""; localStorage.removeItem("hexKey");
     return join();
   }
-  if (!response.ok || !response.body) return reconnect();
+  if (!response.ok || !response.body) return lost();
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -143,7 +150,7 @@ async function connect() {
       }
     }
   } catch (e) { /* cortada */ }
-  reconnect();
+  lost();
 }
 
 function reconnect() {
@@ -151,7 +158,8 @@ function reconnect() {
   $("banner").textContent = t("offline");
   $("banner").classList.remove("hidden");
   const wait = Math.min(10000, 1000 * Math.pow(1.6, retry++));
-  setTimeout(connect, wait);
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(connect, wait);
 }
 
 function handle(name, data) {
