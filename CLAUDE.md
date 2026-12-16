@@ -227,6 +227,12 @@ que portar.
     `CommandsRole` (y `roundCommands` al reabrir) y se ve en `CommandsBlock`
     como una línea que se despliega; en el móvil, un `<details>`. Tope 15 min;
     el modelo lee el código de salida y los últimos 6000 caracteres.
+  - «Aceptar lo seguro» (2026-12-16): píldora con el escudo junto a la del
+    razonamiento, solo en modo agente (`Composer`, `Settings::acceptSafe`,
+    `agent/accept_safe`, `ChatSession::setAcceptSafe`). Lo que la herramienta
+    marca `ToolPermission::safe` se hace sin tarjeta y queda apuntado con
+    `automatic`: hoy, comandos sin `danger` ni `admin` y crear ficheros. Lo
+    demás (papelera, borrar, mover, cerrar programas) pregunta siempre.
   - **Un tema, una entrada, y se elige una vez.** `ToolInfo::within` dice de
     cuál cuelga cada herramienta: la que no cuelga de nadie es el tema
     («Disco») y las demás solo se cargan con él (`setAgentTools`). Se eligen

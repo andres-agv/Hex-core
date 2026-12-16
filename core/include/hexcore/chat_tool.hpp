@@ -100,6 +100,10 @@ struct ToolPermission {
     QString danger;
     // Lo pide como administrador: la ventana del sistema sale en el ordenador.
     bool elevated = false;
+    // No hay nada que perder (un comando que no está en rojo ni pide ser
+    // administrador, un fichero nuevo): con «Aceptar lo seguro» se hace sin
+    // preguntar. Lo demás pregunta siempre.
+    bool safe = false;
 };
 
 // Lo que una herramienta puede saber del turno al ejecutarse.

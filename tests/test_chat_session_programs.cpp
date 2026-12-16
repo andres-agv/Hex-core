@@ -489,6 +489,34 @@ private slots:
         QVERIFY(commands.first().toMap().value("output").toString().contains(QStringLiteral("listo")));
     }
 
+    // «Aceptar lo seguro»: un comando que no está en rojo corre sin tarjeta
+    // (y queda como aceptado solo); uno en rojo sigue preguntando.
+    void loSeguroSeAceptaSolo() {
+        ChatSession chat;
+        chat.setAcceptSafe(true);
+#ifdef Q_OS_WIN
+        const QString safe = QStringLiteral("Write-Output 'solo'");
+#else
+        const QString safe = QStringLiteral("echo solo");
+#endif
+        QVERIFY(agent(chat, {"run_command"}, "run_command", {{"command", safe}, {"why", "Prueba."}}));
+        QSignalSpy asked(&chat, &ChatSession::permissionChanged);
+        chat.send(QStringLiteral("haz la prueba"));
+        QVERIFY(QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 60000));
+        QCOMPARE(asked.count(), 0);
+        QVERIFY2(textAt(chat, 1).contains(QStringLiteral("exit code 0 (success)")), qPrintable(textAt(chat, 1)));
+
+        ChatSession red;
+        red.setAcceptSafe(true);
+        QVERIFY(agent(red, {"run_command"}, "run_command",
+                      {{"command", QStringLiteral("Remove-Item C:\\no-existe-hex -Recurse")}, {"why", "Prueba."}}));
+        red.send(QStringLiteral("bórralo"));
+        QVERIFY(QTest::qWaitFor([&] { return !red.permission().isEmpty(); }, 10000));
+        QVERIFY(!red.permission().value("danger").toString().isEmpty());
+        red.answerPermission(false);
+        QVERIFY(QTest::qWaitFor([&] { return red.state() == ChatSession::State::Ready; }, 20000));
+    }
+
     // Lo que no se propone así: vacío, larguísimo, o que se eleva solo.
     void unComandoQueSeElevaSoloNoSePropone() {
         using hexcore::CommandRunner;

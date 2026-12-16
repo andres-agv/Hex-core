@@ -225,6 +225,9 @@ void HexHost::wireChat() {
     QObject::connect(models, &hexcore::ModelLibrary::gpuChanged, &chat, followVram);
     QObject::connect(&settings, &hexcore::Settings::engineChanged, &chat, followVram);
     chat.setThinkingLevel(settings.thinking());
+    chat.setAcceptSafe(settings.acceptSafe());
+    QObject::connect(&settings, &hexcore::Settings::acceptSafeChanged, &chat,
+                     [&chat, &settings] { chat.setAcceptSafe(settings.acceptSafe()); });
     QObject::connect(&settings, &hexcore::Settings::thinkingChanged, &chat,
                      [&chat, &settings] { chat.setThinkingLevel(settings.thinking()); });
     QObject::connect(&settings, &hexcore::Settings::engineChanged, &chat, [this, &chat, &settings] {

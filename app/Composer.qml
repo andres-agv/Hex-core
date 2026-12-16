@@ -220,6 +220,85 @@ Rectangle {
 
             Item { Layout.fillWidth: true }
 
+            // Modo agente: cómo pide permiso. Un escudo; con «Aceptar lo
+            // seguro», el escudo con su marca y la palabra, del acento.
+            AbstractButton {
+                id: permissionsButton
+                objectName: "permissionsMode"
+                visible: composerBox.chat.mode === "agent"
+                readonly property bool on: composerBox.settings.acceptSafe
+                readonly property string hint: on ? qsTr("Permissions: accept the safe ones")
+                                                  : qsTr("Permissions: always ask")
+                implicitHeight: 34
+                implicitWidth: on ? permissionsContent.implicitWidth + 26 : 34
+                Accessible.name: hint
+                ToolTip.text: hint
+                ToolTip.visible: hovered && !permissionsMenu.visible
+                ToolTip.delay: 600
+                onClicked: permissionsMenu.visible ? permissionsMenu.close() : permissionsMenu.open()
+                background: Rectangle {
+                    radius: height / 2
+                    color: permissionsButton.hovered || permissionsMenu.visible ? Theme.surfaceHover : "transparent"
+                    border.width: 1
+                    border.color: permissionsButton.on ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35)
+                                                       : Theme.surfaceHover
+                }
+                contentItem: Item {
+                    Row {
+                        id: permissionsContent
+                        anchors.centerIn: parent
+                        spacing: 7
+                        HxIcon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: permissionsButton.on ? "shield-check" : "shield"
+                            size: 16
+                            tone: permissionsButton.on ? Theme.accent : Theme.textMuted
+                        }
+                        Label {
+                            objectName: "permissionsModeLabel"
+                            visible: permissionsButton.on
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("Automatic")
+                            font.pixelSize: Theme.fontSmall + 1
+                            color: Theme.accent
+                        }
+                    }
+                }
+                PopupCard {
+                    id: permissionsMenu
+                    objectName: "permissionsMenu"
+                    x: permissionsButton.width - implicitWidth
+                    y: -implicitHeight - 8
+                    ColumnLayout {
+                        spacing: 2
+                        Label {
+                            Layout.leftMargin: 10
+                            Layout.topMargin: 4
+                            Layout.bottomMargin: 2
+                            text: qsTr("Permissions of the agent")
+                            font.pixelSize: Theme.fontSmall
+                            color: Theme.textDim
+                        }
+                        ChoiceRow {
+                            objectName: "permissionsAsk"
+                            Layout.fillWidth: true
+                            text: qsTr("Always ask")
+                            detail: qsTr("Every change waits for your yes.")
+                            chosen: !composerBox.settings.acceptSafe
+                            onClicked: { composerBox.settings.acceptSafe = false; permissionsMenu.close() }
+                        }
+                        ChoiceRow {
+                            objectName: "permissionsSafe"
+                            Layout.fillWidth: true
+                            text: qsTr("Accept the safe ones")
+                            detail: qsTr("Commands not marked in red and new files run on their own. Deleting, moving, closing programs, red commands and administrator ones still ask.")
+                            chosen: composerBox.settings.acceptSafe
+                            onClicked: { composerBox.settings.acceptSafe = true; permissionsMenu.close() }
+                        }
+                    }
+                }
+            }
+
             AbstractButton {
                 id: thinkingButton
                 objectName: "thinking"

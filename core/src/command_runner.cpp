@@ -362,6 +362,7 @@ bool CommandRunner::prepare(const ToolCall& call, const Work&, ToolPermission* a
     ask->command = command;
     ask->danger = danger(command);
     ask->elevated = m_admin;
+    ask->safe = ask->danger.isEmpty() && !m_admin;
     ask->title = m_admin ? tr("Run this command as administrator?") : tr("Run this command?");
     QString text = call.arguments.value(QLatin1String("why")).toString().trimmed();
     if (m_admin) {

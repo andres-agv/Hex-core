@@ -30,6 +30,8 @@ class Settings : public QObject {
     Q_PROPERTY(QString imageModelPath READ imageModelPath WRITE setImageModelPath NOTIFY imageModelChanged)
     Q_PROPERTY(double temperature READ temperature WRITE setTemperature NOTIFY temperatureChanged)
     Q_PROPERTY(int thinking READ thinking WRITE setThinking NOTIFY thinkingChanged)
+    // Modo agente: hacer sin preguntar lo que no tiene nada que perder.
+    Q_PROPERTY(bool acceptSafe READ acceptSafe WRITE setAcceptSafe NOTIFY acceptSafeChanged)
     Q_PROPERTY(int unloadMinutes READ unloadMinutes WRITE setUnloadMinutes NOTIFY unloadMinutesChanged)
     // El ancho del panel lateral de la ventana, en píxeles.
     Q_PROPERTY(int sidePanelWidth READ sidePanelWidth WRITE setSidePanelWidth NOTIFY sidePanelWidthChanged)
@@ -101,6 +103,8 @@ public:
     // 2 medio, 3 mucho. Solo cuenta con un modelo que piense.
     int thinking() const { return m_thinking; }
     void setThinking(int level);
+    bool acceptSafe() const { return m_acceptSafe; }
+    void setAcceptSafe(bool on);
 
     // Tras cuántos minutos sin uso se suelta el modelo (se cierra el motor y se
     // libera la memoria): 5, 10, 30 o 60; 0, nunca. De entrada, 10.
@@ -272,6 +276,7 @@ signals:
     void imageModelChanged();
     void temperatureChanged();
     void thinkingChanged();
+    void acceptSafeChanged();
     void unloadMinutesChanged();
     void sidePanelWidthChanged();
     void languageChanged();
@@ -305,6 +310,7 @@ private:
     int m_context = 0;
     double m_temperature = -1;
     int m_thinking = 0;
+    bool m_acceptSafe = false;
     int m_unloadMinutes = kDefaultUnloadMinutes;
     int m_sidePanelWidth = 520;
     QString m_language;

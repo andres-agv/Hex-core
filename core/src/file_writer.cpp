@@ -131,6 +131,8 @@ bool FileWriter::prepare(const ToolCall& call, const Work&, ToolPermission* ask,
     ask->text = (folder ? tr("The agent wants to create this %1 document with what it wrote.")
                         : tr("The agent wants to create this %1 document with what it wrote, and its folder."))
                     .arg(format.toUpper());
+    // Nunca pisa nada: se puede aceptar solo.
+    ask->safe = true;
     ask->accept = tr("Create it");
     ask->decline = tr("Do not create it");
     return true;

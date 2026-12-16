@@ -356,27 +356,67 @@
         <translation>Intro envía; Mayús+Intro añade una línea.</translation>
     </message>
     <message>
+        <location filename="../Composer.qml" line="230"/>
+        <source>Permissions: accept the safe ones</source>
+        <translation>Permisos: aceptar lo seguro</translation>
+    </message>
+    <message>
         <location filename="../Composer.qml" line="231"/>
+        <source>Permissions: always ask</source>
+        <translation>Permisos: preguntar siempre</translation>
+    </message>
+    <message>
+        <location filename="../Composer.qml" line="261"/>
+        <source>Automatic</source>
+        <translation>Automático</translation>
+    </message>
+    <message>
+        <location filename="../Composer.qml" line="278"/>
+        <source>Permissions of the agent</source>
+        <translation>Permisos del agente</translation>
+    </message>
+    <message>
+        <location filename="../Composer.qml" line="285"/>
+        <source>Always ask</source>
+        <translation>Preguntar siempre</translation>
+    </message>
+    <message>
+        <location filename="../Composer.qml" line="286"/>
+        <source>Every change waits for your yes.</source>
+        <translation>Cada cambio espera a que digas que sí.</translation>
+    </message>
+    <message>
+        <location filename="../Composer.qml" line="293"/>
+        <source>Accept the safe ones</source>
+        <translation>Aceptar lo seguro</translation>
+    </message>
+    <message>
+        <location filename="../Composer.qml" line="294"/>
+        <source>Commands not marked in red and new files run on their own. Deleting, moving, closing programs, red commands and administrator ones still ask.</source>
+        <translation>Los comandos que no salen en rojo y los ficheros nuevos se hacen solos. Borrar, mover, cerrar programas, los comandos en rojo y los de administrador siguen preguntando.</translation>
+    </message>
+    <message>
+        <location filename="../Composer.qml" line="310"/>
         <source>Thinking: %1</source>
         <translation>Pensar: %1</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="236"/>
+        <location filename="../Composer.qml" line="315"/>
         <source>How much the model reasons before it answers</source>
         <translation>Cuánto razona el modelo antes de contestar</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="278"/>
+        <location filename="../Composer.qml" line="357"/>
         <source>Thinking before answering</source>
         <translation>Pensar antes de contestar</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="308"/>
+        <location filename="../Composer.qml" line="387"/>
         <source>Send</source>
         <translation>Enviar</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="319"/>
+        <location filename="../Composer.qml" line="398"/>
         <source>Stop</source>
         <translation>Parar</translation>
     </message>
@@ -4053,13 +4093,13 @@
 <context>
     <name>hexcore::ChatSession</name>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="31"/>
+        <location filename="../../core/src/chat_session.cpp" line="41"/>
         <source>Waiting for your permission…</source>
         <translation>Esperando tu permiso…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session.cpp" line="100"/>
-        <location filename="../../core/src/chat_session.cpp" line="109"/>
+        <location filename="../../core/src/chat_session.cpp" line="110"/>
+        <location filename="../../core/src/chat_session.cpp" line="119"/>
         <source>The engine stopped.</source>
         <translation>El motor se ha detenido.</translation>
     </message>
@@ -4148,32 +4188,32 @@
         <translation>Toca los ficheros de Hex.</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="365"/>
+        <location filename="../../core/src/command_runner.cpp" line="366"/>
         <source>Run this command as administrator?</source>
         <translation>¿Ejecutar este comando como administrador?</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="365"/>
+        <location filename="../../core/src/command_runner.cpp" line="366"/>
         <source>Run this command?</source>
         <translation>¿Ejecutar este comando?</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="369"/>
+        <location filename="../../core/src/command_runner.cpp" line="370"/>
         <source>Windows will ask you for permission on this computer.</source>
         <translation>Windows te pedirá permiso en este ordenador.</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="371"/>
+        <location filename="../../core/src/command_runner.cpp" line="372"/>
         <source>The system will ask for your password on this computer; Hex never sees it.</source>
         <translation>El sistema te pedirá la contraseña en este ordenador; Hex nunca la ve.</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="376"/>
+        <location filename="../../core/src/command_runner.cpp" line="377"/>
         <source>▶ Run</source>
         <translation>▶ Ejecutar</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="377"/>
+        <location filename="../../core/src/command_runner.cpp" line="378"/>
         <source>Do not run it</source>
         <translation>No ejecutar</translation>
     </message>
@@ -4475,12 +4515,12 @@
         <translation>El agente quiere crear este documento %1 con lo que ha escrito, y su carpeta.</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_writer.cpp" line="134"/>
+        <location filename="../../core/src/file_writer.cpp" line="136"/>
         <source>Create it</source>
         <translation>Crearlo</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_writer.cpp" line="135"/>
+        <location filename="../../core/src/file_writer.cpp" line="137"/>
         <source>Do not create it</source>
         <translation>No crearlo</translation>
     </message>
@@ -4908,27 +4948,27 @@
 <context>
     <name>hexcore::Settings</name>
     <message>
-        <location filename="../../core/src/settings.cpp" line="456"/>
+        <location filename="../../core/src/settings.cpp" line="467"/>
         <source>Unknown search engine.</source>
         <translation>Buscador desconocido.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="465"/>
+        <location filename="../../core/src/settings.cpp" line="476"/>
         <source>That is not a server address: it should look like https://searx.example.org or http://192.168.1.20:8888.</source>
         <translation>Eso no es la dirección de un servidor: tiene que ser como https://searx.example.org o http://192.168.1.20:8888.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="473"/>
+        <location filename="../../core/src/settings.cpp" line="484"/>
         <source>That does not look like a key: between 8 and 512 characters, without spaces.</source>
         <translation>Eso no parece una clave: entre 8 y 512 caracteres, sin espacios.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="476"/>
+        <location filename="../../core/src/settings.cpp" line="487"/>
         <source>That does not look like a %1 key: theirs start with “%2”. It was not saved.</source>
         <translation>Eso no parece una clave de %1: las suyas empiezan por «%2». No se ha guardado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="494"/>
+        <location filename="../../core/src/settings.cpp" line="505"/>
         <source>There is nothing saved for it yet.</source>
         <translation>Todavía no hay nada guardado para él.</translation>
     </message>

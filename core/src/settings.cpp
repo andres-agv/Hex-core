@@ -18,6 +18,7 @@ const QLatin1String kContext("engine/context");
 const QLatin1String kImageModel("engine/image_model");
 const QLatin1String kTemperature("chat/temperature");
 const QLatin1String kThinking("chat/thinking");
+const QLatin1String kAcceptSafe("agent/accept_safe");
 const QLatin1String kUnload("engine/unload_minutes");
 const QLatin1String kSidePanel("interface/side_panel_width");
 // Lo que se puede elegir para soltar el modelo; 0 es «siempre cargado».
@@ -87,6 +88,7 @@ void Settings::open(const QString& file) {
     m_imageModel = clean(m_file->value(kImageModel).toString());
     m_temperature = m_file->value(kTemperature, -1.0).toDouble();
     m_thinking = qBound(0, m_file->value(kThinking, 0).toInt(), 3);
+    m_acceptSafe = m_file->value(kAcceptSafe, false).toBool();
     m_unloadMinutes = m_file->value(kUnload, kDefaultUnloadMinutes).toInt();
     if (!kUnloadChoices.contains(m_unloadMinutes))
         m_unloadMinutes = kDefaultUnloadMinutes;
@@ -153,6 +155,7 @@ void Settings::open(const QString& file) {
     emit imageModelChanged();
     emit temperatureChanged();
     emit thinkingChanged();
+    emit acceptSafeChanged();
     emit unloadMinutesChanged();
     emit languageChanged();
     emit themeChanged();
@@ -242,6 +245,14 @@ void Settings::setImageModelPath(const QString& path) {
     m_imageModel = value;
     store(kImageModel, value);
     emit imageModelChanged();
+}
+
+void Settings::setAcceptSafe(bool on) {
+    if (on == m_acceptSafe)
+        return;
+    m_acceptSafe = on;
+    store(kAcceptSafe, on);
+    emit acceptSafeChanged();
 }
 
 void Settings::setThinking(int level) {

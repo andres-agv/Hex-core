@@ -28,6 +28,16 @@ void ChatSession::plug(ChatTool* tool) {
             tool->permit(false);
             return;
         }
+        // Lo seguro, con «Aceptar lo seguro», sin preguntar: queda apuntado
+        // como aceptado solo.
+        if (m_acceptSafe && asked.safe) {
+            QJsonObject record{{QStringLiteral("allowed"), true}, {QStringLiteral("automatic"), true}};
+            if (!asked.command.isEmpty())
+                record.insert(QStringLiteral("command"), asked.command);
+            m_turn.permissionAnswer = record;
+            tool->permit(true);
+            return;
+        }
         showActivity(tr("Waiting for your permission…"), QStringLiteral("disk"));
         m_agent.ask(tool, asked);
     });

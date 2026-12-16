@@ -276,6 +276,10 @@ public:
     // la plantilla.
     int thinkingLevel() const { return m_thinkingLevel; }
     void setThinkingLevel(int level);
+    // «Aceptar lo seguro»: lo que la herramienta marca como seguro
+    // (`ToolPermission::safe`) se hace sin preguntar; lo demás, como siempre.
+    bool acceptSafe() const { return m_acceptSafe; }
+    void setAcceptSafe(bool on) { m_acceptSafe = on; }
     // Temperatura de muestreo de los turnos siguientes; negativa: la del motor.
     double temperature() const { return m_temperature; }
     void setTemperature(double temperature) { m_temperature = temperature; }
@@ -456,6 +460,7 @@ private:
     int m_blockTokens = 1024;
     double m_temperature = -1;
     int m_thinkingLevel = 0;
+    bool m_acceptSafe = false;
     // Soltar el modelo sin uso: el reloj y si hay un turno esperando a que
     // vuelva a cargarse (cerrarlo y volver a cargarlo lo hace EngineHost).
     QTimer m_idleTimer;
