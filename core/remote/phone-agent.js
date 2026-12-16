@@ -25,9 +25,23 @@ const ACCENTS = {
 let sheet = "";        // la hoja abierta: "", "tools" o "settings"
 let lastLook = "";
 
+// Safari 26 saca el color de arriba (bajo la hora) de lo fijo que hay arriba,
+// pero no lo vuelve a mirar cuando ese color cambia: se quedaba con el tema
+// de antes hasta cerrar el menú (que quita su sombra, un elemento fijo) o
+// girar el móvil. Lo mismo a propósito: una franja fija del color nuevo que
+// sale un momento y se va.
+function refreshBar() {
+  const strip = document.createElement("div");
+  strip.style.cssText = "position:fixed;top:0;left:0;right:0;height:12px;z-index:100;pointer-events:none;background:"
+    + getComputedStyle(document.documentElement).getPropertyValue("--window").trim();
+  document.body.appendChild(strip);
+  setTimeout(() => strip.remove(), 150);
+}
+
 function applyLook(theme, accent) {
   const look = theme + "/" + accent;
   if (look === lastLook) return;
+  if (lastLook) setTimeout(refreshBar, 0);
   lastLook = look;
   const p = PALETTES[theme] || PALETTES.graphite;
   const a = (ACCENTS[accent] || ACCENTS.mint)[p.light ? "light" : "dark"];
@@ -102,6 +116,7 @@ function openSheet(which) {
 function closeSheet() {
   sheet = "";
   $("sheet").classList.add("hidden");
+  refreshBar();
 }
 
 function renderSheet() {
