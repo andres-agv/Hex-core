@@ -6,7 +6,9 @@
 <meta name="theme-color" content="#17181b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <!-- La cabecera llega hasta arriba, por debajo de la hora y la isla: el
-     relleno de arriba de cada cabecera es `env(safe-area-inset-top)`. -->
+     relleno de arriba de cada cabecera es `env(safe-area-inset-top)`. Para que
+     iOS 26 no la difumine con su efecto del borde de arriba tiene que ser fija
+     (`position: fixed`, ver phone.css). -->
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon.png">

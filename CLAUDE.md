@@ -1078,9 +1078,17 @@ sale). Arriba a la derecha, una píldora con el rosco del contexto y los
 tok/s de la última respuesta, como la tarjeta del motor; pulsada, dice las
 cifras. Conversación nueva, en el menú. La cabecera nombra el modelo como el
 catálogo, en una línea. La página va de un solo color hasta arriba
-(`black-translucent` en el iPhone) y el color de la barra del sistema sigue
-al menú al abrirlo y cerrarlo. La app de la pantalla de inicio del iPhone
-guarda ese color al añadirla: si cambia, hay que quitarla y añadirla otra vez.
+(`black-translucent` en el iPhone). Toda cabecera pegada arriba tiene que ser
+`position: fixed`: Safari 26 toma un elemento fijo de arriba por la barra de
+la página y no lo difumina; uno normal lo toma por contenido y le pone encima
+su difuminado del borde (le pasaba a la de la conversación, 2026-12-16). Y
+opaca, sin `backdrop-filter`: de ella saca Safari el color de arriba, y
+semitransparente se quedaba con el de antes hasta girar el móvil. Los mensajes
+pasan por debajo (`--head-h`) y se funden con ella en un degradado corto. iOS también sube la página entera al abrir el
+teclado y a veces no la baja: `unscroll` la devuelve a su sitio. El color de
+la barra del sistema sigue al menú al abrirlo y cerrarlo. La app de la
+pantalla de inicio del iPhone guarda el estilo de la barra al añadirla: si
+cambia, hay que quitarla y añadirla otra vez.
 
 El servidor no escucha los eventos de `ChatSession` por su cuenta: sigue la
 lista de mensajes, como la ventana, y esa lista ya la rellenan los eventos

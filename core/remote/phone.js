@@ -439,8 +439,25 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && key && !$("banner").classList.contains("hidden")) { retry = 0; connect(); }
 });
 
+// La página entera no se desplaza nunca (solo la lista). iOS la sube para
+// enseñar la caja con el teclado y a veces no la baja al cerrarlo: se quedaba
+// subida, con la caja alta y un hueco debajo, y el difuminado de iOS 26 en el
+// borde de arriba tapaba la cabecera. Fuera de un campo de texto, a su sitio.
+function unscroll() {
+  const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement && document.activeElement.tagName);
+  if (!typing && (window.scrollY || document.documentElement.scrollTop)) window.scrollTo(0, 0);
+}
+window.addEventListener("scroll", unscroll, { passive: true });
+document.addEventListener("focusout", () => setTimeout(unscroll, 100));
+if (window.visualViewport) visualViewport.addEventListener("resize", () => setTimeout(unscroll, 100));
+
 $("pairGo").onclick = () => join();
 $("login").onsubmit = e => { e.preventDefault(); login(); };
+
+// La cabecera va fija: la lista y el aviso empiezan donde acaba ella
+// (`--head-h` en phone.css), que cambia con la isla y el título.
+const head = document.querySelector("#app > header");
+new ResizeObserver(() => document.documentElement.style.setProperty("--head-h", head.offsetHeight + "px")).observe(head);
 
 // ---- Arranque ----
 applyText();
