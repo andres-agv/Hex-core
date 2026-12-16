@@ -325,6 +325,15 @@ QVariantList roundFiles(const QJsonArray& rounds) {
     return labels;
 }
 
+QVariantList roundCommands(const QJsonArray& rounds) {
+    QVariantList commands;
+    for (const QJsonValue& round : rounds)
+        for (const QJsonValue& call : round.toArray())
+            if (const QJsonObject command = call[QLatin1String("command")].toObject(); !command.isEmpty())
+                commands.append(command.toVariantMap());
+    return commands;
+}
+
 QJsonArray roundMessages(const QJsonArray& rounds, bool withThinking) {
     QJsonArray messages;
     for (qsizetype r = 0; r < rounds.size(); ++r) {

@@ -271,7 +271,8 @@ QJsonObject RemoteServer::messageJson(int row) const {
             {QStringLiteral("sources"), sources},
             {QStringLiteral("files"), files},
             {QStringLiteral("cards"), cards},
-            {QStringLiteral("tools"), tools}};
+            {QStringLiteral("tools"), tools},
+            {QStringLiteral("commands"), QJsonArray::fromVariantList(value(MessageModel::CommandsRole).toList())}};
 }
 
 QJsonArray RemoteServer::messagesJson() const {

@@ -110,7 +110,10 @@ void AgentToolset::ask(ChatTool* tool, const ToolPermission& asked) {
                     {QStringLiteral("decline"), asked.decline},
                     {QStringLiteral("items"), asked.items},
                     {QStringLiteral("total"), asked.total},
-                    {QStringLiteral("permanent"), asked.permanent}};
+                    {QStringLiteral("permanent"), asked.permanent},
+                    {QStringLiteral("command"), asked.command},
+                    {QStringLiteral("danger"), asked.danger},
+                    {QStringLiteral("elevated"), asked.elevated}};
     emit permissionChanged();
 }
 
@@ -130,6 +133,8 @@ ChatTool* AgentToolset::answer(bool allowed, QJsonObject* record) {
         {QStringLiteral("count"), int(items.size())},
         {QStringLiteral("total"), m_permission.value(QStringLiteral("total")).toString()},
         {QStringLiteral("permanent"), m_permission.value(QStringLiteral("permanent")).toBool()}};
+    if (const QString command = m_permission.value(QStringLiteral("command")).toString(); !command.isEmpty())
+        record->insert(QStringLiteral("command"), command);
     clearPermission();
     return tool;
 }

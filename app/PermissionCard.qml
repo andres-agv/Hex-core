@@ -15,6 +15,9 @@ Rectangle {
 
     readonly property var items: asked.items || []
     readonly property bool permanent: asked.permanent === true
+    // Un comando (`run_command`): se enseña entero, y en rojo si es delicado.
+    readonly property string command: asked.command || ""
+    readonly property string danger: asked.danger || ""
     // Se contesta una vez: los botones no repiten mientras la sesión lo recoge.
     property bool sent: false
     onAskedChanged: sent = false
@@ -30,7 +33,7 @@ Rectangle {
         RowLayout {
             spacing: 8
             HxIcon {
-                name: card.permanent ? "trash" : "hard-drive"
+                name: card.command !== "" ? "terminal" : card.permanent ? "trash" : "hard-drive"
                 size: 15
                 tone: Theme.textSoft
             }
@@ -52,7 +55,50 @@ Rectangle {
             font.pixelSize: Theme.fontSize
             color: Theme.textSoft
         }
-        ListView {
+        // El comando tal cual se ejecutaría: se puede seleccionar y copiar.
+        Rectangle {
+            objectName: "permissionCommand"
+            Layout.fillWidth: true
+            Layout.topMargin: 2
+            visible: card.command !== ""
+            implicitHeight: Math.min(commandText.implicitHeight, 180) + 16
+            radius: 8
+            color: Theme.codeBackground
+            border.width: 1
+            border.color: card.danger !== "" ? Theme.danger : Theme.hairline
+            Flickable {
+                anchors { fill: parent; margins: 8 }
+                clip: true
+                contentHeight: commandText.implicitHeight
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar {}
+                TextEdit {
+                    id: commandText
+                    width: parent.width
+                    text: card.command
+                    readOnly: true
+                    selectByMouse: true
+                    wrapMode: TextEdit.WrapAnywhere
+                    textFormat: TextEdit.PlainText
+                    font.family: "Cascadia Mono, Consolas, monospace"
+                    font.pixelSize: Theme.fontSmall + 1
+                    color: Theme.text
+                    selectionColor: Theme.accent
+                    selectedTextColor: Theme.accentText
+                }
+            }
+        }
+        Label {
+            objectName: "permissionDanger"
+            Layout.fillWidth: true
+            visible: card.danger !== ""
+            text: qsTr("Careful. %1").arg(card.danger)
+            wrapMode: Text.Wrap
+            font.pixelSize: Theme.fontSize
+            font.weight: Font.DemiBold
+            color: Theme.danger
+        }        ListView {
             id: list
             objectName: "permissionItems"
             Layout.fillWidth: true

@@ -53,6 +53,9 @@ const TEXT = {
     tool_open_program: "Program opened",
     tool_list_programs: "Programs listed",
     tool_system_status: "Computer measured",
+    tool_run_command: "Command run",
+    cmdFailed: "failed (code %1)", cmdRefused: "permission not given", cmdStopped: "stopped", cmdTimeout: "took too long", cmdError: "could not start", cmdNothing: "(it wrote nothing)",
+    permAdminPc: "The permission window appears on the computer, not here.",
     toolFailed: "failed", unsecured: ""
   },
   es: {
@@ -105,6 +108,9 @@ const TEXT = {
     tool_open_program: "Programa abierto",
     tool_list_programs: "Programas mirados",
     tool_system_status: "Equipo medido",
+    tool_run_command: "Comando ejecutado",
+    cmdFailed: "falló (código %1)", cmdRefused: "sin permiso", cmdStopped: "parado", cmdTimeout: "tardó demasiado", cmdError: "no pudo arrancar", cmdNothing: "(no escribió nada)",
+    permAdminPc: "La ventana de permiso sale en el ordenador, no aquí.",
     toolFailed: "falló", unsecured: ""
   }
 };

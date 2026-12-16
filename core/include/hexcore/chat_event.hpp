@@ -46,6 +46,8 @@ struct ChatEvent {
         Cards,
         Pictures,
         ToolsUsed,
+        // Los comandos que ejecutó (`run_command`): cada uno con su salida.
+        Commands,
         // El turno acabó. `note`: por qué, si no fue de la forma normal.
         TurnFinished
     };

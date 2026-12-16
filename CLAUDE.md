@@ -212,6 +212,21 @@ que portar.
     `TrashTool::protectedWhy` rechaza lo que está dentro o lo contiene
     (papelera, borrar y mover), y `folder_sizes`, `find_files`,
     `find_duplicates` lo marcan con `hexMark`; `disk_overview` lo lista.
+  - Tema "Comandos" (`CommandRunner`, id `run_command`, `command_runner.cpp`,
+    2026-12-16): el modelo propone un comando (PowerShell 5.1 en Windows, sh en
+    Linux) y sale en la tarjeta del permiso tal cual (`ToolPermission::command`),
+    con «▶ Ejecutar»; `danger` lo marca en rojo (borrar, apagar, código bajado
+    con `| iex`/`| sh`, cambiar protecciones, tocar lo de Hex). Con `admin` lo
+    eleva el sistema (`ShellExecuteEx` "runas" en Windows, `pkexec` en Linux);
+    `sudo`, `su`, `-Verb RunAs` dentro del comando se rechazan. El comando va
+    como texto a `[ScriptBlock]::Create` con todo `*>&1 | Out-String`, para
+    que los errores (también uno de escritura) salgan como texto y no en
+    CLIXML. La salida va a `%TEMP%/hex-commands/*.log`; el panel lateral no se
+    usa. Cada comando deja `extra.command` (comando, salida, `exit`, `failed`,
+    `admin`, `ended`), que llega al chat como `ChatEvent::Commands` /
+    `CommandsRole` (y `roundCommands` al reabrir) y se ve en `CommandsBlock`
+    como una línea que se despliega; en el móvil, un `<details>`. Tope 15 min;
+    el modelo lee el código de salida y los últimos 6000 caracteres.
   - **Un tema, una entrada, y se elige una vez.** `ToolInfo::within` dice de
     cuál cuelga cada herramienta: la que no cuelga de nadie es el tema
     («Disco») y las demás solo se cargan con él (`setAgentTools`). Se eligen

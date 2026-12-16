@@ -412,6 +412,11 @@ void ChatSession::toolFinished(const ToolResult& result) {
         m_turn.sources.append(sourceLabel(result.extra.value(QStringLiteral("title")).toString(), url));
         showList(ChatEvent::Type::Sources, m_turn.sources);
     }
+    // Un comando ejecutado: se añade a los del turno, que el chat enseña en orden.
+    if (const QJsonObject command = result.extra.value(QStringLiteral("command")).toObject(); !command.isEmpty()) {
+        m_turn.commands.append(command.toVariantMap());
+        showList(ChatEvent::Type::Commands, m_turn.commands);
+    }
     // Un archivo ofrecido o un documento creado: su ficha, una vez, detrás de
     // lo que el modelo llevaba dicho (roundFiles).
     QList<QVariantMap> labels;

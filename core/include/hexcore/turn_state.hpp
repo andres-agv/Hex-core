@@ -104,6 +104,8 @@ struct TurnState {
     QString said;
     QVariantList sources;
     QVariantList files;
+    // Los comandos ejecutados en el turno (`run_command`), en orden.
+    QVariantList commands;
     // Las tarjetas que han dejado las herramientas (el tiempo), en orden.
     QVariantList cards;
     QVariantList generated;

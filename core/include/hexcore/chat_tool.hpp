@@ -94,6 +94,12 @@ struct ToolPermission {
     QString text;
     QString accept;
     QString decline;
+    // Un comando que se ejecutaría tal cual (`run_command`): se enseña entero.
+    QString command;
+    // Por qué es delicado, ya en su idioma: el aviso en rojo. Vacío si no.
+    QString danger;
+    // Lo pide como administrador: la ventana del sistema sale en el ordenador.
+    bool elevated = false;
 };
 
 // Lo que una herramienta puede saber del turno al ejecutarse.

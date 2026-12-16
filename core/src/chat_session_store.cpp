@@ -92,6 +92,7 @@ void ChatSession::openConversation(qint64 conversation) {
             tellList(ChatEvent::Type::Cards, roundCards(rounds));
             tellList(ChatEvent::Type::Pictures, roundImages(rounds));
             tellList(ChatEvent::Type::ToolsUsed, roundUsage(rounds));
+            tellList(ChatEvent::Type::Commands, roundCommands(rounds));
             for (const QJsonValue& round : rounds)
                 for (const QJsonValue& call : round.toArray())
                     if (!call[QLatin1String("image")].toObject().isEmpty())

@@ -17,7 +17,7 @@ namespace hexcore {
 class MessageModel : public QAbstractListModel {
     Q_OBJECT
 public:
-    enum Roles { RoleRole = Qt::UserRole + 1, TextRole, NoteRole, ImagesRole, ThinkingRole, DocumentsRole, ActivityRole, SourcesRole, FilesRole, ActivityKindRole, GeneratedRole, ToolsUsedRole, RememberedRole, CardsRole };
+    enum Roles { RoleRole = Qt::UserRole + 1, TextRole, NoteRole, ImagesRole, ThinkingRole, DocumentsRole, ActivityRole, SourcesRole, FilesRole, ActivityKindRole, GeneratedRole, ToolsUsedRole, RememberedRole, CardsRole, CommandsRole };
 
     using QAbstractListModel::QAbstractListModel;
 
@@ -48,6 +48,7 @@ public:
     void setFiles(int row, const QVariantList& files);
     // Las tarjetas que van encima de la respuesta (el tiempo).
     void setCards(int row, const QVariantList& cards);
+    void setCommands(int row, const QVariantList& commands);
     // Las herramientas que usó la respuesta: `name`, `count`, `ms`, `failed`.
     void setToolsUsed(int row, const QVariantList& tools);
     // Las imágenes que creó el modelo con esa respuesta: cada una con `url` (del
@@ -79,6 +80,7 @@ private:
         QVariantList cards;
         QVariantList generated;
         QVariantList toolsUsed;
+        QVariantList commands;
         qint64 storedId = 0;
         bool remembered = false;
     };

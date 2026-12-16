@@ -22,6 +22,8 @@ Item {
     required property var cards
     required property var generated
     required property var toolsUsed
+    // Los comandos que ejecutó (`run_command`), con su salida.
+    required property var commands
     // La memoria guardó algo de este mensaje: un disquete al lado.
     required property bool remembered
     // Hay una imagen creándose: su recuadro ya dice qué se está haciendo.
@@ -61,6 +63,7 @@ Item {
             "open_program": qsTr("Program opened"),
             "list_programs": qsTr("Programs listed"),
             "system_status": qsTr("Computer measured"),
+            "run_command": qsTr("Command run"),
             "create_folder": qsTr("Folder created"),
             "read_text_file": qsTr("File read"),
             "search_in_files": qsTr("Searched inside files"),
@@ -311,6 +314,11 @@ Item {
                 color: Theme.textMuted
                 text: entry.toolsUsedText(entry.toolsUsed)
             }
+        }
+        // Los comandos que ejecutó, en orden: se ven ya mientras sigue.
+        CommandsBlock {
+            visible: !body.mine && entry.commands.length > 0
+            commands: entry.commands
         }
         // La búsqueda en la web, encima de la respuesta: mientras se
         // busca y se lee, lo que se está haciendo; después, cuántas

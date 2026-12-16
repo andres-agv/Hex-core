@@ -62,6 +62,8 @@ QVariantList roundUsage(const QJsonArray& rounds);
 // Los archivos ofrecidos en esas vueltas, en orden y sin repetir. Cada uno
 // lleva en «said» cuánto texto de la respuesta había ya al ofrecerlo, si había.
 QVariantList roundFiles(const QJsonArray& rounds);
+// Los comandos ejecutados (`run_command`), en orden, como los enseña el chat.
+QVariantList roundCommands(const QJsonArray& rounds);
 // Añade una tarjeta a las de la respuesta; la del mismo tipo, sitio y día
 // sustituye a la que ya había.
 void addCard(QVariantList* cards, const QVariantMap& card);

@@ -43,6 +43,8 @@ qt_add_library(hexcore STATIC
     src/system_monitor.cpp
     include/hexcore/own_folders.hpp
     src/own_folders.cpp
+    include/hexcore/command_runner.hpp
+    src/command_runner.cpp
     include/hexcore/file_preview.hpp
     src/file_preview.cpp
     include/hexcore/file_tools.hpp

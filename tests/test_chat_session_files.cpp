@@ -258,14 +258,20 @@ private slots:
         {
             ChatSession chat;
             chat.setMode(QStringLiteral("agent"));
-            const QVariantMap files = chat.agentCatalog().at(chat.agentCatalog().size() - 2).toMap();
+            QVariantMap files;
+            for (const QVariant& entry : chat.agentCatalog())
+                if (entry.toMap().value("id").toString() == QLatin1String("files"))
+                    files = entry.toMap();
             QCOMPARE(files.value("id").toString(), QStringLiteral("files"));
             QCOMPARE(files.value("within").toString(), QString());
             QVERIFY(!files.value("changes").toBool());
             // Como solo lee, va puesta de entrada, igual que la del disco.
             QVERIFY(chat.agentTools().contains("files"));
             // Crear ficheros cuelga de ella, cambia cosas y no va puesta.
-            const QVariantMap writes = chat.agentCatalog().last().toMap();
+            QVariantMap writes;
+            for (const QVariant& entry : chat.agentCatalog())
+                if (entry.toMap().value("id").toString() == QLatin1String("write_files"))
+                    writes = entry.toMap();
             QCOMPARE(writes.value("id").toString(), QStringLiteral("write_files"));
             QCOMPARE(writes.value("within").toString(), QStringLiteral("files"));
             QVERIFY(writes.value("changes").toBool());

@@ -85,6 +85,13 @@ function showPermission(p) {
   box.classList.remove("hidden");
   $("permTitle").textContent = p.title || "";
   $("permText").textContent = p.text || "";
+  // Un comando: entero, y en rojo si es delicado; si pide administrador, la ventana sale en el PC.
+  $("permCommand").textContent = p.command || "";
+  $("permCommand").classList.toggle("hidden", !p.command);
+  $("permCommand").classList.toggle("danger", !!p.danger);
+  const warn = [p.danger ? p.danger : "", p.elevated ? t("permAdminPc") : ""].filter(Boolean).join(" ");
+  $("permDanger").textContent = warn;
+  $("permDanger").classList.toggle("hidden", !warn);
   const items = $("permItems");
   items.innerHTML = "";
   for (const it of p.items || []) {

@@ -215,6 +215,9 @@ textarea::placeholder { color: var(--dim); }
 .permission b { display: block; }
 .permission p { margin: 4px 0 6px; color: var(--soft); font-size: 14.5px; }
 .permission ul { margin: 0 0 8px; padding-left: 18px; max-height: 120px; overflow-y: auto; font-size: 13.5px; color: var(--muted); word-break: break-all; }
+.permission pre { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--hairline); white-space: pre-wrap; word-break: break-all; max-height: 160px; overflow-y: auto; font: 13px ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.permission pre.danger { border-color: var(--danger); }
+.permission .note { margin: 0 0 8px; }
 .perm-buttons { display: flex; gap: 8px; justify-content: flex-end; }
 .perm-buttons button { padding: 9px 14px; border-radius: 10px; background: var(--surface); }
 .perm-buttons button.accept { background: var(--accent); color: var(--accent-text); }
@@ -243,3 +246,11 @@ textarea::placeholder { color: var(--dim); }
 .ring-tip { position: fixed; right: 12px; top: calc(max(10px, env(safe-area-inset-top)) + 52px); z-index: 5;
   background: var(--card); border: 1px solid var(--hairline); border-radius: 12px; padding: 8px 12px;
   font-size: 13.5px; color: var(--soft); white-space: pre-line; max-width: 80vw; }
+
+/* Los comandos que ejecutó (phone-messages.js): una línea que se despliega. */
+details.command { margin: 2px 0 6px; font-size: 13.5px; color: var(--soft); }
+details.command summary { cursor: pointer; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+details.command summary::before { content: ">_ "; color: var(--muted); }
+details.command.failed summary::before { color: var(--danger); }
+details.command .cmd-status { color: var(--danger); margin-left: 8px; font-family: inherit; }
+details.command pre { margin: 6px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--code); border: 1px solid var(--hairline); white-space: pre-wrap; word-break: break-all; max-height: 280px; overflow-y: auto; font: 12.5px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--text); }

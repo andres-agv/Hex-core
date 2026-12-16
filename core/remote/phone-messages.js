@@ -73,8 +73,19 @@ function renderMessage(i) {
       });
       fresh.appendChild(s);
     }
-    // Las tarjetas (el tiempo), encima de lo que contesta.
-    const cards = cardsBox(m.cards);
+// Los comandos que ejecutó, en orden: cada uno se despliega con su salida.
+    for (const c of m.commands || []) {
+      const d = el("details", "command" + (c.failed ? " failed" : ""));
+      const status = c.ended === "refused" ? t("cmdRefused") : c.ended === "stopped" ? t("cmdStopped")
+        : c.ended === "timeout" ? t("cmdTimeout") : c.ended === "error" ? t("cmdError")
+        : c.failed ? t("cmdFailed").replace("%1", c.exit) : "";
+      const sum = el("summary", "", (c.command || "").split("\n")[0]);
+      if (status) sum.appendChild(el("span", "cmd-status", status));
+      d.appendChild(sum);
+      d.appendChild(el("pre", "", "> " + c.command + "\n\n" + (c.output || t("cmdNothing"))));
+      fresh.appendChild(d);
+    }
+    // Las tarjetas (el tiempo), encima de lo que contesta.    const cards = cardsBox(m.cards);
     if (cards) fresh.appendChild(cards);
     const text = m.text || "";
     // Lo dicho antes de pedir la imagen va encima de ella, y el resto debajo.
