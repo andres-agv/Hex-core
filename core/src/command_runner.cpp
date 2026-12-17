@@ -17,6 +17,7 @@
 
 #include "disk_walk.hpp"
 #include "hexcore/own_folders.hpp"
+#include "hexcore/program_downloader.hpp"
 
 #ifdef Q_OS_WIN
 #include <qt_windows.h>
@@ -338,6 +339,13 @@ QString CommandRunner::danger(const QString& command) {
     for (const QString& folder : ownFolders())
         if (flat.contains(folder, Qt::CaseInsensitive) || flat.contains(QStringLiteral("Hex-core"), Qt::CaseInsensitive)) {
             why.append(tr("It touches Hex's own files."));
+            break;
+        }
+    // Lo que se acaba de bajar de la web (`download_file`): ejecutarlo nunca
+    // va solo, ni con «Aceptar lo seguro».
+    for (const QString& file : downloadedFiles())
+        if (command.contains(QFileInfo(file).fileName(), Qt::CaseInsensitive)) {
+            why.append(tr("It opens a file downloaded from the Internet: run it only if you trust where it comes from."));
             break;
         }
     return why.join(QLatin1Char(' '));

@@ -3,7 +3,10 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QLocale>
 #include <QUrl>
+
+#include "hexcore/web_fetch.hpp"
 
 namespace hexcore {
 
@@ -67,6 +70,50 @@ QString describe(const PackageInfo& info, const QString& manager) {
     return text.trimmed();
 }
 
+// Lo que ofrece la última versión de un proyecto de GitHub, para el modelo.
+QString gitHubText(const QString& asked, const std::shared_ptr<std::atomic_bool>& stop, bool* failed) {
+    const QString repoName = gitHubRepo(asked);
+    if (repoName.isEmpty()) {
+        *failed = true;
+        return QStringLiteral("Error: «%1» is not a GitHub repository. Give it as owner/name or its github.com address.").arg(asked);
+    }
+    QString why;
+    const QJsonObject repoJson = gitHubApi(QStringLiteral("repos/") + repoName, &why, stop);
+    if (repoJson.isEmpty()) {
+        *failed = true;
+        return QStringLiteral("Error: the repository %1 could not be read (%2).").arg(repoName, why);
+    }
+    const GitHubRepoInfo repo = parseGitHubRepo(repoJson);
+    const QLocale c = QLocale::c();
+    QString text = QStringLiteral("Repository %1: %2\nStars: %3. License: %4. Last change: %5.%6%7\n")
+                       .arg(repo.fullName, repo.description.isEmpty() ? QStringLiteral("(no description)") : repo.description,
+                            c.toString(repo.stars), repo.license.isEmpty() ? QStringLiteral("none stated") : repo.license,
+                            repo.pushed.left(10),
+                            repo.homepage.isEmpty() ? QString() : QStringLiteral(" Website: ") + repo.homepage + QLatin1Char('.'),
+                            repo.archived ? QStringLiteral(" ARCHIVED: nobody maintains it any more.") : QString());
+    const QJsonObject releaseJson = gitHubApi(QStringLiteral("repos/%1/releases/latest").arg(repo.fullName), &why, stop);
+    if (releaseJson.isEmpty()) {
+        text += QStringLiteral("It has no published release (%1): there is no ready-made file to download; it "
+                               "would have to be built from its source code.").arg(why);
+        return text;
+    }
+    const GitHubRelease release = parseGitHubRelease(releaseJson);
+    text += QStringLiteral("Latest release: %1%2, published %3.\n")
+                .arg(release.tag, release.name.isEmpty() || release.name == release.tag ? QString() : QStringLiteral(" (") + release.name + QLatin1Char(')'),
+                     release.published.left(10));
+    if (release.assets.isEmpty()) {
+        text += QStringLiteral("It has no files attached, only its source code.");
+        return text;
+    }
+    text += QStringLiteral("| file | size | downloads | address |\n|---|---|---|---|\n");
+    for (const GitHubAsset& asset : release.assets)
+        text += QStringLiteral("| %1 | %2 | %3 | %4 |\n")
+                    .arg(asset.name, c.formattedDataSize(asset.size, 1, QLocale::DataSizeTraditionalFormat),
+                         c.toString(asset.downloads), asset.url);
+    text += QStringLiteral("To download one, use download_file with its address.");
+    return text;
+}
+
 QString idArgument(const ToolCall& call) {
     return call.arguments.value(QLatin1String("id")).toString().trimmed();
 }
@@ -108,7 +155,13 @@ QJsonArray ProgramFinder::declarations() const {
             function("program_details",
                      QStringLiteral("The catalog's card of one program: publisher, website, license, where the "
                                     "installer downloads from, and description."),
-                     "id", QStringLiteral("The exact id that search_programs gave, such as VideoLAN.VLC."))};
+                     "id", QStringLiteral("The exact id that search_programs gave, such as VideoLAN.VLC.")),
+            function("github_release",
+                     QStringLiteral("The latest release of a program on GitHub: the repository (description, stars, "
+                                    "license, last change) and the files of its latest version, with size, "
+                                    "downloads and address."),
+                     "repo", QStringLiteral("The repository as owner/name (such as obsproject/obs-studio) or its "
+                                            "GitHub address."))};
 }
 
 QString ProgramFinder::instructions() const {
@@ -118,7 +171,9 @@ QString ProgramFinder::instructions() const {
         "usually starts with the maker's name, like VideoLAN.VLC or OBSProject.OBSStudio) and, if unsure, check "
         "program_details before offering it. Say which one it is and who publishes it. To install it, use "
         "install_program if you have it; never download installers from the web when the catalog has the "
-        "program.\n");
+        "program. When it is not in the catalog, github_release tells what the latest version of a GitHub "
+        "project offers: check that the repository is the official one (the owner is the maker, it has many "
+        "stars) before offering its files.\n");
 }
 
 ToolActivity ProgramFinder::writing() const {
@@ -128,6 +183,8 @@ ToolActivity ProgramFinder::writing() const {
 ToolActivity ProgramFinder::running(const ToolCall& call) const {
     if (call.name == QLatin1String("program_details"))
         return {tr("Reading the card of %1…").arg(idArgument(call)), QStringLiteral("disk")};
+    if (call.name == QLatin1String("github_release"))
+        return {tr("Looking at GitHub…"), QStringLiteral("disk")};
     return {tr("Searching programs…"), QStringLiteral("disk")};
 }
 
@@ -145,7 +202,9 @@ void ProgramFinder::run(const ToolCall& call, const ToolContext&) {
     work([this, back, call, stop] {
         ToolResult result = resultFor(call);
         const QString manager = packageManager();
-        if (manager.isEmpty()) {
+        if (call.name == QLatin1String("github_release")) {
+            result.text = gitHubText(call.arguments.value(QLatin1String("repo")).toString(), stop, &result.failed);
+        } else if (manager.isEmpty()) {
             result.failed = true;
             result.text = noManager();
         } else if (call.name == QLatin1String("program_details")) {

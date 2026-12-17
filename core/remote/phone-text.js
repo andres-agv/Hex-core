@@ -54,7 +54,7 @@ const TEXT = {
     tool_list_programs: "Programs listed",
     tool_system_status: "Computer measured",
     tool_run_command: "Command run",
-    tool_search_programs: "Programs searched", tool_program_details: "Program card read", tool_install_program: "Program installed",
+    tool_search_programs: "Programs searched", tool_program_details: "Program card read", tool_install_program: "Program installed", tool_github_release: "GitHub looked at", tool_download_file: "File downloaded",
     cmdFailed: "failed (code %1)", cmdRefused: "permission not given", cmdStopped: "stopped", cmdTimeout: "took too long", cmdError: "could not start", cmdNothing: "(it wrote nothing)",
     permAdminPc: "The permission window appears on the computer, not here.",
     toolFailed: "failed", unsecured: ""
@@ -110,7 +110,7 @@ const TEXT = {
     tool_list_programs: "Programas mirados",
     tool_system_status: "Equipo medido",
     tool_run_command: "Comando ejecutado",
-    tool_search_programs: "Programas buscados", tool_program_details: "Ficha mirada", tool_install_program: "Programa instalado",
+    tool_search_programs: "Programas buscados", tool_program_details: "Ficha mirada", tool_install_program: "Programa instalado", tool_github_release: "GitHub mirado", tool_download_file: "Archivo descargado",
     cmdFailed: "falló (código %1)", cmdRefused: "sin permiso", cmdStopped: "parado", cmdTimeout: "tardó demasiado", cmdError: "no pudo arrancar", cmdNothing: "(no escribió nada)",
     permAdminPc: "La ventana de permiso sale en el ordenador, no aquí.",
     toolFailed: "falló", unsecured: ""

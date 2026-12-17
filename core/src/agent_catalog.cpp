@@ -10,6 +10,7 @@
 #include "hexcore/program_opener.hpp"
 #include "hexcore/system_monitor.hpp"
 #include "hexcore/command_runner.hpp"
+#include "hexcore/program_downloader.hpp"
 #include "hexcore/program_installer.hpp"
 #include "hexcore/trash_tool.hpp"
 
@@ -19,7 +20,7 @@ QList<ChatTool*> agentTools(QObject* parent) {
     // La papelera es una entrada con dos herramientas: mandar a ella y vaciarla.
     return {new DiskExplorer(parent), new TrashTool(parent), new BinEmptier(parent),
             new TrashTool(parent, TrashTool::Mode::ForGood), new ItemMover(parent), new ProgramOpener(parent),
-            new ProgramCloser(parent), new ProgramFinder(parent), new ProgramInstaller(parent), new SystemMonitor(parent), new FileReader(parent), new FileWriter(parent),
+            new ProgramCloser(parent), new ProgramFinder(parent), new ProgramInstaller(parent), new ProgramDownloader(parent), new SystemMonitor(parent), new FileReader(parent), new FileWriter(parent),
             new CommandRunner(parent)};
 }
 

@@ -337,7 +337,7 @@ private slots:
         auto* content = qobject_cast<QQuickItem*>(dialog->property("contentItem").value<QObject*>());
         // El catálogo entero: el tema y lo que cuelga de él, cada cosa con su interruptor.
         for (const char* title : {"Disco", "Papelera", "Borrar del todo",
-                                  "Mover y crear carpetas", "Abrir programas", "Buscar programas", "Instalar programas",
+                                  "Mover y crear carpetas", "Abrir programas", "Buscar programas", "Instalar programas", "Descargar de la web",
                                   "Estado del equipo", "Ficheros"})
             QVERIFY2(paintedWith(content, QStringLiteral("agentToolTitle"), QString::fromUtf8(title)), title);
         const auto toggle = [&](const QString& title) { return paintedWith(content, QStringLiteral("agentToolSwitch"), title); };

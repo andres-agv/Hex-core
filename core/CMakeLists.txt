@@ -49,6 +49,10 @@ qt_add_library(hexcore STATIC
     src/package_catalog.cpp
     include/hexcore/program_installer.hpp
     src/program_installer.cpp
+    include/hexcore/web_fetch.hpp
+    src/web_fetch.cpp
+    include/hexcore/program_downloader.hpp
+    src/program_downloader.cpp
     include/hexcore/file_preview.hpp
     src/file_preview.cpp
     include/hexcore/file_tools.hpp

@@ -106,8 +106,8 @@ private slots:
         QCOMPARE(modeChanged.count(), 1);
         // El catálogo trae la de mirar el disco, que solo lee y va puesta de entrada.
         // Las que cambian cosas están en el catálogo, pero no puestas.
-        // Doce entradas con trece herramientas: vaciar la papelera va con mandar a ella.
-        QCOMPARE(chat.agentCatalog().size(), 12);
+        // Trece entradas con catorce herramientas: vaciar la papelera va con mandar a ella.
+        QCOMPARE(chat.agentCatalog().size(), 13);
         QCOMPARE(chat.agentCatalog().at(1).toMap().value("id").toString(), QStringLiteral("trash"));
         QVERIFY(chat.agentCatalog().at(1).toMap().value("changes").toBool());
         QCOMPARE(chat.agentCatalog().first().toMap().value("id").toString(), QStringLiteral("disk_explore"));

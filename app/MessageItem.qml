@@ -67,6 +67,8 @@ Item {
             "search_programs": qsTr("Programs searched"),
             "program_details": qsTr("Program card read"),
             "install_program": qsTr("Program installed"),
+            "github_release": qsTr("GitHub looked at"),
+            "download_file": qsTr("File downloaded"),
             "create_folder": qsTr("Folder created"),
             "read_text_file": qsTr("File read"),
             "search_in_files": qsTr("Searched inside files"),

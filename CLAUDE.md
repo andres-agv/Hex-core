@@ -227,6 +227,18 @@ que portar.
     `CommandsRole` (y `roundCommands` al reabrir) y se ve en `CommandsBlock`
     como una línea que se despliega; en el móvil, un `<details>`. Tope 15 min;
     el modelo lee el código de salida y los últimos 6000 caracteres.
+  - **Descargar de la web** (`program_downloader`, `web_fetch`): cuelga de
+    «Buscar programas», que gana `github_release` (repositorio con estrellas,
+    licencia, último cambio y los archivos de la última versión, de la API de
+    GitHub sin cuenta). `download_file` pregunta siempre: la tarjeta enseña
+    archivo y tamaño, el sitio y sus redirecciones, y si es de una versión de
+    GitHub el repositorio, ★, versión y descargas; en rojo si no es https, si
+    redirige a http o si el repositorio está archivado. `web_fetch` sigue las
+    redirecciones a mano y rechaza este equipo y la red de casa en cada salto.
+    Se baja a Descargas por `.part`, con SHA-256; si GitHub publica la huella
+    (`digest`) y no cuadra, se borra. No ejecuta nada; abrir lo bajado con
+    `run_command` sale en rojo (`downloadedFiles`), también en «Automático».
+    La prueba de verdad baja el archivo más pequeño de jq y se salta sin red.
   - **Índice de la conversación** (`ChatIndex.qml`, 2026-12-16): pegado al
     borde derecho (sitio para la barra de desplazamiento), siempre, también en
     ventana estrecha; una raya por cada mensaje de

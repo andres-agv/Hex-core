@@ -66,7 +66,7 @@ private slots:
         QSignalSpy catalog(&chat, &ChatSession::agentCatalogChanged);
         QVERIFY(chat.addAgentTool(notes.get()));
         QCOMPARE(catalog.size(), 1);
-        QCOMPARE(chat.agentCatalog().size(), 13);
+        QCOMPARE(chat.agentCatalog().size(), 14);
         QCOMPARE(chat.agentCatalog().last().toMap().value("id").toString(), QStringLiteral("notes"));
         // Ni dos veces, ni otra con una función que ya hay.
         QVERIFY(!chat.addAgentTool(notes.get()));
@@ -87,7 +87,7 @@ private slots:
         QVERIFY2(saved.contains(QStringLiteral("\"plugin\":\"notas\"")) && saved.contains(QStringLiteral("nota.txt")),
                  qPrintable(saved));
         notes.reset();
-        QCOMPARE(chat.agentCatalog().size(), 12);
+        QCOMPARE(chat.agentCatalog().size(), 13);
         QVERIFY(!chat.agentTools().contains("notes"));
     }
 };
