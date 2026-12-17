@@ -335,6 +335,14 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("agentToolsChoose"), "clicked"));
         QTRY_VERIFY(dialog->property("opened").toBool());
         auto* content = qobject_cast<QQuickItem*>(dialog->property("contentItem").value<QObject*>());
+        // En una ventana baja no se sale: lo que no cabe se desplaza, y el pie va sin franja.
+        window->resize(1000, 600);
+        auto* scroll = window->findChild<QQuickItem*>("agentToolsScroll");
+        QVERIFY(scroll);
+        QTRY_VERIFY(dialog->property("height").toReal() <= 600 - 48);
+        QTRY_VERIFY2(scroll->property("scrolls").toBool(), qPrintable(QStringLiteral("%1 %2 %3").arg(scroll->height()).arg(scroll->property("contentHeight").toReal()).arg(dialog->property("height").toReal())));
+        auto* footer = dialog->property("footer").value<QObject*>();
+        QVERIFY(footer && !footer->property("background").value<QQuickItem*>()->isVisible());
         // El catálogo entero: el tema y lo que cuelga de él, cada cosa con su interruptor.
         for (const char* title : {"Disco", "Papelera", "Borrar del todo",
                                   "Mover y crear carpetas", "Abrir programas", "Buscar programas", "Instalar programas", "Descargar de la web",

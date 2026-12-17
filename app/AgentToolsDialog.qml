@@ -16,6 +16,8 @@ HxDialog {
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(560, (parent ? parent.width : 608) - 48)
+    // Nunca más alto que la ventana: lo que no cabe se desplaza dentro.
+    height: Math.min(implicitHeight, (parent ? parent.height : 800) - 48)
     title: qsTr("Agent tools")
 
     function has(id) { return chat.agentTools.indexOf(id) >= 0 }
@@ -93,36 +95,45 @@ HxDialog {
         }
     }
 
-    ColumnLayout {
-        width: dialog.availableWidth
-        spacing: 14
-        Label {
-            Layout.fillWidth: true
-            text: qsTr("What the agent can use. It stays like this for every agent conversation. "
-                       + "Anything that changes something on this computer asks you first, every time.")
-            wrapMode: Text.Wrap
-            color: Theme.textSoft
-        }
-        Repeater {
-            model: dialog.chat.agentCatalog.filter(tool => tool.within === "")
-            ColumnLayout {
-                id: topic
-                required property var modelData
+    ScrollView {
+        id: scroller
+        objectName: "agentToolsScroll"
+        anchors.fill: parent
+        readonly property bool scrolls: contentHeight > height + 1
+        contentWidth: availableWidth
+        clip: true
+        ColumnLayout {
+            // Hueco a la derecha para la barra cuando la hay.
+            width: scroller.availableWidth - (scroller.scrolls ? 14 : 0)
+            spacing: 14
+            Label {
                 Layout.fillWidth: true
-                spacing: 10
-                ToolRow {
+                text: qsTr("What the agent can use. It stays like this for every agent conversation. "
+                           + "Anything that changes something on this computer asks you first, every time.")
+                wrapMode: Text.Wrap
+                color: Theme.textSoft
+            }
+            Repeater {
+                model: dialog.chat.agentCatalog.filter(tool => tool.within === "")
+                ColumnLayout {
+                    id: topic
+                    required property var modelData
                     Layout.fillWidth: true
-                    tool: topic.modelData
-                }
-                Repeater {
-                    model: dialog.chat.agentCatalog.filter(tool => tool.within === topic.modelData.id)
+                    spacing: 10
                     ToolRow {
-                        required property var modelData
                         Layout.fillWidth: true
-                        Layout.leftMargin: 48
-                        tool: modelData
-                        sub: true
-                        available: dialog.has(topic.modelData.id)
+                        tool: topic.modelData
+                    }
+                    Repeater {
+                        model: dialog.chat.agentCatalog.filter(tool => tool.within === topic.modelData.id)
+                        ToolRow {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 48
+                            tool: modelData
+                            sub: true
+                            available: dialog.has(topic.modelData.id)
+                        }
                     }
                 }
             }

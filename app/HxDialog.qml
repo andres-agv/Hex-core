@@ -33,12 +33,19 @@ Dialog {
         }
     }
     Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.45) }
-    // El pie de cada diálogo, sin el fondo de Fusion.
-    onFooterChanged: if (footer) {
-        footer.background = null
+    // El pie de cada diálogo, sin el fondo de Fusion. También al crearse: si el
+    // pie viene declarado, onFooterChanged no llega y quedaba la franja oscura.
+    function plainFooter() {
+        if (!footer)
+            return
+        // Oculto, no null: el DialogButtonBox de Fusion mide con su fondo.
+        if (footer.background)
+            footer.background.visible = false
         footer.padding = 16
         footer.leftPadding = 20
         footer.rightPadding = 20
         footer.spacing = 8
     }
+    onFooterChanged: plainFooter()
+    Component.onCompleted: plainFooter()
 }
