@@ -174,6 +174,31 @@ private slots:
         QVERIFY(!prompt.generation.contains("stop_tokens"));
     }
 
+    // La plantilla del Qwen4 no tiene esfuerzo medio y rechaza la conversación:
+    // se le pide el alto, con el tope de razonamiento del nivel elegido.
+    void siLaPlantillaNoTieneEsfuerzoMedioVaElAlto() {
+        ChatTemplate strict;
+        QVERIFY(strict.load(QStringLiteral(
+            "{% if reasoning_effort is defined and reasoning_effort not in ('xhigh', 'high', 'low', 'off') %}"
+            "{{ raise_exception('Unexpected reasoning effort ' ~ reasoning_effort) }}{% endif %}"
+            "{{ messages[0].content }}|{{ reasoning_effort | default('ninguno') }}")));
+        TurnPromptParts parts;
+        parts.user = message("user", "hola");
+        const char* const expected[] = {"hola|ninguno", "hola|low", "hola|high", "hola|high"};
+        for (int level = 0; level <= 3; ++level) {
+            parts.thinkingLevel = level;
+            TurnPrompt prompt;
+            QString error;
+            QVERIFY2(buildTurnPrompt(strict, thinkingModel(), parts, &prompt, &error), qPrintable(error));
+            QCOMPARE(prompt.text, QString::fromLatin1(expected[level]));
+            QVERIFY(error.isEmpty());
+        }
+        parts.thinkingLevel = 2;
+        TurnPrompt prompt;
+        QVERIFY(buildTurnPrompt(strict, thinkingModel(), parts, &prompt));
+        QCOMPARE(prompt.generation["max_thinking_tokens"].toInt(), 1000);
+    }
+
     void siLaPlantillaRechazaLaConversacionDaElMotivo() {
         TurnPromptParts parts;
         parts.history = {message("user", "hola"), message("system", "tarde")};

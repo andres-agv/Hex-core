@@ -55,8 +55,17 @@ bool buildTurnPrompt(const ChatTemplate& chatTemplate, const ModelInfo& model, c
     if (think)
         inputs.extra.insert(QStringLiteral("reasoning_effort"), QLatin1String(kEffort[level]));
     QString text;
-    if (!chatTemplate.render(inputs, &text, error))
-        return false;
+    if (!chatTemplate.render(inputs, &text, error)) {
+        // No todas tienen término medio: la del Qwen4 solo admite low, high y
+        // xhigh, y rechaza la conversación. Se le pide el siguiente.
+        if (level != 2)
+            return false;
+        inputs.extra.insert(QStringLiteral("reasoning_effort"), QLatin1String(kEffort[3]));
+        if (!chatTemplate.render(inputs, &text))
+            return false;
+        if (error)
+            error->clear();
+    }
 
     // Si la plantilla acaba con la marca que abre el razonamiento, lo que se
     // genere empieza dentro de él; el motor tiene que saberlo para contarlo,

@@ -386,7 +386,10 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
 
 - `core/`: `RuntimeClient` lanza `helios_runtime` y habla su NDJSON (arranque,
   plantilla, turno, cancelación, cierre). `ChatTemplate` interpreta la plantilla
-  Jinja del HNF (con minja, en `third_party/`). `ChatSession` lleva una
+  Jinja del HNF (con minja, en `third_party/`; lo añadido aquí va marcado con
+  `// Hex-core:`, como el filtro `sort` que usa la plantilla del Qwen4 en todos
+  los turnos). Con `HEXCORE_TEMPLATE_CASES`, `ChatTemplateTest` compara la
+  plantilla de un modelo con lo que da Jinja de verdad. `ChatSession` lleva una
   conversación encima: lista de mensajes, estado, parar, conversación nueva.
   Va repartida por asunto para que ningún fichero crezca sin control:
   `chat_session.cpp` (motor y estado), `_turn` (el turno), `_tools`,

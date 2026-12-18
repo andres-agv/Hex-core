@@ -2823,6 +2823,92 @@ inline std::shared_ptr<Context> Context::builtins() {
     }
     return res;
   }));
+  // Hex-core: Jinja's `sort` filter, sort(value, reverse=false, case_sensitive=false,
+  // attribute=none). The Qwen4 template orders tool results with
+  // `| sort(attribute='position')`. Stable, like Python's sorted; `attribute` may be
+  // dotted ("a.b"), an index, or several separated by commas. Only ASCII letters are
+  // folded when case_sensitive is false.
+  globals.set("sort", Value::callable([](const std::shared_ptr<Context> &, ArgumentsValue & args) {
+    args.expectArgs("sort", {1, 4}, {0, 3});
+    static const std::vector<std::string> names { "reverse", "case_sensitive", "attribute" };
+    std::vector<Value> options(names.size());
+    for (size_t i = 1; i < args.args.size(); i++) options[i - 1] = args.args[i];
+    for (const auto & [name, value] : args.kwargs) {
+      auto it = std::find(names.begin(), names.end(), name);
+      if (it == names.end()) throw std::runtime_error("sort got an unexpected keyword argument: " + name);
+      options[it - names.begin()] = value;
+    }
+    const bool reverse = options[0].to_bool();
+    const bool case_sensitive = options[1].to_bool();
+    // Each attribute, as the path of keys that leads to it.
+    std::vector<std::vector<Value>> paths;
+    if (options[2].is_number_integer()) {
+      paths.push_back({options[2]});
+    } else if (options[2].is_string()) {
+      std::istringstream list(options[2].get<std::string>());
+      for (std::string one; std::getline(list, one, ',');) {
+        std::vector<Value> path;
+        std::istringstream dotted(strip(one));
+        for (std::string part; std::getline(dotted, part, '.');) {
+          const bool digits = !part.empty() && part.find_first_not_of("0123456789") == std::string::npos;
+          path.push_back(digits ? Value((int64_t) std::stoll(part)) : Value(part));
+        }
+        paths.push_back(path);
+      }
+    } else if (!options[2].is_null()) {
+      throw std::runtime_error("sort: attribute must be a string or an integer");
+    }
+    auto & value = args.args[0];
+    std::vector<Value> items;
+    if (value.is_array()) {
+      for (size_t i = 0, n = value.size(); i < n; i++) items.push_back(value.at(i));
+    } else if (value.is_object()) {
+      items = value.keys();
+    } else if (!value.is_null()) {
+      throw std::runtime_error("sort: object is not iterable: " + value.dump());
+    }
+    // What an item is ordered by: one key per attribute, or the item itself.
+    auto key_of = [&](const Value & item) {
+      std::vector<Value> key;
+      for (const auto & path : paths) {
+        Value v = item;
+        for (const auto & part : path) v = v.is_null() ? Value() : v.get(part);
+        key.push_back(v);
+      }
+      if (paths.empty()) key.push_back(item);
+      for (auto & v : key) {
+        if (!case_sensitive && v.is_string()) {
+          auto s = v.get<std::string>();
+          for (auto & c : s) if (c >= 'A' && c <= 'Z') c = (char) (c - 'A' + 'a');
+          v = Value(s);
+        }
+      }
+      return key;
+    };
+    // <0, 0 or >0. Like Python: numbers (and booleans) with numbers, strings with strings.
+    auto compare = [](const Value & a, const Value & b) {
+      auto numeric = [](const Value & v) { return v.is_number() || v.is_boolean(); };
+      auto number = [](const Value & v) { return v.is_boolean() ? (v.get<bool>() ? 1.0 : 0.0) : v.get<double>(); };
+      if (numeric(a) && numeric(b)) {
+        const double x = number(a), y = number(b);
+        return x < y ? -1 : x > y ? 1 : 0;
+      }
+      if (a.is_string() && b.is_string()) return a.get<std::string>().compare(b.get<std::string>());
+      throw std::runtime_error("sort: cannot compare " + a.dump() + " with " + b.dump());
+    };
+    std::vector<std::pair<std::vector<Value>, Value>> keyed;
+    for (const auto & item : items) keyed.emplace_back(key_of(item), item);
+    std::stable_sort(keyed.begin(), keyed.end(), [&](const auto & a, const auto & b) {
+      for (size_t i = 0; i < a.first.size(); i++) {
+        const int c = compare(a.first[i], b.first[i]);
+        if (c != 0) return reverse ? c > 0 : c < 0;
+      }
+      return false;
+    });
+    auto res = Value::array();
+    for (const auto & entry : keyed) res.push_back(entry.second);
+    return res;
+  }));
   globals.set("join", simple_function("join", { "items", "d" }, [](const std::shared_ptr<Context> &, Value & args) {
     auto do_join = [](Value & items, const std::string & sep) {
       if (!items.is_array()) throw std::runtime_error("object is not iterable: " + items.dump());

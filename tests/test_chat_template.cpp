@@ -1,4 +1,6 @@
+#include <QFile>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QTest>
 
@@ -144,6 +146,78 @@ private slots:
         QString prompt;
         QVERIFY2(t.render(inputs, &prompt, &error), qPrintable(error));
         QCOMPARE(prompt, QStringLiteral("{\"name\": \"vacía\"}"));
+    }
+
+    // `sort`, con los argumentos de Jinja. La plantilla del Qwen4 ordena con él los
+    // resultados de las herramientas en todos los turnos: sin el filtro no formateaba nada.
+    void ordenaConSort() {
+        const auto render = [](const QString& source, const QJsonArray& messages = {}) {
+            ChatTemplate t;
+            QString prompt, error;
+            ChatTemplate::Inputs in;
+            in.messages = messages;
+            return t.load(source, &error) && t.render(in, &prompt, &error) ? prompt : QStringLiteral("ERROR: ") + error;
+        };
+        QCOMPARE(render("{{ [3, 1, 2] | sort | join(',') }}|{{ [3, 1, 2] | sort(reverse=true) | join(',') }}|{{ [] | sort | length }}"),
+                 QStringLiteral("1,2,3|3,2,1|0"));
+        // Sin distinguir mayúsculas, salvo que se pida.
+        QCOMPARE(render("{{ ['b', 'A', 'c'] | sort | join }}|{{ ['b', 'A', 'c'] | sort(case_sensitive=true) | join }}|"
+                        "{{ ['b', 'A', 'c'] | sort(true) | join }}"),
+                 QStringLiteral("Abc|Abc|cbA"));
+        // Por atributo, y estable: los iguales siguen en su orden, también al revés.
+        const QJsonArray rows{QJsonObject{{"role", "b"}, {"content", "1"}}, QJsonObject{{"role", "a"}, {"content", "2"}},
+                              QJsonObject{{"role", "b"}, {"content", "3"}}, QJsonObject{{"role", "a"}, {"content", "4"}}};
+        const QString contents = QStringLiteral("{% for m in messages | sort(%1) %}{{ m.content }}{% endfor %}");
+        QCOMPARE(render(contents.arg("attribute='role'"), rows), QStringLiteral("2413"));
+        QCOMPARE(render(contents.arg("attribute='role', reverse=true"), rows), QStringLiteral("1324"));
+        QCOMPARE(render(contents.arg("attribute='role,content', reverse=true"), rows), QStringLiteral("3142"));
+        // Como en la plantilla del Qwen4: sobre el campo de un `namespace`, con atributos anidados o por índice.
+        QCOMPARE(render("{% set o = namespace(p=[]) %}{% set o.p = o.p + [{'position': 1, 'm': {'n': 'x'}}] %}"
+                        "{% set o.p = o.p + [{'position': 0, 'm': {'n': 'y'}}] %}{% set o.p = o.p | sort(attribute='position') %}"
+                        "{% for i in o.p %}{{ i.m.n }}{% endfor %}|{% for i in o.p | sort(attribute='m.n') %}{{ i.position }}{% endfor %}|"
+                        "{% for i in [[2, 'a'], [1, 'b']] | sort(attribute=0) %}{{ i[1] }}{% endfor %}"),
+                 QStringLiteral("yx|10|ba"));
+        // No cambia la lista de origen, y lo que no se puede comparar da el motivo.
+        QCOMPARE(render("{% set a = [2, 1] %}{{ a | sort | join }}{{ a | join }}"), QStringLiteral("1221"));
+        QVERIFY2(render("{{ [1, 'a'] | sort }}").startsWith(QStringLiteral("ERROR: sort: cannot compare")),
+                 qPrintable(render("{{ [1, 'a'] | sort }}")));
+    }
+
+    // A mano, con la plantilla de un modelo: HEXCORE_TEMPLATE_CASES=<json> con
+    // {template, cases: [{name, messages, tools, extra, expected}]}, donde
+    // `expected` es lo que da Jinja de verdad. Tiene que salir lo mismo.
+    void laPlantillaDeUnModeloDaLoMismoQueJinja() {
+        QFile file(qEnvironmentVariable("HEXCORE_TEMPLATE_CASES"));
+        if (file.fileName().isEmpty())
+            QSKIP("sin HEXCORE_TEMPLATE_CASES");
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QJsonObject all = QJsonDocument::fromJson(file.readAll()).object();
+        ChatTemplate t;
+        QString error;
+        QVERIFY2(t.load(all["template"].toString(), &error), qPrintable(error));
+        int different = 0;
+        const QJsonArray cases = all["cases"].toArray();
+        for (const QJsonValue& c : cases) {
+            ChatTemplate::Inputs in;
+            in.messages = c["messages"].toArray();
+            in.tools = c["tools"].toArray();
+            in.extra = c["extra"].toObject();
+            QString prompt;
+            const QString expected = c["expected"].toString();
+            if (!t.render(in, &prompt, &error))
+                prompt = QStringLiteral("ERROR: ") + error;
+            if (prompt != expected) {
+                ++different;
+                qsizetype at = 0;
+                while (at < prompt.size() && at < expected.size() && prompt.at(at) == expected.at(at))
+                    ++at;
+                qInfo().noquote() << "DISTINTO" << c["name"].toString() << "en" << at << ":"
+                                  << prompt.mid(qMax<qsizetype>(0, at - 40), 120) << "/ Jinja:" << expected.mid(qMax<qsizetype>(0, at - 40), 120);
+            } else
+                qInfo().noquote() << "igual   " << c["name"].toString() << prompt.size();
+        }
+        QVERIFY(!cases.isEmpty());
+        QCOMPARE(different, 0);
     }
 
     void unaPlantillaRotaDaElMotivo() {
