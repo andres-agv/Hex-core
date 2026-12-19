@@ -99,12 +99,13 @@ AbstractButton {
                 leftPadding: dot.width + 9
                 width: parent.width
                 elide: Text.ElideRight
-                // Con el motor de otro equipo, dónde está delante.
+                // Con el motor de otro equipo, dónde está: detrás, para que si
+                // no cabe se corte el nombre del equipo y no la velocidad.
                 readonly property string where: card.settings.remoteEngine && card.settings.remoteName !== ""
-                    ? qsTr("on %1").arg(card.settings.remoteName) + " · " : ""
-                text: where + (card.chat.tokensPerSecond > 0 && card.chat.state === ChatSession.Ready && !card.chat.asleep
+                    ? " · " + qsTr("on %1").arg(card.settings.remoteName) : ""
+                text: (card.chat.tokensPerSecond > 0 && card.chat.state === ChatSession.Ready && !card.chat.asleep
                       ? qsTr("%1 · %2 tok/s").arg(card.stateText()).arg(card.chat.tokensPerSecond.toFixed(1))
-                      : card.stateText())
+                      : card.stateText()) + where
                 font.pixelSize: Theme.fontSmall
                 font.features: { "tnum": 1 }
                 color: card.chat.state === ChatSession.Failed ? Theme.danger : Theme.textDim

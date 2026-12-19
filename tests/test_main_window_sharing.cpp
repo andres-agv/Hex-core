@@ -40,6 +40,7 @@ private slots:
         link->setSelfAllowedForTests(true);
         lender->setPortsForTests(0, 0);
         lender->setAnyPeerForTests(true);
+        lender->setExtraArgumentsForTests({QStringLiteral("--tokens-per-second"), QStringLiteral("41.5")});
 
         // Prestar el motor: se enciende en Acceso externo y espera al primero.
         window->setProperty("showSettings", true);
@@ -87,7 +88,15 @@ private slots:
         QTRY_VERIFY(!lender->lentTo().isEmpty());
         chat.send(QStringLiteral("hola desde el portátil"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 8000);
-        QVERIFY(paintedWith(window->contentItem(), QStringLiteral("engineState"), QStringLiteral("en ")));
+        QQuickItem* state = paintedWith(window->contentItem(), QStringLiteral("engineState"), QStringLiteral("en "));
+        QVERIFY(state);
+        // La velocidad llega también por la red, y va delante del nombre del
+        // equipo: si no cabe todo, lo que se corta es el nombre.
+        QVERIFY(chat.tokensPerSecond() > 0);
+        const QString stateText = state->property("text").toString();
+        QVERIFY2(stateText.indexOf(QStringLiteral("tok/s")) > 0
+                     && stateText.indexOf(QStringLiteral("tok/s")) < stateText.indexOf(QStringLiteral(" en ")),
+                 qPrintable(stateText));
         if (!folder.isEmpty()) {
             QTest::qWait(300);
             QVERIFY(window->grabWindow().save(QDir(folder).filePath(QStringLiteral("hex-core_motor_remoto.png"))));

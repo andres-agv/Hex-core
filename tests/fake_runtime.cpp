@@ -170,6 +170,9 @@ int main(int argc, char* argv[]) {
         g_maxSeqLen = args.value(ctxAt + 1).toInt();
     const int charsAt = args.indexOf("--chars-per-token");
     const int perToken = charsAt >= 0 ? qMax(1, args.value(charsAt + 1).toInt()) : 1;
+    // Con --tokens-per-second N, la velocidad que dice al acabar cada turno (sin ella, 0: no se enseña).
+    const int speedAt = args.indexOf("--tokens-per-second");
+    const double speed = speedAt >= 0 ? args.value(speedAt + 1).toDouble() : 0;
     const int replyAt = args.indexOf("--reply");
     const QString fixedReply = replyAt >= 0 ? args.value(replyAt + 1) : QString();
     const int lieAt = args.indexOf("--lie");
@@ -288,6 +291,7 @@ int main(int argc, char* argv[]) {
             emitEvent({{"type", "completed"}, {"request_id", id}, {"visible_text", visible},
                        {"finish_reason", finish},
                        {"usage", QJsonObject{{"prefill_tokens", 4}, {"prefill_reused", 0}, {"generated_tokens", 2}}},
+                       {"timings", QJsonObject{{"tokens_per_second", speed}}},
                        {"model_state", state()}});
             continue;
         }
@@ -606,6 +610,7 @@ int main(int argc, char* argv[]) {
                        {"finish_reason", finish},
                        {"usage", QJsonObject{{"prefill_tokens", 4}, {"prefill_reused", preformatted ? 7 : 0},
                                              {"generated_tokens", 2}}},
+                       {"timings", QJsonObject{{"tokens_per_second", speed}}},
                        {"model_state", state()}});
             continue;
         }
