@@ -35,6 +35,7 @@ Item {
     // ---- Pestañas y botones ----
     Item {
         id: header
+        visible: side.tabs.count > 0
         anchors.left: parent.left
         anchors.right: parent.right
         height: 40
@@ -133,6 +134,34 @@ Item {
             anchors.bottom: parent.bottom
             height: 1
             color: Theme.hairline
+        }
+    }
+
+    // ---- Sin nada abierto: se dice, y se puede ir a una página ----
+    Column {
+        objectName: "panelEmpty"
+        visible: side.tabs.count === 0
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 48, 420)
+        spacing: 14
+        Label {
+            width: parent.width
+            wrapMode: Text.Wrap
+            horizontalAlignment: Text.AlignHCenter
+            text: qsTr("Nothing is open. The files and pages you open appear here, beside the conversation.")
+            color: Theme.textMuted
+        }
+        HxField {
+            objectName: "panelEmptyAddress"
+            width: parent.width
+            placeholderText: qsTr("Address or search")
+            Accessible.name: placeholderText
+            inputMethodHints: Qt.ImhNoPredictiveText
+            onAccepted: {
+                const asked = text
+                text = ""
+                side.tabs.openPage(Links.typed(asked))
+            }
         }
     }
 

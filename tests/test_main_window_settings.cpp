@@ -2,6 +2,7 @@
 // La ventana de verdad sobre el runtime de mentira; lo común, en window_test_support.
 #include "window_test_support.hpp"
 
+#include <QFontInfo>
 #include <functional>
 
 class MainWindowSettingsTest : public WindowTestBase {
@@ -416,8 +417,12 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT((code = paintedWith(window->contentItem(), QStringLiteral("codeText"), QStringLiteral("hola"))), 5000);
         // El panel de la conversación lleva el fondo del tema; alrededor, el de la barra.
         auto panelColor = [&] { return window->findChild<QObject*>("panel")->property("color").value<QColor>(); };
-        QCOMPARE(panelColor(), QColor("#17181b"));
-        QCOMPARE(window->color(), QColor("#111214"));
+        QCOMPARE(panelColor(), QColor("#111215"));
+        // La letra es la que va dentro de Hex, no la del sistema.
+        QObject* input = window->findChild<QObject*>("input");
+        QVERIFY(input);
+        QCOMPARE(QFontInfo(input->property("font").value<QFont>()).family(), QStringLiteral("Lato"));
+        QCOMPARE(window->color(), QColor("#191a1e"));
         QVERIFY(code->property("text").toString().contains(QStringLiteral("#c3a6e0")));
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
         auto shot = [&](const QString& name) {
@@ -435,7 +440,7 @@ private slots:
         QTRY_VERIFY((light = painted(window->contentItem(), QStringLiteral("settingsTheme_light"))));
         QVERIFY(QMetaObject::invokeMethod(light, "clicked"));
         QCOMPARE(m_settings.theme(), QStringLiteral("light"));
-        QTRY_COMPARE(panelColor(), QColor("#fafaf9"));
+        QTRY_COMPARE(panelColor(), QColor("#ffffff"));
         shot(QStringLiteral("hex-core_tema_ajustes_claro.png"));
         window->setProperty("showSettings", false);
         QTRY_VERIFY((code = paintedWith(window->contentItem(), QStringLiteral("codeText"), QStringLiteral("hola"))));
@@ -443,7 +448,7 @@ private slots:
         shot(QStringLiteral("hex-core_tema_claro.png"));
 
         m_settings.setTheme(QStringLiteral("black"));
-        QTRY_COMPARE(panelColor(), QColor("#0b0b0b"));
+        QTRY_COMPARE(panelColor(), QColor("#000000"));
         QTRY_VERIFY(code->property("text").toString().contains(QStringLiteral("#c3a6e0")));
         shot(QStringLiteral("hex-core_tema_negro.png"));
 

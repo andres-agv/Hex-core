@@ -6,12 +6,12 @@
 
 // Los mismos temas y acentos que la ventana (Theme.qml).
 const PALETTES = {
-  graphite: { light: false, sidebar: "#111214", window: "#17181b", surface: "#22242a", hover: "#2b2e35", hairline: "#24262b",
-    code: "#0f1012", card: "#1d1f23", text: "#e6e6e3", soft: "#a9aaa6", muted: "#8b8c88", dim: "#6f706c", danger: "#e58a7a" },
-  black: { light: false, sidebar: "#050505", window: "#0b0b0b", surface: "#171717", hover: "#222222", hairline: "#1c1c1c",
-    code: "#000000", card: "#131313", text: "#ececec", soft: "#a8a8a8", muted: "#8a8a8a", dim: "#6a6a6a", danger: "#e58a7a" },
-  light: { light: true, sidebar: "#efefed", window: "#fafaf9", surface: "#e4e4e0", hover: "#dadad6", hairline: "#dcdcd8",
-    code: "#f0f0ee", card: "#ffffff", text: "#141517", soft: "#3a3b3f", muted: "#55565b", dim: "#77787d", danger: "#c2513f" }
+  graphite: { light: false, sidebar: "#191a1e", window: "#111215", surface: "#282b31", hover: "#32353d", hairline: "#33363e",
+    code: "#1a1b1f", card: "#202226", text: "#ededea", soft: "#bbbcb8", muted: "#9a9b96", dim: "#80817c", danger: "#e58a7a" },
+  black: { light: false, sidebar: "#0f0f10", window: "#000000", surface: "#1d1d1f", hover: "#29292b", hairline: "#2c2c2f",
+    code: "#101011", card: "#171718", text: "#f1f1f1", soft: "#b9b9b9", muted: "#989898", dim: "#7b7b7b", danger: "#e58a7a" },
+  light: { light: true, sidebar: "#f8f8f9", window: "#ffffff", surface: "#ececee", hover: "#e2e2e5", hairline: "#dddde0",
+    code: "#f5f5f6", card: "#ffffff", text: "#1d1e21", soft: "#404146", muted: "#5b5c62", dim: "#707178", danger: "#c2513f" }
 };
 const ACCENTS = {
   mint: { dark: ["#7fd1b9", "#0f2b24"], light: ["#1f8f72", "#ffffff"] },

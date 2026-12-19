@@ -15,30 +15,33 @@ QtObject {
 
     // Cada tema, con los mismos nombres. Planos, del más hondo al más alto;
     // texto, de más a menos presente; el acento, lo de la persona y la acción
-    // principal.
+    // principal. En los oscuros lo más hondo es el panel donde se lee, y la
+    // barra va un punto por encima; en el claro, al revés. Los planos se tienen
+    // que distinguir a simple vista y la raya verse sobre la barra y el panel; el texto más
+    // tenue, leerse sobre el panel (contraste de 4 o más).
     readonly property var palettes: ({
         graphite: {
             light: false,
-            sidebar: "#111214", window: "#17181b", surface: "#22242a", surfaceHover: "#2b2e35",
-            hairline: "#24262b", codeBackground: "#0f1012",
-            card: "#1d1f23", control: "#292b31", controlHover: "#32353c",
-            text: "#e6e6e3", textSoft: "#a9aaa6", textMuted: "#8b8c88", textDim: "#6f706c",
+            sidebar: "#191a1e", window: "#111215", surface: "#282b31", surfaceHover: "#32353d",
+            hairline: "#33363e", panelEdge: "#24262b", codeBackground: "#1a1b1f",
+            card: "#202226", control: "#2e3138", controlHover: "#393d45",
+            text: "#ededea", textSoft: "#bbbcb8", textMuted: "#9a9b96", textDim: "#80817c",
             danger: "#e58a7a"
         },
         black: {
             light: false,
-            sidebar: "#050505", window: "#0b0b0b", surface: "#171717", surfaceHover: "#222222",
-            hairline: "#1c1c1c", codeBackground: "#000000",
-            card: "#131313", control: "#212121", controlHover: "#2b2b2b",
-            text: "#ececec", textSoft: "#a8a8a8", textMuted: "#8a8a8a", textDim: "#6a6a6a",
+            sidebar: "#0f0f10", window: "#000000", surface: "#1d1d1f", surfaceHover: "#29292b",
+            hairline: "#2c2c2f", panelEdge: "#1b1b1d", codeBackground: "#101011",
+            card: "#171718", control: "#272729", controlHover: "#323235",
+            text: "#f1f1f1", textSoft: "#b9b9b9", textMuted: "#989898", textDim: "#7b7b7b",
             danger: "#e58a7a"
         },
         light: {
             light: true,
-            sidebar: "#efefed", window: "#fafaf9", surface: "#e4e4e0", surfaceHover: "#dadad6",
-            hairline: "#dcdcd8", codeBackground: "#f0f0ee",
-            card: "#ffffff", control: "#ececea", controlHover: "#e1e1de",
-            text: "#141517", textSoft: "#3a3b3f", textMuted: "#55565b", textDim: "#77787d",
+            sidebar: "#f8f8f9", window: "#ffffff", surface: "#ececee", surfaceHover: "#e2e2e5",
+            hairline: "#dddde0", panelEdge: "#e6e6e9", codeBackground: "#f5f5f6",
+            card: "#ffffff", control: "#efeff1", controlHover: "#e5e5e8",
+            text: "#1d1e21", textSoft: "#404146", textMuted: "#5b5c62", textDim: "#707178",
             danger: "#c2513f"
         }
     })
@@ -106,7 +109,9 @@ QtObject {
     readonly property color surface: current.surface
     readonly property color surfaceHover: current.surfaceHover
     readonly property color hairline: current.hairline
-    // El fondo de los bloques de código: un poco más hondo que la ventana.
+    // El borde del panel de la conversación: apenas se nota sobre la barra lateral.
+    readonly property color panelEdge: current.panelEdge
+    // El fondo de los bloques de código: un punto distinto del de la ventana.
     readonly property color codeBackground: current.codeBackground
     // Las tarjetas de los ajustes, y los botones y campos que van dentro.
     readonly property color card: current.card
@@ -127,13 +132,15 @@ QtObject {
     readonly property int fontSmall: 12
     // Lo que se lee: la conversación y la caja de escritura; la lista de
     // conversaciones, un punto por debajo.
-    readonly property int fontChat: 16
-    readonly property int fontList: 15
+    readonly property int fontChat: 15
+    readonly property int fontList: 14
     // Las explicaciones, botones y campos de los ajustes.
     readonly property int fontSettings: fontSmall + 1
     readonly property int radius: 8
     // El panel de la conversación y los ajustes: su separación del borde de
     // la ventana y de la barra lateral, y sus esquinas.
+    // La barra de arriba, donde iría el título de la ventana.
+    readonly property int barHeight: 42
     readonly property int panelGap: 10
     readonly property int panelRadius: 16
     readonly property int sidebarWidth: 302

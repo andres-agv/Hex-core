@@ -1,8 +1,8 @@
 /* Los estilos de la página de Hex para el móvil (phone.html). */
 :root {
-  --sidebar: #111214; --window: #17181b; --surface: #22242a; --hover: #2b2e35;
-  --hairline: #24262b; --code: #0f1012; --card: #1d1f23;
-  --text: #e6e6e3; --soft: #a9aaa6; --muted: #8b8c88; --dim: #6f706c;
+  --sidebar: #191a1e; --window: #111215; --surface: #282b31; --hover: #32353d;
+  --hairline: #33363e; --code: #1a1b1f; --card: #202226;
+  --text: #ededea; --soft: #bbbcb8; --muted: #9a9b96; --dim: #80817c;
   --danger: #e58a7a; --accent: #7fd1b9; --accent-text: #0f2b24;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }

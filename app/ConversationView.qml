@@ -4,8 +4,8 @@ import QtQuick.Effects
 import QtQuick.Layouts
 import HexCore.Backend
 
-// La conversación: la cabecera con el modelo, los mensajes y la caja de
-// escritura, en una columna de lectura centrada. Sin mensajes, la pantalla de
+// La conversación: los avisos, los mensajes y la caja de escritura (el modelo
+// va arriba, en `TitleStrip`), en una columna de lectura centrada. Sin mensajes, la pantalla de
 // inicio: el logo, el saludo y la caja en el centro. Los adjuntos del mensaje
 // siguiente son de la ventana: llegan como propiedades y se piden cambiar con
 // señales.
@@ -17,19 +17,6 @@ Item {
     required property FileActions fileActions
     // Por qué no se guardan las conversaciones, si no se pudo abrir el fichero.
     property string storageError: ""
-    // Lo que se baja mientras falta el motor o el modelo.
-    property string pendingSetup: ""
-    // Los nombres de los modelos de texto (el cargado) y de imagen (el elegido).
-    property string loadedModelName: ""
-    property string imageModelName: ""
-    // Los modelos de texto de la carpeta (`{ path, label }`), para la píldora.
-    property var textModels: []
-    property var imageModels: []
-    // Pidieron la configuración del motor.
-    signal engineSettingsRequested()
-    signal modelsWanted()
-    // La barra lateral está abierta (si no, sus botones van en la esquina).
-    property bool sidebarOpen: true
     // Las imágenes y los documentos que acompañarán al mensaje siguiente (URL).
     property var attachedImages: []
     property var attachedDocuments: []
@@ -81,21 +68,6 @@ Item {
         anchors.top: parent.top
         spacing: 0
 
-        // ---- Motor y modelo ----
-        ConversationHeader {
-            chat: conversation.chat
-            settings: conversation.settings
-            pendingSetup: conversation.pendingSetup
-            loadedModelName: conversation.loadedModelName
-            imageModelName: conversation.imageModelName
-            textModels: conversation.textModels
-            imageModels: conversation.imageModels
-            onEngineSettingsRequested: conversation.engineSettingsRequested()
-            onModelsWanted: conversation.modelsWanted()
-            Layout.fillWidth: true
-            // Con la barra plegada, en la esquina están sus dos botones.
-            Layout.leftMargin: conversation.sidebarOpen ? 14 : 92
-        }
         Label {
             objectName: "storageError"
             // No se pudo abrir el fichero, o ha dejado de poderse escribir en él.

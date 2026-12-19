@@ -21,11 +21,15 @@ qt_add_qml_module(hexui
               WebIcon.qml DocumentIcon.qml AnswerText.qml CodeBlock.qml FileCard.qml WeatherCard.qml SkyIcon.qml DocumentChip.qml
               FileActions.qml Composer.qml PopupCard.qml ChoiceRow.qml BrainIcon.qml ImageViewer.qml
               SidePanel.qml PanelView.qml PanelPdf.qml PanelText.qml PanelImage.qml PanelNone.qml PanelHtml.qml
-              PanelWeb.qml BrowserBar.qml
+              PanelWeb.qml BrowserBar.qml TitleStrip.qml ModeSwitch.qml WindowButtons.qml WindowEdges.qml
               ThemeCard.qml AccentChip.qml Welcome.qml WelcomeIntro.qml WelcomeStory.qml WelcomeSteps.qml
               WelcomeModels.qml WelcomeDownloads.qml SetupResume.qml AlreadyOpen.qml
     RESOURCES assets/hector.png assets/hector-caballo.png assets/hex.png assets/hex-logo.png
 )
+# La letra de la interfaz va dentro: la misma en Windows y en Linux.
+qt_add_resources(hexui "hexui_fonts" PREFIX "/fonts" BASE "${CMAKE_SOURCE_DIR}/third_party/lato"
+    FILES "${CMAKE_SOURCE_DIR}/third_party/lato/Lato-Regular.ttf" "${CMAKE_SOURCE_DIR}/third_party/lato/Lato-Italic.ttf"
+          "${CMAKE_SOURCE_DIR}/third_party/lato/Lato-Bold.ttf" "${CMAKE_SOURCE_DIR}/third_party/lato/Lato-BoldItalic.ttf")
 target_include_directories(hexui PUBLIC .)
 target_link_libraries(hexui PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::WebEngineQuick hexcore PRIVATE Qt6::Network)
 if(WIN32)

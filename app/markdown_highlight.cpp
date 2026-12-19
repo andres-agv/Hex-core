@@ -33,7 +33,7 @@ const char* color(Kind kind, bool light) {
     case Function: return "#dcc08f";
     case String: return "#a7cc8e";
     case Number: return "#e0a37f";
-    case Comment: return "#6f706c";
+    case Comment: return "#84857f";
     case Directive: return "#d39bb0";
     default: return nullptr;
     }

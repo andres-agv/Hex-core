@@ -1622,11 +1622,6 @@
 <context>
     <name>Main</name>
     <message>
-        <location filename="../Main.qml" line="459"/>
-        <source>New conversation</source>
-        <translation>Conversación nueva</translation>
-    </message>
-    <message>
         <location filename="../Main.qml" line="74"/>
         <source>Engine and model</source>
         <translation>Motor y modelo</translation>
@@ -1777,11 +1772,6 @@
         <location filename="../Main.qml" line="79"/>
         <source>Web</source>
         <translation>Web</translation>
-    </message>
-    <message>
-        <location filename="../Main.qml" line="445"/>
-        <source>Show the sidebar</source>
-        <translation>Mostrar la barra lateral</translation>
     </message>
 </context>
 <context>
@@ -3001,7 +2991,53 @@
     </message>
 </context>
 <context>
+    <name>WindowButtons</name>
+    <message>
+        <source>Minimize</source>
+        <translation>Minimizar</translation>
+    </message>
+    <message>
+        <source>Maximize</source>
+        <translation>Maximizar</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>Restaurar</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Cerrar</translation>
+    </message>
+</context>
+<context>
+    <name>TitleStrip</name>
+    <message>
+        <source>Show the sidebar</source>
+        <translation>Mostrar la barra lateral</translation>
+    </message>
+    <message>
+        <source>New conversation</source>
+        <translation>Conversación nueva</translation>
+    </message>
+    <message>
+        <source>Show the side panel</source>
+        <translation>Mostrar el panel lateral</translation>
+    </message>
+    <message>
+        <source>Hide the side panel</source>
+        <translation>Ocultar el panel lateral</translation>
+    </message>
+</context>
+<context>
     <name>SidePanel</name>
+    <message>
+        <source>Nothing is open. The files and pages you open appear here, beside the conversation.</source>
+        <translation>No hay nada abierto. Los archivos y las páginas que abras salen aquí, al lado de la conversación.</translation>
+    </message>
+    <message>
+        <source>Address or search</source>
+        <translation>Dirección o búsqueda</translation>
+    </message>
     <message>
         <location filename="../SidePanel.qml" line="91"/>
         <source>Close</source>

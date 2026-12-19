@@ -93,17 +93,71 @@ ApplicationWindow {
     minimumHeight: 420
     visible: true
     title: "Hex-core " + Qt.application.version
+    // Sin la franja del título: lo de Hex sube hasta arriba y del sistema
+    // quedan la sombra y los bordes (Qt 6.9). Sin `WindowTitleHint` ni los
+    // avisos de botones, Qt no pinta encima nada: los tres botones son
+    // `WindowButtons` (los de Qt no siguen el tema).
+    // En Linux no hay cómo quitar solo la franja: la ventana va sin marco, y
+    // el suyo (la raya y los bordes de los que se tira) es `WindowEdges`.
+    readonly property bool frameless: Qt.platform.os === "linux"
+    readonly property bool ownBar: frameless || Qt.platform.os === "windows"
+    flags: frameless ? Qt.Window | Qt.FramelessWindowHint
+         : ownBar ? Qt.Window | Qt.CustomizeWindowHint | Qt.WindowSystemMenuHint
+                    | Qt.ExpandedClientAreaHint | Qt.NoTitleBarBackgroundHint
+                  : Qt.Window
+    // La ventana no aparta lo suyo de esa franja: la ocupa `TitleStrip`.
+    topPadding: 0
+    // Lo que ocupan arriba a la derecha los botones de la ventana.
+    readonly property real frameButtons: frameControls.visible ? frameControls.width : 0
+    // El panel lateral está a la vista (puede estarlo sin nada abierto).
+    property bool sidePanelOpen: false
+    // La letra de la aplicación (ver `applyStyle`): los controles heredan la de
+    // la ventana, que por defecto es la del tema del sistema y no esa.
+    font.family: Qt.application.font.family
+    font.hintingPreference: Font.PreferNoHinting
     // El fondo es el de la barra lateral; la conversación y los ajustes van
     // encima, en un panel redondeado (`panel`).
-    color: Theme.sidebar
+    // Sin marco, las esquinas redondas las pone Hex: la ventana es
+    // transparente y el fondo, un rectángulo redondeado (`frameBackdrop`).
+    // Hace falta un escritorio que componga; sin él salen negras.
+    readonly property real cornerRadius: frameless && visibility === Window.Windowed ? 10 : 0
+    color: frameless ? "transparent" : Theme.sidebar
+    Rectangle {
+        id: frameBackdrop
+        visible: window.frameless
+        anchors.fill: parent
+        z: -1
+        radius: window.cornerRadius
+        color: Theme.sidebar
+    }
     // La barra de título de Windows, con los colores del tema y no con el acento del sistema.
     readonly property var frameColors: [Theme.sidebar, Theme.textSoft, Theme.light]
     function paintFrame() {
         TitleBar.paint(window, Theme.sidebar, Theme.textSoft, !Theme.light)
     }
+    WindowButtons {
+        id: frameControls
+        visible: window.ownBar
+        target: window
+        cornerRadius: window.cornerRadius
+        anchors.top: parent.top
+        anchors.right: parent.right
+        z: 5
+    }
+    WindowEdges {
+        objectName: "windowEdges"
+        enabled: window.frameless
+        visible: window.frameless && window.visibility === Window.Windowed
+        target: window
+        cornerRadius: window.cornerRadius
+        anchors.fill: parent
+        z: 20
+    }
     onFrameColorsChanged: paintFrame()
     Component.onCompleted: {
         paintFrame()
+        if (ownBar && !frameless)
+            TitleBar.keepControls(window)
         // La bienvenida sale sola una vez: sin motor ni modelo y sin haberse hecho.
         if (!settings.setupDone && !settings.configured && !settings.remoteEngine)
             welcome.open(false)
@@ -232,7 +286,12 @@ ApplicationWindow {
     PanelTabs {
         id: panelTabs
         objectName: "openTabs"
-        onShown: window.showSettings = false
+        onShown: {
+            window.showSettings = false
+            window.sidePanelOpen = true
+        }
+        // Cerrar lo último cierra el panel.
+        onCountChanged: if (count === 0) window.sidePanelOpen = false
     }
     // El modelo quiere enseñar algo: un fichero, una página, o un documento que
     // acaba de crear.
@@ -249,6 +308,22 @@ ApplicationWindow {
                 if (path !== "" && FilePreview.kind(path) !== "none")
                     panelTabs.openFile(path)
             }
+        }
+    }
+
+    // Lo alto de la ventana que no ocupa un botón sirve para moverla, y con
+    // dos pulsaciones, para maximizarla. Va debajo de todo lo demás.
+    Item {
+        objectName: "dragBar"
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: Theme.barHeight
+        DragHandler {
+            target: null
+            onActiveChanged: if (active) window.startSystemMove()
+        }
+        TapHandler {
+            onDoubleTapped: window.visibility === Window.Maximized ? window.showNormal() : window.showMaximized()
         }
     }
 
@@ -281,6 +356,36 @@ ApplicationWindow {
             }
         }
 
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
+        // ---- La barra de arriba ----
+        TitleStrip {
+            Layout.fillWidth: true
+            chat: window.chat
+            settings: window.settings
+            pendingSetup: window.pendingSetup
+            loadedModelName: window.loadedModelName
+            imageModelName: window.modelName(window.settings.activeImageModel)
+            textModels: window.textModelChoices
+            imageModels: window.imageModelChoices
+            showSettings: window.showSettings
+            sidebarOpen: window.sidebarOpen
+            sidePanelOpen: window.sidePanelOpen
+            buttonsRoom: window.frameButtons
+            onSidebarRequested: window.sidebarOpen = true
+            onSidePanelToggled: window.sidePanelOpen = !window.sidePanelOpen
+            onModelsWanted: {
+                if (window.settings.remoteEngine && window.settings.remotePaired && window.engineLink
+                        && window.engineLink.modelsState !== "loading")
+                    window.engineLink.refreshModels()
+            }
+            onEngineSettingsRequested: {
+                window.settingsSection = 0
+                window.showSettings = true
+            }
+        }
         // ---- El panel: la conversación o los ajustes, separado del borde
         // de la ventana y de la barra lateral ----
         Rectangle {
@@ -288,14 +393,13 @@ ApplicationWindow {
             objectName: "panel"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.topMargin: Theme.panelGap
             Layout.bottomMargin: Theme.panelGap
             Layout.rightMargin: Theme.panelGap
             Layout.leftMargin: window.sidebarOpen || window.showSettings ? 0 : Theme.panelGap
             radius: Theme.panelRadius
             color: Theme.window
             border.width: 1
-            border.color: Theme.hairline
+            border.color: Theme.panelEdge
             Item {
                 anchors.fill: parent
                 anchors.margins: 1
@@ -362,21 +466,6 @@ ApplicationWindow {
                             settings: window.settings
                             fileActions: fileActions
                             storageError: window.storageError
-                            pendingSetup: window.pendingSetup
-                            loadedModelName: window.loadedModelName
-                            imageModelName: window.modelName(window.settings.activeImageModel)
-                            textModels: window.textModelChoices
-                            imageModels: window.imageModelChoices
-                            onModelsWanted: {
-                                if (window.settings.remoteEngine && window.settings.remotePaired && window.engineLink
-                                        && window.engineLink.modelsState !== "loading")
-                                    window.engineLink.refreshModels()
-                            }
-                            onEngineSettingsRequested: {
-                                window.settingsSection = 0
-                                window.showSettings = true
-                            }
-                            sidebarOpen: window.sidebarOpen
                             attachedImages: window.attachedImages
                             attachedDocuments: window.attachedDocuments
                             onAttachRequested: urls => window.attach(urls)
@@ -426,7 +515,7 @@ ApplicationWindow {
                         // Lo que se pide, y lo que cabe dejando sitio a la conversación.
                         property real wanted: window.settings.sidePanelWidth
                         readonly property real most: Math.max(300, parent.width - 400)
-                        visible: open && !window.showSettings
+                        visible: window.sidePanelOpen && !window.showSettings
                         network: window.settings.webAllowed
                         Layout.fillHeight: true
                         Layout.preferredWidth: Math.max(300, Math.min(wanted, most))
@@ -434,40 +523,6 @@ ApplicationWindow {
                 }
             }
         }
-    }
-
-    // Con la barra plegada, el botón que la devuelve queda en la esquina.
-    SidebarButton {
-        objectName: "openSidebar"
-        visible: !window.sidebarOpen && !window.showSettings
-        x: Theme.panelGap + 8
-        y: Theme.panelGap + 4
-        hint: qsTr("Show the sidebar")
-        onClicked: window.sidebarOpen = true
-    }
-    // Y a su lado, conversación nueva, solo con el icono.
-    HxButton {
-        id: newConversationFolded
-        objectName: "newConversationFolded"
-        visible: !window.sidebarOpen && !window.showSettings
-        x: Theme.panelGap + 8 + 38
-        y: Theme.panelGap + 4
-        kind: "quiet"
-        padding: 7
-        leftPadding: 8
-        rightPadding: 8
-        hint: qsTr("New conversation")
-        enabled: chat.state === ChatSession.Ready
-        onClicked: chat.newConversation()
-        contentItem: Item {
-            implicitWidth: 18
-            implicitHeight: 18
-            HxIcon {
-                anchors.centerIn: parent
-                name: "plus"
-                size: 18
-                tone: newConversationFolded.enabled ? Theme.text : Theme.textDim
-            }
         }
     }
 
@@ -485,6 +540,7 @@ ApplicationWindow {
         objectName: "welcome"
         anchors.fill: parent
         z: 10
+        radius: window.cornerRadius
         settings: window.settings
         models: window.models
         engines: window.engines

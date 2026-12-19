@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import HexCore.Backend
 
-// Un bloque de código de la respuesta: en un recuadro algo más hondo que la
+// Un bloque de código de la respuesta: en un recuadro de un tono distinto al de la
 // ventana, sin borde, con sus colores, el lenguaje y para copiarlo o guardarlo.
 Rectangle {
     id: block

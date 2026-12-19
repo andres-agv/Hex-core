@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import HexCore.Backend
 
-// ---- Motor y modelo ----
+// ---- Motor y modelo ---- (va en la barra de arriba, `TitleStrip`)
 // El modelo que trabaja en una píldora: el de chat y, mientras se crea una
 // imagen, el de imagen. Al pulsarla, los dos para cambiarlos. Al lado, el
 // estado mientras no está listo. El contexto usado está en la tarjeta del
@@ -46,7 +46,7 @@ RowLayout {
         return ""
     }
 
-    Layout.preferredHeight: 40
+    Layout.preferredHeight: Theme.barHeight
     Layout.rightMargin: 18
     spacing: 10
 
@@ -57,8 +57,8 @@ RowLayout {
         id: modelPill
         objectName: "modelPill"
         visible: header.showsImage || (header.chat.architecture !== "" && header.chat.state !== ChatSession.Loading)
-        implicitHeight: 32
-        implicitWidth: pillRow.implicitWidth + 26
+        implicitHeight: 28
+        implicitWidth: pillRow.implicitWidth + 20
         Accessible.name: modelInfo.text
         ToolTip.visible: hovered && !modelMenu.visible
         ToolTip.text: header.showsImage ? qsTr("Image model, creating the image") : qsTr("Chat model")
@@ -71,11 +71,11 @@ RowLayout {
                 modelMenu.open()
             }
         }
+        // Sin borde: en la barra de arriba es un texto con su flecha, y el
+        // fondo solo sale al pasar por encima.
         background: Rectangle {
-            radius: height / 2
-            color: modelPill.hovered || modelMenu.visible ? Theme.surface : "transparent"
-            border.width: 1
-            border.color: Theme.surfaceHover
+            radius: 8
+            color: modelPill.hovered || modelMenu.visible ? Theme.surfaceHover : "transparent"
         }
         contentItem: Item {
             Row {

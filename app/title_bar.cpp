@@ -33,4 +33,18 @@ void TitleBar::paint(QWindow* window, const QColor& caption, const QColor& text,
 #endif
 }
 
+void TitleBar::keepControls(QWindow* window) const {
+#ifdef Q_OS_WIN
+    if (!window)
+        return;
+    const HWND hwnd = reinterpret_cast<HWND>(window->winId());
+    if (!hwnd)
+        return;
+    const LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+    SetWindowLongPtrW(hwnd, GWL_STYLE, style | WS_MINIMIZEBOX | WS_MAXIMIZEBOX);
+#else
+    Q_UNUSED(window);
+#endif
+}
+
 }

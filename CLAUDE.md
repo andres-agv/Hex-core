@@ -25,7 +25,7 @@ que portar.
   escriben aquí, útiles para cualquiera que use el repo.)
 - **Modo agente** (empezado el 2026-12-11). Es un modo de la conversación, no
   otra sesión de motor: `ChatSession::mode` ("chat" o "agent"), que se elige en
-  el desplegable del título de la barra (HexChat / HexAgent). Cada conversación
+  el interruptor de dos iconos junto al título de la barra (`ModeSwitch.qml`; HexChat / HexAgent). Cada conversación
   es de un modo (`conversations.mode`) y la barra, el buscador y el móvil
   enseñan solo las del modo en curso; cambiar de modo deja la pantalla sin
   conversación, así que ningún contexto pasa de uno a otro. En modo agente:
@@ -516,17 +516,44 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   enlazada en la respuesta del modelo haría una petición a donde él dijera. En la barra, las
   conversaciones guardadas agrupadas por fecha (Hoy, Ayer, Últimos 7 y 30 días, Anteriores: `ConversationListModel::periodOf`, por día del calendario; abrir, borrar con confirmación), la tarjeta del motor (`EngineCard`: estado con un punto, modelo y tok/s, y a la derecha el rosco del contexto usado, `ContextRing`, que al pasar el ratón dice lo usado, el máximo y los recortes, `ChatSession::compactions`, si hubo; lleva a Motor y modelo) y Configuración; se
   pliega con su botón (`sidebarOpen`), salvo con los ajustes abiertos.
+- **Letra**: Lato, dentro del programa (`third_party/lato`, recurso
+  `:/fonts`; `applyStyle` la carga y la pone como letra de la aplicación, y
+  `Main.qml` se la da a la ventana, porque los controles heredan la de la ventana
+  y no la de la aplicación). Solo hay redonda y negrita, con sus cursivas: los
+  pesos intermedios van al más cercano. El chat a 15 px (`Theme.fontChat`).
+  Se dibuja sin ajuste a los píxeles (`PreferNoHinting`, en la aplicación y en
+  la ventana): con él, Lato perdía trazos finos en algunas líneas.
 - **Aspecto**: sobrio, un solo acento. Colores y medidas salen todos de
   `Theme.qml` (singleton); las pantallas no escriben colores sueltos. Hay tres
   temas en `Theme.palettes` (grafito, el de siempre; negro; claro), todos con
-  los mismos nombres de color; `Theme.name` lo pone la ventana desde
+  los mismos nombres de color (los planos se distinguen a simple vista y el
+  texto más tenue se lee sobre el panel, con contraste de 4 o más: al tocar un
+  color, medirlo); `Theme.name` lo pone la ventana desde
   `settings.theme` (`interface/theme`) y se elige en Ajustes › Interfaz con
   unas miniaturas. `Theme.light` avisa de que el fondo es claro: se lo pasa a
   `Markdown.toHtml`/`pieces`/`highlight` para que enlaces y código cojan sus
   colores de tema claro. Un tema nuevo es una entrada más en `palettes`. La barra de
   título de Windows sigue al tema (`TitleBar.paint` en `app/title_bar.cpp`, con
   DWM: fondo y borde `Theme.window`, texto `Theme.textSoft`, botones oscuros si
-  el tema lo es); en Windows 10 solo cambia el modo oscuro. El
+  el tema lo es); en Windows 10 solo cambia el modo oscuro. En Windows la
+  ventana no tiene la franja del título (`ownBar` en `Main.qml`:
+  `Qt.ExpandedClientAreaHint` y `NoTitleBarBackgroundHint`, de Qt 6.9, y sin
+  `WindowTitleHint` ni los avisos de botones, para que Qt no pinte nada
+  encima); la sombra y los bordes siguen siendo del sistema, y los tres botones
+  son `WindowButtons.qml` (los que pinta Qt no siguen el tema: se quedaban en
+  blanco al pasar). `TitleBar.keepControls` devuelve al estilo de la ventana
+  minimizar y maximizar, para la barra de tareas y el teclado. Arriba va `TitleStrip.qml`
+  (alto `Theme.barHeight`): el modelo (`ConversationHeader`), el botón del
+  panel lateral y, con la barra lateral plegada, los dos que la sustituyen; a
+  su derecha se deja el ancho de esos botones (`frameButtons`). Lo
+  que queda libre mueve la ventana (`dragBar`, `startSystemMove`). El panel
+  lateral se abre también vacío (`sidePanelOpen`). En Linux la ventana va sin
+  marco (`frameless`, `Qt.FramelessWindowHint`): la misma barra y los mismos
+  botones, y `WindowEdges.qml` pone la raya de alrededor y las franjas de las
+  que se tira para cambiar el tamaño (`startSystemResize`). Las esquinas
+  redondas las pone Hex (`cornerRadius`: ventana transparente y un fondo
+  redondeado, `frameBackdrop`; por eso `Sidebar` no pinta fondo); no tiene
+  sombra. El
   acento va aparte (`Theme.accents`, `settings.accent`, `interface/accent`):
   menta (por defecto), azul, violeta, ámbar, rosa y neutro, cada uno con su
   tono para fondo oscuro y para fondo claro; los enlaces del chat lo siguen

@@ -42,7 +42,7 @@ class MainWindowChatTest : public WindowTestBase {
         QQuickItem* intro = painted(window->contentItem(), QStringLiteral("homeIntro"));
         QQuickItem* box = painted(window->contentItem(), QStringLiteral("composerBox"));
         QVERIFY(intro && box && intro->isVisible());
-        const qreal above = intro->y() - painted(window->contentItem(), QStringLiteral("modelPill"))->height();
+        const qreal above = intro->y();
         const qreal below = box->parentItem()->height() - box->y() - box->height();
         QVERIFY2(above > 0 && above < below && below < above * 1.5,
                  qPrintable(QStringLiteral("%1 encima, %2 debajo").arg(above).arg(below)));
@@ -198,17 +198,14 @@ private slots:
         QCOMPARE(textOf(window, "modeTitle"), QStringLiteral("HexChat"));
         QVERIFY(!window->findChild<QQuickItem*>("agentTools")->isVisible());
 
-        // El desplegable, con el modo en curso marcado.
-        QObject* modeMenu = window->findChild<QObject*>("modeMenu");
-        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("modeButton"), "clicked"));
-        QTRY_VERIFY(modeMenu->property("opened").toBool());
-        auto* menuItem = qobject_cast<QQuickItem*>(modeMenu->property("contentItem").value<QObject*>());
-        QVERIFY(painted(menuItem, QStringLiteral("modeChat"))->property("chosen").toBool());
-        QQuickItem* agentChoice = painted(menuItem, QStringLiteral("modeAgent"));
-        QVERIFY(agentChoice && !agentChoice->property("chosen").toBool());
+        // El interruptor, con el modo en curso marcado.
+        QQuickItem* chatChoice = painted(window->contentItem(), QStringLiteral("modeChat"));
+        QQuickItem* agentChoice = painted(window->contentItem(), QStringLiteral("modeAgent"));
+        QVERIFY(chatChoice && agentChoice);
+        QVERIFY(chatChoice->property("current").toBool() && !agentChoice->property("current").toBool());
         QVERIFY(QMetaObject::invokeMethod(agentChoice, "clicked"));
-        QTRY_VERIFY(!modeMenu->property("visible").toBool());
         QCOMPARE(chat.mode(), QStringLiteral("agent"));
+        QVERIFY(agentChoice->property("current").toBool() && !chatChoice->property("current").toBool());
         QCOMPARE(textOf(window, "modeTitle"), QStringLiteral("HexAgent"));
         // Sus conversaciones (ninguna aún), su pregunta y sus herramientas.
         QCOMPARE(saved->property("count").toInt(), 0);
@@ -229,11 +226,8 @@ private slots:
             QTest::qWait(400);
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_agente.png")));
             QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("newConversation"), "clicked"));
-            QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("modeButton"), "clicked"));
-            QTRY_VERIFY(modeMenu->property("opened").toBool());
             QTest::qWait(400);
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_agente_modo.png")));
-            modeMenu->setProperty("visible", false);
         }
         // Una respuesta con una tabla se ve como tabla.
         if (!folder.isEmpty()) {

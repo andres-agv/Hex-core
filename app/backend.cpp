@@ -13,6 +13,9 @@
 #include "hexcore/model_library.hpp"
 
 #include <QCoreApplication>
+#include <QFont>
+#include <QFontDatabase>
+#include <QGuiApplication>
 #include <QDir>
 #include <QNetworkAccessManager>
 #include <QPointer>
@@ -59,6 +62,24 @@ void applyStyle() {
     // ajuste a los píxeles), no con el de Qt Quick por campos de distancia:
     // ese sale fino y desvaído, sobre todo letra oscura en el tema claro.
     QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
+    // La letra va dentro de Hex (Lato, `third_party/lato`): la misma en Windows
+    // y en Linux, y más llena que la del sistema, que a 15 px sobre fondo
+    // oscuro costaba leer. La ventana la toma de aquí (`Main.qml`). Si no se
+    // pudiera cargar, se queda la del sistema.
+    QString family;
+    for (const char* style : {"Regular", "Italic", "Bold", "BoldItalic"}) {
+        const int id = QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/Lato-%1.ttf").arg(QLatin1String(style)));
+        if (family.isEmpty() && id >= 0)
+            family = QFontDatabase::applicationFontFamilies(id).value(0);
+    }
+    if (!family.isEmpty()) {
+        QFont font = QGuiApplication::font();
+        font.setFamily(family);
+        // Sin ajustar los trazos a los píxeles: el de Lato se come trazos
+        // finos en algunas líneas (la barra de la «e») y engorda otros.
+        font.setHintingPreference(QFont::PreferNoHinting);
+        QGuiApplication::setFont(font);
+    }
     styled = true;
 }
 

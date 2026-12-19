@@ -5,6 +5,8 @@ import QtQuick.Layouts
 // Lo que se enseña al abrir Hex con otro ya abierto sobre la misma carpeta de
 // datos: dos a la vez se pisarían los ajustes, las descargas y la memoria.
 ApplicationWindow {
+    font.family: Qt.application.font.family
+    font.hintingPreference: Font.PreferNoHinting
     id: notice
     // La carpeta de datos que tiene el otro Hex.
     required property string folder

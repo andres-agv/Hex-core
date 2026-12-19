@@ -90,14 +90,15 @@ Rectangle {
     // Con los ajustes abiertos es su menú: entonces siempre está.
     Layout.preferredWidth: Theme.sidebarWidth
     Layout.fillHeight: true
-    color: Theme.sidebar
+    // El fondo es el de la ventana, que es la que sabe de esquinas redondas.
+    color: "transparent"
 
     // Con la conversación: las conversaciones guardadas.
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 10
-        // El botón de plegar, a la altura de la cabecera de la conversación.
-        anchors.topMargin: 0
+        // El botón de plegar, a la altura de la barra de arriba (`TitleStrip`).
+        anchors.topMargin: (Theme.barHeight - 32) / 2
         spacing: 4
         visible: !sidebar.showSettings
 
@@ -108,71 +109,30 @@ Rectangle {
                 hint: qsTr("Hide the sidebar")
                 onClicked: sidebar.hideRequested()
             }
-            // El modo, con su desplegable: el chat de siempre o el agente,
-            // cada uno con sus conversaciones. Los nombres son propios: no
-            // se traducen. A media respuesta no se cambia.
-            AbstractButton {
-                id: modeButton
-                objectName: "modeButton"
+            // El modo: el chat de siempre o el agente, cada uno con sus
+            // conversaciones. Los nombres son propios: no se traducen.
+            Label {
+                objectName: "modeTitle"
                 Layout.fillWidth: true
-                implicitHeight: 30
+                Layout.leftMargin: 4
+                text: sidebar.chat.mode === "agent" ? "HexAgent" : "HexChat"
+                font.pixelSize: 16
+                font.weight: Font.Bold
+                color: Theme.text
+                elide: Text.ElideRight
+            }
+            // Se cambia con el interruptor; a media respuesta, no.
+            ModeSwitch {
+                objectName: "modeSwitch"
                 enabled: sidebar.chat.state !== ChatSession.Generating
-                Accessible.name: modeTitle.text
-                onClicked: modeMenu.visible ? modeMenu.close() : modeMenu.open()
-                background: Rectangle {
-                    radius: 8
-                    color: modeButton.hovered || modeMenu.visible ? Theme.surfaceHover : "transparent"
-                }
-                contentItem: Row {
-                    leftPadding: 2
-                    spacing: 6
-                    Label {
-                        id: modeTitle
-                        objectName: "modeTitle"
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: sidebar.chat.mode === "agent" ? "HexAgent" : "HexChat"
-                        font.pixelSize: 16
-                        font.weight: Font.Bold
-                        color: Theme.text
-                    }
-                    HxIcon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: "chevron-down"
-                        size: 14
-                        tone: Theme.textDim
-                        rotation: modeMenu.visible ? 180 : 0
-                    }
-                }
-                PopupCard {
-                    id: modeMenu
-                    objectName: "modeMenu"
-                    y: modeButton.height + 4
-                    ColumnLayout {
-                        spacing: 2
-                        ChoiceRow {
-                            objectName: "modeChat"
-                            Layout.fillWidth: true
-                            text: "HexChat"
-                            detail: qsTr("Talk with the model: the web, documents and images.")
-                            chosen: sidebar.chat.mode !== "agent"
-                            onClicked: {
-                                modeMenu.close()
-                                sidebar.chat.mode = "chat"
-                            }
-                        }
-                        ChoiceRow {
-                            objectName: "modeAgent"
-                            Layout.fillWidth: true
-                            text: "HexAgent"
-                            detail: qsTr("The model works on this computer with the tools you give it.")
-                            chosen: sidebar.chat.mode === "agent"
-                            onClicked: {
-                                modeMenu.close()
-                                sidebar.chat.mode = "agent"
-                            }
-                        }
-                    }
-                }
+                value: sidebar.chat.mode === "agent" ? "agent" : "chat"
+                choices: [
+                    { value: "chat", icon: "message-square", name: "modeChat",
+                      hint: "HexChat · " + qsTr("Talk with the model: the web, documents and images.") },
+                    { value: "agent", icon: "terminal", name: "modeAgent",
+                      hint: "HexAgent · " + qsTr("The model works on this computer with the tools you give it.") }
+                ]
+                onChosen: value => sidebar.chat.mode = value
             }
         }
 
