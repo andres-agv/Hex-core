@@ -10,6 +10,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStandardPaths>
+#include <QUuid>
 
 #include <algorithm>
 
@@ -80,6 +81,44 @@ QString ChatSession::previewDocument(const QVariantMap& file) {
                                         file.value(QStringLiteral("title")).toString(),
                                         file.value(QStringLiteral("content")).toString(), path);
     return error.isEmpty() ? path : QString();
+}
+
+QString ChatSession::keepPastedText(const QString& text, const QString& name) {
+    // Cada uno en su carpeta y con su número: dos pegados no se pisan ni se
+    // confunden cuando el modelo los pide por su nombre.
+    ++m_pastedTexts;
+    const QString file = m_pastedTexts == 1 ? name + QStringLiteral(".txt")
+                                            : QStringLiteral("%1 %2.txt").arg(name).arg(m_pastedTexts);
+    const QString folder = QStringLiteral("Hex-core/pasted-%1")
+                               .arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+    QDir temp(QStandardPaths::writableLocation(QStandardPaths::TempLocation));
+    if (name.isEmpty() || !temp.mkpath(folder))
+        return {};
+    QFile out(temp.filePath(folder + QLatin1Char('/') + file));
+    const QByteArray bytes = text.toUtf8();
+    if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size())
+        return {};
+    return out.fileName();
+}
+
+int ChatSession::pasteLimit() const {
+    // Más que un párrafo largo: un texto así llenaría el chat, y como adjunto
+    // se ve en una ficha. Si cabe, al modelo le llega entero igual.
+    constexpr int kMost = 500;
+    return contextLength() > 0 ? qMin(kMost, contextLength()) : kMost;
+}
+
+int ChatSession::documentRoom() const {
+    // A unos tres caracteres por token.
+    return qMax(2000, contextLength() / 2 * 3);
+}
+
+bool ChatSession::readInParts(const QString& path) const {
+    static const QStringList plain{QStringLiteral("txt"), QStringLiteral("md"), QStringLiteral("log"),
+                                   QStringLiteral("csv"), QStringLiteral("json")};
+    const QFileInfo file(localPath(path));
+    // En bytes: con acentos sobra algo, y es solo un aviso.
+    return plain.contains(file.suffix().toLower()) && file.size() > documentRoom();
 }
 
 void ChatSession::chooseTools(bool web) {

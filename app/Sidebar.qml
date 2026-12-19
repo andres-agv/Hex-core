@@ -247,27 +247,18 @@ Rectangle {
                                 elide: Text.ElideRight
                                 Layout.maximumWidth: activeRow.width - 90
                             }
-                            // Cuántos permisos del tema hay encendidos, en una
-                            // píldora de solo contorno: «2/3».
-                            Rectangle {
-                                visible: activeTool.options.length > 0
-                                implicitWidth: count.implicitWidth + 14
-                                implicitHeight: count.implicitHeight + 4
-                                radius: height / 2
-                                color: "transparent"
-                                border.width: 1
-                                border.color: activeTool.active > 0 ? Theme.accent : Theme.hairline
-                                Label {
-                                    id: count
-                                    objectName: "agentToolExtras"
-                                    anchors.centerIn: parent
-                                    text: activeTool.active + "/" + activeTool.options.length
-                                    font.pixelSize: Theme.fontSmall - 1
-                                    color: activeTool.active > 0 ? Theme.accent : Theme.textDim
-                                    Accessible.name: activeTool.extras
-                                }
-                            }
                             Item { Layout.fillWidth: true }
+                            // Cuántos permisos del tema hay encendidos («2/3»):
+                            // un número tenue al final de la fila, sin adorno.
+                            Label {
+                                objectName: "agentToolExtras"
+                                visible: activeTool.options.length > 0
+                                text: activeTool.active + "/" + activeTool.options.length
+                                font.pixelSize: Theme.fontSmall
+                                font.features: { "tnum": 1 }
+                                color: activeTool.active > 0 ? Theme.textMuted : Theme.textDim
+                                Accessible.name: activeTool.extras
+                            }
                         }
                     }
                 }

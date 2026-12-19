@@ -6,6 +6,8 @@ Rectangle {
     id: chip
     property string name
     property bool truncated: false
+    // Aún sin enviar: no cabrá entero, y el modelo lo leerá por tramos.
+    property bool partial: false
     property bool removable: false
     signal removed()
     readonly property string kind: {
@@ -53,6 +55,18 @@ Rectangle {
             text: qsTr("trimmed to fit")
             font.pixelSize: Theme.fontSmall
             color: Theme.textDim
+        }
+        Label {
+            objectName: "documentPartial"
+            anchors.verticalCenter: parent.verticalCenter
+            visible: chip.partial
+            text: qsTr("read in parts")
+            font.pixelSize: Theme.fontSmall
+            color: Theme.textDim
+            ToolTip.text: qsTr("It does not fit whole in the model's context: it gets the beginning and reads the rest in parts.")
+            ToolTip.visible: partialHover.hovered
+            ToolTip.delay: 400
+            HoverHandler { id: partialHover }
         }
         HxButton {
             objectName: "removeDocument"

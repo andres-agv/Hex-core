@@ -521,8 +521,10 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   `Main.qml` se la da a la ventana, porque los controles heredan la de la ventana
   y no la de la aplicación). Solo hay redonda y negrita, con sus cursivas: los
   pesos intermedios van al más cercano. El chat a 15 px (`Theme.fontChat`).
-  Se dibuja sin ajuste a los píxeles (`PreferNoHinting`, en la aplicación y en
-  la ventana): con él, Lato perdía trazos finos en algunas líneas.
+  Se dibuja por curvas (`CurveTextRendering` en `applyStyle`) y sin ajuste a
+  los píxeles (`PreferNoHinting`, en la aplicación y en la ventana): con el
+  ajuste, Lato perdía trazos finos (la barra de la «e»); con el dibujo del
+  sistema sin ajuste, unas letras salían más gruesas que otras.
 - **Aspecto**: sobrio, un solo acento. Colores y medidas salen todos de
   `Theme.qml` (singleton); las pantallas no escriben colores sueltos. Hay tres
   temas en `Theme.palettes` (grafito, el de siempre; negro; claro), todos con
@@ -547,7 +549,10 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   panel lateral y, con la barra lateral plegada, los dos que la sustituyen; a
   su derecha se deja el ancho de esos botones (`frameButtons`). Lo
   que queda libre mueve la ventana (`dragBar`, `startSystemMove`). El panel
-  lateral se abre también vacío (`sidePanelOpen`). En Linux la ventana va sin
+  lateral se abre también vacío (`sidePanelOpen`). La barra lateral y el panel
+  lateral se abren y se pliegan deslizándose (`sidebarSlot` y `sideSlot` en
+  `Main.qml`, `Theme.slideMs`): se anima el ancho del hueco y lo de dentro
+  conserva el suyo, así que dejan de verse al acabar (en las pruebas, `QTRY`). En Linux la ventana va sin
   marco (`frameless`, `Qt.FramelessWindowHint`): la misma barra y los mismos
   botones, y `WindowEdges.qml` pone la raya de alrededor y las franjas de las
   que se tira para cambiar el tamaño (`startSystemResize`). Las esquinas
@@ -758,6 +763,13 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   Un adjunto **sin nada escrito** lleva detrás un aviso para el modelo
   (`kNothingWritten`, `chat_messages.cpp`): con el documento a secas, el MiniCPM lo
   volvía a escribir con `create_document` 5 de 5 veces; con el aviso, ninguna.
+  **Un texto largo pegado en la caja va como adjunto** (`Composer.qml` lo
+  reconoce por el salto de tamaño: 500 caracteres, `ChatSession::pasteLimit`,
+  para que no llene el chat; lo guarda
+  `keepPastedText` como «Texto pegado.txt» en la carpeta temporal): como
+  mensaje podía no caber en el contexto y el turno fallaba. La ficha avisa
+  («se leerá por partes», `readInParts`) cuando un texto llano pasa de
+  `documentRoom`.
   **Lo que no cupo se sigue leyendo** con `read_document` (`DocumentReader`,
   `document_reader.cpp`): sin argumentos, donde iba; con `from`, desde ahí; con
   `search`, los trozos que mejor casan (sin acentos, contando más las palabras

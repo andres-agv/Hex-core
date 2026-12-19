@@ -139,6 +139,8 @@ QtObject {
     readonly property int radius: 8
     // El panel de la conversación y los ajustes: su separación del borde de
     // la ventana y de la barra lateral, y sus esquinas.
+    // Lo que tarda en abrirse o plegarse la barra lateral y el panel lateral.
+    readonly property int slideMs: 180
     // La barra de arriba, donde iría el título de la ventana.
     readonly property int barHeight: 42
     readonly property int panelGap: 10

@@ -332,9 +332,24 @@ ApplicationWindow {
         spacing: 0
 
         // ---- Barra lateral ----
-        Sidebar {
+        // Se pliega deslizándose: el hueco se estrecha y ella, con su ancho de
+        // siempre, sale por la izquierda (así su contenido no se recoloca).
+        Item {
+            id: sidebarSlot
             // Con los ajustes abiertos es su menú: entonces siempre está.
-            visible: window.sidebarOpen || window.showSettings
+            readonly property bool shown: window.sidebarOpen || window.showSettings
+            property real reveal: shown ? 1 : 0
+            Behavior on reveal {
+                NumberAnimation { duration: Theme.slideMs; easing.type: Easing.OutCubic }
+            }
+            visible: shown || reveal > 0
+            clip: true
+            Layout.preferredWidth: Theme.sidebarWidth * reveal
+            Layout.fillHeight: true
+        Sidebar {
+            width: Theme.sidebarWidth
+            height: parent.height
+            anchors.right: parent.right
             chat: window.chat
             updater: window.updater
             engines: window.engines
@@ -354,6 +369,7 @@ ApplicationWindow {
                 window.settingsSection = 0
                 window.showSettings = true
             }
+        }
         }
 
         ColumnLayout {
@@ -395,7 +411,7 @@ ApplicationWindow {
             Layout.fillHeight: true
             Layout.bottomMargin: Theme.panelGap
             Layout.rightMargin: Theme.panelGap
-            Layout.leftMargin: window.sidebarOpen || window.showSettings ? 0 : Theme.panelGap
+            Layout.leftMargin: Theme.panelGap * (1 - sidebarSlot.reveal)
             radius: Theme.panelRadius
             color: Theme.window
             border.width: 1
@@ -484,7 +500,7 @@ ApplicationWindow {
                     // con la que se le cambia el ancho ----
                     Rectangle {
                         id: sideEdge
-                        visible: sidePanel.visible
+                        visible: sideSlot.visible
                         Layout.fillHeight: true
                         Layout.preferredWidth: 1
                         color: Theme.hairline
@@ -508,17 +524,31 @@ ApplicationWindow {
                             onReleased: window.settings.sidePanelWidth = Math.round(sidePanel.width)
                         }
                     }
-                    SidePanel {
-                        id: sidePanel
-                        tabs: panelTabs
-                        fileActions: fileActions
-                        // Lo que se pide, y lo que cabe dejando sitio a la conversación.
-                        property real wanted: window.settings.sidePanelWidth
-                        readonly property real most: Math.max(300, parent.width - 400)
-                        visible: window.sidePanelOpen && !window.showSettings
-                        network: window.settings.webAllowed
+                    // Se abre deslizándose desde la derecha: el hueco crece y
+                    // el panel, con su ancho final, no cambia de tamaño (una
+                    // página no se recoloca a cada paso). Con los ajustes se
+                    // quita y vuelve de golpe.
+                    Item {
+                        id: sideSlot
+                        property real reveal: window.sidePanelOpen ? 1 : 0
+                        Behavior on reveal {
+                            NumberAnimation { duration: Theme.slideMs; easing.type: Easing.OutCubic }
+                        }
+                        visible: (window.sidePanelOpen || reveal > 0) && !window.showSettings
+                        clip: true
                         Layout.fillHeight: true
-                        Layout.preferredWidth: Math.max(300, Math.min(wanted, most))
+                        Layout.preferredWidth: sidePanel.width * reveal
+                        SidePanel {
+                            id: sidePanel
+                            tabs: panelTabs
+                            fileActions: fileActions
+                            // Lo que se pide, y lo que cabe dejando sitio a la conversación.
+                            property real wanted: window.settings.sidePanelWidth
+                            readonly property real most: Math.max(300, sideSlot.parent.width - 400)
+                            network: window.settings.webAllowed
+                            height: parent.height
+                            width: Math.max(300, Math.min(wanted, most))
+                        }
                     }
                 }
             }

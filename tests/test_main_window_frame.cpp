@@ -71,7 +71,8 @@ private slots:
             QTest::qWait(500);
         }
         QVERIFY(QMetaObject::invokeMethod(toggle, "clicked"));
-        QVERIFY(!side->isVisible());
+        // Se cierra deslizándose: deja de verse al acabar.
+        QTRY_VERIFY(!side->isVisible());
 
         // Abrir algo lo enseña; cerrar lo último lo esconde.
         QTemporaryDir dir;
@@ -82,7 +83,7 @@ private slots:
         QVERIFY(tabs && QMetaObject::invokeMethod(tabs, "openFile", Q_ARG(QString, note.fileName())));
         QVERIFY(side->isVisible() && !empty->isVisible());
         QVERIFY(QMetaObject::invokeMethod(tabs, "closeAll"));
-        QVERIFY(!side->isVisible());
+        QTRY_VERIFY(!side->isVisible());
 
         // En los ajustes no hay modelo ni panel que enseñar arriba.
         window->setProperty("showSettings", true);

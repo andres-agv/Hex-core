@@ -83,7 +83,9 @@ class MainWindowChatTest : public WindowTestBase {
         QObject* reopen = window->findChild<QObject*>("openSidebar");
         QVERIFY(sidebar && reopen && sidebar->isVisible() && !reopen->property("visible").toBool());
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("closeSidebar"), "clicked"));
-        QVERIFY(!sidebar->isVisible() && reopen->property("visible").toBool());
+        // Se pliega deslizándose: deja de verse al acabar.
+        QVERIFY(reopen->property("visible").toBool());
+        QTRY_VERIFY(!sidebar->isVisible());
         // Los ajustes la necesitan: es su menú.
         window->setProperty("showSettings", true);
         QVERIFY(sidebar->isVisible() && !reopen->property("visible").toBool());

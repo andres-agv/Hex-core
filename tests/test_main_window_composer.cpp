@@ -96,6 +96,72 @@ private slots:
         QVERIFY(window->property("attachedDocuments").toStringList().isEmpty());
     }
 
+    // Un texto largo pegado de golpe no va como mensaje: se adjunta como un
+    // documento, y se avisa si no va a caber entero.
+    void unTextoLargoPegadoVaComoAdjunto() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--ctx", "2048", "--chars-per-token", "4"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(chat.pasteLimit(), 500);
+        QCOMPARE(chat.documentRoom(), 3072);
+        QObject* input = window->findChild<QObject*>("input");
+        QVERIFY(input);
+        const auto names = [&] {
+            QStringList found;
+            for (const QString& url : window->property("attachedDocuments").toStringList())
+                found.append(QUrl(url).fileName());
+            return found;
+        };
+
+        // Lo corto se queda en la caja, se escriba o se pegue.
+        input->setProperty("text", QStringLiteral("mira esto: "));
+        input->setProperty("text", QStringLiteral("mira esto: ") + QStringLiteral("abc ").repeated(100));
+        QVERIFY(names().isEmpty());
+        input->setProperty("text", QStringLiteral("mira esto: "));
+
+        // Lo largo, pegado de verdad (portapapeles y Ctrl+V), sale de la caja,
+        // que se queda con lo que tenía, y va de adjunto.
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        qobject_cast<QQuickItem*>(input)->forceActiveFocus();
+        input->setProperty("cursorPosition", 11);
+        QGuiApplication::clipboard()->setText(QStringLiteral("linea del primero\n").repeated(140));   // 2520 caracteres
+        QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+        QCOMPARE(input->property("text").toString(), QStringLiteral("mira esto: "));
+        QCOMPARE(names(), QStringList{QStringLiteral("Texto pegado.txt")});
+        QVERIFY(paints(window->contentItem(), QStringLiteral("Texto pegado.txt")));
+        // Cabe entero: no se avisa de nada.
+        QVERIFY(!chat.readInParts(window->property("attachedDocuments").toStringList().first()));
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("documentPartial")));
+
+        // Otro, más largo que medio contexto: con su número, y con el aviso.
+        input->setProperty("text", QStringLiteral("mira esto: ") + QStringLiteral("linea del segundo\n").repeated(400));
+        QCOMPARE(input->property("text").toString(), QStringLiteral("mira esto: "));
+        QCOMPARE(names(), (QStringList{QStringLiteral("Texto pegado.txt"), QStringLiteral("Texto pegado 2.txt")}));
+        QQuickItem* partial = shown(window->contentItem(), QStringLiteral("documentPartial"));
+        QVERIFY(partial);
+        QCOMPARE(partial->property("text").toString(), QStringLiteral("se leerá por partes"));
+        const QString shots = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (!shots.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(shots).filePath("hex-core_texto_pegado.png")));
+        }
+        // Se quita el que no cabe y se envía: el texto le llega al modelo como documento.
+        QVERIFY(QMetaObject::invokeMethod(window, "detachDocument", Q_ARG(QVariant, 1)));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(chat.error().isEmpty());
+        const QString answer = chat.messages()->data(chat.messages()->index(1), hexcore::MessageModel::TextRole).toString();
+        QVERIFY2(answer.contains(QStringLiteral("<document name=\"Texto pegado.txt\">\nlinea del primero\nlinea del primero"))
+                     && answer.contains(QStringLiteral("mira esto:")), qPrintable(answer.left(300)));
+    }
+
     // Adjuntar documentos: se ven con su nombre en la caja y en el mensaje, y su
     // texto le llega al modelo.
     void unMensajeConDocumentos() {

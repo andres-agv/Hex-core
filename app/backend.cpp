@@ -58,10 +58,11 @@ void applyStyle() {
     if (styled)
         return;
     QQuickStyle::setStyle(QStringLiteral("Fusion"));
-    // El texto con el rasterizado del sistema (ClearType/FreeType, con su
-    // ajuste a los píxeles), no con el de Qt Quick por campos de distancia:
-    // ese sale fino y desvaído, sobre todo letra oscura en el tema claro.
-    QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
+    // El texto lo dibuja Qt a partir de las curvas de cada letra. El del
+    // sistema, con el ajuste a los píxeles, se comía trazos de Lato (la barra
+    // de la «e»), y sin él dejaba unas letras más gruesas que otras; los
+    // campos de distancia salen algo borrosos.
+    QQuickWindow::setTextRenderType(QQuickWindow::CurveTextRendering);
     // La letra va dentro de Hex (Lato, `third_party/lato`): la misma en Windows
     // y en Linux, y más llena que la del sistema, que a 15 px sobre fondo
     // oscuro costaba leer. La ventana la toma de aquí (`Main.qml`). Si no se

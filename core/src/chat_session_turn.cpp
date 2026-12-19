@@ -51,7 +51,7 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
     QJsonArray papers;
     QList<StoredDocument> storedPapers;
     QString unreadable;
-    qsizetype room = qMax(2000, contextLength() / 2 * 3);
+    qsizetype room = documentRoom();
     for (const QString& path : documents) {
         Document document;
         QString why;

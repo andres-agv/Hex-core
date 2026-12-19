@@ -300,6 +300,18 @@ public:
     Q_INVOKABLE void saveDocument(const QVariantMap& file, const QUrl& target);
     // Lo escribe en una carpeta temporal para verlo. Devuelve la ruta, o vacío.
     Q_INVOKABLE QString previewDocument(const QVariantMap& file);
+    // Un texto pegado demasiado largo para ir como mensaje: se guarda en un
+    // fichero temporal (`name`, sin extensión; el segundo lleva su número) para
+    // adjuntarlo como un documento más. Devuelve la ruta, o vacío.
+    Q_INVOKABLE QString keepPastedText(const QString& text, const QString& name);
+    // A partir de cuántos caracteres un texto pegado de golpe va como adjunto.
+    Q_INVOKABLE int pasteLimit() const;
+    // Los caracteres de documentos que caben en un mensaje (medio contexto).
+    Q_INVOKABLE int documentRoom() const;
+    // Un fichero de texto llano que no cabe entero: el modelo recibirá el
+    // principio y leerá el resto por tramos. De los demás no se sabe hasta
+    // leerlos. `path`, una ruta o su dirección `file:`.
+    Q_INVOKABLE bool readInParts(const QString& path) const;
     // Copia una imagen creada por el modelo donde diga la persona. El resultado
     // llega en `sourceSaved`, con la `url` de la imagen.
     Q_INVOKABLE void saveImage(const QString& url, const QUrl& target);
@@ -458,6 +470,7 @@ private:
     // tiene en el KV. Si la cuenta falla el motor lo dice y se rehace de cero.
     int m_engineImages = 0;
     int m_blockTokens = 1024;
+    int m_pastedTexts = 0;
     double m_temperature = -1;
     int m_thinkingLevel = 0;
     bool m_acceptSafe = false;

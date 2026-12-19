@@ -143,6 +143,9 @@ Rectangle {
                     objectName: "attachedDocument"
                     color: Theme.window
                     name: Helpers.fileName(modelData)
+                    // El contexto entra en la cuenta: con otro modelo puede caber.
+                    partial: composerBox.chat.contextLength >= 0
+                             && composerBox.chat.readInParts(modelData)
                     removable: true
                     onRemoved: composerBox.documentRemoved(index)
                 }
@@ -179,6 +182,28 @@ Rectangle {
                     else composerBox.submit()
                 }
                 Keys.onEnterPressed: composerBox.submit()
+                // Un texto largo pegado de golpe no va como mensaje (puede no
+                // caber en el contexto, y entonces el turno falla): se guarda y
+                // se adjunta como documento, y aquí se queda lo que había. Se
+                // reconoce por el salto de tamaño, venga el pegado de donde venga.
+                property string before: ""
+                onTextChanged: {
+                    if (text.length - before.length >= composerBox.chat.pasteLimit()) {
+                        let head = 0
+                        while (head < before.length && text[head] === before[head])
+                            ++head
+                        const pasted = text.substring(head, head + text.length - before.length)
+                        const path = composerBox.chat.keepPastedText(pasted, qsTr("Pasted text"))
+                        if (path !== "") {
+                            const kept = before
+                            text = kept
+                            cursorPosition = Math.min(head, kept.length)
+                            composerBox.attachRequested([Helpers.localFile(path)])
+                            return
+                        }
+                    }
+                    before = text
+                }
             }
         }
 

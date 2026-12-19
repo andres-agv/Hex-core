@@ -274,6 +274,10 @@
 <context>
     <name>Composer</name>
     <message>
+        <source>Pasted text</source>
+        <translation>Texto pegado</translation>
+    </message>
+    <message>
         <location filename="../Composer.qml" line="23"/>
         <source>Off</source>
         <translation>no</translation>
@@ -651,6 +655,14 @@
 </context>
 <context>
     <name>DocumentChip</name>
+    <message>
+        <source>read in parts</source>
+        <translation>se leerá por partes</translation>
+    </message>
+    <message>
+        <source>It does not fit whole in the model's context: it gets the beginning and reads the rest in parts.</source>
+        <translation>No cabe entero en el contexto del modelo: recibe el principio y lee el resto por partes.</translation>
+    </message>
     <message>
         <location filename="../DocumentChip.qml" line="53"/>
         <source>trimmed to fit</source>
