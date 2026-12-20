@@ -5,11 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#111215">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<!-- La cabecera llega hasta arriba, por debajo de la hora y la isla: el
-     relleno de arriba de cada cabecera es `env(safe-area-inset-top)`. Para que
-     iOS 26 no la difumine con su efecto del borde de arriba tiene que ser fija
-     (`position: fixed`, ver phone.css). -->
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- Anclada en la pantalla de inicio, la página empieza debajo de la hora
+     (`default`), y esa franja toma el color de `theme-color`. Con
+     `black-translucent` la página subía por debajo de la hora e iOS 26 ponía
+     encima su difuminado del borde, que se comía la cabecera: no hay CSS que
+     lo quite. iOS lee este valor al anclarla: hay que quitar el icono y
+     volver a anclarla. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon.png">
 <title>Hex</title>

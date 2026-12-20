@@ -94,17 +94,14 @@ ApplicationWindow {
     visible: true
     title: "Hex-core " + Qt.application.version
     // Sin la franja del título: lo de Hex sube hasta arriba y del sistema
-    // quedan la sombra y los bordes (Qt 6.9). Sin `WindowTitleHint` ni los
-    // avisos de botones, Qt no pinta encima nada: los tres botones son
-    // `WindowButtons` (los de Qt no siguen el tema).
+    // quedan la sombra y los bordes. En Windows la quita `TitleBar.hideCaption`
+    // (al arrancar) en una ventana normal; los tres botones son `WindowButtons`
+    // (los de Windows no siguen el tema).
     // En Linux no hay cómo quitar solo la franja: la ventana va sin marco, y
     // el suyo (la raya y los bordes de los que se tira) es `WindowEdges`.
     readonly property bool frameless: Qt.platform.os === "linux"
     readonly property bool ownBar: frameless || Qt.platform.os === "windows"
-    flags: frameless ? Qt.Window | Qt.FramelessWindowHint
-         : ownBar ? Qt.Window | Qt.CustomizeWindowHint | Qt.WindowSystemMenuHint
-                    | Qt.ExpandedClientAreaHint | Qt.NoTitleBarBackgroundHint
-                  : Qt.Window
+    flags: frameless ? Qt.Window | Qt.FramelessWindowHint : Qt.Window
     // La ventana no aparta lo suyo de esa franja: la ocupa `TitleStrip`.
     topPadding: 0
     // Lo que ocupan arriba a la derecha los botones de la ventana.
@@ -157,7 +154,7 @@ ApplicationWindow {
     Component.onCompleted: {
         paintFrame()
         if (ownBar && !frameless)
-            TitleBar.keepControls(window)
+            TitleBar.hideCaption(window)
         // La bienvenida sale sola una vez: sin motor ni modelo y sin haberse hecho.
         if (!settings.setupDone && !settings.configured && !settings.remoteEngine)
             welcome.open(false)

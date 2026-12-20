@@ -384,6 +384,65 @@ private slots:
             QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_codigo.png")));
         }
     }
+
+    // El índice en una conversación guardada de mensajes cortos, con un clic
+    // de verdad: la raya del tercer mensaje lleva a él.
+    void elIndiceSaltaEnUnaConversacionGuardada() {
+        hexui::installTranslation(QLocale("es"));
+        hexcore::ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        window->resize(1100, 600);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QObject* input = window->findChild<QObject*>("input");
+        QObject* send = window->findChild<QObject*>("send");
+        for (int i = 0; i < 12; ++i) {
+            input->setProperty("text", QStringLiteral("mensaje corto %1").arg(i));
+            QVERIFY(QMetaObject::invokeMethod(send, "clicked"));
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        }
+        // Otra conversación y vuelta a esta: se abre desde el almacén.
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("newConversation"), "clicked"));
+        QQuickItem* row = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT(row = painted(window->contentItem(), "conversationRow", QStringLiteral("mensaje corto 0")), 5000);
+        QVERIFY(QMetaObject::invokeMethod(row, "clicked"));
+        auto* list = qobject_cast<QQuickItem*>(window->findChild<QObject*>("messages"));
+        auto* index = qobject_cast<QQuickItem*>(window->findChild<QObject*>("chatIndex"));
+        QVERIFY(list && index);
+        QTRY_COMPARE(index->property("marks").toInt(), 12);
+        QTRY_VERIFY(index->isVisible() && index->opacity() == 1);
+        QTest::qWait(500);
+        const qreal before = list->property("contentY").toReal();
+        QList<QQuickItem*> marks;
+        for (QQuickItem* mark : index->childItems())
+            for (QQuickItem* inside : mark->childItems())
+                if (inside->objectName() == QStringLiteral("chatIndexMark") && mark->isVisible())
+                    marks.append(inside);
+        QCOMPARE(marks.size(), 12);
+        std::sort(marks.begin(), marks.end(), [](QQuickItem* a, QQuickItem* b) {
+            return a->parentItem()->y() < b->parentItem()->y();
+        });
+        const QPointF at = marks.at(2)->mapToScene({marks.at(2)->width() / 2, marks.at(2)->height() / 2});
+        // Como una persona: encima, sale el principio del mensaje, y entonces el clic.
+        QTest::mouseMove(window, at.toPoint());
+        QTest::qWait(400);
+        QTest::mouseClick(window, Qt::LeftButton, {}, at.toPoint());
+        QTRY_VERIFY2(list->property("contentY").toReal() < before - 100,
+                     qPrintable(QStringLiteral("%1 -> %2").arg(before).arg(list->property("contentY").toReal())));
+        QTRY_VERIFY2(index->property("current").toInt() >= 4 && index->property("current").toInt() <= 5,
+                     qPrintable(index->property("current").toString()));
+        // Y se queda: nada la devuelve al final.
+        QTest::qWait(600);
+        QVERIFY(index->property("current").toInt() <= 5);
+    }
 };
 
 QTEST_MAIN(MainWindowMessagesTest)

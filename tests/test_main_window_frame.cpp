@@ -5,6 +5,10 @@
 
 #include <QScreen>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
 class MainWindowFrameTest : public WindowTestBase {
     Q_OBJECT
 private slots:
@@ -20,11 +24,21 @@ private slots:
         chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
 #ifdef Q_OS_WIN
-        // Sin la franja del sistema, y sin título que Qt pinte encima.
-        QVERIFY(window->flags().testFlag(Qt::ExpandedClientAreaHint));
-        QVERIFY(!window->flags().testFlag(Qt::WindowTitleHint));
-        // Los tres botones son de Hex: los de Qt no siguen el tema.
-        QVERIFY(!window->flags().testFlag(Qt::WindowCloseButtonHint));
+        // Sin la franja del sistema: la quita `TitleBar.hideCaption`, no
+        // `ExpandedClientAreaHint` (con él la ventana perdía clics). Lo de Hex
+        // empieza en el borde de arriba de la ventana.
+        QVERIFY(!window->flags().testFlag(Qt::ExpandedClientAreaHint));
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        const HWND hwnd = reinterpret_cast<HWND>(window->winId());
+        const auto topGap = [hwnd] {
+            RECT outer;
+            GetWindowRect(hwnd, &outer);
+            POINT origin{0, 0};
+            ClientToScreen(hwnd, &origin);
+            return origin.y - outer.top;
+        };
+        QTRY_COMPARE(topGap(), 0L);
+        // Los tres botones son de Hex: los de Windows no siguen el tema.
         QObject* maximize = window->findChild<QObject*>("windowMaximize");
         QVERIFY(maximize && window->findChild<QObject*>("windowMinimize") && window->findChild<QObject*>("windowClose"));
         QVERIFY(window->property("frameButtons").toReal() > 100);

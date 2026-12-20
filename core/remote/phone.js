@@ -107,6 +107,9 @@ async function login() {
 
 // ---- Conexión con Hex: eventos de la conversación ----
 function start() {
+  // Se suelta el campo de la contraseña antes de esconderlo: si no, sigue
+  // siendo el activo e iOS no baja la página que subió para el teclado.
+  if (document.activeElement) document.activeElement.blur();
   $("pair").classList.add("hidden");
   $("app").classList.remove("hidden");
   applyText();
@@ -146,7 +149,11 @@ async function connect() {
           if (line.startsWith("event: ")) name = line.slice(7);
           else if (line.startsWith("data: ")) data += (data ? "\n" : "") + line.slice(6);
         }
-        if (data) handle(name, JSON.parse(data));
+        // Un fallo al pintar no es un corte: se apunta y el canal sigue abierto
+        // (si no, la página se quedaba en "Sin conexión", reintentando sin fin).
+        if (data) {
+          try { handle(name, JSON.parse(data)); } catch (e) { console.error("Hex:", name, e); }
+        }
       }
     }
   } catch (e) { /* cortada */ }
@@ -444,9 +451,13 @@ document.addEventListener("visibilitychange", () => {
 // subida, con la caja alta y un hueco debajo, y el difuminado de iOS 26 en el
 // borde de arriba tapaba la cabecera. Fuera de un campo de texto, a su sitio.
 function unscroll() {
-  const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement && document.activeElement.tagName);
+  // Solo cuenta un campo que se ve: uno escondido con el foco no tiene teclado.
+  const field = document.activeElement;
+  const typing = !!field && /^(INPUT|TEXTAREA)$/.test(field.tagName) && field.getClientRects().length > 0;
   if (!typing && (window.scrollY || document.documentElement.scrollTop)) window.scrollTo(0, 0);
 }
+// Al volver a la página (otra app, el móvil bloqueado), también a su sitio.
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(unscroll, 100); });
 window.addEventListener("scroll", unscroll, { passive: true });
 document.addEventListener("focusout", () => setTimeout(unscroll, 100));
 if (window.visualViewport) visualViewport.addEventListener("resize", () => setTimeout(unscroll, 100));

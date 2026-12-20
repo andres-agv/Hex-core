@@ -81,6 +81,7 @@ Item {
                 onClicked: mark.jump()
             }
             ToolTip {
+                id: hint
                 visible: area.containsMouse
                 delay: 150
                 // A la izquierda de la raya, hacia el texto.
@@ -90,6 +91,18 @@ Item {
                 text: {
                     const line = mark.text.replace(/\s+/g, " ").trim();
                     return line.length > 70 ? line.slice(0, 70) + "…" : (line === "" ? qsTr("(image or file)") : line);
+                }
+                // Con los colores del tema: Fusion le pone de borde el color
+                // del texto, una raya blanca en los temas oscuros.
+                contentItem: Label {
+                    text: hint.text
+                    color: Theme.text
+                    font.pixelSize: Theme.fontSmall
+                }
+                background: Rectangle {
+                    color: Theme.card
+                    border.color: Theme.hairline
+                    radius: 8
                 }
             }
         }

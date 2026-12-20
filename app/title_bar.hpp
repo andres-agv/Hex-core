@@ -14,10 +14,14 @@ class TitleBar : public QObject {
 public:
     using QObject::QObject;
     Q_INVOKABLE void paint(QWindow* window, const QColor& caption, const QColor& text, bool dark) const;
-    // Una ventana sin los botones del sistema (los dibuja Hex) sigue pudiendo
-    // minimizarse desde la barra de tareas y maximizarse con el teclado o al
-    // arrastrarla arriba: Windows lo permite solo si el estilo lo dice.
-    Q_INVOKABLE void keepControls(QWindow* window) const;
+    // Quita la franja del título y deja la ventana entera para Hex (que pone
+    // su barra y sus botones), con lo demás de Windows intacto: el borde, la
+    // sombra, encajarla en los lados, minimizar y maximizar. Se le dice a
+    // Windows que no reserve sitio para el título (WM_NCCALCSIZE) y que el
+    // borde de arriba se agarra para cambiar el tamaño (WM_NCHITTEST). No se usa
+    // `Qt.ExpandedClientAreaHint`: con él la ventana se pintaba con retraso y
+    // perdía clics (las rayas del índice, filas de la lista).
+    Q_INVOKABLE void hideCaption(QWindow* window) const;
 };
 
 }

@@ -45,6 +45,8 @@ function applyLook(theme, accent) {
   lastLook = look;
   const p = PALETTES[theme] || PALETTES.graphite;
   const a = (ACCENTS[accent] || ACCENTS.mint)[p.light ? "light" : "dark"];
+  // Uno a uno en el estilo de la página: un <style> escrito aquí lo bloquea
+  // la política de seguridad de la página (`style-src 'self'`).
   const root = document.documentElement.style;
   for (const k of ["sidebar", "window", "surface", "hover", "hairline", "code", "card", "text", "soft", "muted", "dim", "danger"])
     root.setProperty("--" + k, p[k]);
@@ -184,6 +186,16 @@ function renderTools(body) {
 
 function setOption(key, value) { post("/api/option", { key, value }); }
 
+// El tema o el acento se ven al momento, con su marca; Hex lo confirma
+// después con su estado.
+function pickLook(key, value) {
+  if (!state.options) return;
+  state.options[key] = value;
+  applyLook(state.options.theme, state.options.accent);
+  renderSheet();
+  setOption(key, value);
+}
+
 function choiceList(parent, items, current, onPick, disabled) {
   for (const it of items) {
     const b = el("button", "choice" + (it.file === current ? " on" : ""), it.label);
@@ -219,7 +231,7 @@ function renderSettings(body) {
     // Su nombre: «themeGraphite», «themeBlack»… en phone-text.js.
     const b = el("button", "theme-chip" + (o.theme === id ? " on" : ""), t("theme" + id[0].toUpperCase() + id.slice(1)));
     b.style.background = p.window; b.style.color = p.text;
-    b.onclick = () => setOption("theme", id);
+    b.onclick = () => pickLook("theme", id);
     themes.appendChild(b);
   }
   look.appendChild(themes);
@@ -229,7 +241,7 @@ function renderSettings(body) {
     const b = el("button", "swatch" + (o.accent === id ? " on" : ""));
     b.style.background = ACCENTS[id][light ? "light" : "dark"][0];
     b.setAttribute("aria-label", id);
-    b.onclick = () => setOption("accent", id);
+    b.onclick = () => pickLook("accent", id);
     accents.appendChild(b);
   }
   look.appendChild(accents);

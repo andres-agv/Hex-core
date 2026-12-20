@@ -256,3 +256,15 @@ details.command summary::before { content: ">_ "; color: var(--muted); }
 details.command.failed summary::before { color: var(--danger); }
 details.command .cmd-status { color: var(--danger); margin-left: 8px; font-family: inherit; }
 details.command pre { margin: 6px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--code); border: 1px solid var(--hairline); white-space: pre-wrap; word-break: break-all; max-height: 280px; overflow-y: auto; font: 12.5px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--text); }
+/* Anclada en la pantalla de inicio, iOS 26 le daba a la página un alto menor
+   que la pantalla (lo que mide la barra de estado; fallo 301108 de WebKit, con
+   `black-translucent`, que siguen teniendo los iconos anclados antes): todo
+   quedaba más arriba, con un hueco debajo de la caja y del menú. Se estira
+   hasta el borde de verdad; `min` con 100lvh hace que donde no falla no sobre
+   nada ni se pueda desplazar. */
+@media (display-mode: standalone) {
+  :root { --full-h: min(100lvh, calc(100dvh + env(safe-area-inset-top))); }
+  html { min-height: var(--full-h); }
+  body { height: var(--full-h); }
+  .drawer-shade, .drawer, .sheet { bottom: auto; height: var(--full-h); }
+}

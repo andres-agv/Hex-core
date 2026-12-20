@@ -521,10 +521,11 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   `Main.qml` se la da a la ventana, porque los controles heredan la de la ventana
   y no la de la aplicación). Solo hay redonda y negrita, con sus cursivas: los
   pesos intermedios van al más cercano. El chat a 15 px (`Theme.fontChat`).
-  Se dibuja por curvas (`CurveTextRendering` en `applyStyle`) y sin ajuste a
-  los píxeles (`PreferNoHinting`, en la aplicación y en la ventana): con el
-  ajuste, Lato perdía trazos finos (la barra de la «e»); con el dibujo del
-  sistema sin ajuste, unas letras salían más gruesas que otras.
+  Se dibuja con el rasterizado del sistema (`NativeTextRendering` en
+  `applyStyle`) y sin ajuste a los píxeles (`PreferNoHinting`, en la aplicación
+  y en la ventana): con el ajuste, Lato perdía trazos finos (la barra de la «e»).
+  No se dibuja por curvas (`CurveTextRendering`): las letras salen más
+  parejas, pero con conversaciones largas la ventana iba a tirones.
 - **Aspecto**: sobrio, un solo acento. Colores y medidas salen todos de
   `Theme.qml` (singleton); las pantallas no escriben colores sueltos. Hay tres
   temas en `Theme.palettes` (grafito, el de siempre; negro; claro), todos con
@@ -538,13 +539,17 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   título de Windows sigue al tema (`TitleBar.paint` en `app/title_bar.cpp`, con
   DWM: fondo y borde `Theme.window`, texto `Theme.textSoft`, botones oscuros si
   el tema lo es); en Windows 10 solo cambia el modo oscuro. En Windows la
-  ventana no tiene la franja del título (`ownBar` en `Main.qml`:
-  `Qt.ExpandedClientAreaHint` y `NoTitleBarBackgroundHint`, de Qt 6.9, y sin
-  `WindowTitleHint` ni los avisos de botones, para que Qt no pinte nada
-  encima); la sombra y los bordes siguen siendo del sistema, y los tres botones
-  son `WindowButtons.qml` (los que pinta Qt no siguen el tema: se quedaban en
-  blanco al pasar). `TitleBar.keepControls` devuelve al estilo de la ventana
-  minimizar y maximizar, para la barra de tareas y el teclado. Arriba va `TitleStrip.qml`
+  ventana no tiene la franja del título (`ownBar` en `Main.qml`): es una
+  ventana normal y `TitleBar.hideCaption` le dice a Windows que no reserve
+  sitio para el título (`WM_NCCALCSIZE`, con un filtro de mensajes nativos) y
+  que el borde de arriba se agarra para cambiar el tamaño (`WM_NCHITTEST`); la
+  sombra, los bordes, encajarla en los lados, minimizar y maximizar siguen
+  siendo del sistema. No usar `Qt.ExpandedClientAreaHint` (ni
+  `NoTitleBarBackgroundHint`): con él la ventana se pintaba con retraso y
+  perdía clics (las rayas del índice no saltaban, filas de la lista sin abrir),
+  y las pruebas no lo ven porque mandan el ratón directamente a la ventana. Los tres botones
+  son `WindowButtons.qml` (los de Windows no siguen el tema: se quedaban en
+  blanco al pasar). Arriba va `TitleStrip.qml`
   (alto `Theme.barHeight`): el modelo (`ConversationHeader`), el botón del
   panel lateral y, con la barra lateral plegada, los dos que la sustituyen; a
   su derecha se deja el ancho de esos botones (`frameButtons`). Lo
@@ -1212,15 +1217,28 @@ subir una y el razonamiento (sale lo que el modelo admite; sin nada, no
 sale). Arriba a la derecha, una píldora con el rosco del contexto y los
 tok/s de la última respuesta, como la tarjeta del motor; pulsada, dice las
 cifras. Conversación nueva, en el menú. La cabecera nombra el modelo como el
-catálogo, en una línea. La página va de un solo color hasta arriba
-(`black-translucent` en el iPhone). Toda cabecera pegada arriba tiene que ser
+catálogo, en una línea. Anclada en la pantalla de inicio del iPhone, la
+barra de estado es `default`: la página empieza debajo de la hora y esa franja
+toma `theme-color`. Con `black-translucent` la página subía bajo la hora e iOS
+26 le ponía encima su difuminado del borde, que se comía la cabecera y que
+ningún CSS quita; iOS guarda ese valor al anclarla (hay que volver a anclarla
+para que cambie). Toda cabecera pegada arriba tiene que ser
 `position: fixed`: Safari 26 toma un elemento fijo de arriba por la barra de
 la página y no lo difumina; uno normal lo toma por contenido y le pone encima
 su difuminado del borde (le pasaba a la de la conversación, 2026-12-16). Y
 opaca, sin `backdrop-filter`: de ella saca Safari el color de arriba, y
 semitransparente se quedaba con el de antes hasta girar el móvil. Los mensajes
 pasan por debajo (`--head-h`) y se funden con ella en un degradado corto. iOS también sube la página entera al abrir el
-teclado y a veces no la baja: `unscroll` la devuelve a su sitio. El color de
+teclado y a veces no la baja: `unscroll` la devuelve a su sitio (un campo
+escondido con el foco no cuenta como escribir, y al entrar se suelta el de la
+contraseña). Con `black-translucent` (iconos anclados antes del cambio), iOS
+26 le da un alto menor que la pantalla (fallo 301108 de WebKit): la regla de
+`display-mode: standalone` de phone.css la estira (`--full-h`). Un fallo al
+pintar un evento no corta el canal (se apunta en la consola): antes se veía
+como "Sin conexión" reintentando sin fin. El tema y el acento se aplican al
+tocarlos, sin esperar a Hex (antes hacía falta tocar dos veces en el iPhone).
+Los colores van uno a uno con `setProperty`: un `<style>` creado desde el
+código lo bloquea la política de seguridad de la página (`style-src 'self'`). El color de
 la barra del sistema sigue al menú al abrirlo y cerrarlo. La app de la
 pantalla de inicio del iPhone guarda el estilo de la barra al añadirla: si
 cambia, hay que quitarla y añadirla otra vez.
