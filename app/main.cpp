@@ -1,6 +1,6 @@
 #include <QCommandLineParser>
 #include <QDir>
-#include <QGuiApplication>
+#include <QApplication>
 #include <QIcon>
 #include <QLocale>
 #include <QQmlApplicationEngine>
@@ -9,8 +9,10 @@
 #include <QtWebEngineQuick>
 
 #include "app_log.hpp"
+#include "background.hpp"
 #include "backend.hpp"
 #include "desktop_entry.hpp"
+#include "system_start.hpp"
 #include "hexcore/chat_session.hpp"
 #include "hexcore/conversation_store.hpp"
 #include "hexcore/memory/memory_service.hpp"
@@ -24,7 +26,8 @@ int main(int argc, char* argv[]) {
     // El panel lateral enseña HTML con WebEngine: hay que decirlo antes de
     // crear la aplicación (comparte el contexto de OpenGL con la ventana).
     QtWebEngineQuick::initialize();
-    QGuiApplication app(argc, argv);
+    // QApplication y no QGuiApplication: el icono junto al reloj es de Qt Widgets.
+    QApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("Hex-core"));
     QGuiApplication::setApplicationVersion(hexcore::version());
     QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/qt/qml/HexCore/assets/hex.png")));
@@ -56,6 +59,8 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("lang"), QStringLiteral("Interface language for this run: en or es."), QStringLiteral("code")},
         {QStringLiteral("data"), QStringLiteral("Folder where conversations and settings are kept."),
          QStringLiteral("folder"), QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)},
+        {QStringLiteral("background"),
+         QStringLiteral("Start without showing the window, as when the computer starts.")},
         {QStringLiteral("reset-account"),
          QStringLiteral("Delete the account used from the phone and other computers; the first one to arrive from home creates a new one.")},
     });
@@ -75,6 +80,9 @@ int main(int argc, char* argv[]) {
     bool heldByAnother = false;
     const std::unique_ptr<QLockFile> dataLock = hasData ? hexui::lockDataFolder(data, &heldByAnother) : nullptr;
     if (heldByAnother) {
+        // El que ya está abierto (quizá escondido) enseña su ventana.
+        if (hexui::Background::askToShow(hexui::Background::serverName(data)))
+            return 0;
         // El idioma, mirando los ajustes sin abrirlos (abrirlos los reescribe).
         const QString chosen = parser.isSet(QStringLiteral("lang"))
             ? parser.value(QStringLiteral("lang"))
@@ -150,7 +158,17 @@ int main(int argc, char* argv[]) {
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-    hexui::loadMainWindow(engine, chat, settings, storageError, memoryStore.isOpen() ? &memory : nullptr, &remote);
+    // Al iniciar sesión arranca escondido, si cerrar lo deja en segundo plano
+    // (si no, no habría cómo llegar a la ventana).
+    const bool hidden = parser.isSet(QStringLiteral("background")) && settings.keepInBackground();
+    hexui::loadMainWindow(engine, chat, settings, storageError, memoryStore.isOpen() ? &memory : nullptr, &remote,
+                          hidden);
+    std::unique_ptr<hexui::Background> background;
+    if (auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0)))
+        background = std::make_unique<hexui::Background>(window, settings, hexui::Background::serverName(data));
+    // Abrir Hex al iniciar sesión, como digan los ajustes (solo si está instalado).
+    hexui::SystemStart systemStart(hexui::SystemStart::installedProgram(), hexui::SystemStart::defaultPlace());
+    systemStart.follow(settings);
     hexui::startChat(engine, chat, settings);
     return app.exec();
 }

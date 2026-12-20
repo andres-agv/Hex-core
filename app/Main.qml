@@ -78,7 +78,7 @@ ApplicationWindow {
         { group: qsTr("Assistant"), name: qsTr("Memory"), about: qsTr("What Hex remembers between conversations. Only what you ask it to remember, and you can see and forget all of it."), icon: "bookmark", page: 10, ready: true },
         { group: qsTr("Assistant"), name: qsTr("Web"), about: qsTr("Whether the model may search the web and read pages, and which search engine it uses."), icon: "globe", page: 3, ready: true },
         { group: qsTr("Assistant"), name: qsTr("Tools"), icon: "wrench", page: 7, ready: false },
-        { group: qsTr("Application"), name: qsTr("Interface"), about: qsTr("How Hex looks: the window colours, the accent and the language. Everything applies at once."), icon: "palette", page: 4, ready: true },
+        { group: qsTr("Application"), name: qsTr("Interface"), about: qsTr("How Hex looks and starts: the colours, the accent, the language, and whether it stays on in the background. Everything applies at once."), icon: "palette", page: 4, ready: true },
         { group: qsTr("Application"), name: qsTr("Data"), about: qsTr("Where your conversations, models and settings are kept on this computer."), icon: "database", page: 5, ready: true },
         { group: qsTr("Application"), name: qsTr("Updates"), about: qsTr("New versions of Hex and of the Héctor engine. Nothing is installed without asking you."), icon: "refresh-cw", page: 6, ready: true },
         { group: qsTr("Devices"), name: qsTr("External access"), about: qsTr("Use Hex from your phone. Nothing is reachable from outside until you turn it on."), icon: "smartphone", page: 8, ready: true }

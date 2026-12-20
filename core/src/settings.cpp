@@ -30,6 +30,8 @@ const QLatin1String kAccent("interface/accent");
 const QStringList kAccents = {QStringLiteral("mint"), QStringLiteral("blue"), QStringLiteral("violet"),
                               QStringLiteral("amber"), QStringLiteral("rose"), QStringLiteral("neutral")};
 const QLatin1String kWebAllowed("web/allowed");
+const QLatin1String kStartWithSystem("system/start_with_system");
+const QLatin1String kKeepInBackground("system/keep_in_background");
 const QLatin1String kAgentTools("agent/tools");
 const QLatin1String kAgentOverrides("agent/profiles");
 const QLatin1String kMemoryEnabled("memory/enabled");
@@ -110,6 +112,8 @@ void Settings::open(const QString& file) {
                 m_credentials.insert(engine, value);
     }
     m_webAllowed = m_file->value(kWebAllowed, true).toBool();
+    m_startWithSystem = m_file->value(kStartWithSystem, true).toBool();
+    m_keepInBackground = m_file->value(kKeepInBackground, true).toBool();
     m_agentToolsChosen = m_file->contains(kAgentTools);
     // Como texto: una lista vacía también es una elección.
     m_agentTools = m_file->value(kAgentTools).toString().split(QLatin1Char(','), Qt::SkipEmptyParts);
@@ -161,6 +165,8 @@ void Settings::open(const QString& file) {
     emit themeChanged();
     emit accentChanged();
     emit webAllowedChanged();
+    emit startWithSystemChanged();
+    emit keepInBackgroundChanged();
     emit memoryEnabledChanged();
     emit lanAccessChanged();
     emit tailscaleAccessChanged();
@@ -372,6 +378,22 @@ void Settings::setWebAllowed(bool allowed) {
     m_webAllowed = allowed;
     store(kWebAllowed, allowed);
     emit webAllowedChanged();
+}
+
+void Settings::setStartWithSystem(bool on) {
+    if (on == m_startWithSystem)
+        return;
+    m_startWithSystem = on;
+    store(kStartWithSystem, on);
+    emit startWithSystemChanged();
+}
+
+void Settings::setKeepInBackground(bool on) {
+    if (on == m_keepInBackground)
+        return;
+    m_keepInBackground = on;
+    store(kKeepInBackground, on);
+    emit keepInBackgroundChanged();
 }
 
 void Settings::setTailscaleAccess(bool enabled) {

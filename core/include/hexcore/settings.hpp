@@ -39,6 +39,8 @@ class Settings : public QObject {
     Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY themeChanged)
     Q_PROPERTY(QString accent READ accent WRITE setAccent NOTIFY accentChanged)
     Q_PROPERTY(bool webAllowed READ webAllowed WRITE setWebAllowed NOTIFY webAllowedChanged)
+    Q_PROPERTY(bool startWithSystem READ startWithSystem WRITE setStartWithSystem NOTIFY startWithSystemChanged)
+    Q_PROPERTY(bool keepInBackground READ keepInBackground WRITE setKeepInBackground NOTIFY keepInBackgroundChanged)
     Q_PROPERTY(bool memoryEnabled READ memoryEnabled WRITE setMemoryEnabled NOTIFY memoryEnabledChanged)
     Q_PROPERTY(bool lanAccess READ lanAccess WRITE setLanAccess NOTIFY lanAccessChanged)
     Q_PROPERTY(bool tailscaleAccess READ tailscaleAccess WRITE setTailscaleAccess NOTIFY tailscaleAccessChanged)
@@ -136,6 +138,15 @@ public:
     // de entrada.
     bool webAllowed() const { return m_webAllowed; }
     void setWebAllowed(bool allowed);
+
+    // Que Hex se abra en segundo plano al iniciar sesión en el equipo (solo
+    // vale en un Hex instalado: lo apunta `SystemStart`). Encendido de entrada.
+    bool startWithSystem() const { return m_startWithSystem; }
+    void setStartWithSystem(bool on);
+    // Que cerrar la ventana la esconda y Hex siga (el móvil, el motor
+    // prestado), con su icono junto al reloj. Encendido de entrada.
+    bool keepInBackground() const { return m_keepInBackground; }
+    void setKeepInBackground(bool on);
 
     // Las herramientas del modo agente que la persona tiene encendidas (sus
     // ids): valen para todas las conversaciones de agente. `agentToolsChosen`
@@ -283,6 +294,8 @@ signals:
     void themeChanged();
     void accentChanged();
     void webAllowedChanged();
+    void startWithSystemChanged();
+    void keepInBackgroundChanged();
     void agentOverridesChanged();
     void memoryEnabledChanged();
     void lanAccessChanged();
@@ -319,6 +332,8 @@ private:
     void storeCredentials();
 
     bool m_webAllowed = true;
+    bool m_startWithSystem = true;
+    bool m_keepInBackground = true;
     bool m_agentToolsChosen = false;
     QStringList m_agentTools;
     QJsonObject m_agentOverrides;    // nombre del fichero → bloque

@@ -74,4 +74,44 @@ bool installDesktopEntry(const QString& appImage, const QString& dataHome, QStri
     return writeIfChanged(home.filePath(QStringLiteral("applications/%1.desktop").arg(id)), entry.toUtf8(), error);
 }
 
+namespace {
+
+QString autostartPath(const QString& configHome) {
+    return QDir(configHome).filePath(QStringLiteral("autostart/%1.desktop").arg(QLatin1String(kDesktopId)));
+}
+
+QString autostartEntry(const QString& program) {
+    return QStringLiteral("[Desktop Entry]\n"
+                          "Type=Application\n"
+                          "Name=Hex\n"
+                          "Exec=%1 --background\n"
+                          "Icon=%2\n"
+                          "Terminal=false\n"
+                          "X-GNOME-Autostart-enabled=true\n")
+        .arg(quoted(program), QLatin1String(kDesktopId));
+}
+
+}
+
+bool installAutostartEntry(const QString& program, const QString& configHome, QString* error) {
+    if (program.isEmpty() || configHome.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("no program or config folder");
+        return false;
+    }
+    return writeIfChanged(autostartPath(configHome), autostartEntry(program).toUtf8(), error);
+}
+
+bool removeAutostartEntry(const QString& configHome) {
+    QFile entry(autostartPath(configHome));
+    return !entry.exists() || entry.remove();
+}
+
+bool hasAutostartEntry(const QString& configHome, const QString& program) {
+    QFile entry(autostartPath(configHome));
+    if (!entry.open(QIODevice::ReadOnly))
+        return false;
+    return program.isEmpty() || QString::fromUtf8(entry.readAll()) == autostartEntry(program);
+}
+
 }

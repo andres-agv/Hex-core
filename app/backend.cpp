@@ -3,6 +3,7 @@
 #include "links.hpp"
 #include "markdown.hpp"
 #include "panel_tabs.hpp"
+#include "system_start.hpp"
 #include "title_bar.hpp"
 #include "web_guard.hpp"
 
@@ -135,7 +136,7 @@ void connectWebSettings(hexcore::WebClient& web, hexcore::Settings& settings) {
 
 void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, hexcore::Settings& settings,
                     const QString& storageError, hexcore::memory::MemoryService* memory,
-                    hexcore::RemoteServer* remote) {
+                    hexcore::RemoteServer* remote, bool hidden) {
     applyStyle();
     qmlRegisterUncreatableType<hexcore::ChatSession>("HexCore.Backend", 1, 0, "ChatSession",
                                                      QStringLiteral("la crea la aplicación"));
@@ -161,6 +162,10 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     qmlRegisterSingletonInstance("HexCore.Backend", 1, 0, "Markdown", &markdown);
     static TitleBar titleBar;
     qmlRegisterSingletonInstance("HexCore.Backend", 1, 0, "TitleBar", &titleBar);
+    // Para Ajustes: si este Hex se puede abrir al iniciar sesión. Quien lo
+    // apunta de verdad es el de `main.cpp`, que sigue a los ajustes.
+    static SystemStart systemStart(SystemStart::installedProgram(), SystemStart::defaultPlace());
+    qmlRegisterSingletonInstance("HexCore.Backend", 1, 0, "SystemStart", &systemStart);
     // El panel lateral: lo abierto, qué clase de fichero es cada cosa, dónde va
     // un enlace y lo que puede pedir una página.
     qmlRegisterType<PanelTabs>("HexCore.Backend", 1, 0, "PanelTabs");
@@ -188,7 +193,8 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
                                  {QStringLiteral("remote"), QVariant::fromValue(remote)},
                                  {QStringLiteral("lender"), QVariant::fromValue(host->lender())},
                                  {QStringLiteral("engineLink"), QVariant::fromValue(host->link())},
-                                 {QStringLiteral("storageError"), storageError}});
+                                 {QStringLiteral("storageError"), storageError},
+                                 {QStringLiteral("visible"), !hidden}});
     engine.loadFromModule("HexCore", "Main");
 }
 

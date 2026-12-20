@@ -16,4 +16,13 @@ inline constexpr char kDesktopId[] = "hex-core";
 // entrada apunta al sitio nuevo). Si no puede, dice por qué en `error`.
 bool installDesktopEntry(const QString& appImage, const QString& dataHome, QString* error = nullptr);
 
+// Que el escritorio abra Hex al iniciar sesión, en segundo plano
+// (`--background`): `<configHome>/autostart/hex-core.desktop`, que abre
+// `program`. `configHome` es `~/.config`. Solo escribe si cambia.
+bool installAutostartEntry(const QString& program, const QString& configHome, QString* error = nullptr);
+// Quita esa entrada, si está. Devuelve si ya no queda.
+bool removeAutostartEntry(const QString& configHome);
+// Si está puesta (para `program`, si se da).
+bool hasAutostartEntry(const QString& configHome, const QString& program = {});
+
 }

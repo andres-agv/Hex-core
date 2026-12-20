@@ -3,8 +3,8 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import HexCore.Backend
 
-// Configuración › Interfaz: tema, color de acento e idioma. Todo se aplica al
-// momento.
+// Configuración › Interfaz: tema, color de acento e idioma, y cómo arranca y
+// se cierra Hex. Todo se aplica al momento.
 SettingsPage {
     id: page
     required property AppSettings settings
@@ -70,6 +70,34 @@ SettingsPage {
                     // Al elegir, el ComboBox suelta el enlace: se vuelve a atar.
                     follow()
                 }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: qsTr("Startup and closing")
+        SettingRow {
+            title: qsTr("Open Hex when the computer starts")
+            // Solo un Hex instalado se apunta: una copia suelta no.
+            description: SystemStart.available
+                ? qsTr("It starts in the background, with its icon next to the clock.")
+                : qsTr("Only for an installed Hex.")
+            HxSwitch {
+                objectName: "settingsStartWithSystem"
+                text: qsTr("Open Hex when the computer starts")
+                enabled: SystemStart.available
+                on: SystemStart.available && page.settings.startWithSystem
+                onClicked: page.settings.startWithSystem = !page.settings.startWithSystem
+            }
+        }
+        SettingRow {
+            title: qsTr("Keep running when the window is closed")
+            description: qsTr("The phone and the lent engine keep working. To quit, use the icon next to the clock.")
+            HxSwitch {
+                objectName: "settingsKeepInBackground"
+                text: qsTr("Keep running when the window is closed")
+                on: page.settings.keepInBackground
+                onClicked: page.settings.keepInBackground = !page.settings.keepInBackground
             }
         }
     }

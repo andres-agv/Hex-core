@@ -1375,6 +1375,32 @@ Para ejecutar `build\hex-core.exe` hace falta `C:\Qt\6.11.3\msvc2022_64\bin` en
 el `PATH`. Al configurar salen dos avisos inofensivos (`WrapVulkanHeaders` y
 `Qt6TaskTree`): son piezas opcionales que no usamos.
 
+## Segundo plano y arranque con el sistema
+
+Ajustes › Interfaz › «Al iniciar y al cerrar», los dos encendidos de entrada
+(`Settings::keepInBackground`, `startWithSystem`). `hexui::Background`
+(`app/background.*`, lo crea `main.cpp`): con `keepInBackground`, cerrar la
+ventana la esconde y Hex sigue (el móvil, el motor prestado, el modelo
+cargado); el icono junto al reloj (`QSystemTrayIcon`: por eso Hex es
+`QApplication` y enlaza Qt Widgets) la abre o sale de Hex. Sin bandeja (GNOME
+sin extensión) se minimiza. `quitOnLastWindowClosed` va apagado: Hex sale al
+cerrar sin segundo plano, desde el menú del icono, al apagar el equipo
+(`commitDataRequest`) o al actualizar (`quitRequested`). Un segundo Hex con la
+misma carpeta de datos llama al primero por un `QLocalServer`
+(`Background::serverName`, de la ruta de los datos) para que enseñe la ventana
+y se va; si no contesta, sale «ya está abierto» como antes.
+
+`hexui::SystemStart` (`app/system_start.*`) apunta `hex-core --background` en
+el inicio de sesión: en Windows el valor «Hex» de
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (el desinstalador lo
+quita, `[Registry]` de `hex.iss`); en Linux `~/.config/autostart/hex-core.desktop`
+(`installAutostartEntry`). Solo en un Hex instalado (en Windows, con
+`unins000.exe` al lado; en Linux, el AppImage): una compilación suelta no se
+apunta y Ajustes lo dice. Al arrancar se reescribe, por si Hex se movió.
+`--background` crea la ventana escondida (`loadMainWindow(..., hidden)`) si
+cerrar la deja en segundo plano. Las pruebas (`test_background`) usan una clave
+del registro y una carpeta suyas, nunca las de verdad.
+
 ## Instalador para Windows
 
 `packaging\windows\build-installer.ps1` compila en Release (`build-rel`), prepara

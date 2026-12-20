@@ -1471,6 +1471,36 @@
 <context>
     <name>InterfacePage</name>
     <message>
+        <location filename="../InterfacePage.qml"/>
+        <source>Startup and closing</source>
+        <translation>Al iniciar y al cerrar</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml"/>
+        <source>Open Hex when the computer starts</source>
+        <translation>Abrir Hex al iniciar el equipo</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml"/>
+        <source>It starts in the background, with its icon next to the clock.</source>
+        <translation>Se abre en segundo plano, con su icono junto al reloj.</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml"/>
+        <source>Only for an installed Hex.</source>
+        <translation>Solo en un Hex instalado.</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml"/>
+        <source>Keep running when the window is closed</source>
+        <translation>Seguir abierto al cerrar la ventana</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml"/>
+        <source>The phone and the lent engine keep working. To quit, use the icon next to the clock.</source>
+        <translation>El móvil y el motor prestado siguen funcionando. Para salir, usa el icono junto al reloj.</translation>
+    </message>
+    <message>
         <location filename="../InterfacePage.qml" line="13"/>
         <source>Appearance</source>
         <translation>Aspecto</translation>
@@ -1732,8 +1762,8 @@
     </message>
     <message>
         <location filename="../Main.qml" line="81"/>
-        <source>How Hex looks: the window colours, the accent and the language. Everything applies at once.</source>
-        <translation>Cómo se ve Hex: los colores de la ventana, el acento y el idioma. Todo se aplica al momento.</translation>
+        <source>How Hex looks and starts: the colours, the accent, the language, and whether it stays on in the background. Everything applies at once.</source>
+        <translation>Cómo se ve y arranca Hex: los colores, el acento, el idioma y si sigue encendido en segundo plano. Todo se aplica al momento.</translation>
     </message>
     <message>
         <location filename="../Main.qml" line="82"/>
@@ -4067,6 +4097,19 @@
         <location filename="../../core/src/web_text.cpp" line="526"/>
         <source>Only the web ports 80 and 443 are read.</source>
         <translation>Solo se leen los puertos web 80 y 443.</translation>
+    </message>
+</context>
+<context>
+    <name>hexui::Background</name>
+    <message>
+        <location filename="../background.cpp"/>
+        <source>Open Hex</source>
+        <translation>Abrir Hex</translation>
+    </message>
+    <message>
+        <location filename="../background.cpp"/>
+        <source>Quit Hex</source>
+        <translation>Salir de Hex</translation>
     </message>
 </context>
 <context>

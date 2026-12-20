@@ -103,6 +103,11 @@ target_compile_definitions(test_remote_limits PRIVATE FAKE_RUNTIME="$<TARGET_FIL
 add_dependencies(test_remote_limits fake_runtime)
 add_test(NAME RemoteLimitsTest COMMAND test_remote_limits)
 
+# Con Qt Widgets: QApplication, como Hex, para que haya icono junto al reloj.
+qt_add_executable(test_background test_background.cpp)
+target_link_libraries(test_background PRIVATE Qt6::Test Qt6::Widgets hexui)
+add_test(NAME BackgroundTest COMMAND test_background)
+
 qt_add_executable(test_markdown test_markdown.cpp)
 target_link_libraries(test_markdown PRIVATE Qt6::Test hexui)
 add_test(NAME MarkdownTest COMMAND test_markdown)

@@ -2,7 +2,8 @@
 # cargar las mismas pantallas.
 qt_add_library(hexui STATIC backend.hpp backend.cpp markdown.hpp markdown.cpp markdown_highlight.cpp title_bar.hpp title_bar.cpp
                desktop_entry.hpp desktop_entry.cpp web_guard.hpp web_guard.cpp
-               panel_tabs.hpp panel_tabs.cpp links.hpp links.cpp)
+               panel_tabs.hpp panel_tabs.cpp links.hpp links.cpp
+               system_start.hpp system_start.cpp background.hpp background.cpp)
 set_source_files_properties(Theme.qml Helpers.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(hexui
     URI HexCore
@@ -31,7 +32,7 @@ qt_add_resources(hexui "hexui_fonts" PREFIX "/fonts" BASE "${CMAKE_SOURCE_DIR}/t
     FILES "${CMAKE_SOURCE_DIR}/third_party/lato/Lato-Regular.ttf" "${CMAKE_SOURCE_DIR}/third_party/lato/Lato-Italic.ttf"
           "${CMAKE_SOURCE_DIR}/third_party/lato/Lato-Bold.ttf" "${CMAKE_SOURCE_DIR}/third_party/lato/Lato-BoldItalic.ttf")
 target_include_directories(hexui PUBLIC .)
-target_link_libraries(hexui PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::WebEngineQuick hexcore PRIVATE Qt6::Network)
+target_link_libraries(hexui PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::WebEngineQuick hexcore PRIVATE Qt6::Network Qt6::Widgets)
 if(WIN32)
     target_link_libraries(hexui PRIVATE dwmapi)
 endif()
@@ -42,7 +43,7 @@ if(WIN32)
     target_sources(hex-core PRIVATE hex-core.rc)
 endif()
 set_target_properties(hex-core PROPERTIES WIN32_EXECUTABLE ON)
-target_link_libraries(hex-core PRIVATE hexui hexuiplugin)
+target_link_libraries(hex-core PRIVATE hexui hexuiplugin Qt6::Widgets)
 if(WIN32)
     target_link_libraries(hex-core PRIVATE dbghelp)
 endif()

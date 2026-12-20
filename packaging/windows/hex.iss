@@ -70,6 +70,11 @@ Type: filesandordirs; Name: "{app}\*.dll"
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[Registry]
+; «Abrir Hex al iniciar el equipo» lo apunta Hex (`SystemStart`), no el
+; instalador; al desinstalar se quita.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Hex"; Flags: uninsdeletevalue dontcreatekey
+
 [Icons]
 Name: "{autoprograms}\Hex"; Filename: "{app}\hex-core.exe"
 Name: "{autodesktop}\Hex"; Filename: "{app}\hex-core.exe"; Tasks: desktopicon
