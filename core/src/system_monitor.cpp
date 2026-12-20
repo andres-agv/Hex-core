@@ -102,15 +102,15 @@ QString SystemMonitor::instructions() const {
 }
 
 ToolActivity SystemMonitor::writing() const {
-    return {tr("Looking at the computer…"), QString()};
+    return {tr("Looking at the computer…"), QStringLiteral("computer")};
 }
 
 ToolActivity SystemMonitor::running(const ToolCall&) const {
-    return {tr("Measuring the computer…"), QString()};
+    return {tr("Measuring the computer…"), QStringLiteral("computer")};
 }
 
 ToolActivity SystemMonitor::afterwards() const {
-    return {tr("Writing the answer…"), QString()};
+    return {tr("Writing the answer…"), QStringLiteral("computer")};
 }
 
 QString SystemMonitor::unavailable() const {

@@ -31,7 +31,8 @@
 // elemento es una llamada ({"name", "arguments"}), una lista de ellas o un texto que se dice
 // tal cual. Acabado el guion contesta lo de siempre; en el eco las marcas de las
 // herramientas salen entre paréntesis («(tools)», «(tool_call)»). Si el turno no trae «<tool_response>»
-// en `stop_tokens`, la vuelta acaba con un error `missing_stop`.
+// en `stop_tokens`, la vuelta acaba con un error `missing_stop`. Un texto del guion tras el que
+// la app le recuerda los pasos del plan que quedan cuenta como dicho: sigue con el elemento siguiente.
 // Modelo de imagen: si la ruta del modelo lleva «flux», anuncia `kind: image` y contesta
 // peticiones `image` con progreso y un `image_result` de un solo color (sacado del prompt;
 // con referencias, el rojo a 255) y semilla 42 si no se pide otra. Un prompt con «lento»
@@ -89,6 +90,18 @@ int roundsDone(const QString& prompt) {
         ++count;
     }
     return count;
+}
+// Por dónde va el guion de --calls: las vueltas hechas y, si la app ya le ha
+// devuelto el turno por acabar con pasos del plan sin hacer, un texto del guion
+// (lo que dijo al pararse) que ya se dijo.
+int scriptRound(const QString& prompt) {
+    const QString turn = prompt.mid(prompt.lastIndexOf(QStringLiteral("<user>")));
+    // Las vueltas que la app ya no le da (no cabían) también están hechas; en
+    // los guiones que llegan a eso cada vuelta es una llamada.
+    static const QRegularExpression folded(QStringLiteral("removed my first (\\d+) tool calls"));
+    const QRegularExpressionMatch removed = folded.match(turn);
+    return roundsDone(prompt) + (turn.contains(QStringLiteral("your plan still has steps")) ? 1 : 0) +
+           (removed.hasMatch() ? removed.captured(1).toInt() : 0);
 }
 const QString kThinkClose = QStringLiteral("</think>");
 const QString kMarker = QStringLiteral("[img]");
@@ -511,11 +524,9 @@ int main(int argc, char* argv[]) {
                 emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible}});
                 finish = "stop";
             } else if (preformatted && text.contains(QStringLiteral("<tools>")) &&
-                       roundsDone(text) <
-                           script.size() &&
-                       declared(text, script.at(int(roundsDone(text))))) {
+                       scriptRound(text) < script.size() && declared(text, script.at(scriptRound(text)))) {
                 // La vuelta siguiente del guion.
-                const int round = int(roundsDone(text));
+                const int round = scriptRound(text);
                 const QJsonValue step = script.at(round);
                 const QJsonArray calls = step.isArray() ? step.toArray() : QJsonArray{step};
                 // Si el prompt deja el pensamiento abierto, razona antes de llamar.

@@ -160,7 +160,7 @@ Item {
             onAccepted: {
                 const asked = text
                 text = ""
-                side.tabs.openPage(Links.typed(asked))
+                side.tabs.openPage(Links.typed(asked), true)
             }
         }
     }

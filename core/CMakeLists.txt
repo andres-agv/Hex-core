@@ -77,6 +77,12 @@ qt_add_library(hexcore STATIC
     src/text_fold.cpp
     src/document_reader.hpp
     src/document_reader.cpp
+    src/plan_tool.hpp
+    src/plan_tool.cpp
+    src/background_command.hpp
+    src/background_command.cpp
+    include/hexcore/background_tasks.hpp
+    src/background_tasks.cpp
     include/hexcore/web_address.hpp
     src/web_address.cpp
     include/hexcore/web_text.hpp

@@ -229,6 +229,12 @@ private slots:
         QVERIFY(html.contains(QStringLiteral("href=\"https://archive.org/details/applei_manual\"")));
         QVERIFY(html.contains(QStringLiteral("href=\"https://example.org/b.pdf\"")));
         QVERIFY(html.contains(QStringLiteral("#7fd1b9")));
+        // Las de este equipo, con puerto, también (un servidor que se arranca).
+        const QString local = Markdown::toHtml(QStringLiteral(
+            "Abre http://127.0.0.1:8384/. O http://localhost:3000 y https://192.168.1.20:8443/panel, ya."));
+        QVERIFY2(local.contains(QStringLiteral("href=\"http://127.0.0.1:8384/\"")), qPrintable(local));
+        QVERIFY2(local.contains(QStringLiteral("href=\"http://localhost:3000\"")), qPrintable(local));
+        QVERIFY2(local.contains(QStringLiteral("href=\"https://192.168.1.20:8443/panel\"")), qPrintable(local));
     }
 
     void extensionDelLenguaje() {

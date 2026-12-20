@@ -7,7 +7,9 @@ namespace hexcore {
 // Un comando del sistema, para el modo agente: `run_command`. El modelo lo
 // propone y la persona lo ve tal cual en la tarjeta del permiso, con su botón
 // ▶; no corre nada hasta que lo pulsa. En Windows va por PowerShell y en Linux
-// por sh. Con `admin` lo eleva el propio sistema (la ventana de Windows que
+// por sh. Corre en `folder` (si no, la carpeta personal); con `background` se
+// deja en marcha (un servidor, un programa con ventana) y el modelo recibe lo
+// que lleva escrito a los pocos segundos y cómo pararlo. Con `admin` lo eleva el propio sistema (la ventana de Windows que
 // pide permiso, o pkexec con su contraseña): Hex nunca ve ni pide contraseñas,
 // y `sudo` o `-Verb RunAs` dentro del comando se rechazan. La salida se va
 // guardando en un fichero (en %TEMP%/hex-commands) y queda en el chat como una
@@ -19,7 +21,8 @@ class CommandRunner : public ConfirmedTool {
     Q_OBJECT
 public:
     explicit CommandRunner(QObject* parent = nullptr);
-    ~CommandRunner() override { stopWork(); }
+    // Al irse (al cerrar Hex) para lo que dejó en marcha.
+    ~CommandRunner() override;
 
     ToolInfo info() const override;
     QJsonArray declarations() const override;
@@ -43,10 +46,15 @@ protected:
     QString perform(const ToolCall& call, const Work& work, bool* failed) override;
     void performed(const ToolCall& call, ToolResult* result) override;
     QString declined() const override;
+    QString activityKind() const override { return QStringLiteral("command"); }
+    QString performDetached(const Work& work, bool* failed, int waitMs);
 
 private:
     QString m_command;
     bool m_admin = false;
+    // Dónde corre (vacío: la carpeta personal) y si se deja en marcha.
+    QString m_folder;
+    bool m_background = false;
     QString m_logFolder;
     QString m_log;
     // Lo de la última vez, para su ficha (performed): la salida, el código y

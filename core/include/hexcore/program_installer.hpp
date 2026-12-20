@@ -61,6 +61,7 @@ protected:
     QString perform(const ToolCall& call, const Work& work, bool* failed) override;
     void performed(const ToolCall& call, ToolResult* result) override;
     QString declined() const override;
+    QString activityKind() const override { return QStringLiteral("programs"); }
 
 private:
     QString m_manager;

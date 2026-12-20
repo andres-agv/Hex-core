@@ -72,7 +72,8 @@ Item {
             "create_folder": qsTr("Folder created"),
             "read_text_file": qsTr("File read"),
             "search_in_files": qsTr("Searched inside files"),
-            "create_file": qsTr("File created")
+            "create_file": qsTr("File created"),
+            "update_plan": qsTr("Plan updated")
         }
         let parts = []
         let ms = 0
@@ -169,14 +170,55 @@ Item {
             const said = first && first.said ? first.said : 0
             return said > 0 && said <= entry.text.length ? said : 0
         }
+        // Con comandos, los archivos van en su sitio entre ellos (steps).
         readonly property int fileLead: {
-            const first = mine ? null : entry.files[0]
+            const first = mine || entry.commands.length > 0 ? null : entry.files[0]
             const said = first && first.said ? first.said : 0
             return said > 0 && said <= entry.text.length ? said : 0
         }
         readonly property int lead: imageLead > 0 ? imageLead : fileLead
         // Las fichas van tras lo dicho antes si fue ahí donde se ofrecieron.
         readonly property bool filesInline: fileLead > 0 && fileLead === lead
+        // Los comandos, cada uno tras lo que el modelo llevaba dicho al
+        // ejecutarlo («at»), y los archivos que bajó entre medias («said»):
+        // tramos de texto con lo que hizo debajo. Los que no lo saben (los de
+        // antes) van juntos al principio.
+        readonly property var steps: {
+            if (mine || entry.commands.length === 0)
+                return []
+            const where = (n, from) => n !== undefined && n >= from && n <= entry.text.length ? n : from
+            const items = entry.commands.map(c => ({ at: c.at, command: c }))
+                .concat(entry.files.map(f => ({ at: f.said, file: f })))
+            // Por dónde iba el texto y, tras el mismo texto, en el orden en que
+            // pasaron («seq»; sin él, los comandos antes: el orden es estable).
+            const seqOf = item => (item.command || item.file).seq
+            items.sort((a, b) => {
+                const byText = (a.at === undefined ? 0 : a.at) - (b.at === undefined ? 0 : b.at)
+                return byText !== 0 || seqOf(a) === undefined || seqOf(b) === undefined ? byText : seqOf(a) - seqOf(b)
+            })
+            let groups = [], from = lead
+            for (const item of items) {
+                const at = where(item.at, from)
+                const last = groups[groups.length - 1]
+                // Cada comando abre su tramo (sin texto si no dijo nada entre
+                // medias: se ve su motivo); un archivo va con lo de antes.
+                if (!last || last.at !== at || item.command) {
+                    groups.push({ text: entry.text.slice(from, at).trim(), at: at, commands: [], files: [] })
+                    from = at
+                }
+                if (item.command)
+                    groups[groups.length - 1].commands.push(item.command)
+                else
+                    groups[groups.length - 1].files.push(item.file)
+            }
+            return groups
+        }
+        // Trabajando en el equipo (comandos, programas, el plan…): lo que hace
+        // va abajo, tras lo último que dijo; lo de la web, arriba.
+        readonly property bool workingBelow: ["command", "programs", "computer", "plan", "disk"]
+                                             .indexOf(entry.activityKind) >= 0
+        // Dónde empieza lo que queda por decir tras lo anterior.
+        readonly property int answerFrom: Math.max(lead, steps.length > 0 ? steps[steps.length - 1].at : 0)
         // Lo de la persona va a la derecha, en una burbuja; lo del
         // modelo, suelto y a todo el ancho de la columna.
         Flow {
@@ -320,10 +362,45 @@ Item {
                 text: entry.toolsUsedText(entry.toolsUsed)
             }
         }
-        // Los comandos que ejecutó, en orden: se ven ya mientras sigue.
-        CommandsBlock {
-            visible: !body.mine && entry.commands.length > 0
-            commands: entry.commands
+        // Lo que fue diciendo y, debajo de cada trozo, los comandos que
+        // ejecutó entonces: se ven ya mientras sigue.
+        Repeater {
+            model: body.steps
+            Column {
+                id: step
+                objectName: "commandStep"
+                required property var modelData
+                // Si el modelo no dijo nada antes, lo que da como motivo de
+                // cada comando («why»): así se sigue qué va haciendo.
+                readonly property string said: modelData.text !== "" ? modelData.text
+                    : modelData.commands.map(c => c.why || "").filter(w => w !== "").join("\n\n")
+                readonly property var pieces: said === ""
+                    ? [] : Markdown.pieces(said, Theme.light, String(Theme.accent))
+                width: body.width
+                spacing: 12
+                Repeater {
+                    model: step.pieces.length
+                    Loader {
+                        required property int index
+                        readonly property var piece: step.pieces[index] || ({})
+                        readonly property real maxWidth: step.width
+                        width: piece.code ? implicitWidth : step.width
+                        x: piece.code ? Math.round((step.width - width) / 2) : 0
+                        sourceComponent: piece.code ? codePiece : textPiece
+                    }
+                }
+                CommandsBlock {
+                    visible: step.modelData.commands.length > 0
+                    commands: step.modelData.commands
+                }
+                Loader {
+                    active: step.modelData.files.length > 0
+                    visible: active
+                    width: step.width
+                    sourceComponent: offeredFilesBlock
+                    onLoaded: item.files = Qt.binding(() => step.modelData.files)
+                }
+            }
         }
         // La búsqueda en la web, encima de la respuesta: mientras se
         // busca y se lee, lo que se está haciendo; después, cuántas
@@ -332,7 +409,7 @@ Item {
         SourcesBlock {
             id: webBlock
             visible: !body.mine && ((webBlock.working && !entry.drawing) || webBlock.count > 0)
-            activity: entry.activity
+            activity: body.workingBelow ? "" : entry.activity
             activityKind: entry.activityKind
             sources: entry.sources
             fileActions: entry.fileActions
@@ -370,7 +447,7 @@ Item {
         }
         // Los archivos ofrecidos tras lo que dijo antes de ofrecerlos.
         Loader {
-            active: !body.mine && entry.files.length > 0 && body.filesInline
+            active: !body.mine && entry.files.length > 0 && body.filesInline && body.steps.length === 0
             visible: active
             width: parent.width
             sourceComponent: offeredFilesBlock
@@ -381,7 +458,7 @@ Item {
         Column {
             id: answer
             objectName: "answerText"
-            readonly property string source: body.lead > 0 ? entry.text.slice(body.lead).trim() : entry.text
+            readonly property string source: body.answerFrom > 0 ? entry.text.slice(body.answerFrom).trim() : entry.text
             // Mientras llega, se pinta lo que había hace como mucho 50 ms: con
             // un repintado por letra, una respuesta larga con código iba a
             // tirones (cada vez se rehace el texto entero).
@@ -419,10 +496,27 @@ Item {
         // Los archivos ofrecidos, debajo de la respuesta (si no fueron tras lo
         // dicho antes: entonces van arriba, con las imágenes).
         Loader {
-            active: !body.mine && entry.files.length > 0 && !body.filesInline
+            active: !body.mine && entry.files.length > 0 && !body.filesInline && body.steps.length === 0
             visible: active
             width: parent.width
             sourceComponent: offeredFilesBlock
+        }
+        SourcesBlock {
+            objectName: "workingBelow"
+            visible: !body.mine && body.workingBelow && entry.activity !== ""
+            activity: body.workingBelow ? entry.activity : ""
+            activityKind: entry.activityKind
+            fileActions: entry.fileActions
+        }
+        // El plan de una tarea de muchos pasos, debajo de todo: es lo que va
+        // quedando por hacer. Acabado el turno (salga o no) ya no hace falta.
+        Repeater {
+            model: body.mine || !entry.generating ? [] : entry.cards.filter(c => c.kind === "plan")
+            PlanCard {
+                required property var modelData
+                plan: modelData
+                width: Math.min(implicitWidth, body.width)
+            }
         }
         Label {
             visible: entry.note !== ""
@@ -475,11 +569,12 @@ Item {
         id: offeredFilesBlock
         Column {
             objectName: "offeredFiles"
+            property var files: entry.files
             width: parent.width
             spacing: 6
             topPadding: 2
             Repeater {
-                model: entry.files
+                model: parent.files
                 Column {
                     required property var modelData
                     spacing: 4

@@ -66,8 +66,47 @@ QString keepPathSlashes(const QString& markdown) {
 }
 }
 
+// Las direcciones sueltas, como enlace (`<…>`): el lector solo reconoce las
+// de siempre, no las de este equipo o la red de casa ni las que llevan puerto
+// (`http://127.0.0.1:8384/`, la de un servidor que se acaba de arrancar). Se
+// dejan las del código y las que ya son parte de un enlace.
+static QString linkBareAddresses(const QString& markdown) {
+    static const QRegularExpression address(QStringLiteral(R"(https?://[^\s<>()\[\]`"']+)"));
+    QStringList lines = markdown.split(QLatin1Char('\n'));
+    bool fenced = false;
+    for (QString& line : lines) {
+        if (line.trimmed().startsWith(QLatin1String("```")) || line.trimmed().startsWith(QLatin1String("~~~"))) {
+            fenced = !fenced;
+            continue;
+        }
+        if (fenced || line.startsWith(QLatin1String("    ")) || !line.contains(QLatin1String("://")))
+            continue;
+        QString out;
+        qsizetype from = 0;
+        auto found = address.globalMatch(line);
+        while (found.hasNext()) {
+            const QRegularExpressionMatch match = found.next();
+            qsizetype start = match.capturedStart();
+            QString url = match.captured();
+            // Lo que cierra la frase no es de la dirección.
+            while (!url.isEmpty() && QStringLiteral(".,;:!?*_~").contains(url.back()))
+                url.chop(1);
+            const QChar before = start > 0 ? line.at(start - 1) : QChar();
+            const bool inCode = line.left(start).count(QLatin1Char('`')) % 2 == 1;
+            if (url.isEmpty() || inCode || before == QLatin1Char('(') || before == QLatin1Char('<') ||
+                before == QLatin1Char('[') || before == QLatin1Char('"'))
+                continue;
+            out += line.mid(from, start - from) + QLatin1Char('<') + url + QLatin1Char('>');
+            from = start + url.size();
+        }
+        if (from > 0)
+            line = out + line.mid(from);
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
 QString Markdown::toHtml(const QString& text, bool light, const QString& link, const QString& fade) {
-    const QString markdown = keepPathSlashes(text);
+    const QString markdown = keepPathSlashes(linkBareAddresses(text));
     QTextDocument document;
     document.setMarkdown(markdown, QTextDocument::MarkdownFeatures(QTextDocument::MarkdownDialectGitHub | QTextDocument::MarkdownNoHTML));
 

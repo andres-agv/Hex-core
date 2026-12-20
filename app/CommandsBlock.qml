@@ -9,8 +9,9 @@ import QtQuick.Layouts
 Column {
     id: block
     objectName: "commands"
-    // Cada uno: `command`, `output`, `exit`, `failed`, y si acaso `admin` y
-    // `ended` (refused, error, stopped, timeout).
+    // Cada uno: `command`, `output`, `exit`, `failed`, y si acaso `admin`,
+    // `folder` (dónde corrió) y `ended` (refused, error, stopped, timeout, o
+    // background: se dejó en marcha).
     property var commands: []
     width: parent.width
     spacing: 2
@@ -75,6 +76,13 @@ Column {
                         color: Theme.textMuted
                     }
                     Label {
+                        objectName: "commandBackground"
+                        visible: one.modelData.ended === "background"
+                        text: qsTr("in the background")
+                        font.pixelSize: Theme.fontSmall - 1
+                        color: Theme.textMuted
+                    }
+                    Label {
                         objectName: "commandStatus"
                         visible: text !== ""
                         text: block.status(one.modelData)
@@ -120,7 +128,8 @@ Column {
                         selectByMouse: true
                         wrapMode: TextEdit.WrapAnywhere
                         textFormat: TextEdit.PlainText
-                        text: "> " + (one.modelData.command || "") +
+                        text: (one.modelData.folder ? one.modelData.folder + "\n" : "") +
+                              "> " + (one.modelData.command || "") +
                               (one.modelData.output ? "\n\n" + one.modelData.output : "\n\n" + qsTr("(it wrote nothing)"))
                         font.family: "Cascadia Mono, Consolas, monospace"
                         font.pixelSize: Theme.fontSmall

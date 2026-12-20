@@ -76,9 +76,11 @@ void PanelTabs::openFile(const QString& path) {
     emit shown();
 }
 
-void PanelTabs::openPage(const QUrl& url) {
+void PanelTabs::openPage(const QUrl& url, bool byPerson) {
     if (!hexcore::isWebPage(url))
         return;
+    if (byPerson)
+        m_asked.insert(url.toString());
     const int row = find(kWeb, url.toString());
     if (row >= 0)
         setCurrent(row);

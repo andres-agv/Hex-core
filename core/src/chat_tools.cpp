@@ -306,6 +306,8 @@ QVariantList roundFiles(const QJsonArray& rounds) {
                 QVariantMap label = documentLabel(document);
                 if (call[QLatin1String("lead")].toInt() > 0)
                     label.insert(QStringLiteral("said"), call[QLatin1String("lead")].toInt());
+                if (call.toObject().contains(QLatin1String("seq")))
+                    label.insert(QStringLiteral("seq"), call[QLatin1String("seq")].toInt());
                 if (!seen.contains(label.value(QStringLiteral("url")).toString())) {
                     seen.insert(label.value(QStringLiteral("url")).toString());
                     labels.append(label);
@@ -319,6 +321,8 @@ QVariantList roundFiles(const QJsonArray& rounds) {
                 QVariantMap label = fileLabel(file);
                 if (call[QLatin1String("lead")].toInt() > 0)
                     label.insert(QStringLiteral("said"), call[QLatin1String("lead")].toInt());
+                if (call.toObject().contains(QLatin1String("seq")))
+                    label.insert(QStringLiteral("seq"), call[QLatin1String("seq")].toInt());
                 labels.append(label);
             }
         }

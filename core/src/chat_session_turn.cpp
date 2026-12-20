@@ -4,6 +4,7 @@
 #include "hexcore/chat_session.hpp"
 
 #include <QFileInfo>
+#include <QJsonDocument>
 #include <QJsonArray>
 #include <QJsonObject>
 
@@ -11,6 +12,7 @@
 
 #include "chat_messages.hpp"
 #include "chat_tools.hpp"
+#include "plan_tool.hpp"
 #include "hexcore/document.hpp"
 #include "hexcore/image.hpp"
 #include "hexcore/system_prompt.hpp"
@@ -164,7 +166,9 @@ int ChatSession::headroom() const {
 //      sus resultados en el prompt, él sigue;
 //   2. dijo que la imagen estaba hecha sin llamar a create_image: se le avisa
 //      y repite, una vez por turno;
-//   3. tras usar herramientas acabó sin decir nada: se le pide que conteste,
+//   3. en el agente, acabó con pasos de su plan sin hacer: se le devuelve el
+//      turno para que siga, unas pocas veces por mensaje;
+//   3b. tras usar herramientas acabó sin decir nada: se le pide que conteste,
 //      una vez por turno;
 //   4. la respuesta se cortó por longitud o por contexto: se sigue donde iba;
 //   5. si no, es la respuesta y el turno se cierra.
@@ -178,9 +182,16 @@ void ChatSession::blockCompleted(const QString& stopped, const QString& visible)
         return;
     if (turnTools() && nudgeForImage(reason, visible))
         return;
+    const bool cut = reason == QLatin1String("max_tokens");
+    if (turnTools() && !cut && continuePlan(reason, visible))
+        return;
     if (turnTools() && nudgeForAnswer(reason, visible))
         return;
     if (continueAnswer(reason, visible))
+        return;
+    // Cortado por largo y sin poder seguir (se le fue en razonar, por ejemplo)
+    // con el plan a medias: se le devuelve el turno para que actúe.
+    if (turnTools() && cut && continuePlan(reason, visible))
         return;
     const bool normal = reason == QLatin1String("eos") || reason == QLatin1String("stop");
     finishTurn(normal ? QString() : reason, visible, false);
@@ -194,12 +205,20 @@ void ChatSession::blockCompleted(const QString& stopped, const QString& visible)
 // Devuelve false si no hay cómo seguir: la respuesta se queda como está, con su nota.
 bool ChatSession::continueAnswer(const QString& reason, const QString& visible) {
     const bool full = reason == QLatin1String("context_full");
+    // Lleno antes de escribir nada visible (solo empezaba a razonar): se hace
+    // sitio y se repite el mismo turno, como cuando no cabe al pedirlo.
+    if (full && visible.isEmpty() && m_engine.usesTemplate() && !m_turn.stopRequested && !m_turn.rebuilt &&
+        makeRoom()) {
+        m_turn.rebuilt = true;
+        dispatchTurn();
+        return true;
+    }
     if (!m_engine.usesTemplate() || m_turn.stopRequested || visible.isEmpty() ||
         (!full && reason != QLatin1String("max_tokens")) || m_turn.blocks >= kMaxBlocks)
         return false;
     const bool needsRoom = full || m_contextUsed + headroom() > contextLength();
     m_turn.answerPrefix += visible;
-    if (needsRoom && (m_turn.rebuilt || !dropOldest())) {
+    if (needsRoom && (m_turn.rebuilt || !makeRoom())) {
         m_turn.answerPrefix.chop(visible.size());
         return false;
     }
@@ -428,6 +447,86 @@ bool ChatSession::dropOldest() {
     // El principio del prompt cambia: el motor reprocesa todo, imágenes incluidas.
     m_engineImages = 0;
     // Ya no se sabe cuánto ocupa lo que queda hasta que el motor lo procese.
+    m_contextUsed = 0;
+    emit statsChanged();
+    return true;
+}
+
+bool ChatSession::makeRoom() {
+    return dropOldest() || shrinkToolRounds();
+}
+
+// Una tarea larga en un solo mensaje (el agente encadenando comandos) llena el
+// contexto con lo que devolvieron las herramientas, y no hay turnos antiguos
+// que soltar. Se acorta lo que devolvieron las vueltas más antiguas: primero
+// todas menos la última, a su principio; si ya lo estaban, también la última,
+// más corto. El modelo puede volver a pedirlo. false si no queda qué acortar.
+QJsonArray ChatSession::turnToolMessages() const {
+    const qsizetype folded = std::min(m_turn.foldedRounds, m_turn.toolRounds.size());
+    QJsonArray given;
+    for (qsizetype r = folded; r < m_turn.toolRounds.size(); ++r)
+        given.append(m_turn.toolRounds.at(r));
+    QJsonArray messages = roundMessages(given, true);
+    if (folded == 0 || messages.isEmpty())
+        return messages;
+    // Lo que ya no se le da, en una lista corta delante de lo que queda.
+    QStringList done;
+    for (qsizetype r = 0; r < folded; ++r)
+        for (const QJsonValue& call : m_turn.toolRounds.at(r).toArray()) {
+            const QString arguments = QString::fromUtf8(
+                QJsonDocument(call[QLatin1String("arguments")].toObject()).toJson(QJsonDocument::Compact));
+            done.append(QStringLiteral("- %1 %2").arg(call[QLatin1String("name")].toString(), arguments.left(120)));
+        }
+    const qsizetype calls = done.size();
+    if (done.size() > 40)
+        done = done.mid(done.size() - 40);
+    QString note = QStringLiteral("[The app removed my first %1 tool calls of this task to make room in the context; "
+                                  "their results are gone. The last ones were:\n%2")
+                       .arg(calls)
+                       .arg(done.join(QLatin1Char('\n')));
+    if (m_planTool && m_planTool->unfinished())
+        note += QStringLiteral("\nSteps of my plan still to do:\n") + m_planTool->remaining();
+    note += QStringLiteral("]");
+    QJsonObject first = messages.at(0).toObject();
+    const QString said = first.value(QStringLiteral("content")).toString();
+    first.insert(QStringLiteral("content"), said.isEmpty() ? note : note + QStringLiteral("\n\n") + said);
+    messages.replace(0, first);
+    return messages;
+}
+
+bool ChatSession::shrinkToolRounds() {
+    const QString cut = QStringLiteral(
+        "\n[… the rest was cut by the app to make room in the context. Run it again if you still need it.]");
+    const auto shrink = [&](qsizetype rounds, int keep) {
+        bool shrunk = false;
+        for (qsizetype r = 0; r < rounds; ++r) {
+            QJsonArray round = m_turn.toolRounds.at(r).toArray();
+            for (qsizetype i = 0; i < round.size(); ++i) {
+                QJsonObject entry = round.at(i).toObject();
+                const QString result = entry.value(QStringLiteral("result")).toString();
+                if (result.size() <= keep + cut.size() + 100)
+                    continue;
+                entry.insert(QStringLiteral("result"), result.left(keep) + cut);
+                round.replace(i, entry);
+                shrunk = true;
+            }
+            m_turn.toolRounds.replace(r, round);
+        }
+        return shrunk;
+    };
+    // Ni recortadas caben: la primera mitad de las vueltas deja de dársele
+    // (queda una lista de lo que hizo y el plan); siempre le quedan las dos
+    // últimas. Se guardan enteras igual.
+    const qsizetype given = m_turn.toolRounds.size() - m_turn.foldedRounds;
+    if (!shrink(m_turn.toolRounds.size() - 1, 600) && !shrink(m_turn.toolRounds.size(), 200)) {
+        if (given <= 2)
+            return false;
+        m_turn.foldedRounds += given / 2;
+    }
+    m_turn.toolMessages = turnToolMessages();
+    ++m_compactions;
+    m_synced = false;
+    m_engineImages = 0;
     m_contextUsed = 0;
     emit statsChanged();
     return true;

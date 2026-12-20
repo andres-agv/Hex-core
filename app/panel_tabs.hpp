@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QAbstractListModel>
+#include <QSet>
 #include <QUrl>
 
 namespace hexui {
@@ -37,8 +38,12 @@ public:
 
     // Abre un fichero, o vuelve a su pestaña y lo lee otra vez.
     Q_INVOKABLE void openFile(const QString& path);
-    // Abre una página (solo http o https), o vuelve a su pestaña.
-    Q_INVOKABLE void openPage(const QUrl& url);
+    // Abre una página (solo http o https), o vuelve a su pestaña. `byPerson`:
+    // la pidió la persona (la escribió o pulsó su enlace), no el modelo; si es
+    // de su equipo o de su red, ese sitio vale (`WebGuard::trust`).
+    Q_INVOKABLE void openPage(const QUrl& url, bool byPerson = false);
+    // Si la persona pidió ella misma esa dirección.
+    Q_INVOKABLE bool askedByPerson(const QString& location) const { return m_asked.contains(location); }
     // La página de esa pestaña ha ido a otra dirección o ha cambiado de título.
     Q_INVOKABLE void pageMoved(int row, const QUrl& url, const QString& title);
     Q_INVOKABLE void close(int row);
@@ -65,6 +70,7 @@ private:
     void append(const Tab& tab);
 
     QList<Tab> m_tabs;
+    QSet<QString> m_asked;
     int m_current = -1;
 };
 

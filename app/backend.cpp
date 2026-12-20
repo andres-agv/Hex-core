@@ -7,6 +7,7 @@
 #include "title_bar.hpp"
 #include "web_guard.hpp"
 
+#include "hexcore/background_tasks.hpp"
 #include "hexcore/app_updater.hpp"
 #include "hexcore/engine_manager.hpp"
 #include "hexcore/file_preview.hpp"
@@ -175,6 +176,9 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     qmlRegisterSingletonInstance("HexCore.Backend", 1, 0, "FilePreview", &filePreview);
     static WebGuard webGuard;
     qmlRegisterSingletonInstance("HexCore.Backend", 1, 0, "WebGuard", &webGuard);
+    // Lo que los comandos del modelo dejaron en marcha (el lateral).
+    static hexcore::BackgroundTasks backgroundTasks;
+    qmlRegisterSingletonInstance("HexCore.Backend", 1, 0, "BackgroundTasks", &backgroundTasks);
     // Las piezas de la aplicación y sus reglas son del núcleo (`HexHost`): aquí
     // solo se crean, viven lo que el motor de QML y se le enseñan a la ventana.
     auto* host = new hexcore::HexHost(chat, settings, memory, remote, &engine);

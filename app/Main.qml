@@ -362,6 +362,10 @@ ApplicationWindow {
             onUpdatesRequested: window.openUpdates()
             onConversationRequested: window.showSettings = false
             onSectionChosen: page => window.settingsSection = page
+            onLogRequested: path => {
+                panelTabs.openFile(path)
+                window.sidePanelOpen = true
+            }
             onEngineRequested: {
                 window.settingsSection = 0
                 window.showSettings = true

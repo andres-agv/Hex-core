@@ -12,6 +12,7 @@
 #include "chat_messages.hpp"
 #include "chat_tools.hpp"
 #include "document_reader.hpp"
+#include "plan_tool.hpp"
 
 namespace hexcore {
 
@@ -86,6 +87,7 @@ void ChatSession::openConversation(qint64 conversation) {
         // de ellas, las que iban con la pregunta.
         const QJsonArray rounds = parseRounds(m.tools);
         m_documentReader->resume(rounds);
+        m_planTool->resume(rounds);
         if (m.role == QLatin1String("assistant")) {
             tellList(ChatEvent::Type::Sources, std::exchange(sources, {}) + roundSources(rounds));
             tellList(ChatEvent::Type::Files, roundFiles(rounds));
@@ -171,6 +173,7 @@ void ChatSession::clearConversation() {
     m_history = {};
     m_images.forgetLastImage();
     m_documentReader->clear();
+    m_planTool->clear();
     m_turn.user = {};
     m_synced = true;
     m_engineImages = 0;

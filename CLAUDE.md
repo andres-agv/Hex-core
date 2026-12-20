@@ -227,6 +227,57 @@ que portar.
     `CommandsRole` (y `roundCommands` al reabrir) y se ve en `CommandsBlock`
     como una línea que se despliega; en el móvil, un `<details>`. Tope 15 min;
     el modelo lee el código de salida y los últimos 6000 caracteres.
+    `folder` (2026-12-20) dice dónde corre (si no, la carpeta personal; elevado,
+    va dentro del comando). `background` lo deja en marcha (un servidor, un
+    programa con ventana; `background_command.cpp`, nunca con `admin`): se
+    esperan 8 s y el modelo recibe lo escrito, el pid y cómo pararlo; la ficha
+    queda con `ended: background`. Al cerrar Hex se para todo lo que quedó.
+  - **Tareas de muchos pasos** (2026-12-20, `plan_tool.cpp`): en modo agente,
+    con alguna herramienta elegida, va siempre `update_plan` (la primera). El
+    modelo escribe los pasos con cómo comprobar cada uno; un paso `done` sin
+    `result` (lo comprobado) se rechaza. Se ve como `PlanCard` encima de la
+    respuesta (`extra.card` kind `plan`, el último gana). Si la vuelta acaba
+    sin llamar y al plan le quedan pasos, `continuePlan` le devuelve el turno
+    con lo que queda (hasta 6 veces), salvo si hay un paso `blocked`, si la
+    persona dijo que no a un permiso o si el plan no se tocó en este mensaje.
+    Con plan, el tope de llamadas sube de 24 a 80. El runtime de mentira cuenta
+    ese recordatorio como un texto del guion dicho (`scriptRound`).
+    Tras 4 llamadas seguidas sin tocar el plan, el resultado de la cuarta le
+    pide que lo ponga al día (`kPlanStale`). En el mensaje, cada comando guarda
+    `at` (cuánto texto había dicho) y `MessageItem` lo pinta tras ese trozo
+    (`body.steps`); lo que dice al final va debajo y el plan, al fondo. La línea
+    de lo que hace (comandos, programas, disco, equipo, plan) va abajo, junto al
+    plan; la de la web sigue arriba. Cada tipo tiene su icono (`SourcesBlock`).
+    Sin plan, a la tercera llamada del mensaje se le pide uno (una vez,
+    `planAsked`). Si el contexto se llena dentro de un mensaje y no hay turnos
+    viejos que soltar, `makeRoom` → `shrinkToolRounds` acorta lo que
+    devolvieron las vueltas antiguas (600 caracteres; si no basta, todas a 200)
+    y sigue; antes se cortaba con «el contexto está lleno».
+    Cortado por largo (`max_tokens`) sin poder continuar y con el plan a
+    medias, también se le devuelve el turno (`continuePlan` tras
+    `continueAnswer`). `update_plan` acepta variantes (`plan`/`tasks`, pasos
+    como texto o con `title`/`task`, «completed», «in progress»…).
+    Si contesta con un informe (≥ `kReportChars`) y solo falta el último paso,
+    se da por hecho («Contestado.») sin otra vuelta; si tras un recordatorio
+    vuelve a contestar sin llamar a nada (`callsAtNudge`), no se le insiste.
+    Una llamada exacta cuyas dos últimas veces dieron lo mismo (sin cifras,
+    `outcomeOf`) se rechaza sin ejecutarla, también en las repetibles y
+    aunque alterne con otras (el 9B repitió 20 veces un 404, 12 un `mvn` que
+    fallaba y luego alternó dos comandos). Lleno el contexto antes de
+    escribir nada visible, también se hace sitio y se repite
+    (`continueAnswer`). Si ni recortando caben las vueltas del mensaje, la
+    primera mitad deja de dársele (`foldedRounds`, `turnToolMessages`): una
+    lista de lo que hizo y los pasos del plan que quedan; se guardan enteras.
+    Cada `run_command` es una consola nueva (se lo dice la descripción: el
+    9B hacía `$env:Path = …` y luego `mvn`). Un programa con la ruta entre
+    comillas al principio recibe el `&` que PowerShell necesita. Los
+    comandos corren sin ventanas de credenciales (`quietEnvironment`).
+    Ojo: el recordatorio va en `appNote`, pegado al mensaje de la persona, así
+    que el motor reprocesa toda la tarea (~50 s con 18k tokens en Gemma 26B).
+  - En Windows, lo que un programa escribe en stderr (git clone, java -version)
+    llegaba como `NativeCommandError` y marcaba el comando como fallido aunque
+    acabase con 0: ahora sale como su texto y manda el código de salida. Y
+    `curl`/`wget` van al programa de verdad, no al alias de PowerShell 5.1.
   - **Descargar de la web** (`program_downloader`, `web_fetch`): cuelga de
     «Buscar programas», que gana `github_release` (repositorio con estrellas,
     licencia, último cambio y los archivos de la última versión, de la API de
@@ -276,6 +327,8 @@ que portar.
     lo que había al crearla; no se restaura. Por dentro siguen siendo
     herramientas aparte, y la apagada ni se le declara al modelo.
   - Pendiente: herramientas de larga duración (un observador).
+  - Pendiente (2026-12-20): la página del móvil no enseña la tarjeta del
+    plan (`PlanCard`) mientras el agente trabaja; en el escritorio sí.
     Descartado (2026-12-16): un modelo pequeño aparte para encadenar las
     llamadas. En una tarjeta de 8 GB no cabe junto al 9B o el 15B.
 - **Plugins por MCP.** Las herramientas de una infraestructura concreta (NAS,

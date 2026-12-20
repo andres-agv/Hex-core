@@ -9,6 +9,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QUuid>
 
@@ -17,6 +18,7 @@
 #include "chat_messages.hpp"
 #include "chat_tools.hpp"
 #include "document_reader.hpp"
+#include "plan_tool.hpp"
 #include "hexcore/document_writer.hpp"
 #include "hexcore/thinking.hpp"
 
@@ -29,6 +31,22 @@ namespace {
 const int kMaxToolCalls = 8;
 // En modo agente encadenar llamadas es el trabajo: el tope es más alto.
 const int kMaxAgentToolCalls = 24;
+// Y con un plan de muchos pasos en marcha (bajar, compilar, corregir, probar),
+// más aún: lo más antiguo se va soltando del contexto.
+const int kMaxPlanToolCalls = 80;
+// Las veces por mensaje que se le devuelve el turno por acabar con pasos sin hacer.
+const int kMaxPlanNudges = 6;
+// Con plan, cuántas llamadas seguidas sin tocarlo antes de recordárselo.
+const int kPlanStale = 4;
+// Una respuesta así de larga con solo el último paso pendiente es el informe final.
+const int kReportChars = 300;
+// Lo que dio una llamada, para saber si repetirla cambió algo: sin las cifras
+// (tiempos, tamaños, números de proceso), que cambian aunque no cambie nada.
+QString outcomeOf(const ToolResult& result) {
+    static const QRegularExpression digits(QStringLiteral("\\d+"));
+    const QString text = QString(result.text).remove(digits);
+    return (result.failed ? QStringLiteral("x") : QStringLiteral("o")) + text.left(200) + text.right(400);
+}
 // Sitio, en caracteres, por debajo del cual se suelta lo más antiguo antes de
 // seguir leyendo un documento.
 const int kRoomToRead = 4000;
@@ -126,8 +144,12 @@ void ChatSession::chooseTools(bool web) {
     if (agent()) {
         // Las del catálogo que la persona eligió para esta conversación y que el
         // perfil del modelo admite; las del chat no entran.
-        if (canUseTools())
+        if (canUseTools()) {
             tools = m_agent.allowed(m_agentProfile);
+            // El plan, con cualquier herramienta: sin ninguna no hay pasos que dar.
+            if (!tools.isEmpty())
+                tools.prepend(m_planTool);
+        }
     } else if (canUseTools()) {
         // El tiempo sale a Internet como la web: va con su mismo permiso.
         if (web && webAvailable())
@@ -169,6 +191,8 @@ void ChatSession::answerPermission(bool allowed) {
     if (!tool)
         return;
     m_turn.permissionAnswer = record;
+    if (!allowed)
+        m_turn.personDeclined = true;
     tool->permit(allowed);
 }
 
@@ -254,6 +278,69 @@ bool ChatSession::nudgeForAnswer(const QString& reason, const QString& visible) 
     return true;
 }
 
+// El modelo lleva un plan en este mensaje: lo ha escrito o puesto al día con
+// `update_plan`. Uno de un mensaje anterior que no se ha vuelto a tocar no
+// cuenta (la persona puede haber cambiado de tema).
+bool ChatSession::planning() const {
+    if (!m_toolBox.isActive(m_planTool) || m_planTool->steps().isEmpty())
+        return false;
+    for (const QString& made : m_turn.callsMade)
+        if (made.startsWith(QLatin1String("update_plan ")))
+            return true;
+    return false;
+}
+
+// En el agente, con un plan al que le quedan pasos (y ninguno parado por la
+// persona), acabó respondiendo en vez de seguir: se le devuelve el turno con
+// los pasos que quedan, unas pocas veces por mensaje. Lo que ya dijo se queda en
+// pantalla y la respuesta final va detrás. No si la persona paró o dijo que no
+// a algo: entonces le toca a ella.
+bool ChatSession::continuePlan(const QString& reason, const QString& visible) {
+    if (!agent() || !planning() || !m_planTool->unfinished() || m_turn.personDeclined ||
+        m_turn.planNudges >= kMaxPlanNudges || !m_engine.usesTemplate() || m_turn.stopRequested ||
+        (reason != QLatin1String("eos") && reason != QLatin1String("stop") && reason != QLatin1String("max_tokens")))
+        return false;
+    const ModelInfo& model = m_runtime.model();
+    const ThinkingSplit parts = splitThinking(m_turn.answerPrefix + visible, model.thinkOpen, model.thinkClose,
+                                              m_turn.startsOpen, true);
+    const QString answer = parts.answer.trimmed();
+    // Ha contestado con un informe y solo falta el último paso (contarlo):
+    // está hecho. Y si tras recordárselo vuelve a contestar sin usar nada, ya
+    // ha decidido.
+    const bool reported = m_planTool->onlyLastLeft() && answer.size() >= kReportChars;
+    if (!answer.isEmpty() && (reported || m_turn.callsAtNudge == int(m_turn.callsMade.size()))) {
+        if (reported) {
+            addCard(&m_turn.cards, m_planTool->finishLast(tr("Answered.")));
+            showList(ChatEvent::Type::Cards, m_turn.cards);
+        }
+        return false;
+    }
+    if (!parts.thinking.isEmpty()) {
+        m_turn.thinking += (m_turn.thinking.isEmpty() ? QString() : QStringLiteral("\n\n")) + parts.thinking;
+        m_turn.thinkingSpent += int((parts.thinking.size() + 2) / 3);
+        showThinking(m_turn.thinking);
+    }
+    if (!answer.isEmpty()) {
+        m_turn.said = withSaid(answer);
+        showText(m_turn.said);
+    }
+    m_turn.callsAtNudge = int(m_turn.callsMade.size());
+    ++m_turn.planNudges;
+    m_turn.answerNudged = true;
+    m_turn.appNote = QStringLiteral(
+        "(Note from the app, not from the person: your plan still has steps that are not done:\n%1\nDo not stop "
+        "here or ask whether to go on: continue now with the next step using the tools, check its result and update "
+        "the plan. If you really cannot go on without the person, mark that step blocked with the reason in "
+        "update_plan and then tell them. Keep answering in the person's language.)")
+                         .arg(m_planTool->remaining());
+    m_turn.answerPrefix.clear();
+    m_turn.rawBlock.clear();
+    m_turn.blocks = 1;
+    m_engineImages = imagesIn(m_history) + imagesIn({m_turn.user});
+    dispatchTurn();
+    return true;
+}
+
 QString ChatSession::withSaid(const QString& answer) const {
     if (m_turn.said.isEmpty() || answer.trimmed().isEmpty())
         return m_turn.said.isEmpty() ? answer : m_turn.said;
@@ -271,6 +358,7 @@ void ChatSession::runNextTool() {
     if (m_turn.results.size() < m_turn.calls.size()) {
         const ToolCall& call = m_turn.calls.at(m_turn.results.size());
         const auto refuse = [&](const QString& why) {
+            m_turn.running.clear();
             ToolResult result;
             result.callId = call.id;
             result.name = call.name;
@@ -278,7 +366,7 @@ void ChatSession::runNextTool() {
             result.failed = true;
             toolFinished(result);
         };
-        const int limit = agent() ? kMaxAgentToolCalls : kMaxToolCalls;
+        const int limit = !agent() ? kMaxToolCalls : planning() ? kMaxPlanToolCalls : kMaxAgentToolCalls;
         if (++m_turn.toolCallsMade > limit) {
             refuse(QStringLiteral("Error: the limit of %1 tool calls for this message has been reached. "
                                   "Answer now with what you have.").arg(limit));
@@ -293,6 +381,19 @@ void ChatSession::runNextTool() {
                                   "Use that result, try something different, or answer now with what you have."));
             return;
         }
+        // Las que se pueden repetir (un comando, tras arreglar algo) tampoco
+        // una tercera vez si las dos últimas dieron lo mismo: eso es un bucle,
+        // seguidas o alternando con otras, y no va a cambiar.
+        const QStringList before = m_turn.outcomes.value(made);
+        if (before.size() >= 2 && before.at(before.size() - 1) == before.at(before.size() - 2) &&
+            call.name != QLatin1String("update_plan")) {
+            refuse(QStringLiteral("Error: you already made this exact call several times and it gave the same "
+                                  "result each time: it will not give anything new. Read that result: fix its "
+                                  "cause, try something different, or, if you cannot go on, mark the step blocked "
+                                  "in the plan and tell the person."));
+            return;
+        }
+        m_turn.running = made;
         m_turn.callsMade.append(made);
         if (!tool) {
             refuse(QStringLiteral("Error: there is no tool called %1. The tools are %2.")
@@ -332,7 +433,7 @@ void ChatSession::runNextTool() {
     for (const QJsonValue& call : round)
         added += call[QLatin1String("result")].toString().size();
     if (m_contextUsed + int(added / 3) + headroom() > contextLength())
-        dropOldest();
+        makeRoom();
     dispatchTurn();
 }
 
@@ -371,8 +472,7 @@ QJsonArray ChatSession::closeRound() {
     m_turn.toolMessages = {};
     m_turn.toolRounds.append(round);
     showList(ChatEvent::Type::ToolsUsed, roundUsage(m_turn.toolRounds));
-    for (const QJsonValue& message : roundMessages(m_turn.toolRounds, true))
-        m_turn.toolMessages.append(message);
+    m_turn.toolMessages = turnToolMessages();
     m_turn.calls.clear();
     m_turn.results.clear();
     m_turn.phase = TurnState::Phase::Preparing;
@@ -430,6 +530,9 @@ void ChatSession::toolFinished(const ToolResult& result) {
         return;
     m_turn.results.append(result);
     m_turn.results.last().text = defuseMarks(result.text, modelMarks());
+    if (!m_turn.running.isEmpty())
+        m_turn.outcomes[m_turn.running].append(outcomeOf(result));
+    m_turn.running.clear();
     if (!m_turn.permissionAnswer.isEmpty()) {
         m_turn.results.last().permission = m_turn.permissionAnswer;
         m_turn.permissionAnswer = {};
@@ -451,8 +554,41 @@ void ChatSession::toolFinished(const ToolResult& result) {
         m_turn.sources.append(sourceLabel(result.extra.value(QStringLiteral("title")).toString(), url));
         showList(ChatEvent::Type::Sources, m_turn.sources);
     }
-    // Un comando ejecutado: se añade a los del turno, que el chat enseña en orden.
-    if (const QJsonObject command = result.extra.value(QStringLiteral("command")).toObject(); !command.isEmpty()) {
+    // Con un plan, la lista avanza con el trabajo: tras unas cuantas llamadas
+    // sin tocarlo, el resultado le recuerda que marque lo ya comprobado.
+    if (m_turn.calls.at(m_turn.results.size() - 1).name == QLatin1String("update_plan"))
+        m_turn.callsSincePlan = 0;
+    else if (agent() && m_toolBox.isActive(m_planTool) && !planning() && !m_turn.planAsked &&
+             m_turn.callsMade.size() >= kPlanStale - 1) {
+        // Lleva varias llamadas sin plan: es una tarea de varios pasos.
+        m_turn.planAsked = true;
+        m_turn.results.last().text +=
+            QStringLiteral("\n\n(Note from the app: this task takes several steps. Call update_plan now with the "
+                           "steps and how you will check each one, then go on. Before each command, say in one "
+                           "short sentence what you are doing. If a search keeps failing, check the exact name "
+                           "the person wrote.)");
+    }
+    else if (planning() && ++m_turn.callsSincePlan >= kPlanStale) {
+        m_turn.callsSincePlan = 0;
+        m_turn.results.last().text +=
+            QStringLiteral("\n\n(Note from the app: your plan has not been updated for %1 tool calls. Call "
+                           "update_plan now: mark as done the steps you already checked, with what you checked, "
+                           "and set the step you are on to in_progress.)")
+                .arg(kPlanStale);
+    }
+    // El orden de esta llamada en el mensaje («seq»): con él, un comando y un
+    // archivo bajado tras el mismo texto se enseñan en el orden en que pasaron.
+    int seq = int(m_turn.results.size());
+    for (const QJsonValue& round : std::as_const(m_turn.toolRounds))
+        seq += int(round.toArray().size());
+    if (result.extra.contains(QStringLiteral("file")) || result.extra.contains(QStringLiteral("document")))
+        m_turn.results.last().extra.insert(QStringLiteral("seq"), seq);
+    // Un comando ejecutado: se añade a los del turno, que el chat enseña en
+    // orden, cada uno tras lo que el modelo llevaba dicho («at»).
+    if (QJsonObject command = result.extra.value(QStringLiteral("command")).toObject(); !command.isEmpty()) {
+        command.insert(QStringLiteral("at"), int(m_turn.said.size()));
+        command.insert(QStringLiteral("seq"), seq);
+        m_turn.results.last().extra.insert(QStringLiteral("command"), command);
         m_turn.commands.append(command.toVariantMap());
         showList(ChatEvent::Type::Commands, m_turn.commands);
     }
@@ -474,6 +610,7 @@ void ChatSession::toolFinished(const ToolResult& result) {
     for (QVariantMap label : std::as_const(labels)) {
         if (!m_turn.said.isEmpty())
             label.insert(QStringLiteral("said"), int(m_turn.said.size()));
+        label.insert(QStringLiteral("seq"), seq);
         const bool repeated = std::any_of(m_turn.files.cbegin(), m_turn.files.cend(), [&](const QVariant& f) {
             return f.toMap().value(QStringLiteral("url")) == label.value(QStringLiteral("url"));
         });

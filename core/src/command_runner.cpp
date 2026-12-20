@@ -15,6 +15,7 @@
 #include <atomic>
 #include <memory>
 
+#include "background_command.hpp"
 #include "disk_walk.hpp"
 #include "hexcore/own_folders.hpp"
 #include "hexcore/program_downloader.hpp"
@@ -36,6 +37,11 @@ const int kMaxCommand = 4000;
 const qint64 kLimitMs = 15 * 60 * 1000;
 // Cuánto del final de la salida lee el modelo.
 const int kTailChars = 6000;
+// Lo que se deja en marcha: cuánto se espera antes de contarle al modelo cómo va.
+const int kBackgroundWaitMs = 8000;
+// Lo que no acaba en este tiempo (un servidor, una compilación larga) sigue en
+// marcha y el modelo recupera el turno: ve cómo va, lo espera o lo para.
+const int kHandOverMs = 30000;
 
 QRegularExpression pattern(const char* text) {
     return QRegularExpression(QString::fromUtf8(text), QRegularExpression::CaseInsensitiveOption);
@@ -74,21 +80,52 @@ struct Outcome {
 // tumba el script entero. Todo lo que escribe (también los errores) sale por la
 // salida normal, porque si no PowerShell manda los errores en su formato CLIXML.
 // Un error de PowerShell (no solo un programa que acaba mal) cuenta como fallo.
-// `sink`: adónde va cada línea; vacío, a la salida del proceso.
-QString powershellScript(const QString& command, const QString& sink = {}) {
-    QString literal = command;
+// `sink`: adónde va cada línea; vacío, a la salida del proceso. `exitFile`: dónde
+// deja su código de salida al acabar (lo que corre suelto no lo devuelve).
+QString powershellScript(const QString& command, const QString& sink = {}, const QString& exitFile = {}) {
+    // Un programa con su ruta entre comillas (`"C:\Program Files\…\mvn.cmd" -v`)
+    // en PowerShell es una cadena, no algo que ejecutar: los modelos lo escriben
+    // así (como en cmd) y falla siempre. Se le pone el `&` que le falta.
+    static const QRegularExpression quotedProgram(
+        QStringLiteral(R"(^\s*(["'])[^"']+\.(exe|cmd|bat|com|ps1)\1)"), QRegularExpression::CaseInsensitiveOption);
+    QString literal = quotedProgram.match(command).hasMatch() ? QStringLiteral("& ") + command.trimmed() : command;
     literal.replace(QLatin1Char('\''), QStringLiteral("''"));
-    return QStringLiteral("[Console]::OutputEncoding = [Text.Encoding]::UTF8\n"
+    const QString script = QStringLiteral("[Console]::OutputEncoding = [Text.Encoding]::UTF8\n"
                           "$ProgressPreference = 'SilentlyContinue'\n"
+                          // curl y wget son alias de Invoke-WebRequest en PowerShell 5.1,
+                          // que no entiende sus opciones (`curl -s` falla siempre): si
+                          // está el programa de verdad, se usa ese.
+                          "foreach ($hexName in 'curl', 'wget') {\n"
+                          "  if ((Test-Path \"Alias:$hexName\") -and (Get-Command \"$hexName.exe\" -CommandType "
+                          "Application -ErrorAction SilentlyContinue)) { Remove-Item \"Alias:$hexName\" -Force }\n"
+                          "}\n"
                           "$hexErrors = $Error.Count\n"
                           "$hexFailed = $false\n"
                           "& {\n"
                           "  try { & ([ScriptBlock]::Create('%1')) }\n"
                           "  catch { $_; $script:hexFailed = $true }\n"
-                          "} *>&1 | Out-String -Stream -Width 200%2\n"
-                          "if ($LASTEXITCODE) { exit $LASTEXITCODE }\n"
-                          "if ($hexFailed -or $Error.Count -gt $hexErrors) { exit 1 }\n")
-        .arg(literal, sink);
+                          // Lo que un programa escribe en stderr llega como error
+                          // (NativeCommandError) aunque acabe bien (git clone, java
+                          // -version): sale como su texto y no cuenta como fallo; de
+                          // eso ya se encarga su código de salida.
+                          "} *>&1 | ForEach-Object {\n"
+                          "  if ($_ -is [Management.Automation.ErrorRecord] -and "
+                          "$_.FullyQualifiedErrorId -like 'NativeCommandError*') { $_.Exception.Message } else { $_ }\n"
+                          "} | Out-String -Stream -Width 200%2\n"
+                          "if ($LASTEXITCODE) { %3 $LASTEXITCODE }\n"
+                          "$hexNew = $Error.Count - $hexErrors\n"
+                          "if ($hexNew -gt 0) { $hexNew = @($Error | Select-Object -First $hexNew | Where-Object "
+                          "{ $_.FullyQualifiedErrorId -notlike 'NativeCommandError*' }).Count }\n"
+                          "if ($hexFailed -or $hexNew -gt 0) { %3 1 }\n")
+                          .arg(literal, sink, exitFile.isEmpty() ? QStringLiteral("exit") : QStringLiteral("hexExit"));
+    if (exitFile.isEmpty())
+        return script;
+    QString file = QDir::toNativeSeparators(exitFile);
+    file.replace(QLatin1Char('\''), QStringLiteral("''"));
+    return QStringLiteral("function hexExit([int]$code) { Set-Content -LiteralPath '%1' -Value $code -Encoding ASCII; "
+                          "exit $code }\n")
+               .arg(file) +
+           script + QStringLiteral("hexExit 0\n");
 }
 QString encoded(const QString& script) {
     const QByteArray utf16(reinterpret_cast<const char*>(script.utf16()), script.size() * 2);
@@ -96,26 +133,44 @@ QString encoded(const QString& script) {
 }
 #endif
 
-// Sin elevar: el proceso es nuestro y su salida se lee aquí.
-Outcome runPlain(const QString& command, Log& log, const std::shared_ptr<std::atomic_bool>& stop, const QString& program = {},
-                 const QStringList& prefix = {}) {
+// El intérprete y sus argumentos para un comando sin elevar.
+#ifdef Q_OS_WIN
+const QString kShell = QStringLiteral("powershell.exe");
+QStringList shellArguments(const QString& command, const QString& exitFile = {}) {
+    return {QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"), QStringLiteral("-OutputFormat"),
+            QStringLiteral("Text"), QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
+            QStringLiteral("-EncodedCommand"), encoded(powershellScript(command, {}, exitFile))};
+}
+#else
+const QString kShell = QStringLiteral("/bin/sh");
+QStringList shellArguments(const QString& command, const QString& exitFile = {}) {
+    if (exitFile.isEmpty())
+        return {QStringLiteral("-c"), command};
+    QString file = exitFile;
+    file.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
+    return {QStringLiteral("-c"), QStringLiteral("(%1) 2>&1; echo $? > '%2'").arg(command, file)};
+}
+#endif
+
+#ifndef Q_OS_WIN
+// Sin elevar: el proceso es nuestro y su salida se lee aquí. `folder`: dónde
+// corre (vacío, la carpeta personal).
+Outcome runPlain(const QString& command, const QString& folder, Log& log, const std::shared_ptr<std::atomic_bool>& stop,
+                 const QString& program = {}, const QStringList& prefix = {}) {
     Outcome out;
     QProcess process;
     process.setProcessChannelMode(QProcess::MergedChannels);
+    process.setWorkingDirectory(folder.isEmpty() ? QDir::homePath() : folder);
+    process.setProcessEnvironment(detail::quietEnvironment());
 #ifdef Q_OS_WIN
     Q_UNUSED(prefix);
     // Sin ventana de consola: la salida se ve en el panel.
     process.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* arguments) {
         arguments->flags |= CREATE_NO_WINDOW;
     });
-    process.setProgram(program.isEmpty() ? QStringLiteral("powershell.exe") : program);
-    process.setArguments({QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"), QStringLiteral("-OutputFormat"), QStringLiteral("Text"),
-                          QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
-                          QStringLiteral("-EncodedCommand"), encoded(powershellScript(command))});
-#else
-    process.setProgram(program.isEmpty() ? QStringLiteral("/bin/sh") : program);
-    process.setArguments(prefix + QStringList{QStringLiteral("-c"), command});
 #endif
+    process.setProgram(program.isEmpty() ? kShell : program);
+    process.setArguments(prefix + shellArguments(command));
     process.start();
     if (!process.waitForStarted(15000)) {
         out.error = process.errorString();
@@ -141,6 +196,7 @@ Outcome runPlain(const QString& command, Log& log, const std::shared_ptr<std::at
     out.exitCode = process.exitStatus() == QProcess::NormalExit ? process.exitCode() : -1;
     return out;
 }
+#endif
 
 #ifdef Q_OS_WIN
 // Elevado: lo lanza Windows tras su ventana de permiso, y como el proceso no
@@ -203,10 +259,22 @@ QString tail(const QString& path) {
     return (from > 0 ? QStringLiteral("…") : QString()) + text.trimmed();
 }
 
+// El final de la salida, sin la línea del comando, que el modelo ya conoce.
+QString commandOutput(const QString& log) {
+    const QString output = tail(log);
+    const qsizetype start = output.indexOf(QLatin1Char('\n'));
+    return output.startsWith(QLatin1String("> ")) ? (start < 0 ? QString() : output.mid(start + 1).trimmed()) : output;
+}
+
 }
 
 CommandRunner::CommandRunner(QObject* parent) : ConfirmedTool(parent) {
     m_logFolder = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + QStringLiteral("/hex-commands");
+}
+
+CommandRunner::~CommandRunner() {
+    stopWork();
+    detail::stopAllInBackground();
 }
 
 ToolInfo CommandRunner::info() const {
@@ -231,7 +299,9 @@ QJsonArray CommandRunner::declarations() const {
              {QStringLiteral("description"),
               QStringLiteral("Runs one command in %1 on this computer and returns its exit code and the end of "
                              "its output. The person sees the exact command first and runs it with a button, so "
-                             "call it directly, without asking them yourself first.")
+                             "call it directly, without asking them yourself first. Each call is a new shell: "
+                             "what one sets (environment variables, PATH, the current folder) is gone in the next. "
+                             "Use full paths, the folder parameter, or several steps in one command.")
                   .arg(shell)},
              {QStringLiteral("parameters"),
               QJsonObject{
@@ -243,6 +313,18 @@ QJsonArray CommandRunner::declarations() const {
                                     {QStringLiteral("description"),
                                      QStringLiteral("The command, exactly as it must run. It cannot ask anything "
                                                     "while it runs.")}}},
+                       {QStringLiteral("folder"),
+                        QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
+                                    {QStringLiteral("description"),
+                                     QStringLiteral("Absolute path of the folder to run it in (a project's folder, "
+                                                    "for example). Without it, the person's home folder.")}}},
+                       {QStringLiteral("background"),
+                        QJsonObject{{QStringLiteral("type"), QStringLiteral("boolean")},
+                                    {QStringLiteral("description"),
+                                     QStringLiteral("true for something that keeps running and does not end by "
+                                                    "itself (a server, a program with a window): it is started, and "
+                                                    "after a few seconds you get what it wrote so far and whether it "
+                                                    "is still running.")}}},
                        {QStringLiteral("why"),
                         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
                                     {QStringLiteral("description"),
@@ -271,21 +353,23 @@ QString CommandRunner::instructions() const {
                "cannot ask anything while it runs: use options that do not ask (-y, --yes, -Force, "
                "--accept-package-agreements). If it needs administrator rights, set admin to true (%2): the system "
                "asks the person, and you never handle passwords. Never use it to remove Hex's own folders or to "
-               "get around a tool that refused something. Read the result before going on: say what happened, "
-               "and if it failed, why.\n")
+               "get around a tool that refused something. Each command starts fresh: give folder instead of cd. "
+               "For something that does not end by itself (a server, a program with a window) set background to "
+               "true; then stop it with the command it tells you when you no longer need it. Read the result "
+               "before going on: say what happened, and if it failed, why.\n")
         .arg(shell, elevate);
 }
 
 ToolActivity CommandRunner::writing() const {
-    return {tr("Writing the command…"), QStringLiteral("disk")};
+    return {tr("Writing the command…"), QStringLiteral("command")};
 }
 
 ToolActivity CommandRunner::running(const ToolCall&) const {
-    return {tr("Running the command…"), QStringLiteral("disk")};
+    return {tr("Running the command…"), QStringLiteral("command")};
 }
 
 ToolActivity CommandRunner::afterwards() const {
-    return {tr("Writing the answer…"), QString()};
+    return {tr("Writing the answer…"), QStringLiteral("command")};
 }
 
 QString CommandRunner::unavailable() const {
@@ -360,6 +444,23 @@ bool CommandRunner::prepare(const ToolCall& call, const Work&, ToolPermission* a
     }
     m_command = command;
     m_admin = call.arguments.value(QLatin1String("admin")).toBool();
+    m_background = call.arguments.value(QLatin1String("background")).toBool();
+    m_folder = call.arguments.value(QLatin1String("folder")).toString().trimmed();
+    if (!m_folder.isEmpty()) {
+        const QFileInfo folder(m_folder);
+        if (!folder.isAbsolute() || !folder.isDir()) {
+            *error = QStringLiteral("Error: folder %1 is not an existing folder on this computer. Give its absolute "
+                                    "path, or create it first.")
+                         .arg(m_folder);
+            return false;
+        }
+        m_folder = folder.absoluteFilePath();
+    }
+    if (m_admin && m_background) {
+        *error = QStringLiteral("Error: something left running in the background cannot run as administrator. Run "
+                                "it without admin, or without background.");
+        return false;
+    }
 #ifndef Q_OS_WIN
     if (m_admin && QStandardPaths::findExecutable(QStringLiteral("pkexec")).isEmpty()) {
         *error = QStringLiteral("Error: this computer has no pkexec, so nothing can run as administrator from "
@@ -381,6 +482,11 @@ bool CommandRunner::prepare(const ToolCall& call, const Work&, ToolPermission* a
 #endif
         text = text.isEmpty() ? note : text + QLatin1Char('\n') + note;
     }
+    if (!m_folder.isEmpty())
+        text = (text.isEmpty() ? QString() : text + QLatin1Char('\n')) + tr("In %1").arg(native(m_folder));
+    if (m_background)
+        text = (text.isEmpty() ? QString() : text + QLatin1Char('\n')) +
+               tr("It stays running in the background until it is stopped.");
     ask->text = text;
     ask->accept = tr("▶ Run");
     ask->decline = tr("Do not run it");
@@ -401,19 +507,25 @@ QString CommandRunner::perform(const ToolCall&, const Work& work, bool* failed) 
     m_output.clear();
     m_exitCode = -1;
     m_ended.clear();
+    // Sin administrador corre suelto: si no acaba a tiempo, sigue en marcha
+    // y el modelo recupera el turno (`background` solo espera menos).
+    if (!m_admin)
+        return performDetached(work, failed, m_background ? kBackgroundWaitMs : kHandOverMs);
     Outcome out;
+    // Elevado, el proceso lo lanza el sistema: la carpeta va dentro del comando.
 #ifdef Q_OS_WIN
     if (m_admin) {
-        out = runElevated(m_command, m_log, work.stop);
-    } else {
-        log.open();
-        out = runPlain(m_command, log, work.stop);
-        log.close();
+        const QString inFolder = m_folder.isEmpty() ? m_command
+                                                    : QStringLiteral("Set-Location -LiteralPath '%1'; %2")
+                                                          .arg(QString(m_folder).replace(QLatin1Char('\''), QStringLiteral("''")), m_command);
+        out = runElevated(inFolder, m_log, work.stop);
     }
 #else
     log.open();
-    out = m_admin ? runPlain(m_command, log, work.stop, QStringLiteral("pkexec"), {QStringLiteral("/bin/sh")})
-                  : runPlain(m_command, log, work.stop);
+    const QString quotedFolder = QString(m_folder).replace(QLatin1Char('\''), QStringLiteral("'\\''"));
+    const QString inFolder =
+        m_folder.isEmpty() ? m_command : QStringLiteral("cd '%1' && %2").arg(quotedFolder, m_command);
+    out = runPlain(inFolder, {}, log, work.stop, QStringLiteral("pkexec"), {QStringLiteral("/bin/sh")});
     log.close();
     // pkexec: 126, la persona cerró la ventana; 127, no tiene permiso.
     if (m_admin && (out.exitCode == 126 || out.exitCode == 127) && QFileInfo(m_log).size() < 4096)
@@ -442,10 +554,7 @@ QString CommandRunner::perform(const ToolCall&, const Work& work, bool* failed) 
     *failed = out.stopped || out.timedOut || out.exitCode != 0;
     m_exitCode = out.exitCode;
     m_ended = out.stopped ? QStringLiteral("stopped") : out.timedOut ? QStringLiteral("timeout") : QString();
-    QString output = tail(m_log);
-    // Sin la línea del comando, que ya conoce.
-    const qsizetype start = output.indexOf(QLatin1Char('\n'));
-    output = output.startsWith(QLatin1String("> ")) ? (start < 0 ? QString() : output.mid(start + 1).trimmed()) : output;
+    const QString output = commandOutput(m_log);
     m_output = output;
     text += output.isEmpty() ? QStringLiteral(" It wrote nothing.")
                              : QStringLiteral(" Its output (the end, if long):\n```\n%1\n```").arg(output);
@@ -453,15 +562,81 @@ QString CommandRunner::perform(const ToolCall&, const Work& work, bool* failed) 
     return text;
 }
 
+// Sin administrador: se lanza suelto, con su salida y, al acabar, su código
+// en ficheros. Si acaba en `waitMs`, como siempre; si no, sigue en marcha (en
+// el lateral, donde la persona puede pararlo) y el modelo sabe cómo va, dónde
+// leer más, cómo esperarlo y cómo pararlo.
+QString CommandRunner::performDetached(const Work& work, bool* failed, int waitMs) {
+    QString error;
+    const QString exitFile = m_log + QStringLiteral(".exit");
+    const qint64 pid = detail::startInBackground(kShell, shellArguments(m_command, exitFile), m_folder, m_log,
+                                                 m_command, &error);
+    if (!pid) {
+        m_ended = QStringLiteral("error");
+        *failed = true;
+        return QStringLiteral("Error: the command could not start: %1.").arg(error);
+    }
+    QElapsedTimer clock;
+    clock.start();
+    while (clock.elapsed() < waitMs && detail::backgroundAlive(pid) && !(work.stop && *work.stop))
+        QThread::msleep(200);
+    if (work.stop && *work.stop) {
+        detail::stopInBackground(pid);
+        m_ended = QStringLiteral("stopped");
+        *failed = true;
+        m_output = commandOutput(m_log);
+        return QStringLiteral("The person stopped it before it finished.");
+    }
+    const bool alive = detail::backgroundAlive(pid);
+    m_output = commandOutput(m_log);
+    QString text;
+    if (alive) {
+        m_ended = QStringLiteral("background");
+        text = (m_background ? QStringLiteral("It is running in the background (process %1) after %2 seconds.")
+                             : QStringLiteral("It had not finished after %2 seconds, so it goes on running in the "
+                                              "background (process %1): you have the turn back."))
+                   .arg(pid)
+                   .arg(waitMs / 1000);
+        text += m_output.isEmpty() ? QStringLiteral(" It has written nothing yet.")
+                                   : QStringLiteral(" What it wrote so far:\n```\n%1\n```").arg(m_output);
+        text += QStringLiteral("\nIts output keeps going to %1: read the end of that file to see how it goes. When it "
+                               "ends, its exit code is written to %2. To wait for it: %3. To stop it: %4")
+                    .arg(native(m_log), native(exitFile), detail::waitHint(pid), detail::stopHint(pid));
+        text += QStringLiteral("\nThe person sees it in the chat and in the side panel, and can stop it there.");
+        return text;
+    }
+    // Acabó: su código, del fichero (sin él, lo cortó algo de fuera).
+    QFile code(exitFile);
+    bool known = false;
+    if (code.open(QIODevice::ReadOnly))
+        m_exitCode = QString::fromLatin1(code.readAll()).trimmed().toInt(&known);
+    code.close();
+    QFile::remove(exitFile);
+    if (!known)
+        m_exitCode = -1;
+    *failed = m_exitCode != 0;
+    text = known ? QStringLiteral("It finished with exit code %1%2.")
+                       .arg(m_exitCode)
+                       .arg(m_exitCode == 0 ? QStringLiteral(" (success)") : QStringLiteral(" (it failed)"))
+                 : QStringLiteral("It ended without an exit code (something outside stopped it).");
+    text += m_output.isEmpty() ? QStringLiteral(" It wrote nothing.")
+                               : QStringLiteral(" Its output (the end, if long):\n```\n%1\n```").arg(m_output);
+    text += QStringLiteral("\nThe person sees the command and its output in the chat.");
+    return text;
+}
+
 // Su ficha en el chat: el comando, lo que escribió (el final, si es largo) y
 // cómo acabó. Se guarda con la conversación y se despliega al pulsarla.
-void CommandRunner::performed(const ToolCall&, ToolResult* result) {
+void CommandRunner::performed(const ToolCall& call, ToolResult* result) {
     QJsonObject command{{QStringLiteral("command"), m_command},
+                        {QStringLiteral("why"), call.arguments.value(QLatin1String("why")).toString().trimmed()},
                         {QStringLiteral("output"), m_output},
                         {QStringLiteral("exit"), m_exitCode},
                         {QStringLiteral("failed"), result->failed}};
     if (m_admin)
         command.insert(QStringLiteral("admin"), true);
+    if (!m_folder.isEmpty())
+        command.insert(QStringLiteral("folder"), native(m_folder));
     if (!m_ended.isEmpty())
         command.insert(QStringLiteral("ended"), m_ended);
     result->extra.insert(QStringLiteral("command"), command);

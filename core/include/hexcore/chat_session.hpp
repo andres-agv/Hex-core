@@ -34,6 +34,7 @@ namespace hexcore {
 
 namespace detail {
 class DocumentReader;
+class PlanTool;
 }
 
 // Una conversación con el modelo cargado. Es lo que la interfaz ve del núcleo:
@@ -397,6 +398,13 @@ private:
     void abandonTurn(const QString& why);
     void dropAttachments();
     bool dropOldest();
+    // Hace sitio: primero los turnos más antiguos; si no hay, acorta lo que
+    // devolvieron las herramientas de este mensaje (shrinkToolRounds).
+    bool makeRoom();
+    bool shrinkToolRounds();
+    // Las vueltas de este mensaje como mensajes para la plantilla, sin las
+    // que ya no caben (foldedRounds), con una lista de lo que hicieron.
+    QJsonArray turnToolMessages() const;
     int headroom() const;
     // chat_session_tools.cpp: las herramientas del turno.
     bool takeToolCalls(const QString& reason, const QString& visible);
@@ -432,6 +440,9 @@ private:
     bool nudgeForImage(const QString& reason, const QString& visible);
     // chat_session_tools.cpp: tras usar herramientas acabó sin decir nada.
     bool nudgeForAnswer(const QString& reason, const QString& visible);
+    // chat_session_tools.cpp: en el agente, acabó con pasos de su plan sin hacer.
+    bool continuePlan(const QString& reason, const QString& visible);
+    bool planning() const;
     int pageRoom() const;
     QStringList modelMarks() const;
     // chat_session_images.cpp: lo que une la sesión con ImageMaker (darle
@@ -508,6 +519,8 @@ private:
     ChatTool* m_documentTool = nullptr;
     // Los documentos adjuntos a esta conversación, para seguir leyéndolos.
     detail::DocumentReader* m_documentReader = nullptr;
+    // El plan de una tarea de muchos pasos en el agente (`update_plan`).
+    detail::PlanTool* m_planTool = nullptr;
     void keepDocument(const StoredDocument& document);
     ChatTool* m_imageTool = nullptr;
     ToolBox m_toolBox;

@@ -1,6 +1,11 @@
 // Cómo se pinta la respuesta: fuentes de la web, archivos, Markdown, enlaces y código.
 // La ventana de verdad sobre el runtime de mentira; lo común, en window_test_support.
+#include "panel_tabs.hpp"
 #include "window_test_support.hpp"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include "canned_web.hpp"
 #include "weather_web.hpp"
 
@@ -186,6 +191,59 @@ private slots:
         QVERIFY(card->mapToScene({0, 0}).y() < answer->mapToScene({0, 0}).y());
     }
 
+    // En el agente, cada comando va debajo de lo que el modelo dijo antes de
+    // ejecutarlo y lo que dice después, debajo. El plan solo mientras trabaja.
+    void cadaComandoVaConSuTexto() {
+        ChatSession chat;
+        chat.setMode(QStringLiteral("agent"));
+        chat.setAgentTools({QStringLiteral("run_command")});
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+#ifdef Q_OS_WIN
+        const QString command = QStringLiteral("Write-Output 'uno'");
+#else
+        const QString command = QStringLiteral("echo uno");
+#endif
+        const QJsonObject run{{"name", "run_command"}, {"arguments", QJsonObject{{"command", command}, {"why", "Prueba."}}}};
+        const QJsonObject plan{
+            {"name", "update_plan"},
+            {"arguments", QJsonObject{{"steps", QJsonArray{QJsonObject{
+                              {"step", "Mirar la versión"}, {"status", "done"}, {"result", "salió uno"}}}}}}};
+        // El segundo comando, sin nada dicho antes: se ve su motivo.
+        const QJsonObject other{{"name", "run_command"},
+                                {"arguments", QJsonObject{{"command", command + QStringLiteral("; echo dos")},
+                                                          {"why", "Compruebo otra cosa."}}}};
+        const QJsonArray script{QJsonArray{QStringLiteral("Miro la versión."), run}, other, plan};
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--ctx", "30000", "--reply", "Ya está.", "--tools", "--calls",
+                    QString::fromUtf8(QJsonDocument(script).toJson(QJsonDocument::Compact))});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("mira la versión"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        for (int i = 0; i < 2; ++i) {
+            QTRY_VERIFY_WITH_TIMEOUT(!chat.permission().isEmpty() || chat.state() == ChatSession::State::Ready, 15000);
+            if (!chat.permission().isEmpty())
+                chat.answerPermission(true);
+        }
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 60000);
+        QTRY_VERIFY_WITH_TIMEOUT(
+            paintedWith(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("Compruebo otra cosa")), 5000);
+        QQuickItem* said = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT(
+            (said = paintedWith(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("Miro la versión"))),
+            5000);
+        QQuickItem* line = painted(window->contentItem(), QStringLiteral("commandLine"));
+        QQuickItem* answer = paintedWith(window->contentItem(), QStringLiteral("modelMessage"), QStringLiteral("Ya está"));
+        QVERIFY(line && answer);
+        const auto y = [](QQuickItem* item) { return item->mapToScene({0, 0}).y(); };
+        QVERIFY(y(said) < y(line));
+        QVERIFY(y(line) < y(answer));
+        // Acabado el turno, el plan ya no se enseña.
+        QVERIFY(!painted(window->contentItem(), QStringLiteral("planCard")));
+    }
+
     void conWebSeOfreceUnArchivo() {
         hexui::installTranslation(QLocale("es"));
         CannedWeb web;
@@ -331,7 +389,12 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(answer, "linkActivated", Q_ARG(QString, QStringLiteral("file:///C:/Windows"))));
         QDesktopServices::unsetUrlHandler(QStringLiteral("http"));
         QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
-        QCOMPARE(catcher.urls, QList<QUrl>{QUrl(QStringLiteral("http://nas.local/applei_manual"))});
+        // Lo de su red, pulsado por la persona, va al panel; un fichero, a ningún sitio.
+        QVERIFY(catcher.urls.isEmpty());
+        auto* tabs = window->findChild<hexui::PanelTabs*>("openTabs");
+        QVERIFY(tabs);
+        QCOMPARE(tabs->count(), 1);
+        QVERIFY(tabs->askedByPerson(QStringLiteral("http://nas.local/applei_manual")));
     }
 
     // El código va en su recuadro, con el lenguaje, sus colores y para copiarlo;

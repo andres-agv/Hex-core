@@ -19,7 +19,8 @@ qt_add_qml_module(hexui
               ConversationView.qml ConversationHeader.qml MessageItem.qml ThinkingBlock.qml
               UserBubble.qml ImageInProgress.qml GeneratedImage.qml PictureButton.qml SourcesBlock.qml CommandsBlock.qml
               ChatIndex.qml
-              WebIcon.qml DocumentIcon.qml AnswerText.qml CodeBlock.qml FileCard.qml WeatherCard.qml SkyIcon.qml DocumentChip.qml
+              WebIcon.qml DocumentIcon.qml AnswerText.qml CodeBlock.qml FileCard.qml WeatherCard.qml PlanCard.qml
+              RunningTasks.qml SkyIcon.qml DocumentChip.qml
               FileActions.qml Composer.qml PopupCard.qml ChoiceRow.qml BrainIcon.qml ImageViewer.qml
               SidePanel.qml PanelView.qml PanelPdf.qml PanelText.qml PanelImage.qml PanelNone.qml PanelHtml.qml
               PanelWeb.qml BrowserBar.qml TitleStrip.qml ModeSwitch.qml WindowButtons.qml WindowEdges.qml

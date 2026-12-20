@@ -141,5 +141,11 @@ PanelView {
         onPermissionRequested: permission => permission.deny()
         onFileSystemAccessRequested: request => request.reject()
     }
-    Component.onCompleted: web.url = location
+    Component.onCompleted: {
+        // Lo de su equipo o su red solo si lo pidió la persona (un enlace que
+        // pulsó, lo que escribió), nunca porque lo pida el modelo.
+        if (view.fileActions && view.fileActions.tabs.askedByPerson(location))
+            WebGuard.trust(web.profile, location)
+        web.url = location
+    }
 }

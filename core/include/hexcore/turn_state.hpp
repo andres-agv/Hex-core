@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QElapsedTimer>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
@@ -67,6 +68,25 @@ struct TurnState {
     QString appNote;
     bool imageNudged = false;
     bool answerNudged = false;
+    // Las veces que se le ha devuelto el turno por acabar con pasos del plan
+    // sin hacer, y si la persona dijo que no a algún permiso en este mensaje
+    // (entonces no se le empuja: tiene que preguntarle).
+    int planNudges = 0;
+    // Llamadas seguidas sin tocar el plan: a las kPlanStale se le recuerda.
+    int callsSincePlan = 0;
+    // Ya se le pidió un plan en este mensaje (una vez basta).
+    bool planAsked = false;
+    // Cuántas llamadas llevaba al recordarle el plan la última vez.
+    int callsAtNudge = -1;
+    // Lo que dio cada llamada exacta las veces que se hizo (resumido): si las
+    // dos últimas dieron lo mismo, una tercera es un bucle.
+    QHash<QString, QStringList> outcomes;
+    // La llamada exacta en curso (vacía si se rechazó sin hacerla).
+    QString running;
+    // Las primeras vueltas de este mensaje que ya no se le dan al modelo
+    // (no cabían ni recortadas); se guardan igual.
+    qsizetype foldedRounds = 0;
+    bool personDeclined = false;
 
     // Las vueltas de herramientas terminadas, como mensajes para la plantilla
     // (el del modelo con sus `tool_calls` y una respuesta `tool` por llamada)

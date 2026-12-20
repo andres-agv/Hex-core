@@ -32,6 +32,8 @@ Rectangle {
     signal sectionChosen(int page)
     // Pulsaron la tarjeta del motor: Configuración › Motor y modelo.
     signal engineRequested()
+    // La salida de algo que sigue en marcha, para verla en el panel.
+    signal logRequested(string path)
 
     // El nombre de cada grupo de conversaciones (`period` del modelo).
     function periodName(period) {
@@ -272,6 +274,11 @@ Rectangle {
                 font.pixelSize: Theme.fontSmall
                 color: Theme.textDim
             }
+        }
+
+        RunningTasks {
+            Layout.fillWidth: true
+            onLogRequested: path => sidebar.logRequested(path)
         }
 
         HxField {

@@ -85,6 +85,12 @@ private slots:
         taken.close();
         QCOMPARE(QFileInfo(ProgramDownloader::freeName(dir.path(), QStringLiteral("x.tar.gz"))).fileName(),
                  QStringLiteral("x (1).tar.gz"));
+        // Con puntos en el nombre, el número va antes de la extensión.
+        QFile maven(dir.filePath(QStringLiteral("apache-maven-3.9.9-bin.zip")));
+        QVERIFY(maven.open(QIODevice::WriteOnly));
+        maven.close();
+        QCOMPARE(QFileInfo(ProgramDownloader::freeName(dir.path(), QStringLiteral("apache-maven-3.9.9-bin.zip"))).fileName(),
+                 QStringLiteral("apache-maven-3.9.9-bin (1).zip"));
     }
 
     // Abrir lo que se acaba de bajar sale en rojo: nunca va solo.

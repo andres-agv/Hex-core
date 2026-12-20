@@ -93,15 +93,15 @@ QString ProgramDownloader::instructions() const {
 }
 
 ToolActivity ProgramDownloader::writing() const {
-    return {tr("Preparing the download…"), QStringLiteral("disk")};
+    return {tr("Preparing the download…"), QStringLiteral("programs")};
 }
 
 ToolActivity ProgramDownloader::running(const ToolCall& call) const {
-    return {tr("Looking at %1…").arg(QUrl(urlArgument(call)).host()), QStringLiteral("disk")};
+    return {tr("Looking at %1…").arg(QUrl(urlArgument(call)).host()), QStringLiteral("programs")};
 }
 
 ToolActivity ProgramDownloader::afterwards() const {
-    return {tr("Writing the answer…"), QString()};
+    return {tr("Writing the answer…"), QStringLiteral("programs")};
 }
 
 QString ProgramDownloader::unavailable() const {
@@ -130,10 +130,14 @@ QString ProgramDownloader::freeName(const QString& folder, const QString& name) 
     const QDir dir(folder);
     if (!dir.exists(name) && !dir.exists(name + QStringLiteral(".part")))
         return dir.filePath(name);
-    const QFileInfo info(name);
-    // «setup.tar.gz»: lo de después del primer punto es la extensión.
-    const QString base = info.completeBaseName().isEmpty() ? name : name.section(QLatin1Char('.'), 0, 0);
-    const QString suffix = name.mid(base.size());
+    // La extensión es lo de tras el último punto, o las dos últimas en los
+    // comprimidos dobles («setup.tar.gz»): «maven-3.9.9-bin (1).zip», no
+    // «maven-3 (1).9.9-bin.zip».
+    static const QRegularExpression extension(QStringLiteral(R"((\.tar)?\.[A-Za-z0-9]{1,5}$)"));
+    const QRegularExpressionMatch found = extension.match(name);
+    const qsizetype at = found.hasMatch() && found.capturedStart() > 0 ? found.capturedStart() : name.size();
+    const QString base = name.left(at);
+    const QString suffix = name.mid(at);
     for (int n = 1; n < 1000; ++n) {
         const QString candidate = QStringLiteral("%1 (%2)%3").arg(base).arg(n).arg(suffix);
         if (!dir.exists(candidate) && !dir.exists(candidate + QStringLiteral(".part")))

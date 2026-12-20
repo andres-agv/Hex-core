@@ -29,14 +29,15 @@ Item {
 
     // Abre un enlace, salga de donde salga (una respuesta, una fuente, una
     // página del panel): en el panel lateral o, con Ctrl, en el navegador de la
-    // persona. Lo de su red y los correos van siempre fuera. Solo la web y el
+    // persona. Lo de su equipo o su red (un servidor que se acaba de arrancar)
+    // también va al panel: lo pulsó ella. Los correos, fuera. Solo la web y el
     // correo: nada que abra ficheros o programas del equipo.
     function openLink(link) {
         const address = String(link)
         if (!/^(https?|mailto):/i.test(address))
             return
-        if (Links.isPublicPage(address) && !Links.wantsOutside())
-            tabs.openPage(address)
+        if (/^https?:/i.test(address) && !Links.wantsOutside())
+            tabs.openPage(address, true)
         else
             Qt.openUrlExternally(address)
     }

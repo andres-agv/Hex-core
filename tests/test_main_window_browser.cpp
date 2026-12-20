@@ -121,15 +121,21 @@ private slots:
         open("https://dos.invalid/");
         QCOMPARE(tabs->count(), 2);
         QCOMPARE(catcher.urls.size(), 0);
+        // Lo de su red, si lo pulsa la persona, también al panel (un servidor
+        // que se acaba de arrancar), y ese sitio vale; si lo pide el modelo, no.
         open("http://192.168.1.1/");
+        QCOMPARE(tabs->count(), 3);
+        QVERIFY(tabs->askedByPerson(QStringLiteral("http://192.168.1.1/")));
+        emit chat.showRequested({{"page", "http://127.0.0.1:8384/"}});
+        QVERIFY(!tabs->askedByPerson(QStringLiteral("http://127.0.0.1:8384/")));
         open("mailto:alguien@example.com");
         open("file:///C:/Windows");
         open("javascript:alert(1)");
-        QCOMPARE(tabs->count(), 2);
-        QCOMPARE(catcher.urls, (QList<QUrl>{QUrl("http://192.168.1.1/"), QUrl("mailto:alguien@example.com")}));
+        QCOMPARE(tabs->count(), 4);
+        QCOMPARE(catcher.urls, (QList<QUrl>{QUrl("mailto:alguien@example.com")}));
         // El botón de abrir fuera, con la dirección que se ve.
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("panelOutside"), "clicked"));
-        QCOMPARE(catcher.urls.last(), QUrl("https://dos.invalid/"));
+        QCOMPARE(catcher.urls.last(), QUrl("http://127.0.0.1:8384/"));
         for (const char* scheme : {"http", "https", "mailto", "file"})
             QDesktopServices::unsetUrlHandler(QLatin1String(scheme));
     }

@@ -177,19 +177,19 @@ QString ProgramFinder::instructions() const {
 }
 
 ToolActivity ProgramFinder::writing() const {
-    return {tr("Looking in the catalog…"), QStringLiteral("disk")};
+    return {tr("Looking in the catalog…"), QStringLiteral("programs")};
 }
 
 ToolActivity ProgramFinder::running(const ToolCall& call) const {
     if (call.name == QLatin1String("program_details"))
-        return {tr("Reading the card of %1…").arg(idArgument(call)), QStringLiteral("disk")};
+        return {tr("Reading the card of %1…").arg(idArgument(call)), QStringLiteral("programs")};
     if (call.name == QLatin1String("github_release"))
-        return {tr("Looking at GitHub…"), QStringLiteral("disk")};
-    return {tr("Searching programs…"), QStringLiteral("disk")};
+        return {tr("Looking at GitHub…"), QStringLiteral("programs")};
+    return {tr("Searching programs…"), QStringLiteral("programs")};
 }
 
 ToolActivity ProgramFinder::afterwards() const {
-    return {tr("Writing the answer…"), QString()};
+    return {tr("Writing the answer…"), QStringLiteral("programs")};
 }
 
 QString ProgramFinder::unavailable() const {
@@ -303,15 +303,15 @@ QString ProgramInstaller::instructions() const {
 }
 
 ToolActivity ProgramInstaller::writing() const {
-    return {tr("Preparing the installation…"), QStringLiteral("disk")};
+    return {tr("Preparing the installation…"), QStringLiteral("programs")};
 }
 
 ToolActivity ProgramInstaller::running(const ToolCall& call) const {
-    return {tr("Reading the card of %1…").arg(idArgument(call)), QStringLiteral("disk")};
+    return {tr("Reading the card of %1…").arg(idArgument(call)), QStringLiteral("programs")};
 }
 
 ToolActivity ProgramInstaller::afterwards() const {
-    return {tr("Writing the answer…"), QString()};
+    return {tr("Writing the answer…"), QStringLiteral("programs")};
 }
 
 QString ProgramInstaller::unavailable() const {

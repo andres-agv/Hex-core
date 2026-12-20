@@ -10,6 +10,7 @@
 
 #include "builtin_tools.hpp"
 #include "document_reader.hpp"
+#include "plan_tool.hpp"
 #include "hexcore/thinking.hpp"
 
 namespace hexcore {
@@ -72,7 +73,8 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     m_documentTool = new detail::DocumentTool(this);
     m_documentReader = new detail::DocumentReader(this);
     m_imageTool = new detail::ImageTool([this](const ToolCall& call) { return beginImage(call); }, this);
-    for (ChatTool* tool : QList<ChatTool*>{&m_webTools, &m_weatherTool, m_documentTool, m_documentReader, m_imageTool})
+    m_planTool = new detail::PlanTool(this);
+    for (ChatTool* tool : QList<ChatTool*>{m_planTool, &m_webTools, &m_weatherTool, m_documentTool, m_documentReader, m_imageTool})
         plug(tool);
     // Detrás, las del catálogo del modo agente: las que trae Hex. Las demás
     // (un plugin) llegan después por `addAgentTool`.
@@ -172,8 +174,8 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
                 dispatchTurn();
                 return;
             }
-            // No cabía: se sueltan los turnos más antiguos y se repite el mismo turno.
-            if (code == QLatin1String("context_full") && !m_turn.stopRequested && dropOldest()) {
+            // No cabía: se hace sitio y se repite el mismo turno.
+            if (code == QLatin1String("context_full") && !m_turn.stopRequested && makeRoom()) {
                 dispatchTurn();
                 return;
             }

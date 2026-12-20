@@ -270,6 +270,10 @@
         <source>(it wrote nothing)</source>
         <translation>(no escribió nada)</translation>
     </message>
+    <message>
+        <source>in the background</source>
+        <translation>en segundo plano</translation>
+    </message>
 </context>
 <context>
     <name>Composer</name>
@@ -2151,6 +2155,10 @@
         <location filename="../MessageItem.qml" line="444"/>
         <source>Copy the answer</source>
         <translation>Copiar la respuesta</translation>
+    </message>
+    <message>
+        <source>Plan updated</source>
+        <translation>Plan actualizado</translation>
     </message>
 </context>
 <context>
@@ -4266,6 +4274,10 @@
         <source>The model tried to use a tool but wrote the call wrong.</source>
         <translation>El modelo intentó usar una herramienta pero escribió mal la llamada.</translation>
     </message>
+    <message>
+        <source>Answered.</source>
+        <translation>Contestado.</translation>
+    </message>
 </context>
 <context>
     <name>hexcore::CommandRunner</name>
@@ -4353,6 +4365,14 @@
         <location filename="../../core/src/command_runner.cpp" line="386"/>
         <source>Do not run it</source>
         <translation>No ejecutar</translation>
+    </message>
+    <message>
+        <source>In %1</source>
+        <translation>En %1</translation>
+    </message>
+    <message>
+        <source>It stays running in the background until it is stopped.</source>
+        <translation>Se queda en marcha en segundo plano hasta que se pare.</translation>
     </message>
 </context>
 <context>
@@ -5666,6 +5686,47 @@
         <location filename="../../core/src/builtin_tools.cpp" line="84"/>
         <source>Writing the answer…</source>
         <translation>Escribiendo la respuesta…</translation>
+    </message>
+</context>
+<context>
+    <name>PlanCard</name>
+    <message>
+        <source>Plan · %1 of %2 done</source>
+        <translation>Plan · %1 de %2 hechos</translation>
+    </message>
+</context>
+<context>
+    <name>RunningTasks</name>
+    <message>
+        <source>Running</source>
+        <translation>En marcha</translation>
+    </message>
+    <message>
+        <source>%1, running. Show its output</source>
+        <translation>%1, en marcha. Ver su salida</translation>
+    </message>
+    <message>
+        <source>now</source>
+        <translation>ahora</translation>
+    </message>
+    <message>
+        <source>%1 min</source>
+        <translation>%1 min</translation>
+    </message>
+    <message>
+        <source>Stop it</source>
+        <translation>Pararlo</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::detail::PlanTool</name>
+    <message>
+        <source>Planning the steps…</source>
+        <translation>Planeando los pasos…</translation>
+    </message>
+    <message>
+        <source>Going on with the next step…</source>
+        <translation>Siguiendo con el paso siguiente…</translation>
     </message>
 </context>
 </TS>

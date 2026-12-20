@@ -209,18 +209,18 @@ QString ProgramOpener::instructions() const {
 }
 
 ToolActivity ProgramOpener::writing() const {
-    return {tr("Looking for the program…"), QString()};
+    return {tr("Looking for the program…"), QStringLiteral("programs")};
 }
 
 ToolActivity ProgramOpener::running(const ToolCall& call) const {
     const QString name = call.arguments.value(QLatin1String("name")).toString().trimmed();
     if (call.name == QLatin1String("open_program") && !name.isEmpty())
-        return {tr("Opening %1…").arg(name), QString()};
-    return {tr("Looking at the installed programs…"), QString()};
+        return {tr("Opening %1…").arg(name), QStringLiteral("programs")};
+    return {tr("Looking at the installed programs…"), QStringLiteral("programs")};
 }
 
 ToolActivity ProgramOpener::afterwards() const {
-    return {tr("Writing the answer…"), QString()};
+    return {tr("Writing the answer…"), QStringLiteral("programs")};
 }
 
 QString ProgramOpener::unavailable() const {
