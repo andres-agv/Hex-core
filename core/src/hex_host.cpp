@@ -12,6 +12,8 @@
 #include <QTimer>
 #include <QUrl>
 
+#include <optional>
+
 namespace hexcore {
 
 HexHost::HexHost(ChatSession& chat, Settings& settings, memory::MemoryService* memory, RemoteServer* remote,
@@ -227,6 +229,7 @@ void HexHost::wireChat() {
     followVram();
     QObject::connect(models, &hexcore::ModelLibrary::gpuChanged, &chat, followVram);
     QObject::connect(&settings, &hexcore::Settings::engineChanged, &chat, followVram);
+    followExpertsOnCpu();
     chat.setThinkingLevel(settings.thinking());
     chat.setAcceptSafe(settings.acceptSafe());
     QObject::connect(&settings, &hexcore::Settings::acceptSafeChanged, &chat,
@@ -257,6 +260,37 @@ void HexHost::wireChat() {
         chat.setAgentTools(settings.agentTools());
     QObject::connect(&chat, &hexcore::ChatSession::agentToolsChanged, &settings,
                      [&chat, &settings] { settings.setAgentTools(chat.agentTools()); });
+}
+
+// Calcular en la CPU los expertos que no caben en la gráfica (experimental). El
+// motor lo lee de HELIOS_EXPERTOS_CPU al cargar el modelo, y los motores que
+// lanza Hex (también el que presta) heredan su entorno: encendido, `auto`;
+// apagado, lo que hubiera al abrir Hex (de normal, nada). Como el motor lo
+// decide al cargar, cambiarlo recarga el modelo si está cargado; en reposo,
+// lo toma la carga siguiente.
+void HexHost::followExpertsOnCpu() {
+    static const char kVariable[] = "HELIOS_EXPERTOS_CPU";
+    const std::optional<QByteArray> outer =
+        qEnvironmentVariableIsSet(kVariable) ? std::optional(qgetenv(kVariable)) : std::nullopt;
+    const auto current = [] {
+        return qEnvironmentVariableIsSet(kVariable) ? std::optional(qgetenv(kVariable)) : std::nullopt;
+    };
+    const auto apply = [this, outer, current](bool reload) {
+        const std::optional<QByteArray> before = current();
+        if (m_settings.expertsOnCpu())
+            qputenv(kVariable, "auto");
+        else if (outer)
+            qputenv(kVariable, *outer);
+        else
+            qunsetenv(kVariable);
+        if (!reload || current() == before)
+            return;
+        if (!m_settings.remoteEngine() && m_chat.runtime().running() && m_settings.activeConfigured() &&
+            !chatModelIsImage())
+            m_chat.restart(m_settings.activeRuntime(), m_settings.activeModel(), m_settings.engineArguments());
+    };
+    apply(false);
+    QObject::connect(&m_settings, &Settings::expertsOnCpuChanged, this, [apply] { apply(true); });
 }
 
 void HexHost::wireRemote() {

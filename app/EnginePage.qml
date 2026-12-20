@@ -564,5 +564,16 @@ SettingsPage {
                 }
             }
         }
+        // Experimental: el motor decide al cargar; cambiarlo recarga el modelo.
+        SettingRow {
+            title: qsTr("Compute on the CPU the experts that don't fit on the card (experimental)")
+            description: qsTr("For models with experts. When they don't all fit in the graphics card memory, the engine decides on loading whether computing them on the processor is faster than bringing them to the card. Changing it reloads the model.")
+            HxSwitch {
+                objectName: "settingsExpertsOnCpu"
+                text: qsTr("Compute on the CPU the experts that don't fit on the card (experimental)")
+                on: page.settings.expertsOnCpu
+                onClicked: page.settings.expertsOnCpu = !page.settings.expertsOnCpu
+            }
+        }
     }
 }

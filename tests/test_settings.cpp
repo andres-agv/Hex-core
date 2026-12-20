@@ -287,6 +287,24 @@ private slots:
         QCOMPARE(odd.unloadMinutes(), 10);
     }
 
+    // Los expertos en la CPU: apagado de entrada, y se guarda.
+    void losExpertosEnLaCpuSeGuardan() {
+        QTemporaryDir dir;
+        const QString file = dir.filePath("settings.ini");
+        {
+            Settings settings;
+            settings.open(file);
+            QVERIFY(!settings.expertsOnCpu());
+            QSignalSpy changed(&settings, &Settings::expertsOnCpuChanged);
+            settings.setExpertsOnCpu(true);
+            settings.setExpertsOnCpu(true);
+            QCOMPARE(changed.count(), 1);
+        }
+        Settings again;
+        again.open(file);
+        QVERIFY(again.expertsOnCpu());
+    }
+
     // Una temperatura fuera de rango o ilegible deja la del motor.
     void laTemperaturaTieneRango() {
         Settings settings;

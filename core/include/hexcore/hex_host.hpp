@@ -59,6 +59,7 @@ private:
     void wireRemote();
     void wireSharing();   // hex_host_sharing.cpp
     bool chatModelIsImage() const;
+    void followExpertsOnCpu();
 
     ChatSession& m_chat;
     Settings& m_settings;

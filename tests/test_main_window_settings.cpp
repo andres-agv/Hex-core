@@ -399,6 +399,54 @@ private slots:
         QVERIFY(painted(root, QStringLiteral("status"))->isVisible());
     }
 
+    // Los expertos en la CPU: el interruptor de Motor y modelo pone
+    // HELIOS_EXPERTOS_CPU=auto para los motores que lanza Hex y recarga el
+    // modelo cargado; apagarlo la quita. En reposo no carga nada.
+    void losExpertosEnLaCpu() {
+        qunsetenv("HELIOS_EXPERTOS_CPU");
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QQuickItem* root = window->contentItem();
+        QVERIFY(!m_settings.expertsOnCpu());
+        QVERIFY(!qEnvironmentVariableIsSet("HELIOS_EXPERTOS_CPU"));
+        QVERIFY(hexui::startChat(engine, chat, m_settings));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        window->setProperty("showSettings", true);
+        window->setProperty("settingsSection", 0);
+        QQuickItem* toggle = nullptr;
+        QTRY_VERIFY((toggle = painted(root, QStringLiteral("settingsExpertsOnCpu"))));
+        QCOMPARE(toggle->property("text").toString(),
+                 QStringLiteral("Calcular en la CPU los expertos que no caben en la gráfica (experimental)"));
+
+        QSignalSpy loading(&chat, &ChatSession::stateChanged);
+        QVERIFY(QMetaObject::invokeMethod(toggle, "clicked"));
+        QVERIFY(m_settings.expertsOnCpu());
+        QCOMPARE(qgetenv("HELIOS_EXPERTOS_CPU"), QByteArray("auto"));
+        QVERIFY(chat.state() == ChatSession::State::Loading || chat.state() == ChatSession::State::Idle);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(loading.count() >= 2);
+
+        QVERIFY(QMetaObject::invokeMethod(toggle, "clicked"));
+        QVERIFY(!m_settings.expertsOnCpu());
+        QVERIFY(!qEnvironmentVariableIsSet("HELIOS_EXPERTOS_CPU"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+
+        // En reposo cambia la variable, pero no se carga nada.
+        chat.setUnloadAfterMs(100);
+        QTRY_VERIFY_WITH_TIMEOUT(chat.asleep(), 5000);
+        chat.setUnloadAfterMs(0);
+        QVERIFY(QMetaObject::invokeMethod(toggle, "clicked"));
+        QCOMPARE(qgetenv("HELIOS_EXPERTOS_CPU"), QByteArray("auto"));
+        QTest::qWait(200);
+        QVERIFY(chat.asleep());
+        QVERIFY(!chat.runtime().running());
+        m_settings.setExpertsOnCpu(false);
+    }
+
     // El tema se elige en Ajustes › Interfaz y cambia los colores al momento,
     // también los del código.
     void losTemasCambianLosColores() {

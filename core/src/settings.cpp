@@ -20,6 +20,7 @@ const QLatin1String kTemperature("chat/temperature");
 const QLatin1String kThinking("chat/thinking");
 const QLatin1String kAcceptSafe("agent/accept_safe");
 const QLatin1String kUnload("engine/unload_minutes");
+const QLatin1String kExpertsOnCpu("engine/experts_on_cpu");
 const QLatin1String kSidePanel("interface/side_panel_width");
 // Lo que se puede elegir para soltar el modelo; 0 es «siempre cargado».
 const QList<int> kUnloadChoices{0, 5, 10, 30, 60};
@@ -94,6 +95,7 @@ void Settings::open(const QString& file) {
     m_unloadMinutes = m_file->value(kUnload, kDefaultUnloadMinutes).toInt();
     if (!kUnloadChoices.contains(m_unloadMinutes))
         m_unloadMinutes = kDefaultUnloadMinutes;
+    m_expertsOnCpu = m_file->value(kExpertsOnCpu, false).toBool();
     m_sidePanelWidth = qBound(300, m_file->value(kSidePanel, 520).toInt(), 4000);
     m_language = m_file->value(kLanguage).toString();
     m_theme = m_file->value(kTheme).toString();
@@ -161,6 +163,7 @@ void Settings::open(const QString& file) {
     emit thinkingChanged();
     emit acceptSafeChanged();
     emit unloadMinutesChanged();
+    emit expertsOnCpuChanged();
     emit languageChanged();
     emit themeChanged();
     emit accentChanged();
@@ -277,6 +280,14 @@ void Settings::setSidePanelWidth(int width) {
     m_sidePanelWidth = width;
     store(kSidePanel, width);
     emit sidePanelWidthChanged();
+}
+
+void Settings::setExpertsOnCpu(bool on) {
+    if (on == m_expertsOnCpu)
+        return;
+    m_expertsOnCpu = on;
+    store(kExpertsOnCpu, on);
+    emit expertsOnCpuChanged();
 }
 
 void Settings::setUnloadMinutes(int minutes) {
