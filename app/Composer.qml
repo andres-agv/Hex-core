@@ -33,7 +33,26 @@ Rectangle {
         return text.charAt(0).toUpperCase() + text.slice(1)
     }
 
+    // Enter mientras el modelo carga (se empezó a cargar al escribir): el
+    // mensaje sale en cuanto esté listo.
+    property bool sendWhenReady: false
+    Connections {
+        target: composerBox.chat
+        function onStateChanged() {
+            if (composerBox.chat.state === ChatSession.Ready && composerBox.sendWhenReady) {
+                composerBox.sendWhenReady = false
+                composerBox.submit()
+            } else if (composerBox.chat.state !== ChatSession.Loading) {
+                composerBox.sendWhenReady = false
+            }
+        }
+    }
+
     function submit() {
+        if (chat.state === ChatSession.Loading && input.text.trim() !== "") {
+            sendWhenReady = true
+            return
+        }
         if (chat.state !== ChatSession.Ready
                 || (input.text.trim() === "" && attachedImages.length === 0 && attachedDocuments.length === 0))
             return
@@ -48,7 +67,10 @@ Rectangle {
         fileMode: FileDialog.OpenFiles
         nameFilters: (composerBox.chat.vision ? [qsTr("Images") + " (*.png *.jpg *.jpeg *.bmp *.gif *.webp)"] : [])
             .concat([qsTr("Documents") + " (*.pdf *.txt *.md *.csv *.json *.log)", qsTr("All files") + " (*)"])
-        onAccepted: composerBox.attachRequested(selectedFiles)
+        onAccepted: {
+            composerBox.chat.wake()
+            composerBox.attachRequested(selectedFiles)
+        }
     }
 
     objectName: "composerBox"
@@ -176,7 +198,9 @@ Rectangle {
                 rightPadding: 6
                 topPadding: 4
                 bottomPadding: 4
+                // También mientras carga: se carga al empezar a escribir y se sigue escribiendo.
                 enabled: composerBox.chat.state === ChatSession.Ready || composerBox.chat.state === ChatSession.Generating
+                         || composerBox.chat.state === ChatSession.Loading
                 Keys.onReturnPressed: event => {
                     if (event.modifiers & Qt.ShiftModifier) event.accepted = false
                     else composerBox.submit()
@@ -188,6 +212,9 @@ Rectangle {
                 // reconoce por el salto de tamaño, venga el pegado de donde venga.
                 property string before: ""
                 onTextChanged: {
+                    // En reposo, el modelo empieza a cargar con la primera letra.
+                    if (text !== "")
+                        composerBox.chat.wake()
                     if (text.length - before.length >= composerBox.chat.pasteLimit()) {
                         let head = 0
                         while (head < before.length && text[head] === before[head])

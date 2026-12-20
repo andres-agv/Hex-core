@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QElapsedTimer>
+#include <optional>
 #include <QJsonArray>
 #include <QList>
 #include <QObject>
@@ -251,6 +252,13 @@ public:
     // Lanza `runtimePath --model modelPath` más los argumentos extra.
     Q_INVOKABLE void start(const QString& runtimePath, const QString& modelPath,
                            const QStringList& extraArguments = {});
+    // Lo deja listo sin cargar el modelo, en reposo, como tras un rato sin uso:
+    // se carga al empezar a escribir (`wake`) o con el primer mensaje. Así abrir
+    // Hex no ocupa la tarjeta.
+    void prepare(const QString& runtimePath, const QString& modelPath, const QStringList& extraArguments = {});
+    // En reposo: empieza a cargar el modelo ya, sin esperar al mensaje (la
+    // persona ha empezado a escribirlo). Si no, no hace nada.
+    Q_INVOKABLE void wake();
     // Cierra el motor que haya y lanza otro: para cambiar de motor, de modelo o
     // de contexto. La conversación en pantalla se conserva. No hace nada a media
     // respuesta.
@@ -482,6 +490,11 @@ private:
     // Lo pone o lo quita avisando; `takeWakeTurn` lo quita y dice si estaba.
     void setWakeTurn(bool on);
     bool takeWakeTurn();
+    // Un mensaje que llegó con el modelo sin cargar nunca (desde el móvil): sin
+    // saber aún su contexto ni si ve imágenes no se puede preparar, así que se
+    // guarda y se manda en cuanto carga.
+    struct HeldSend { QString text; QStringList images, documents; bool web = false; };
+    std::optional<HeldSend> m_heldSend;
     QStringList m_attachments;   // ids de los adjuntos subidos para el turno en curso
     int m_contextUsed = 0;
     int m_lastPrefillReused = 0;

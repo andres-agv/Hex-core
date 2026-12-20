@@ -108,6 +108,56 @@ private slots:
         QCOMPARE(chat.contextLength(), 500);
     }
 
+    // ---- Abrir Hex sin cargar el modelo ----
+
+    // Preparado, queda listo y en reposo sin lanzar nada; `wake` (empezar a
+    // escribir) lo carga, y el mensaje sale con el modelo ya cargado.
+    void preparadoNoCargaHastaQueSeEscribe() {
+        ChatSession chat;
+        chat.prepare(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), {"--ctx", "300"});
+        QCOMPARE(chat.state(), ChatSession::State::Ready);
+        QVERIFY(chat.asleep());
+        QVERIFY(!chat.runtime().running());
+        QTest::qWait(200);
+        QVERIFY(!chat.runtime().running());
+
+        chat.wake();
+        QCOMPARE(chat.state(), ChatSession::State::Loading);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(!chat.asleep());
+        QCOMPARE(chat.contextLength(), 300);
+        chat.wake();   // ya cargado: nada
+        QCOMPARE(chat.state(), ChatSession::State::Ready);
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(textAt(chat, 1), QStringLiteral("eco: hola"), 5000);
+    }
+
+    // Un mensaje sin haber cargado nunca (desde el móvil, que no avisa al
+    // escribir): se carga y el mensaje sale entonces, una sola vez.
+    void unMensajeSinCargarNuncaEsperaALaCarga() {
+        ChatSession chat;
+        chat.prepare(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"));
+        chat.send(QStringLiteral("hola"));
+        QCOMPARE(chat.state(), ChatSession::State::Loading);
+        QCOMPARE(chat.messages()->rowCount(), 0);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.messages()->rowCount(), 2, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(textAt(chat, 1), QStringLiteral("eco: hola"), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(chat.messages()->rowCount(), 2);
+    }
+
+    // Si esa carga falla, el mensaje guardado no sale después con otro motor.
+    void siLaPrimeraCargaFallaElMensajeNoQuedaGuardado() {
+        ChatSession chat;
+        chat.prepare(QStringLiteral("no-existe-este-runtime"), QStringLiteral("modelo.hnf"));
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Failed, 5000);
+        chat.restart(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QTest::qWait(200);
+        QCOMPARE(chat.messages()->rowCount(), 0);
+    }
+
     // Un mensaje que espera a que el motor despierte es un turno a medias aunque
     // el estado sea `Loading`: ni cambiar de modo, ni borrar la conversación, ni
     // cambiar de modelo lo dejan sin sitio donde contestar.

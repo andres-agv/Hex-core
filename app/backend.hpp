@@ -49,6 +49,8 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
 // Tras `loadMainWindow`: lanza el motor con lo que digan los ajustes (o lo que
 // se dio al abrir, `--model`). Un modelo de imagen no se carga para conversar:
 // devuelve false sin lanzar nada, igual que sin motor o sin modelo elegidos.
-bool startChat(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, hexcore::Settings& settings);
+// Con `waitForUse`, el modelo no se carga hasta que se empieza a escribir.
+bool startChat(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, hexcore::Settings& settings,
+               bool waitForUse = false);
 
 }

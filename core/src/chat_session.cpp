@@ -190,6 +190,21 @@ void ChatSession::start(const QString& runtimePath, const QString& modelPath,
     m_engine.launch(runtimePath, modelPath, extraArguments);
 }
 
+void ChatSession::prepare(const QString& runtimePath, const QString& modelPath,
+                          const QStringList& extraArguments) {
+    if (m_state != State::Idle && m_state != State::Failed)
+        return;
+    m_engine.park(runtimePath, modelPath, extraArguments);
+    setState(State::Ready);
+}
+
+void ChatSession::wake() {
+    if (m_state != State::Ready || busy() || !(m_engine.asleep() || m_engine.unloading()))
+        return;
+    setState(State::Loading);
+    m_engine.wake();
+}
+
 // Se va a lanzar un motor (el primero, otro, o el mismo tras soltarlo o tras
 // una imagen). Lo que haya en pantalla se conserva: el motor nuevo empieza
 // vacío y el primer turno le lleva la conversación entera.
@@ -247,6 +262,9 @@ void ChatSession::setState(State state, const QString& error) {
         return;
     m_state = state;
     m_error = error;
+    // Un mensaje guardado hasta la primera carga se pierde si la carga falla.
+    if (m_state == State::Failed)
+        m_heldSend.reset();
     // El reloj de soltar el modelo corre solo mientras espera listo.
     if (m_state == State::Ready && !m_engine.asleep() && m_unloadMs > 0)
         m_idleTimer.start(int(qMin<qint64>(m_unloadMs, std::numeric_limits<int>::max())));
@@ -314,6 +332,9 @@ void ChatSession::engineReady() {
     // Se volvió a cargar para un mensaje: sale ahora.
     if (takeWakeTurn())
         dispatchTurn();
+    // O llegó antes de la primera carga: se manda ahora, sabiendo ya del modelo.
+    else if (std::optional<HeldSend> held = std::exchange(m_heldSend, std::nullopt))
+        send(held->text, held->images, held->documents, held->web);
 }
 
 // ---- Lo que pasa en la conversación, contado a quien escuche ----

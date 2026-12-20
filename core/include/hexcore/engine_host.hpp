@@ -40,12 +40,17 @@ public:
     bool usesTemplate() const { return m_useTemplate; }
     QString templateNote() const { return m_templateNote; }
 
-    // Cerrado por `unload`: sigue valiendo lo que se sabe del modelo, y `wake`
-    // lo vuelve a cargar.
+    // Cerrado por `unload` (o sin cargar aún, por `park`): `wake` lo carga.
     bool asleep() const { return m_asleep; }
+    // Se sabe del modelo lo que anuncia el motor al cargar (contexto, si ve
+    // imágenes, la plantilla): desde el primer `ready` tras `launch` o `park`.
+    bool known() const { return m_known; }
     // Cerrándose por `unload`; aún no está dormido.
     bool unloading() const { return m_unloading; }
 
+    // Lo deja apuntado sin lanzarlo, dormido: `wake` lo carga cuando haga
+    // falta. Quien llama se asegura de que no hay otro en marcha.
+    void park(const QString& runtimePath, const QString& modelPath, const QStringList& extraArguments);
     // Lanza el motor. Quien llama se asegura de que no hay otro en marcha.
     void launch(const QString& runtimePath, const QString& modelPath, const QStringList& extraArguments);
     // Lo lanza otra vez con lo mismo de la última vez.
@@ -98,6 +103,7 @@ private:
     QStringList m_nextArguments;
     bool m_unloading = false;
     bool m_asleep = false;
+    bool m_known = false;
     // Se pidió `wake` mientras se cerraba por `unload`.
     bool m_wakePending = false;
     // Se está cerrando por `release`.

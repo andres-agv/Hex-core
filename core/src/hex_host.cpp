@@ -58,7 +58,7 @@ bool HexHost::chatModelIsImage() const {
     return m_models->kindOf(m_settings.activeModel()) == QLatin1String("image");
 }
 
-bool HexHost::startChat() {
+bool HexHost::startChat(bool waitForUse) {
     if (!m_settings.activeConfigured())
         return false;
     if (chatModelIsImage()) {
@@ -66,7 +66,10 @@ bool HexHost::startChat() {
                              << m_settings.activeModel();
         return false;
     }
-    m_chat.start(m_settings.activeRuntime(), m_settings.activeModel(), m_settings.engineArguments());
+    if (waitForUse)
+        m_chat.prepare(m_settings.activeRuntime(), m_settings.activeModel(), m_settings.engineArguments());
+    else
+        m_chat.start(m_settings.activeRuntime(), m_settings.activeModel(), m_settings.engineArguments());
     return true;
 }
 

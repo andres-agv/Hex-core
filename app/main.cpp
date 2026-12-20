@@ -169,6 +169,8 @@ int main(int argc, char* argv[]) {
     // Abrir Hex al iniciar sesión, como digan los ajustes (solo si está instalado).
     hexui::SystemStart systemStart(hexui::SystemStart::installedProgram(), hexui::SystemStart::defaultPlace());
     systemStart.follow(settings);
-    hexui::startChat(engine, chat, settings);
+    // El modelo no se carga al abrir: abrir Hex (o arrancar con el equipo) no
+    // ocupa la tarjeta. Se carga al empezar a escribir.
+    hexui::startChat(engine, chat, settings, true);
     return app.exec();
 }

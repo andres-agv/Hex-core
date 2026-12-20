@@ -43,8 +43,9 @@ public:
 
     // Lanza el motor con lo que digan los ajustes. Un modelo de imagen no se
     // carga para conversar: devuelve false sin lanzar nada, igual que sin
-    // motor o sin modelo elegidos.
-    bool startChat();
+    // motor o sin modelo elegidos. Con `waitForUse` no carga nada aún: lo deja
+    // en reposo y se carga al empezar a escribir (`ChatSession::prepare`).
+    bool startChat(bool waitForUse = false);
 
     // Deja la web siguiendo a los ajustes: con qué buscador y con qué clave,
     // y las búsquedas de prueba que se piden desde los ajustes.

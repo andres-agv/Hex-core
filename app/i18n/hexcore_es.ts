@@ -470,8 +470,8 @@
     </message>
     <message>
         <location filename="../ConversationHeader.qml" line="42"/>
-        <source>Released to free memory; your next message loads it again.</source>
-        <translation>Descargado para liberar memoria; tu próximo mensaje lo vuelve a cargar.</translation>
+        <source>Resting to free memory; it loads when you start writing.</source>
+        <translation>En reposo para liberar memoria; se carga al empezar a escribir.</translation>
     </message>
     <message>
         <location filename="../ConversationHeader.qml" line="42"/>

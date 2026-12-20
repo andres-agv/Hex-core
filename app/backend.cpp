@@ -108,9 +108,9 @@ void loadAlreadyOpen(QQmlApplicationEngine& engine, const QString& folder) {
     engine.loadFromModule("HexCore", "AlreadyOpen");
 }
 
-bool startChat(QQmlApplicationEngine& engine, hexcore::ChatSession&, hexcore::Settings&) {
+bool startChat(QQmlApplicationEngine& engine, hexcore::ChatSession&, hexcore::Settings&, bool waitForUse) {
     auto* host = engine.findChild<hexcore::HexHost*>(QString(), Qt::FindDirectChildrenOnly);
-    return host && host->startChat();
+    return host && host->startChat(waitForUse);
 }
 
 bool installTranslation(const QLocale& locale) {

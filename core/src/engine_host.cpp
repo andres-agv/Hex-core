@@ -73,6 +73,18 @@ void EngineHost::launch(const QString& runtimePath, const QString& modelPath, co
     m_client.start(runtimePath, QStringList{QStringLiteral("--model"), modelPath} + extraArguments);
 }
 
+void EngineHost::park(const QString& runtimePath, const QString& modelPath, const QStringList& extraArguments) {
+    m_runtimePath = runtimePath;
+    m_modelPath = modelPath;
+    m_arguments = extraArguments;
+    m_wakePending = false;
+    m_useTemplate = false;
+    m_templateNote.clear();
+    m_known = false;
+    setAsleep(true);
+    emit modelChanged();
+}
+
 void EngineHost::restart(const QString& runtimePath, const QString& modelPath, const QStringList& extraArguments) {
     m_wakePending = false;
     if (!running()) {
@@ -114,6 +126,7 @@ void EngineHost::release() {
 void EngineHost::settle(bool useTemplate, const QString& note) {
     m_useTemplate = useTemplate;
     m_templateNote = note;
+    m_known = true;
     emit modelChanged();
     emit ready();
 }

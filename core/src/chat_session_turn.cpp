@@ -30,6 +30,13 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
     const QString trimmed = text.trimmed();
     if (m_state != State::Ready || (trimmed.isEmpty() && images.isEmpty() && documents.isEmpty()))
         return;
+    // Sin haberlo cargado nunca no se sabe su contexto ni si ve imágenes: se
+    // carga y el mensaje sale entonces (`engineReady`).
+    if (!m_engine.known()) {
+        m_heldSend = HeldSend{text, images, documents, web};
+        wake();
+        return;
+    }
     m_background.drop(true);
     if (!images.isEmpty() && !vision())
         return;

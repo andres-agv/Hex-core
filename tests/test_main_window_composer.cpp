@@ -402,6 +402,34 @@ private slots:
         QVERIFY(send->property("visible").toBool());
         QVERIFY(!stop->property("visible").toBool());
     }
+
+    // Al abrir Hex el modelo no está cargado: la primera letra lo empieza a
+    // cargar, se sigue escribiendo mientras carga, y Enter antes de que acabe
+    // manda el mensaje en cuanto está listo.
+    void elModeloSeCargaAlEmpezarAEscribir() {
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.prepare(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), {"--slow-start", "400"});
+        QVERIFY(chat.asleep());
+        QVERIFY(!chat.runtime().running());
+        QObject* input = window->findChild<QObject*>("input");
+        QObject* box = window->findChild<QObject*>("composerBox");
+        QVERIFY(input && box);
+
+        input->setProperty("text", QStringLiteral("h"));
+        QCOMPARE(chat.state(), ChatSession::State::Loading);
+        QVERIFY(input->property("enabled").toBool());
+        input->setProperty("text", QStringLiteral("hola"));
+        QVERIFY(QMetaObject::invokeMethod(box, "submit"));
+        QCOMPARE(input->property("text").toString(), QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.messages()->rowCount(), 2, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.messages()->data(chat.messages()->index(1), hexcore::MessageModel::TextRole)
+                                      .toString(), QStringLiteral("eco: hola"), 5000);
+        QCOMPARE(input->property("text").toString(), QString());
+    }
 };
 
 QTEST_MAIN(MainWindowComposerTest)

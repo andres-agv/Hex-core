@@ -367,6 +367,17 @@ que portar.
   corre mientras responde. Se elige en Ajustes › Motor y modelo › Memoria:
   5, 10, 30 o 60 minutos, o Nunca (`engine/unload_minutes`, 0 = nunca); 10 de
   entrada, y se aplica al momento sin recargar.
+- **Abrir Hex no carga el modelo** (2026-12-20). `main.cpp` llama a
+  `startChat(..., true)` → `ChatSession::prepare`: el motor queda apuntado y en
+  reposo (`EngineHost::park`), en Ready, sin lanzar nada, para que abrir Hex o
+  arrancar con el equipo no ocupe la tarjeta. La caja de escribir llama a
+  `chat.wake()` con la primera letra (y al adjuntar): carga mientras se sigue
+  escribiendo (la caja sigue activa en Loading), y Enter antes de que acabe
+  manda el mensaje en cuanto está listo (`sendWhenReady`). Como sin haberlo
+  cargado nunca no se sabe su contexto ni si ve imágenes (`EngineHost::known`),
+  un mensaje que llega así (el móvil, que no avisa al escribir) se guarda
+  (`m_heldSend`) y sale en `engineReady`; si la carga falla, se pierde. Las
+  pruebas siguen usando `startChat` sin el `true`, que carga al momento.
 
 ## Reglas
 
