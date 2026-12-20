@@ -20,6 +20,7 @@
 #include "hexcore/chat_tool.hpp"
 #include "hexcore/chat_event.hpp"
 #include "hexcore/conversation_store.hpp"
+#include "hexcore/desk.hpp"
 #include "hexcore/engine_host.hpp"
 #include "hexcore/image_maker.hpp"
 #include "hexcore/memory/memory_hooks.hpp"
@@ -33,6 +34,7 @@
 namespace hexcore {
 
 namespace detail {
+class DeskTool;
 class DocumentReader;
 class PlanTool;
 }
@@ -69,6 +71,12 @@ class PlanTool;
 // de texto, se genera la imagen, se cierra el de imagen y se vuelve a cargar el de
 // texto, que sigue el turno. La imagen se enseña con la respuesta y se guarda con
 // ella, con el prompt, la semilla y el tamaño; al modelo solo le vuelve un resumen.
+//
+// Una conversación del chat tiene su mesa de trabajo (`desk`, desk.hpp): los
+// ficheros de texto que la persona le pasa. Con algo en ella, el modelo recibe
+// su índice con cada mensaje, la lee y la cambia por tramos (`desk_read`,
+// `desk_edit`, `desk_create`) y, para una tarea de varios pasos, tiene el plan
+// del agente (`update_plan`), que sigue igual que allí hasta acabarlo.
 //
 // Con un almacén (`setStore`) cada mensaje se guarda en disco según ocurre y una
 // conversación guardada se puede reabrir y continuar. Sin él no se guarda nada.
@@ -133,6 +141,8 @@ class ChatSession : public QObject {
     // El motor se cerró por llevar un rato sin uso: la sesión sigue en Ready y
     // el mensaje siguiente lo vuelve a cargar.
     Q_PROPERTY(bool asleep READ asleep NOTIFY asleepChanged)
+    // La mesa de trabajo de la conversación en pantalla (desk.hpp).
+    Q_PROPERTY(hexcore::Desk* desk READ desk CONSTANT)
 public:
     enum class State { Idle, Loading, Ready, Generating, Failed };
     Q_ENUM(State)
@@ -208,6 +218,7 @@ public:
     bool addAgentTool(ChatTool* tool);
     void removeAgentTool(ChatTool* tool);
     QVariantMap permission() const { return m_agent.permission(); }
+    Desk* desk() { return &m_desk; }
     Q_INVOKABLE void answerPermission(bool allowed);
 
     // La memoria entre conversaciones. Es de quien llama y debe vivir más que la
@@ -440,7 +451,7 @@ private:
     bool nudgeForImage(const QString& reason, const QString& visible);
     // chat_session_tools.cpp: tras usar herramientas acabó sin decir nada.
     bool nudgeForAnswer(const QString& reason, const QString& visible);
-    // chat_session_tools.cpp: en el agente, acabó con pasos de su plan sin hacer.
+    // chat_session_tools.cpp: con un plan, acabó con pasos sin hacer.
     bool continuePlan(const QString& reason, const QString& visible);
     bool planning() const;
     int pageRoom() const;
@@ -521,6 +532,9 @@ private:
     detail::DocumentReader* m_documentReader = nullptr;
     // El plan de una tarea de muchos pasos en el agente (`update_plan`).
     detail::PlanTool* m_planTool = nullptr;
+    // La mesa de trabajo y sus herramientas.
+    Desk m_desk;
+    detail::DeskTool* m_deskTool = nullptr;
     void keepDocument(const StoredDocument& document);
     ChatTool* m_imageTool = nullptr;
     ToolBox m_toolBox;

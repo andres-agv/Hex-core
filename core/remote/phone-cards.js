@@ -1,7 +1,8 @@
 "use strict";
-// Las tarjetas que una herramienta deja encima de la respuesta. Llegan como
-// datos (`kind` dice cuál es) y aquí se les ponen las palabras, en el idioma
-// de Hex. Hoy hay una: el tiempo. Usa `el` (phone-messages.js) y `t`.
+// Las tarjetas que una herramienta deja con la respuesta. Llegan como datos
+// (`kind` dice cuál es) y aquí se les ponen las palabras, en el idioma de Hex:
+// el tiempo, encima, y lo que cambió en la mesa de trabajo, debajo
+// (`deskCard`, en phone-desk.js). Usa `el` (phone-messages.js) y `t`.
 
 // El cielo, a color: cada dibujo son capas [trazo, relleno, color de línea]
 // sobre una rejilla de 24, las mismas que la ventana (app/SkyIcon.qml).
@@ -108,9 +109,19 @@ function weatherCard(c) {
   return card;
 }
 
-// Las tarjetas de una respuesta; las de un tipo que no se conoce no salen.
+// Las tarjetas de encima de una respuesta; las de un tipo que no se conoce
+// no salen.
 function cardsBox(cards) {
   const box = el("div", "cards");
   (cards || []).forEach(c => { if (c.kind === "weather") box.appendChild(weatherCard(c)); });
+  return box.childNodes.length ? box : null;
+}
+
+// Las de la mesa, de la respuesta de la fila `row`. `index` es la posición de
+// cada una entre todas las del mensaje: es lo que se le dice a Hex al deshacer.
+function deskChangesBox(cards, row) {
+  if (typeof deskCard !== "function") return null;
+  const box = el("div", "cards desk-changes");
+  (cards || []).forEach((c, index) => { if (c.kind === "desk") box.appendChild(deskCard(c, row, index)); });
   return box.childNodes.length ? box : null;
 }

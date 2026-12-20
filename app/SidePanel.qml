@@ -6,7 +6,8 @@ import HexCore.Backend
 // de la conversación, cada uno en su pestaña. Qué hay abierto lo lleva
 // `PanelTabs`; aquí se pintan las pestañas y, debajo, la vista de cada una, que
 // es un `PanelView`. Para enseñar una clase de cosa nueva: su vista, y su línea
-// en `viewOf`. Solo enseña: no cambia los ficheros ni le da nada al modelo.
+// en `viewOf`. Solo enseña, salvo la mesa de trabajo del chat (`PanelDesk`),
+// donde la persona pone los ficheros con los que trabaja el modelo.
 Item {
     id: side
     objectName: "sidePanel"
@@ -16,6 +17,8 @@ Item {
     property bool network: false
     readonly property bool open: tabs.count > 0
     readonly property bool web: tabs.currentKind === "web"
+    // La mesa de trabajo es del modo chat.
+    readonly property bool deskAllowed: fileActions.chat.mode === "chat"
 
     // La vista de cada clase. Cada una en su fichero: las de PDF y las de
     // WebEngine traen módulos grandes que solo se cargan si hacen falta.
@@ -25,6 +28,7 @@ Item {
         case "html": return "PanelHtml.qml"
         case "pdf": return "PanelPdf.qml"
         case "image": return "PanelImage.qml"
+        case "desk": return "PanelDesk.qml"
         case "markdown":
         case "code":
         case "text": return "PanelText.qml"
@@ -103,6 +107,15 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
             HxButton {
+                objectName: "openDesk"
+                visible: side.deskAllowed && side.tabs.currentKind !== "desk"
+                kind: "quiet"
+                padding: 5
+                hint: qsTr("The desk: the files you work on with Hex")
+                contentItem: HxIcon { name: "file-text"; size: 15; tone: Theme.textSoft }
+                onClicked: side.tabs.openDesk()
+            }
+            HxButton {
                 objectName: "panelReload"
                 kind: "quiet"
                 padding: 5
@@ -112,6 +125,7 @@ Item {
             }
             HxButton {
                 objectName: "panelOutside"
+                visible: side.tabs.currentKind !== "desk"
                 kind: "quiet"
                 padding: 5
                 hint: side.web ? qsTr("Open it in your browser")
@@ -162,6 +176,14 @@ Item {
                 text = ""
                 side.tabs.openPage(Links.typed(asked), true)
             }
+        }
+        HxButton {
+            objectName: "panelEmptyDesk"
+            visible: side.deskAllowed
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: qsTr("Open the desk")
+            hint: qsTr("The files you work on with Hex in this conversation")
+            onClicked: side.tabs.openDesk()
         }
     }
 

@@ -1,0 +1,82 @@
+# Mesa de trabajo (diseño; fases 1, 2 y 3 hechas)
+
+Una mesa de ficheros de texto dentro del modo chat. Le pasas los documentos,
+se quedan a mano mientras hablas, y el modelo los lee, cambia solo el trozo
+que hace falta (dejando copia de lo anterior) y crea otros nuevos. Pensada
+para libros, documentación, apuntes, guiones o informes.
+
+## Qué ve la persona
+
+**Escritorio.** En el panel lateral, una pestaña fija «Mesa» con la lista de
+ficheros: nombre con su extensión (`capitulo-03.md`), tamaño en palabras y
+cuándo cambió. Botón «+» para añadir desde el disco, y también se pueden
+arrastrar. Al pulsar un fichero se abre en su propia pestaña (la vista de texto
+que ya existe). Quitarlo de la mesa no lo borra del disco.
+
+**Móvil.** Un botón con la hoja, a la derecha del todo de la cabecera, abre
+la lista en un cajón por la derecha. Al pulsar un fichero se abre a pantalla
+completa, con márgenes de móvil; «atrás» vuelve al cajón. Desde el cajón se
+suben ficheros del móvil, que quedan en el PC junto a los demás (con la mesa
+vacía, en Documentos/Hex).
+
+**En el chat**, cada cambio del modelo sale como una tarjeta pequeña: fichero,
+qué quitó y qué puso (lo justo, no el capítulo entero), y «Deshacer». En el
+panel, la pestaña de ese fichero salta al trozo cambiado y lo marca un momento.
+
+## Cómo trabaja el modelo
+
+No se le mete ningún documento entero en el contexto. Cada turno recibe solo
+el índice de la mesa: nombres, palabras y los títulos de cada fichero (los
+`#` del Markdown, que en un libro son los capítulos y escenas). Con eso sabe
+dónde está cada cosa y lee lo que necesita. Así cabe un libro entero con
+modelos de 9B.
+
+Herramientas (solo en modo chat y solo si la mesa tiene algo):
+
+- `desk_read(file, section | from_line/to_line | find)`: lee una sección por
+  su título, un tramo de líneas o las líneas con una palabra, con los números
+  de línea delante.
+- `desk_edit(file, old_text, new_text)`: cambia un tramo. `old_text` tiene
+  que estar en el fichero **una sola vez**; si no aparece, o aparece varias,
+  no toca nada y le devuelve los trozos parecidos para que lo intente bien.
+  Con `old_text` vacío añade al final. Nada de reescribir el fichero entero.
+- `desk_create(name, content)`: un fichero nuevo junto a los otros, que entra
+  en la mesa.
+- `update_plan`: el del agente, explicado para documentos, para las tareas de
+  varios pasos (repasar todos los capítulos).
+
+Solo puede escribir en ficheros que estén en la mesa. No hay herramienta de
+borrar.
+
+## Respaldo
+
+Antes de cada cambio, la versión anterior se copia a
+`desk-history/`, junto al fichero de conversaciones. Se guardan las últimas
+50 de cada fichero. «Deshacer» en la tarjeta vuelve a la anterior; en el
+panel, «Versiones» lista todas y deja recuperar cualquiera. Si cambiaste el
+fichero por fuera, el trozo que busca el modelo ya no está tal cual y no se
+escribe nada: se le enseña lo que hay para que vuelva a leer.
+
+## Formatos
+
+- `.md` y `.txt`: se trabajan tal cual, en su sitio.
+- `.docx` (fase 2; hoy no entra en la mesa): no se toca el original. Se abre una copia de trabajo en `.md`
+  junto a él, y «Exportar a Word» la vuelve a sacar (el escritor de Word ya
+  existe). Editar el Word con sus estilos sale mal con cualquier modelo.
+- PDF: solo lectura.
+
+## Dónde se guarda
+
+Los ficheros se quedan donde estén (la carpeta de tu libro). La conversación
+guarda la lista en una tabla nueva `desk_files(conversation_id, position, path)`.
+Los documentos nuevos van a la misma carpeta que el primero de la mesa, o a
+Documentos/Hex si la mesa está vacía.
+
+## Por fases
+
+1. **Núcleo**: tabla, herramientas, respaldo e índice en el turno, con
+   pruebas con el runtime falso (el cambio único, el texto repetido, el que no
+   está, el fichero cambiado por fuera, deshacer).
+2. **Escritorio**: pestaña Mesa, tarjeta del cambio con Deshacer, Versiones.
+3. **Móvil**: lista y lector en `phone.html` y su API.
+4. **Más adelante**: escribir a mano en el panel.

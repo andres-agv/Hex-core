@@ -1371,6 +1371,63 @@ tiene panel.
 Lo que falta para el modo chat. De la web: filtro de fecha en la búsqueda y descargar ficheros
 que no sean PDF.
 
+**Mesa de trabajo del chat** (2026-12-20, fase 1: núcleo; diseño en
+`docs/mesa-de-trabajo.md`). `Desk` (desk.hpp) son los ficheros de texto con los
+que se trabaja en una conversación del chat (un libro por capítulos, una
+documentación). Siguen donde estén: la mesa apunta sus rutas en la tabla
+`desk_files` (esquema 8) y se guarda con la conversación (`open`, `attach` al
+crearse con el primer mensaje; una nueva la vacía). Con algo en ella, el chat
+ofrece `desk_read`, `desk_edit`, `desk_create` y el plan del agente
+(`PlanTool::Use::Documents`, que solo cambia su párrafo de instrucciones; el
+empuje de `continuePlan` y el tope de 80 llamadas valen igual; sin plan, 24).
+El modelo no recibe el texto: el índice (`Desk::overview`: nombres, palabras y
+títulos) va con el mensaje de la persona en `TurnState::context` /
+`TurnPromptParts::context`, fijo todo el turno y fuera de la conversación (no
+cambia el mensaje de sistema, así el KV se reutiliza). `desk_edit` cambia un
+solo trozo: `old_text` tiene que estar una vez (`desk_text.cpp::locate`, que
+admite otros espacios y saltos de línea y comillas o rayas de otra familia, y
+se le quitan los «12| » de desk_read); si no está o está varias, no toca nada
+y le dice dónde o lo más parecido. Todo lo escribe `Desk::write`, que guarda
+antes la versión anterior en `desk-history/<sha1 de la ruta>/` junto al
+fichero de conversaciones (las últimas 50; `versions`, `restore`), con la
+codificación (UTF-8 con o sin marca, UTF-16, Latin-1) y los saltos de línea
+que tenía. Un PDF solo se lee; un Word no entra aún (copia de trabajo en
+Markdown y exportar, pendiente).
+En la ventana (fase 2): la mesa es una pestaña del panel lateral, de clase
+"desk" y siempre la primera (`PanelTabs::openDesk`, `PanelDesk.qml`), que se
+abre con el botón de la hoja en la cabecera del panel o con «Abrir la mesa»
+en el panel vacío, solo en el modo chat (al pasar al agente se cierra). Lista
+los ficheros con su extensión, palabras y fecha; pulsar uno lo abre en su
+pestaña, se añaden con «Añadir ficheros» o soltándolos encima, la x los quita
+de la mesa (no del disco) y «Versiones» deja volver a cualquiera. Cuando la
+mesa escribe un fichero (`Desk::fileChanged`), su pestaña abierta lo lee otra
+vez (`PanelTabs::refreshFile`) sin cambiar la que se ve. Cada cambio del
+modelo es una ficha `card` de clase "desk" (`addCard` las distingue por
+`path` y `version`) que `DeskChanges.qml` pinta bajo la respuesta: «Qué
+cambió» (lo quitado tachado y lo puesto), «Ver» y «Deshacer» (vuelve a la
+versión de antes de ese cambio, y con ello deshace los que vinieron detrás).
+«Versiones» tiene también «Ver», que abre una copia de esa versión
+(`Desk::versionCopy`, en `desk-history/<clave>/view/`, con la extensión del
+original) en una pestaña al lado.
+En el móvil (fase 3, `phone-desk.js` y `remote_desk.cpp`): el estado lleva
+`desk` (nombre, ruta, palabras, si se puede cambiar, cuándo cambió); el botón
+de la hoja, a la derecha del todo de la cabecera y en todo chat (también con
+la mesa vacía), abre un cajón por la derecha (se cierra deslizándolo o
+tocando fuera; no se abre con gesto porque el borde es del navegador). Desde
+el cajón se suben ficheros del móvil (`POST /api/desk/add {name, data}`,
+`Desk::take`): quedan en el PC, en la carpeta del primero de la mesa o, con
+ella vacía, en Documentos/Hex (también donde `desk_create` escribe entonces);
+si no es texto ni PDF se borra y el cajón dice por qué. La cabecera del móvil
+ya no lleva el título de la conversación (se ve marcada en el menú) ni el
+modelo: solo el estado, a la izquierda. Pulsar un fichero lo pide con
+`GET /api/desk?i=N` (por su posición, nunca por ruta; el texto ya decodificado
+en UTF-8, un PDF tal cual, que abre el navegador) y lo enseña a pantalla
+completa; «atrás» vuelve al cajón y se repinta solo si cambió. Las fichas
+"desk" salen debajo de la respuesta con «Ver», «Qué cambió» y «Deshacer»
+(`POST /api/desk/undo {row, card}`: la ruta y la versión salen de la ficha
+guardada en el mensaje, nunca de la petición). Quitar ficheros de la mesa,
+solo en el PC.
+
 ## Pruebas
 
 CTest, siempre con `-j 1` (`ctest --test-dir build-ui`), y sin

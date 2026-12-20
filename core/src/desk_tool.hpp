@@ -1,0 +1,41 @@
+#pragma once
+
+// Las herramientas de la mesa de trabajo (desk.hpp), en el modo chat cuando la
+// mesa tiene algo: `desk_read` lee un fichero por secciones, líneas o lo que
+// contenga una palabra; `desk_edit` cambia un solo trozo, que tiene que estar
+// en el fichero una sola vez; `desk_create` hace uno nuevo. Solo sobre los
+// ficheros de la mesa, y todo lo que escribe lo escribe la mesa, que guarda
+// antes la versión anterior. Interna de ChatSession.
+
+#include "hexcore/chat_tool.hpp"
+
+namespace hexcore {
+class Desk;
+}
+
+namespace hexcore::detail {
+
+class DeskTool : public ChatTool {
+    Q_OBJECT
+public:
+    DeskTool(Desk* desk, QObject* parent = nullptr) : ChatTool(parent), m_desk(desk) {}
+
+    QJsonArray declarations() const override;
+    QString instructions() const override;
+    ToolActivity writing() const override;
+    ToolActivity running(const ToolCall& call) const override;
+    ToolActivity afterwards() const override;
+    QString unavailable() const override;
+    // Leer otra vez lo mismo tras un cambio da otra cosa.
+    bool repeatable(const ToolCall& call) const override;
+    void run(const ToolCall& call, const ToolContext& context) override;
+
+private:
+    ToolResult read(const ToolCall& call, const QString& path, int room) const;
+    ToolResult edit(const ToolCall& call, const QString& path);
+    ToolResult create(const ToolCall& call);
+
+    Desk* m_desk;
+};
+
+}

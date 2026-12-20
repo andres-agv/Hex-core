@@ -134,6 +134,7 @@ void RemoteServer::watchChat() {
     };
     connect(m_chat, &ChatSession::conversationChanged, this, dirtyConversations);
     connect(m_chat->conversations(), &QAbstractItemModel::modelReset, this, dirtyConversations);
+    watchDesk();
 }
 
 void RemoteServer::flush() {
@@ -191,6 +192,7 @@ QJsonObject RemoteServer::stateJson() const {
             {QStringLiteral("contextLength"), m_chat->contextLength()},
             {QStringLiteral("compactions"), m_chat->compactions()},
             {QStringLiteral("tokensPerSecond"), m_chat->tokensPerSecond()},
+            {QStringLiteral("desk"), deskJson()},
             {QStringLiteral("lang"), language}};
     for (auto it = base.begin(); it != base.end(); ++it)
         state.insert(it.key(), it.value());

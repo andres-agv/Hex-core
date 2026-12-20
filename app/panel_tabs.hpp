@@ -46,6 +46,13 @@ public:
     Q_INVOKABLE bool askedByPerson(const QString& location) const { return m_asked.contains(location); }
     // La página de esa pestaña ha ido a otra dirección o ha cambiado de título.
     Q_INVOKABLE void pageMoved(int row, const QUrl& url, const QString& title);
+    // La mesa de trabajo del chat (`Desk`): una pestaña más, siempre la
+    // primera, de clase "desk". Abrirla vuelve a ella si ya está.
+    Q_INVOKABLE void openDesk();
+    Q_INVOKABLE void closeDesk();
+    // Ese fichero ha cambiado: si está abierto, su vista lo lee otra vez, sin
+    // cambiar la pestaña que se ve.
+    Q_INVOKABLE void refreshFile(const QString& path);
     Q_INVOKABLE void close(int row);
     Q_INVOKABLE void closeAll();
     // Volver a leer lo que se ve.

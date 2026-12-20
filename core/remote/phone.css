@@ -34,6 +34,8 @@ header { display: flex; align-items: center; gap: 8px; padding: 10px 12px;
 .icon-btn:active { background: var(--surface); }
 .head-mid { flex: 1; min-width: 0; text-align: center; }
 .head-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.head-left { text-align: left; padding-left: 2px; }
+.head-left .head-state { justify-content: flex-start; font-size: 14px; }
 .head-state { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; justify-content: center; align-items: center; min-width: 0; }
 #stateText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex: none; }
@@ -153,6 +155,35 @@ textarea::placeholder { color: var(--dim); }
   z-index: 11; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top);
   transform: translateX(-100%); transition: transform .2s ease, visibility 0s linear .2s; visibility: hidden; }
 .drawer.open { transform: none; visibility: visible; transition: transform .2s ease; }
+/* La mesa de trabajo entra por la derecha (phone-desk.js). */
+.drawer.right { left: auto; right: 0; transform: translateX(100%); }
+.drawer.right.open { transform: none; }
+.drawer .desk-how { margin: 0 16px 10px; }
+#deskAdd { margin-top: 4px; }
+.desk-problem { margin: 0 16px 8px; color: var(--danger); font-size: 13.5px; white-space: pre-line; }
+.desk-list { flex: 1; overflow-y: auto; padding: 0 8px max(16px, env(safe-area-inset-bottom)); }
+.desk-file { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px; border-radius: 10px; }
+.desk-file:active { background: var(--surface); }
+.desk-file-text { flex: 1; min-width: 0; }
+.desk-file-name { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.desk-file-about { color: var(--dim); font-size: 13px; margin-top: 2px; }
+.desk-icon { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--soft); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Un fichero de la mesa, para leer: márgenes de móvil y letra de libro. */
+.desk-doc { font-size: 17px; line-height: 1.6; max-width: 680px; margin: 0 auto; }
+.desk-doc.plain { white-space: pre-wrap; }
+/* Lo que cambió el modelo en la mesa, en la conversación. */
+.desk-changes { margin: 10px 0 0; }
+.desk-change { border: 1px solid var(--hover); border-radius: 12px; padding: 10px 12px; max-width: 520px; }
+.desk-change-head { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 14px; }
+.desk-change-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desk-change-buttons { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
+.desk-change-buttons button { padding: 6px 12px; border-radius: 9px; background: var(--surface); color: var(--text); font-size: 14px; }
+.desk-change-buttons button:disabled { opacity: .5; }
+.desk-undone { color: var(--dim); font-size: 14px; padding: 0 6px; }
+.desk-diff { margin-top: 8px; font-size: 14px; }
+.desk-diff summary { color: var(--soft); cursor: pointer; }
+.desk-removed { color: var(--dim); text-decoration: line-through; white-space: pre-wrap; margin-top: 6px; }
+.desk-added { color: var(--text); white-space: pre-wrap; margin-top: 6px; }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; }
 .drawer-head b { font-size: 17px; }
 .new-btn { margin: 0 12px 8px; padding: 10px 14px; border-radius: 12px; background: var(--surface);

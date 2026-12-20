@@ -314,6 +314,7 @@ private slots:
             QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN mode"));
             QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN tools"));
             QVERIFY(query.exec("ALTER TABLE message_documents DROP COLUMN whole"));
+            QVERIFY(query.exec("DROP TABLE desk_files"));
             QVERIFY(query.exec("PRAGMA user_version = 3"));
             db.close();
         }
@@ -343,6 +344,7 @@ private slots:
         QTest::newRow("v4") << 4;
         QTest::newRow("v5") << 5;
         QTest::newRow("v6") << 6;
+        QTest::newRow("v7") << 7;
     }
     void unFicheroDeLaVersion4oLa5SePoneAlDia() {
         QFETCH(int, version);
@@ -367,7 +369,9 @@ private slots:
                 QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN mode"));
                 QVERIFY(query.exec("ALTER TABLE conversations DROP COLUMN tools"));
             }
-            QVERIFY(query.exec("ALTER TABLE message_documents DROP COLUMN whole"));
+            if (version < 7)
+                QVERIFY(query.exec("ALTER TABLE message_documents DROP COLUMN whole"));
+            QVERIFY(query.exec("DROP TABLE desk_files"));
             QVERIFY(query.exec(QStringLiteral("PRAGMA user_version = %1").arg(version)));
             db.close();
         }
@@ -387,7 +391,11 @@ private slots:
             // Un documento de antes sigue con lo que se guardó de él, y uno
             // nuevo lleva también el texto entero.
             QCOMPARE(store.attachedDocuments(1).first().text, QStringLiteral("el principio"));
-            QVERIFY(store.attachedDocuments(1).first().whole.isEmpty());
+            if (version < 7)
+                QVERIFY(store.attachedDocuments(1).first().whole.isEmpty());
+            // La mesa de trabajo, de la 8.
+            QVERIFY(store.setDeskFiles(1, {"C:/libro/uno.md", "C:/libro/dos.md"}));
+            QCOMPARE(store.deskFiles(1), QStringList({"C:/libro/uno.md", "C:/libro/dos.md"}));
             store.appendMessage(1, "user", "otro", {}, {{"otro.pdf", "uno", true, {}, "uno dos tres"},
                                                         {"una web", "texto", false, "https://example.org/"}});
             QCOMPARE(store.attachedDocuments(1).size(), 2);

@@ -46,8 +46,9 @@
     <button class="icon-btn" id="menuBtn" aria-label="menu">
       <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
     </button>
-    <div class="head-mid">
-      <div class="head-title" id="title">Hex</div>
+    <!-- Solo cómo está Hex: qué conversación es ya se ve marcado en el menú,
+         y el modelo, en los ajustes. -->
+    <div class="head-mid head-left">
       <div class="head-state"><span class="dot" id="dot"></span><span id="stateText"></span></div>
     </div>
     <!-- El contexto usado, como el rosco de la tarjeta del motor del PC;
@@ -55,6 +56,11 @@
     <button class="ring" id="ringBtn" aria-label="context">
       <svg viewBox="0 0 24 24"><circle class="ring-bg" cx="12" cy="12" r="8"/><circle class="ring-fg" id="ringFg" cx="12" cy="12" r="8"/></svg>
       <span id="speed" class="speed hidden"></span>
+    </button>
+    <!-- La mesa de trabajo, en el chat (phone-desk.js): a la derecha del
+         todo, del lado por el que entra. -->
+    <button class="icon-btn hidden" id="deskBtn" aria-label="desk">
+      <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
     </button>
   </header>
   <div id="ringTip" class="ring-tip hidden"></div>
@@ -139,7 +145,26 @@
   </div>
 </nav>
 
-<!-- Hojas a pantalla completa: las herramientas del agente y los ajustes. -->
+<!-- La mesa de trabajo, por la derecha: los ficheros con los que se trabaja
+     en esta conversación. -->
+<nav id="deskDrawer" class="drawer right">
+  <div class="drawer-head"><b data-t="desk"></b>
+    <button class="icon-btn" id="closeDeskDrawer" aria-label="close">
+      <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <p class="sheet-note desk-how" data-t="deskHow"></p>
+  <button class="new-btn" id="deskAdd">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span id="deskAddText" data-t="deskAdd"></span>
+  </button>
+  <p id="deskProblem" class="desk-problem hidden"></p>
+  <input type="file" id="deskInput" multiple class="hidden"
+         accept=".md,.markdown,.txt,.text,.rst,.org,.tex,.csv,.pdf,text/plain,text/markdown,application/pdf">
+  <div class="desk-list" id="deskList"></div>
+</nav>
+
+<!-- Hojas a pantalla completa: las herramientas del agente, los ajustes y un
+     fichero de la mesa. -->
 <section id="sheet" class="sheet hidden">
   <header>
     <button class="icon-btn" id="sheetBack" aria-label="back">
@@ -157,5 +182,6 @@
 <script src="/phone-cards.js"></script>
 <script src="/phone.js"></script>
 <script src="/phone-agent.js"></script>
+<script src="/phone-desk.js"></script>
 </body>
 </html>

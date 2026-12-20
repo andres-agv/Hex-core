@@ -24,6 +24,9 @@ struct TurnPromptParts {
     // Una nota de la app que se añade al mensaje de la persona solo en este
     // prompt; no queda en la conversación.
     QString appNote;
+    // Lo que la app pone con el mensaje de la persona en este turno (el índice
+    // de la mesa de trabajo); tampoco queda en la conversación.
+    QString context;
     // Las vueltas de herramientas de este mensaje que ya terminaron.
     QJsonArray toolMessages;
     // Lo que el modelo llevaba dicho de esta respuesta, si se está siguiendo.

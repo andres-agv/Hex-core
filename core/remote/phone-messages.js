@@ -110,6 +110,9 @@ function renderMessage(i) {
       if (pace.row === i) pace.row = -1;
       fillAnswer(fresh, m, text);
     }
+    // Lo que cambió en la mesa de trabajo, debajo, como en la ventana.
+    const changes = deskChangesBox(m.cards, i);
+    if (changes) fresh.appendChild(changes);
     // Los archivos ofrecidos: el de la red lo baja el móvil de su página; el
     // documento creado por el modelo se le pide a Hex.
     if (m.files && m.files.length) {
@@ -347,12 +350,13 @@ function sizeText(bytes) {
   return (bytes / 1048576).toFixed(1) + " MB";
 }
 
-async function download(query, name, view) {
+// `from`: otra dirección que la de los archivos de los mensajes (la mesa).
+async function download(query, name, view, from) {
   // La pestaña se abre ya, con el toque: después de esperar al archivo el
   // navegador no dejaría abrirla.
   const tab = view ? window.open("", "_blank") : null;
   try {
-    const r = await fetch("/api/file?" + query, { headers: { Authorization: "Bearer " + key } });
+    const r = await fetch(from || "/api/file?" + query, { headers: { Authorization: "Bearer " + key } });
     if (!r.ok) throw 0;
     const url = URL.createObjectURL(await r.blob());
     if (tab) { tab.location = url; return; }

@@ -29,7 +29,7 @@ namespace {
 
 // Versión del esquema, en `PRAGMA user_version`. Al cambiar las tablas se sube
 // y se escribe aquí el paso de la anterior a la nueva.
-const int kSchema = 7;
+const int kSchema = 8;
 
 const char* kCreate[] = {
     "CREATE TABLE conversations ("
@@ -65,6 +65,11 @@ const char* kCreate[] = {
     " url TEXT NOT NULL DEFAULT '',"
     " whole TEXT NOT NULL DEFAULT '',"
     " PRIMARY KEY (message_id, position))",
+    "CREATE TABLE desk_files ("
+    " conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,"
+    " position INTEGER NOT NULL,"
+    " path TEXT NOT NULL,"
+    " PRIMARY KEY (conversation_id, position))",
 };
 
 // De la versión 1 a la 2: los mensajes pueden llevar imágenes.
@@ -101,6 +106,15 @@ const char* kFrom5Tools = "ALTER TABLE conversations ADD COLUMN tools TEXT NOT N
 // texto entero, para que el modelo pueda seguir leyéndolo (`read_document`).
 const char* kFrom6 = "ALTER TABLE message_documents ADD COLUMN whole TEXT NOT NULL DEFAULT ''";
 
+// De la versión 7 a la 8: una conversación del chat tiene su mesa de trabajo,
+// los ficheros con los que se trabaja en ella (desk.hpp).
+const char* kFrom7 =
+    "CREATE TABLE IF NOT EXISTS desk_files ("
+    " conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,"
+    " position INTEGER NOT NULL,"
+    " path TEXT NOT NULL,"
+    " PRIMARY KEY (conversation_id, position))";
+
 // Los pasos, en orden. `from` es la última versión que aún no lo tiene: se
 // aplica a los ficheros de esa versión o de una anterior. Todos llevan la
 // suya: uno sin ella se repetiría en un fichero que ya lo tiene, su
@@ -109,7 +123,7 @@ struct Step {
     int from;
     const char* statement;
 };
-const Step kSteps[] = {{1, kFrom1}, {2, kFrom2}, {3, kFrom3}, {4, kFrom4}, {5, kFrom5Mode}, {5, kFrom5Tools}, {6, kFrom6}};
+const Step kSteps[] = {{1, kFrom1}, {2, kFrom2}, {3, kFrom3}, {4, kFrom4}, {5, kFrom5Mode}, {5, kFrom5Tools}, {6, kFrom6}, {7, kFrom7}};
 
 QString now() {
     return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);

@@ -41,9 +41,9 @@ struct ToolResult {
     //   `image`: una imagen creada, con `file` y lo que se usó para hacerla
     //       (`prompt`, `seed`, `width`, `height`, `steps`, `model`, `ms`,
     //       `edited`, `request`).
-    //   `card`: una tarjeta que se enseña encima de la respuesta, con `kind`
-    //       (qué tarjeta es: "weather") y sus datos, sin texto que traducir:
-    //       quien la pinta pone las palabras en el idioma de la persona.
+    //   `card`: una tarjeta que se enseña con la respuesta, con `kind` (qué
+    //       tarjeta es: "weather", "plan", "desk") y sus datos, sin texto que
+    //       traducir: quien la pinta pone las palabras en el idioma de la persona.
     //   `show`: la ruta de un fichero del equipo que se le pone delante a la
     //       persona, en el panel lateral de la ventana.
     //   `page`: la dirección de una página que se le abre ahí mismo.

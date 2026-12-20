@@ -129,6 +129,14 @@ public:
     // La ruta del fichero de una imagen guardada.
     QString imagePath(const QString& name) const;
 
+    // La mesa de trabajo de una conversación (desk.hpp): las rutas de sus
+    // ficheros, en orden. `setDeskFiles` la deja tal cual se le da.
+    QStringList deskFiles(qint64 conversation) const;
+    bool setDeskFiles(qint64 conversation, const QStringList& paths);
+    // Dónde se guardan las versiones anteriores de los ficheros de las mesas:
+    // junto al fichero de conversaciones (con `:memory:`, en su carpeta temporal).
+    QString deskHistoryFolder() const;
+
 private:
     bool wrote(bool ok, const QString& why);
     bool insertDocuments(qint64 message, const QList<StoredDocument>& documents, QString* why);

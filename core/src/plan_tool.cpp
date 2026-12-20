@@ -199,6 +199,18 @@ QJsonArray PlanTool::declarations() const {
 }
 
 QString PlanTool::instructions() const {
+    if (m_use == Use::Documents)
+        return QStringLiteral(
+            "For a task with several steps over the desk files (for example: revise every chapter, keep a name or a "
+            "fact consistent across the book, write a new chapter from the notes, reorganise the documentation), "
+            "first look at the index and read what you need, then write a plan with update_plan: the steps in order "
+            "and, for each, how you will check it (reading the changed part again, a word that no longer appears), "
+            "written in the language the person writes in. A single change (one paragraph, one fix) needs no plan. "
+            "Keep the step you are on in_progress and do the whole task yourself, step after step, without stopping "
+            "to ask whether to go on: the person asked for all of it. Mark a step done only once you have checked "
+            "it, and say in result what you saw. Call update_plan again whenever a step starts or ends. If something "
+            "is for the person to decide, mark that step blocked with the question and ask them. Answer the person "
+            "only when every step is done or blocked: say briefly what changed and where.\n");
     return QStringLiteral(
         "For a task that takes several steps (for example: get a project, see whether this computer can build it, "
         "install what is missing, build it, fix the errors, run its tests and find out how to try it), first look "
@@ -230,7 +242,7 @@ ToolActivity PlanTool::afterwards() const {
 }
 
 QString PlanTool::unavailable() const {
-    return QStringLiteral("Error: update_plan is only for agent mode.");
+    return QStringLiteral("Error: update_plan is not available in this message.");
 }
 
 void PlanTool::run(const ToolCall& call, const ToolContext&) {

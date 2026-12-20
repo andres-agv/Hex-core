@@ -76,6 +76,7 @@ function applyAgent(s) {
   showPermission(s.permission || {});
   updatePlus(s);
   updateRing(s);
+  if (typeof applyDesk === "function") applyDesk();
   if (sheet === "tools" && !agent) closeSheet();
   else if (sheet) renderSheet();
 }
@@ -129,6 +130,7 @@ function closeSheet() {
 }
 
 function renderSheet() {
+  if (sheet === "desk") { renderDeskFile(); return; }   // phone-desk.js
   const body = $("sheetBody");
   const top = body.scrollTop;
   body.innerHTML = "";

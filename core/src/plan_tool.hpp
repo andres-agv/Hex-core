@@ -1,8 +1,9 @@
 #pragma once
 
-// `update_plan`: el plan de una tarea de muchos pasos en el modo agente (bajar
+// `update_plan`: el plan de una tarea de muchos pasos: en el modo agente (bajar
 // un proyecto, ver si se puede compilar, instalar lo que falte, compilar,
-// corregir, pasar las pruebas, probarlo). El modelo apunta los pasos y cómo
+// corregir, pasar las pruebas, probarlo) o con la mesa de trabajo del chat
+// (repasar todos los capítulos, escribir uno nuevo a partir de las notas). El modelo apunta los pasos y cómo
 // comprobará cada uno; un paso solo se da por hecho diciendo qué se comprobó.
 // La persona lo ve como una lista que se va tachando, y ChatSession, si el
 // modelo acaba con pasos sin hacer, le devuelve el turno para que siga.
@@ -26,6 +27,10 @@ public:
         QString status;   // pending, in_progress, done o blocked
         QString result;   // qué se comprobó (done) o por qué no se puede (blocked)
     };
+
+    // Para qué trabajo es: cambia solo lo que se le explica al modelo.
+    enum class Use { Commands, Documents };
+    void setUse(Use use) { m_use = use; }
 
     void clear() { m_steps.clear(); }
     // Las vueltas de cada mensaje de una conversación que se reabre, en orden:
@@ -56,6 +61,7 @@ public:
 
 private:
     QList<Step> m_steps;
+    Use m_use = Use::Commands;
 };
 
 }

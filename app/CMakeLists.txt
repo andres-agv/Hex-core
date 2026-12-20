@@ -22,7 +22,7 @@ qt_add_qml_module(hexui
               WebIcon.qml DocumentIcon.qml AnswerText.qml CodeBlock.qml FileCard.qml WeatherCard.qml PlanCard.qml
               RunningTasks.qml SkyIcon.qml DocumentChip.qml
               FileActions.qml Composer.qml PopupCard.qml ChoiceRow.qml BrainIcon.qml ImageViewer.qml
-              SidePanel.qml PanelView.qml PanelPdf.qml PanelText.qml PanelImage.qml PanelNone.qml PanelHtml.qml
+              SidePanel.qml PanelView.qml PanelPdf.qml PanelText.qml PanelImage.qml PanelNone.qml PanelHtml.qml PanelDesk.qml DeskChanges.qml
               PanelWeb.qml BrowserBar.qml TitleStrip.qml ModeSwitch.qml WindowButtons.qml WindowEdges.qml
               ThemeCard.qml AccentChip.qml Welcome.qml WelcomeIntro.qml WelcomeStory.qml WelcomeSteps.qml
               WelcomeModels.qml WelcomeDownloads.qml SetupResume.qml AlreadyOpen.qml

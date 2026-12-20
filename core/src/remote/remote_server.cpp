@@ -352,7 +352,8 @@ void RemoteServer::route(QTcpSocket* socket, const HttpRequest& request) {
     }
     if (get && (path == QLatin1String("/phone.js") || path == QLatin1String("/phone-markdown.js") ||
                 path == QLatin1String("/phone-text.js") || path == QLatin1String("/phone-agent.js") ||
-                path == QLatin1String("/phone-messages.js") || path == QLatin1String("/phone-cards.js"))) {
+                path == QLatin1String("/phone-messages.js") || path == QLatin1String("/phone-cards.js") ||
+                path == QLatin1String("/phone-desk.js"))) {
         reply(socket, 200, "text/javascript; charset=utf-8", resource(path.mid(1)));
         return;
     }
@@ -391,6 +392,8 @@ void RemoteServer::route(QTcpSocket* socket, const HttpRequest& request) {
         handleImage(socket, request);
     else if (get && path == QLatin1String("/api/file"))
         handleFile(socket, request);
+    else if (routeDesk(socket, path, request)) {
+    }
     else if (post && path == QLatin1String("/api/stop")) {
         m_chat->stop();
         replyJson(socket, 200, {{QStringLiteral("ok"), true}});

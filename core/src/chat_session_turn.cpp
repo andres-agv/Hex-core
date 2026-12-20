@@ -12,6 +12,7 @@
 
 #include "chat_messages.hpp"
 #include "chat_tools.hpp"
+#include "desk_tool.hpp"
 #include "plan_tool.hpp"
 #include "hexcore/document.hpp"
 #include "hexcore/image.hpp"
@@ -101,6 +102,11 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
         for (const StoredDocument& document : std::as_const(storedPapers))
             keepDocument(document);
     chooseTools(web);
+    // El índice de la mesa, mirando antes los ficheros: pueden haber cambiado fuera.
+    if (m_toolBox.isActive(m_deskTool)) {
+        m_desk.refresh();
+        m_turn.context = m_desk.overview(qBound(800, contextLength() * 3 / 8, 6000));
+    }
     if (persistent()) {
         // La conversación se crea en disco con su primer mensaje, no antes.
         if (m_conversation == 0) {
@@ -109,6 +115,8 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
                          : !papers.isEmpty() ? papers.first()[QLatin1String("name")].toString()
                                              : tr("Image")),
                 architecture(), m_mode, agent() ? m_agent.chosen() : QStringList());
+            // Lo que ya se había puesto en la mesa es de esta conversación.
+            m_desk.attach(m_conversation);
             emit conversationChanged();
         }
         // Los dos, fuera del contexto y con la respuesta «interrumpida» hasta
@@ -363,6 +371,7 @@ void ChatSession::dispatchTurn() {
         parts.history = m_history;
         parts.user = m_turn.user;
         parts.appNote = m_turn.appNote;
+        parts.context = m_turn.context;
         parts.toolMessages = m_turn.toolMessages;
         parts.answerPrefix = m_turn.answerPrefix;
         parts.thinkingLevel = m_turn.level;

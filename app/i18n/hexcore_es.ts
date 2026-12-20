@@ -2160,6 +2160,18 @@
         <source>Plan updated</source>
         <translation>Plan actualizado</translation>
     </message>
+    <message>
+        <source>Document read</source>
+        <translation>Documento leído</translation>
+    </message>
+    <message>
+        <source>Document changed</source>
+        <translation>Documento cambiado</translation>
+    </message>
+    <message>
+        <source>Document created</source>
+        <translation>Documento creado</translation>
+    </message>
 </context>
 <context>
     <name>ModelsPage</name>
@@ -3088,6 +3100,18 @@
 </context>
 <context>
     <name>SidePanel</name>
+    <message>
+        <source>The desk: the files you work on with Hex</source>
+        <translation>La mesa: los ficheros con los que trabajas con Hex</translation>
+    </message>
+    <message>
+        <source>Open the desk</source>
+        <translation>Abrir la mesa</translation>
+    </message>
+    <message>
+        <source>The files you work on with Hex in this conversation</source>
+        <translation>Los ficheros con los que trabajas con Hex en esta conversación</translation>
+    </message>
     <message>
         <source>Nothing is open. The files and pages you open appear here, beside the conversation.</source>
         <translation>No hay nada abierto. Los archivos y las páginas que abras salen aquí, al lado de la conversación.</translation>
@@ -5727,6 +5751,165 @@
     <message>
         <source>Going on with the next step…</source>
         <translation>Siguiendo con el paso siguiente…</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::detail::DeskTool</name>
+    <message>
+        <source>Working on the documents…</source>
+        <translation>Trabajando en los documentos…</translation>
+    </message>
+    <message>
+        <source>Changing %1…</source>
+        <translation>Cambiando %1…</translation>
+    </message>
+    <message>
+        <source>Writing %1…</source>
+        <translation>Escribiendo %1…</translation>
+    </message>
+    <message>
+        <source>Reading %1…</source>
+        <translation>Leyendo %1…</translation>
+    </message>
+    <message>
+        <source>Going on with the documents…</source>
+        <translation>Siguiendo con los documentos…</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::Desk</name>
+    <message>
+        <source>The file needs a name.</source>
+        <translation>El fichero necesita un nombre.</translation>
+    </message>
+    <message>
+        <source>%1 could not be saved on the computer.</source>
+        <translation>No se ha podido guardar %1 en el ordenador.</translation>
+    </message>
+    <message>
+        <source>%1 is not a file.</source>
+        <translation>%1 no es un fichero.</translation>
+    </message>
+    <message>
+        <source>%1 is not a text file. The desk works with text and Markdown files, and reads PDF files.</source>
+        <translation>%1 no es un fichero de texto. La mesa trabaja con ficheros de texto y Markdown, y lee los PDF.</translation>
+    </message>
+</context>
+<context>
+    <name>hexui::PanelTabs</name>
+    <message>
+        <source>Desk</source>
+        <translation>Mesa</translation>
+    </message>
+</context>
+<context>
+    <name>PanelDesk</name>
+    <message>
+        <source>Show</source>
+        <translation>Ver</translation>
+    </message>
+    <message>
+        <source>Open this version beside the file, to read it</source>
+        <translation>Abrir esta versión al lado del fichero, para leerla</translation>
+    </message>
+    <message>
+        <source>Add files to the desk</source>
+        <translation>Añadir ficheros a la mesa</translation>
+    </message>
+    <message>
+        <source>Text, Markdown and PDF</source>
+        <translation>Texto, Markdown y PDF</translation>
+    </message>
+    <message>
+        <source>All files</source>
+        <translation>Todos los ficheros</translation>
+    </message>
+    <message>
+        <source>Files to work on with Hex</source>
+        <translation>Ficheros para trabajar con Hex</translation>
+    </message>
+    <message>
+        <source>Add files</source>
+        <translation>Añadir ficheros</translation>
+    </message>
+    <message>
+        <source>Put here the files you want to work on in this conversation: chapters, notes, documentation. Hex sees their titles, reads what it needs and changes only the piece you ask for, keeping every previous version. You can also drop them here.</source>
+        <translation>Pon aquí los ficheros con los que quieres trabajar en esta conversación: capítulos, notas, documentación. Hex ve sus títulos, lee lo que necesita y cambia solo el trozo que le pides, guardando cada versión anterior. También puedes soltarlos aquí.</translation>
+    </message>
+    <message>
+        <source>%1, open it</source>
+        <translation>%1, abrirlo</translation>
+    </message>
+    <message>
+        <source>1 word</source>
+        <translation>1 palabra</translation>
+    </message>
+    <message>
+        <source>%1 words</source>
+        <translation>%1 palabras</translation>
+    </message>
+    <message>
+        <source>read only</source>
+        <translation>solo lectura</translation>
+    </message>
+    <message>
+        <source>Versions</source>
+        <translation>Versiones</translation>
+    </message>
+    <message>
+        <source>Take it off the desk (the file stays where it is)</source>
+        <translation>Quitarlo de la mesa (el fichero se queda donde está)</translation>
+    </message>
+    <message>
+        <source>Previous versions of %1</source>
+        <translation>Versiones anteriores de %1</translation>
+    </message>
+    <message>
+        <source>No version kept yet: one is kept before every change Hex makes.</source>
+        <translation>Aún no hay ninguna: se guarda una antes de cada cambio que hace Hex.</translation>
+    </message>
+    <message>
+        <source>%1 KB</source>
+        <translation>%1 KB</translation>
+    </message>
+    <message>
+        <source>Go back to it</source>
+        <translation>Volver a ella</translation>
+    </message>
+</context>
+<context>
+    <name>DeskChanges</name>
+    <message>
+        <source>%1 changed at line %2</source>
+        <translation>%1 cambiado en la línea %2</translation>
+    </message>
+    <message>
+        <source>%1 created</source>
+        <translation>%1 creado</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Ocultar</translation>
+    </message>
+    <message>
+        <source>What changed</source>
+        <translation>Qué cambió</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Ver</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Deshacer</translation>
+    </message>
+    <message>
+        <source>Put the file back as it was before this change</source>
+        <translation>Dejar el fichero como estaba antes de este cambio</translation>
+    </message>
+    <message>
+        <source>Undone</source>
+        <translation>Deshecho</translation>
     </message>
 </context>
 </TS>

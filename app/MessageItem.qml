@@ -73,7 +73,10 @@ Item {
             "read_text_file": qsTr("File read"),
             "search_in_files": qsTr("Searched inside files"),
             "create_file": qsTr("File created"),
-            "update_plan": qsTr("Plan updated")
+            "update_plan": qsTr("Plan updated"),
+            "desk_read": qsTr("Document read"),
+            "desk_edit": qsTr("Document changed"),
+            "desk_create": qsTr("Document created")
         }
         let parts = []
         let ms = 0
@@ -500,6 +503,13 @@ Item {
             visible: active
             width: parent.width
             sourceComponent: offeredFilesBlock
+        }
+        // Lo que cambió en los ficheros de la mesa, para verlo o deshacerlo.
+        DeskChanges {
+            visible: changes.length > 0
+            width: parent.width
+            changes: body.mine ? [] : entry.cards.filter(c => c.kind === "desk")
+            fileActions: entry.fileActions
         }
         SourcesBlock {
             objectName: "workingBelow"

@@ -277,7 +277,9 @@ void addCard(QVariantList* cards, const QVariantMap& card) {
     for (QVariant& other : *cards) {
         const QVariantMap had = other.toMap();
         const auto same = [&](const char* key) { return had.value(QLatin1String(key)) == card.value(QLatin1String(key)); };
-        if (same("kind") && same("place") && same("region") && same("date")) {
+        // Una ficha nueva del mismo sitio y día (el tiempo) o el plan puesto al
+        // día ocupan el lugar de la de antes; cada cambio de la mesa es otra.
+        if (same("kind") && same("place") && same("region") && same("date") && same("path") && same("version")) {
             other = card;
             return;
         }

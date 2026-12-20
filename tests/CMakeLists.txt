@@ -75,7 +75,7 @@ add_test(NAME SettingsTest COMMAND test_settings)
 
 # ChatSession sobre el runtime de mentira, un ejecutable por tema; lo común,
 # en chat_session_fixture.hpp.
-foreach(topic Turn Events Conversations Engine Images ImageSizes Documents Web Weather Memory Agent Changes Files Profile Programs Installer Downloads Plugins Plan)
+foreach(topic Turn Events Conversations Engine Images ImageSizes Documents Web Weather Memory Agent Changes Files Profile Programs Installer Downloads Plugins Plan Desk)
     string(TOLOWER ${topic} name)
     qt_add_executable(test_chat_session_${name} test_chat_session_${name}.cpp chat_session_fixture.hpp)
     target_link_libraries(test_chat_session_${name} PRIVATE Qt6::Test Qt6::Gui hexcore)
@@ -102,6 +102,12 @@ target_link_libraries(test_remote_limits PRIVATE Qt6::Test Qt6::Gui Qt6::Network
 target_compile_definitions(test_remote_limits PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
 add_dependencies(test_remote_limits fake_runtime)
 add_test(NAME RemoteLimitsTest COMMAND test_remote_limits)
+
+qt_add_executable(test_remote_desk test_remote_desk.cpp)
+target_link_libraries(test_remote_desk PRIVATE Qt6::Test Qt6::Gui Qt6::Network hexcore)
+target_compile_definitions(test_remote_desk PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
+add_dependencies(test_remote_desk fake_runtime)
+add_test(NAME RemoteDeskTest COMMAND test_remote_desk)
 
 # Con Qt Widgets: QApplication, como Hex, para que haya icono junto al reloj.
 qt_add_executable(test_background test_background.cpp)

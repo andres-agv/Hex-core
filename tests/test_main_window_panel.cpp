@@ -3,6 +3,7 @@
 #include "window_test_support.hpp"
 
 #include <QFile>
+#include <QFileInfo>
 #include <QPainter>
 #include <QPdfWriter>
 #include <QTemporaryDir>
@@ -241,6 +242,105 @@ private slots:
         }
         QCOMPARE(catcher.urls.size(), 0);
         QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
+    }
+
+    // La mesa de trabajo del chat: la primera pestaña, con los ficheros puestos;
+    // pulsar uno lo abre, y si cambia se ve ya cambiado. En el agente no está.
+    void laMesaDeTrabajo() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("capitulo-1.md");
+        QVERIFY(write(path, "# Capitulo uno\n\nEra una vez.\n"));
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        window->resize(1300, 850);
+        auto* side = qobject_cast<QQuickItem*>(window->findChild<QObject*>("sidePanel"));
+        auto* tabs = window->findChild<PanelTabs*>("openTabs");
+        QVERIFY(side && tabs);
+        tabs->openDesk();
+        QTRY_VERIFY(side->isVisible());
+        QCOMPARE(tabs->currentKind(), QStringLiteral("desk"));
+        QTRY_VERIFY(paintsIn(side, QStringLiteral("deskEmpty"), QStringLiteral("Pon aquí los ficheros")));
+        QVERIFY(chat.desk()->add(path).isEmpty());
+        QTRY_VERIFY(painted(side, QStringLiteral("deskFile")));
+        QVERIFY(paints(side, QStringLiteral("capitulo-1.md")));
+        QVERIFY(paintsIn(side, QStringLiteral("deskFileDetail"), QStringLiteral("5 palabras · ")));
+        // Pulsarlo lo abre en su pestaña, detrás de la mesa.
+        QVERIFY(QMetaObject::invokeMethod(painted(side, QStringLiteral("deskFile")), "clicked"));
+        QTRY_COMPARE(tabs->count(), 2);
+        QCOMPARE(tabs->currentKind(), QStringLiteral("markdown"));
+        QTRY_VERIFY(paintsIn(side, QStringLiteral("modelMessage"), QStringLiteral("Era una vez.")));
+        // Lo cambia la mesa: la pestaña lo lee otra vez sola.
+        QString version, why;
+        QVERIFY(chat.desk()->write(chat.desk()->files().first(), "# Capitulo uno\n\nEra otra vez.\n", &version, &why));
+        QTRY_VERIFY(paintsIn(side, QStringLiteral("modelMessage"), QStringLiteral("Era otra vez.")));
+        // «Versiones» enseña la de antes del cambio, y se vuelve a ella.
+        tabs->openDesk();
+        QTRY_VERIFY(painted(side, QStringLiteral("deskVersions")));
+        QVERIFY(QMetaObject::invokeMethod(painted(side, QStringLiteral("deskVersions")), "clicked"));
+        auto* popup = painted(side, QStringLiteral("panelDesk"))->findChild<QObject*>("deskVersionList");
+        QVERIFY(popup);
+        QTRY_VERIFY(popup->property("opened").toBool());
+        // «Ver» la abre al lado, como un fichero más, sin tocar el bueno.
+        QTRY_VERIFY(painted(window->contentItem(), QStringLiteral("deskVersionShow")));
+        QVERIFY(QMetaObject::invokeMethod(painted(window->contentItem(), QStringLiteral("deskVersionShow")), "clicked"));
+        QTRY_COMPARE(tabs->count(), 3);
+        QVERIFY(QFileInfo(tabs->currentLocation()).fileName().startsWith(QStringLiteral("capitulo-1 @ ")));
+        QTRY_VERIFY(paintsIn(side, QStringLiteral("modelMessage"), QStringLiteral("Era una vez.")));
+        tabs->openDesk();
+        QTRY_VERIFY(painted(side, QStringLiteral("deskVersions")));
+        QVERIFY(QMetaObject::invokeMethod(painted(side, QStringLiteral("deskVersions")), "clicked"));
+        QTRY_VERIFY(popup->property("opened").toBool());
+        QTRY_VERIFY(painted(window->contentItem(), QStringLiteral("deskRestore")));
+        QVERIFY(QMetaObject::invokeMethod(painted(window->contentItem(), QStringLiteral("deskRestore")), "clicked"));
+        QTRY_VERIFY(!popup->property("opened").toBool());
+        QFile back(path);
+        QVERIFY(back.open(QIODevice::ReadOnly));
+        QCOMPARE(back.readAll(), QByteArray("# Capitulo uno\n\nEra una vez.\n"));
+        // Abrirla otra vez vuelve a la suya, la primera.
+        tabs->openDesk();
+        QCOMPARE(tabs->count(), 3);
+        QCOMPARE(tabs->current(), 0);
+        chat.setMode(QStringLiteral("agent"));
+        QTRY_COMPARE(tabs->count(), 2);
+        QCOMPARE(tabs->currentKind(), QStringLiteral("markdown"));
+    }
+
+    // Lo que el modelo cambió en un fichero de la mesa sale con la respuesta,
+    // y «Deshacer» lo deja como estaba.
+    void elCambioSeDeshaceDesdeElChat() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("capitulo-1.md");
+        QVERIFY(write(path, "Llegó.\n"));
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        window->resize(1300, 850);
+        QVERIFY(chat.desk()->add(path).isEmpty());
+        const QString calls = QStringLiteral("[{\"name\":\"desk_edit\",\"arguments\":{\"file\":\"capitulo-1.md\","
+                                             "\"old_text\":\"Llegó.\",\"new_text\":\"Llegó de noche.\"}}]");
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--ctx", "30000", "--reply", "Hecho.", "--tools", "--calls", calls});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("que llegue de noche"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        auto* root = window->contentItem();
+        QTRY_VERIFY(paintsIn(root, QStringLiteral("deskChangeTitle"), QStringLiteral("capitulo-1.md cambiado en la línea 1")));
+        QFile changed(path);
+        QVERIFY(changed.open(QIODevice::ReadOnly));
+        QCOMPARE(changed.readAll(), QByteArray("Llegó de noche.\n"));
+        changed.close();
+        QVERIFY(QMetaObject::invokeMethod(painted(root, QStringLiteral("deskChangeUndo")), "clicked"));
+        QTRY_VERIFY(painted(root, QStringLiteral("deskChangeUndone"))->isVisible());
+        QVERIFY(changed.open(QIODevice::ReadOnly));
+        QCOMPARE(changed.readAll(), QByteArray("Llegó.\n"));
     }
 
     // Una página HTML se ve de verdad (corre su script) y no sale de sí misma.

@@ -40,11 +40,13 @@ bool buildTurnPrompt(const ChatTemplate& chatTemplate, const ModelInfo& model, c
     for (const QJsonValue& message : forTemplate(parts.history))
         inputs.messages.append(message);
     QJsonObject user = forTemplate({parts.user}).first().toObject();
-    // Las notas de la app (dijo que había hecho la imagen sin pedirla, o acabó
-    // sin contestar) van aquí; no quedan en la conversación.
-    if (!parts.appNote.isEmpty())
-        user.insert(QStringLiteral("content"),
-                    user.value(QStringLiteral("content")).toString() + QStringLiteral("\n\n") + parts.appNote);
+    // Lo que la app pone con el mensaje (el índice de la mesa) y sus notas (dijo
+    // que había hecho la imagen sin pedirla, o acabó sin contestar) van aquí; no
+    // quedan en la conversación.
+    for (const QString& added : {parts.context, parts.appNote})
+        if (!added.isEmpty())
+            user.insert(QStringLiteral("content"),
+                        user.value(QStringLiteral("content")).toString() + QStringLiteral("\n\n") + added);
     inputs.messages.append(user);
     for (const QJsonValue& message : forTemplate(parts.toolMessages))
         inputs.messages.append(message);

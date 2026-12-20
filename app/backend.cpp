@@ -141,6 +141,8 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
     applyStyle();
     qmlRegisterUncreatableType<hexcore::ChatSession>("HexCore.Backend", 1, 0, "ChatSession",
                                                      QStringLiteral("la crea la aplicación"));
+    qmlRegisterUncreatableType<hexcore::Desk>("HexCore.Backend", 1, 0, "Desk",
+                                              QStringLiteral("la lleva la conversación"));
     qmlRegisterUncreatableType<hexcore::Settings>("HexCore.Backend", 1, 0, "AppSettings",
                                                   QStringLiteral("los crea la aplicación"));
     qmlRegisterUncreatableType<hexcore::ModelLibrary>("HexCore.Backend", 1, 0, "ModelLibrary",

@@ -18,6 +18,7 @@
 #include "chat_messages.hpp"
 #include "chat_tools.hpp"
 #include "document_reader.hpp"
+#include "desk_tool.hpp"
 #include "plan_tool.hpp"
 #include "hexcore/document_writer.hpp"
 #include "hexcore/thinking.hpp"
@@ -147,10 +148,18 @@ void ChatSession::chooseTools(bool web) {
         if (canUseTools()) {
             tools = m_agent.allowed(m_agentProfile);
             // El plan, con cualquier herramienta: sin ninguna no hay pasos que dar.
-            if (!tools.isEmpty())
+            if (!tools.isEmpty()) {
+                m_planTool->setUse(PlanTool::Use::Commands);
                 tools.prepend(m_planTool);
+            }
         }
     } else if (canUseTools()) {
+        // Con algo en la mesa de trabajo, sus herramientas y el plan para
+        // las tareas de varios pasos sobre sus ficheros.
+        if (!m_desk.isEmpty()) {
+            m_planTool->setUse(PlanTool::Use::Documents);
+            tools.append({m_planTool, m_deskTool});
+        }
         // El tiempo sale a Internet como la web: va con su mismo permiso.
         if (web && webAvailable())
             tools.append({&m_webTools, &m_weatherTool});
@@ -290,13 +299,13 @@ bool ChatSession::planning() const {
     return false;
 }
 
-// En el agente, con un plan al que le quedan pasos (y ninguno parado por la
+// Con un plan (en el agente o con la mesa) al que le quedan pasos (y ninguno parado por la
 // persona), acabó respondiendo en vez de seguir: se le devuelve el turno con
 // los pasos que quedan, unas pocas veces por mensaje. Lo que ya dijo se queda en
 // pantalla y la respuesta final va detrás. No si la persona paró o dijo que no
 // a algo: entonces le toca a ella.
 bool ChatSession::continuePlan(const QString& reason, const QString& visible) {
-    if (!agent() || !planning() || !m_planTool->unfinished() || m_turn.personDeclined ||
+    if (!planning() || !m_planTool->unfinished() || m_turn.personDeclined ||
         m_turn.planNudges >= kMaxPlanNudges || !m_engine.usesTemplate() || m_turn.stopRequested ||
         (reason != QLatin1String("eos") && reason != QLatin1String("stop") && reason != QLatin1String("max_tokens")))
         return false;
@@ -366,7 +375,10 @@ void ChatSession::runNextTool() {
             result.failed = true;
             toolFinished(result);
         };
-        const int limit = !agent() ? kMaxToolCalls : planning() ? kMaxPlanToolCalls : kMaxAgentToolCalls;
+        // Con plan, el más alto; en el agente o con la mesa, encadenar es el trabajo.
+        const int limit = planning()                                         ? kMaxPlanToolCalls
+                          : agent() || m_toolBox.isActive(m_deskTool) ? kMaxAgentToolCalls
+                                                                             : kMaxToolCalls;
         if (++m_turn.toolCallsMade > limit) {
             refuse(QStringLiteral("Error: the limit of %1 tool calls for this message has been reached. "
                                   "Answer now with what you have.").arg(limit));
@@ -558,15 +570,17 @@ void ChatSession::toolFinished(const ToolResult& result) {
     // sin tocarlo, el resultado le recuerda que marque lo ya comprobado.
     if (m_turn.calls.at(m_turn.results.size() - 1).name == QLatin1String("update_plan"))
         m_turn.callsSincePlan = 0;
-    else if (agent() && m_toolBox.isActive(m_planTool) && !planning() && !m_turn.planAsked &&
+    else if (m_toolBox.isActive(m_planTool) && !planning() && !m_turn.planAsked &&
              m_turn.callsMade.size() >= kPlanStale - 1) {
         // Lleva varias llamadas sin plan: es una tarea de varios pasos.
         m_turn.planAsked = true;
         m_turn.results.last().text +=
-            QStringLiteral("\n\n(Note from the app: this task takes several steps. Call update_plan now with the "
-                           "steps and how you will check each one, then go on. Before each command, say in one "
-                           "short sentence what you are doing. If a search keeps failing, check the exact name "
-                           "the person wrote.)");
+            agent() ? QStringLiteral("\n\n(Note from the app: this task takes several steps. Call update_plan now "
+                                     "with the steps and how you will check each one, then go on. Before each "
+                                     "command, say in one short sentence what you are doing. If a search keeps "
+                                     "failing, check the exact name the person wrote.)")
+                    : QStringLiteral("\n\n(Note from the app: if this task takes more steps, call update_plan now "
+                                     "with the steps and how you will check each one, then go on.)");
     }
     else if (planning() && ++m_turn.callsSincePlan >= kPlanStale) {
         m_turn.callsSincePlan = 0;

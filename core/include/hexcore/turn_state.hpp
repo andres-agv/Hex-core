@@ -66,6 +66,10 @@ struct TurnState {
     // dijo que había hecho una imagen sin llamar a create_image, o acabó sin
     // contestar tras usar herramientas (cada aviso, una vez por turno).
     QString appNote;
+    // Lo que la app pone con el mensaje de la persona en todo este turno (el
+    // índice de la mesa de trabajo), fijo de principio a fin: si cambiara a
+    // media vuelta, el motor tendría que reprocesar el turno entero.
+    QString context;
     bool imageNudged = false;
     bool answerNudged = false;
     // Las veces que se le ha devuelto el turno por acabar con pasos del plan

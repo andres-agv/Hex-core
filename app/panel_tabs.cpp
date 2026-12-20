@@ -1,5 +1,7 @@
 #include "panel_tabs.hpp"
 
+#include <QDir>
+
 #include "hexcore/file_preview.hpp"
 #include "hexcore/web_address.hpp"
 
@@ -8,6 +10,17 @@ namespace hexui {
 namespace {
 
 const QLatin1String kWeb("web");
+const QLatin1String kDesk("desk");
+
+bool samePath(const QString& a, const QString& b) {
+#ifdef Q_OS_WIN
+    const Qt::CaseSensitivity sensitivity = Qt::CaseInsensitive;
+#else
+    const Qt::CaseSensitivity sensitivity = Qt::CaseSensitive;
+#endif
+    return QDir::cleanPath(QDir::fromNativeSeparators(a)).compare(QDir::cleanPath(QDir::fromNativeSeparators(b)),
+                                                                  sensitivity) == 0;
+}
 
 }
 
@@ -87,6 +100,33 @@ void PanelTabs::openPage(const QUrl& url, bool byPerson) {
     else
         append({kWeb, url.toString(), url.host()});
     emit shown();
+}
+
+void PanelTabs::openDesk() {
+    const int row = find(kDesk, kDesk);
+    if (row >= 0) {
+        setCurrent(row);
+    } else {
+        beginInsertRows({}, 0, 0);
+        m_tabs.prepend({kDesk, kDesk, tr("Desk")});
+        if (m_current >= 0)
+            ++m_current;
+        endInsertRows();
+        emit countChanged();
+        m_current = -1;
+        setCurrent(0);
+    }
+    emit shown();
+}
+
+void PanelTabs::closeDesk() {
+    close(find(kDesk, kDesk));
+}
+
+void PanelTabs::refreshFile(const QString& path) {
+    for (int row = 0; row < count(); ++row)
+        if (m_tabs.at(row).kind != kWeb && m_tabs.at(row).kind != kDesk && samePath(m_tabs.at(row).location, path))
+            emit reloadRequested(row);
 }
 
 void PanelTabs::pageMoved(int row, const QUrl& url, const QString& title) {

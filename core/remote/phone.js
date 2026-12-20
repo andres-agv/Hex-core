@@ -206,10 +206,7 @@ function setState(s) {
   let text = s.state === "ready" ? (s.asleep ? t("asleep") : t("ready")) : t(s.state);
   if (s.imageWorking) text = t("image");
   if (s.state === "failed" && s.error) text = s.error;
-  // El nombre del modelo, el del catálogo si se sabe (no el del fichero).
-  const known = ((s.options || {}).textModels || []).find(m => m.file.replace(/\.hnf$/i, "") === s.model);
-  const model = known ? known.label : s.model;
-  $("stateText").textContent = (model && s.state === "ready" ? model + " · " : "") + text;
+  $("stateText").textContent = text;
   updateComposer();
   // La última respuesta se pinta distinto mientras se genera (va saliendo
   // poco a poco): si el aviso de que ha terminado llega después de su último
@@ -287,18 +284,14 @@ function periodOf(iso) {
 function renderConversations() {
   const box = $("convList");
   box.innerHTML = "";
-  let group = null, title = "";
+  let group = null;
   for (const c of conversations.list) {
     const g = c.pinned ? "pinned" : periodOf(c.updated);
     if (g !== group) { box.appendChild(el("div", "group", t(g))); group = g; }
     const b = el("button", "conv" + (c.id === conversations.current ? " current" : ""), c.title);
     b.onclick = () => { post("/api/open", { id: c.id }); closeDrawer(); };
     box.appendChild(b);
-    if (c.id === conversations.current) title = c.title;
   }
-  // Sin conversación no hay título: solo el modelo y su estado.
-  $("title").textContent = title;
-  $("title").classList.toggle("hidden", !title);
 }
 
 // La barra del sistema, del color de lo que hay debajo: con el menú abierto, el

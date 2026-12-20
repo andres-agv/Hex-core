@@ -37,6 +37,8 @@ void ChatSession::setMode(const QString& mode) {
 void ChatSession::setStore(ConversationStore* store) {
     m_store = store;
     m_images.setStore(store);
+    m_desk.setStore(store);
+    m_desk.open(m_conversation);
     reloadConversations();
     emit storeChanged();
 }
@@ -110,6 +112,7 @@ void ChatSession::openConversation(qint64 conversation) {
     }
     m_synced = m_history.isEmpty();
     m_conversation = conversation;
+    m_desk.open(conversation);
     emit conversationChanged();
 }
 
@@ -174,6 +177,7 @@ void ChatSession::clearConversation() {
     m_images.forgetLastImage();
     m_documentReader->clear();
     m_planTool->clear();
+    m_desk.open(0);
     m_turn.user = {};
     m_synced = true;
     m_engineImages = 0;

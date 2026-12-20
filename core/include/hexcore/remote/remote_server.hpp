@@ -185,6 +185,10 @@ private:
     // remote_options.cpp: el modo agente y los ajustes desde el móvil.
     QJsonObject agentJson() const;
     bool routeOptions(QTcpSocket* socket, const QString& path, const HttpRequest& request);
+    // remote_desk.cpp: la mesa de trabajo del chat desde el móvil.
+    void watchDesk();
+    QJsonArray deskJson() const;
+    bool routeDesk(QTcpSocket* socket, const QString& path, const HttpRequest& request);
     void handleSend(QTcpSocket* socket, const HttpRequest& request);
     void handleImage(QTcpSocket* socket, const HttpRequest& request);
     void handleFile(QTcpSocket* socket, const HttpRequest& request);
