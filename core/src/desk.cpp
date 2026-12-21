@@ -208,8 +208,8 @@ QString Desk::overview(int maxChars) const {
         return {};
     const QString head = QStringLiteral(
         "[The desk: files the person is working on with you. You only have what you read of them: desk_read reads a "
-        "file (a section, some lines or what matches a word), desk_edit changes one piece of it and desk_create "
-        "makes a new file.");
+        "file (a section, some lines or what matches a word), desk_edit changes one piece of it, desk_write "
+        "rewrites it whole and desk_create makes a new file.");
     // Cuantos más títulos, mejor sabe dónde está cada cosa; si no caben, menos.
     for (int most = 40; most >= 0; most = most > 5 ? most / 2 : most - 1) {
         QString out = head;

@@ -3,7 +3,8 @@
 // Las herramientas de la mesa de trabajo (desk.hpp), en el modo chat cuando la
 // mesa tiene algo: `desk_read` lee un fichero por secciones, líneas o lo que
 // contenga una palabra; `desk_edit` cambia un solo trozo, que tiene que estar
-// en el fichero una sola vez; `desk_create` hace uno nuevo. Solo sobre los
+// en el fichero una sola vez; `desk_write` lo reescribe entero (cuando cambia
+// casi todo, sin copiar el texto viejo); `desk_create` hace uno nuevo. Solo sobre los
 // ficheros de la mesa, y todo lo que escribe lo escribe la mesa, que guarda
 // antes la versión anterior. Interna de ChatSession.
 
@@ -33,6 +34,9 @@ public:
 private:
     ToolResult read(const ToolCall& call, const QString& path, int room) const;
     ToolResult edit(const ToolCall& call, const QString& path);
+    ToolResult write(const ToolCall& call, const QString& path);
+    QJsonObject changeCard(const QString& path, int line, const QString& removed, const QString& added,
+                           const QString& version) const;
     ToolResult create(const ToolCall& call);
 
     Desk* m_desk;

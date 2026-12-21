@@ -2169,6 +2169,10 @@
         <translation>Documento cambiado</translation>
     </message>
     <message>
+        <source>Document rewritten</source>
+        <translation>Documento reescrito</translation>
+    </message>
+    <message>
         <source>Document created</source>
         <translation>Documento creado</translation>
     </message>
@@ -5766,6 +5770,10 @@
     <message>
         <source>Writing %1…</source>
         <translation>Escribiendo %1…</translation>
+    </message>
+    <message>
+        <source>Rewriting %1…</source>
+        <translation>Reescribiendo %1…</translation>
     </message>
     <message>
         <source>Reading %1…</source>

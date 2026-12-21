@@ -419,6 +419,8 @@ private:
     int headroom() const;
     // chat_session_tools.cpp: las herramientas del turno.
     bool takeToolCalls(const QString& reason, const QString& visible);
+    QString openCall(const QString& raw) const;
+    QString deskFileIn(const QString& call) const;
     // La respuesta precedida de lo que el modelo dijo antes de sus llamadas en este turno.
     QString withSaid(const QString& answer) const;
     void runNextTool();

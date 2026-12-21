@@ -222,6 +222,10 @@ bool ChatSession::takeToolCalls(const QString& reason, const QString& visible) {
     if (m_turn.stopRequested || (reason != QLatin1String("eos") && reason != QLatin1String("stop") &&
                             reason != QLatin1String("max_tokens")))
         return false;
+    // Cortado a media llamada: se sigue escribiendo (continueAnswer); medio
+    // texto nuevo no puede acabar en un fichero.
+    if (reason == QLatin1String("max_tokens") && !openCall(m_turn.answerPrefix + visible).isEmpty())
+        return false;
     const ModelInfo& model = m_runtime.model();
     const ThinkingSplit parts = splitThinking(m_turn.answerPrefix + visible, model.thinkOpen, model.thinkClose,
                                               m_turn.startsOpen, true);
@@ -253,6 +257,16 @@ bool ChatSession::takeToolCalls(const QString& reason, const QString& visible) {
     m_turn.toolClock.start();
     runNextTool();
     return true;
+}
+
+// La llamada que `raw` deja sin cerrar al final, desde su marca de apertura;
+// vacío si no deja ninguna.
+QString ChatSession::openCall(const QString& raw) const {
+    const ModelInfo& model = m_runtime.model();
+    const QString answer = splitThinking(raw, model.thinkOpen, model.thinkClose, m_turn.startsOpen, true).answer;
+    if (!scanToolCalls(answer, model.tools, false).open)
+        return {};
+    return answer.mid(answer.lastIndexOf(model.tools.callOpen));
 }
 
 // Tras usar herramientas acabó solo razonando, sin contestar ni llamar a nada

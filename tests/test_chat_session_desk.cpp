@@ -31,9 +31,9 @@ QJsonObject step(const QString& text, const QString& status, const QString& resu
 
 QJsonObject plan(const QJsonArray& steps) { return call(QStringLiteral("update_plan"), {{"steps", steps}}); }
 
-bool ready(ChatSession& chat, const QJsonArray& script) {
-    return startReady(chat, withTools(QString::fromUtf8(QJsonDocument(script).toJson(QJsonDocument::Compact))));
-}
+QString script(const QJsonArray& calls) { return QString::fromUtf8(QJsonDocument(calls).toJson(QJsonDocument::Compact)); }
+
+bool ready(ChatSession& chat, const QJsonArray& calls) { return startReady(chat, withTools(script(calls))); }
 
 bool ends(ChatSession& chat) {
     return QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 20000);
@@ -80,7 +80,7 @@ private slots:
         QVERIFY(answer.contains(QStringLiteral("- capitulo-1.md (8 words)\n  # Capítulo 1 · ## La llegada")));
         QVERIFY(answer.contains("- notas.txt (5 words)"));
         QVERIFY(!answer.contains("Era una vez."));
-        for (const char* tool : {"desk_read;", "desk_edit;", "desk_create;", "update_plan;"})
+        for (const char* tool : {"desk_read;", "desk_edit;", "desk_write;", "desk_create;", "update_plan;"})
             QVERIFY2(answer.contains(QLatin1String(tool)), tool);
         chat.send(QStringLiteral("¿y ahora?"));
         QVERIFY(ends(chat));
@@ -167,6 +167,65 @@ private slots:
         chat.send(QStringLiteral("cámbialo"));
         QVERIFY(ends(chat));
         QCOMPARE(bytesOf(path), QByteArray("\xEF\xBB\xBFuno\r\nDOS\r\ntres\r\ncuatro"));
+    }
+
+    // Reescribirlo entero no pide copiar el texto viejo; la versión anterior
+    // se guarda igual y la ficha permite deshacerlo.
+    void loReescribeEntero() {
+        QTemporaryDir dir;
+        const QString path = file(dir, "capitulo-1.md", kChapter);
+        ChatSession chat;
+        QVERIFY(chat.desk()->add(path).isEmpty());
+        QVERIFY(ready(chat, {call("desk_write", {{"file", "capitulo-1.md"}, {"content", "# Capítulo 1\n\nOtra historia.\n"}}),
+                             call("desk_write", {{"file", "capitulo-1.md"}, {"content", ""}})}));
+        chat.send(QStringLiteral("reescríbelo"));
+        QVERIFY(ends(chat));
+        QCOMPARE(bytesOf(path), QByteArray("# Capítulo 1\n\nOtra historia.\n"));
+        const QString answer = textAt(chat, 1);
+        QVERIFY2(answer.contains("Rewrote capitulo-1.md: it has 4 lines now."), qPrintable(answer));
+        QVERIFY(answer.contains("content is empty"));
+        const QVariantList cards = chat.messages()->data(chat.messages()->index(1), MessageModel::CardsRole).toList();
+        QCOMPARE(cards.size(), 1);
+        const QVariantMap card = cards.first().toMap();
+        QCOMPARE(card.value("action").toString(), QStringLiteral("edit"));
+        QCOMPARE(card.value("removed").toString(), QString::fromUtf8(kChapter));
+        QVERIFY(chat.desk()->restore(path, card.value("version").toString()));
+        QCOMPARE(bytesOf(path), kChapter);
+    }
+
+    // Una llamada larga llega en varios tramos: se sigue hasta cerrarla, más
+    // allá del tope de una respuesta, y se aplica entera.
+    void unaLlamadaLargaSeAcabaDeEscribir() {
+        QTemporaryDir dir;
+        const QString path = file(dir, "capitulo-1.md", kChapter);
+        ChatSession chat;
+        QVERIFY(chat.desk()->add(path).isEmpty());
+        const QString content = QStringLiteral("Una línea nueva y larga.\n").repeated(80);
+        QVERIFY(startReady(chat, withTools(script({call("desk_write", {{"file", "capitulo-1.md"}, {"content", content}})}))
+                                     << "--block" << "300"));
+        chat.send(QStringLiteral("reescríbelo"));
+        QVERIFY(ends(chat));
+        QCOMPARE(QString::fromUtf8(bytesOf(path)), content);
+        QVERIFY(textAt(chat, 1, MessageModel::NoteRole).isEmpty());
+    }
+
+    // Si ni así cabe, no se aplica medio cambio: el fichero sigue como estaba
+    // y se dice qué cambio se quedó a medias.
+    void unaLlamadaCortadaNoSeAplica() {
+        QTemporaryDir dir;
+        const QString path = file(dir, "capitulo-1.md", kChapter);
+        ChatSession chat;
+        QVERIFY(chat.desk()->add(path).isEmpty());
+        // Escrita a mano: el nombre del fichero va delante, como lo escriben los modelos.
+        const QString content = QStringLiteral("Una línea nueva y larga.\\n").repeated(400);
+        const QString cut = QStringLiteral("<tool_call>\n{\"name\": \"desk_write\", \"arguments\": {\"file\": "
+                                           "\"capitulo-1.md\", \"content\": \"%1\"}}\n</tool_call>").arg(content);
+        QVERIFY(startReady(chat, withTools(script({cut})) << "--block" << "300"));
+        chat.send(QStringLiteral("reescríbelo"));
+        QVERIFY(ends(chat));
+        QCOMPARE(bytesOf(path), kChapter);
+        const QString note = textAt(chat, 1, MessageModel::NoteRole);
+        QVERIFY2(note.contains("The change to capitulo-1.md was cut before it was finished"), qPrintable(note));
     }
 
     // Lee una sección por su título, sin lo de antes ni lo de después.

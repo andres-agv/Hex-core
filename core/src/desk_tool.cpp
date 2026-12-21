@@ -12,6 +12,7 @@ namespace {
 
 const QLatin1String kRead("desk_read");
 const QLatin1String kEdit("desk_edit");
+const QLatin1String kWrite("desk_write");
 const QLatin1String kCreate("desk_create");
 
 // Lo más que se lee de una vez, y lo menos aunque el contexto vaya justo.
@@ -82,6 +83,13 @@ QJsonArray DeskTool::declarations() const {
                    param("string", QStringLiteral("The exact text to replace, without the line numbers."))},
                   {QStringLiteral("new_text"), param("string", QStringLiteral("The text that goes in its place."))}},
                  {QStringLiteral("file"), QStringLiteral("old_text"), QStringLiteral("new_text")}),
+        function(kWrite,
+                 QStringLiteral("Replaces the whole text of a desk file with content. Only when the person asks to "
+                                "rewrite most of the file: for a piece, use desk_edit. The previous version is kept, "
+                                "and the person can undo the change."),
+                 {{QStringLiteral("file"), file},
+                  {QStringLiteral("content"), param("string", QStringLiteral("The whole new text of the file."))}},
+                 {QStringLiteral("file"), QStringLiteral("content")}),
         function(kCreate,
                  QStringLiteral("Creates a new file next to the desk files and puts it on the desk. For a new "
                                 "chapter, a summary or a document made from the others."),
@@ -99,7 +107,8 @@ QString DeskTool::instructions() const {
         "what you need with desk_read before you talk about it or change it. To change a file, use desk_edit on "
         "the piece that changes, copying old_text exactly from what you read; never rewrite or paste the whole "
         "file, and keep the person's style and everything you were not asked to change. Make one desk_edit per "
-        "piece. When you are done, say briefly what you changed and where; do not paste the new text in your "
+        "piece. Only when the person asks to rewrite most of a file, use desk_write with its whole new text: it "
+        "does not need old_text, so it is half as long. When you are done, say briefly what you changed and where; do not paste the new text in your "
         "answer unless the person asks for it. If they only ask for ideas or an opinion, answer without changing "
         "the files.\n");
 }
@@ -114,6 +123,8 @@ ToolActivity DeskTool::running(const ToolCall& call) const {
         return {tr("Changing %1…").arg(file), QStringLiteral("document")};
     if (call.name == kCreate)
         return {tr("Writing %1…").arg(file), QStringLiteral("document")};
+    if (call.name == kWrite)
+        return {tr("Rewriting %1…").arg(file), QStringLiteral("document")};
     return {tr("Reading %1…").arg(file), QStringLiteral("document")};
 }
 
@@ -144,6 +155,8 @@ void DeskTool::run(const ToolCall& call, const ToolContext& context) {
     }
     if (call.name == kEdit)
         emit finished(edit(call, path));
+    else if (call.name == kWrite)
+        emit finished(write(call, path));
     else
         emit finished(read(call, path, qBound(kMinRead, context.room - 400, kMaxRead)));
 }
@@ -240,18 +253,45 @@ ToolResult DeskTool::edit(const ToolCall& call, const QString& path) {
     ToolResult result = resultFor(call);
     result.text = QStringLiteral("Changed %1: the new text is at lines %2-%3. The previous version is kept.")
                       .arg(name).arg(line).arg(end);
-    // La ficha del cambio en el chat (DeskChanges.qml), con lo que hace falta
-    // para verlo y deshacerlo.
-    result.extra.insert(QStringLiteral("card"),
-                        QJsonObject{{QStringLiteral("kind"), QStringLiteral("desk")},
-                                    {QStringLiteral("action"), QStringLiteral("edit")},
-                                    {QStringLiteral("path"), path},
-                                    {QStringLiteral("name"), name},
-                                    {QStringLiteral("line"), line},
-                                    {QStringLiteral("removed"), text.mid(span.at, span.size).left(kShownChange)},
-                                    {QStringLiteral("added"), newText.left(kShownChange)},
-                                    {QStringLiteral("version"), version}});
+    result.extra.insert(QStringLiteral("card"), changeCard(path, line, text.mid(span.at, span.size), newText, version));
     return result;
+}
+
+ToolResult DeskTool::write(const ToolCall& call, const QString& path) {
+    const QString name = m_desk->label(path);
+    if (!m_desk->editable(path))
+        return failure(call, QStringLiteral("Error: %1 can only be read. To work on its text, make a new file with "
+                                            "desk_create.").arg(name));
+    const QString content = withoutNumbers(argument(call, "content"));
+    if (content.trimmed().isEmpty())
+        return failure(call, QStringLiteral("Error: content is empty: give the whole new text of the file."));
+    QString text, why;
+    if (!m_desk->read(path, &text, &why))
+        return failure(call, QStringLiteral("Error: %1 could not be read: %2.").arg(name, why));
+    if (content == text)
+        return failure(call, QStringLiteral("Error: content is the same as what is there: nothing changed."));
+    QString version;
+    if (!m_desk->write(path, content, &version, &why))
+        return failure(call, QStringLiteral("Error: %1 could not be changed: %2.").arg(name, why));
+    ToolResult result = resultFor(call);
+    result.text = QStringLiteral("Rewrote %1: it has %2 lines now. The previous version is kept.")
+                      .arg(name).arg(lineCount(content));
+    result.extra.insert(QStringLiteral("card"), changeCard(path, 1, text, content, version));
+    return result;
+}
+
+// La ficha del cambio en el chat (DeskChanges.qml), con lo que hace falta para
+// verlo y deshacerlo.
+QJsonObject DeskTool::changeCard(const QString& path, int line, const QString& removed, const QString& added,
+                                 const QString& version) const {
+    return {{QStringLiteral("kind"), QStringLiteral("desk")},
+            {QStringLiteral("action"), QStringLiteral("edit")},
+            {QStringLiteral("path"), path},
+            {QStringLiteral("name"), m_desk->label(path)},
+            {QStringLiteral("line"), line},
+            {QStringLiteral("removed"), removed.left(kShownChange)},
+            {QStringLiteral("added"), added.left(kShownChange)},
+            {QStringLiteral("version"), version}};
 }
 
 ToolResult DeskTool::create(const ToolCall& call) {

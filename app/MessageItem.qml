@@ -76,6 +76,7 @@ Item {
             "update_plan": qsTr("Plan updated"),
             "desk_read": qsTr("Document read"),
             "desk_edit": qsTr("Document changed"),
+            "desk_write": qsTr("Document rewritten"),
             "desk_create": qsTr("Document created")
         }
         let parts = []

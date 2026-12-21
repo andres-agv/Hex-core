@@ -5,7 +5,7 @@
 // guion de --calls, no dice nada hasta que el prompt diga que acabó sin contestar). Cada carácter cuenta como un token
 // (con --chars-per-token N, cada N), y lo que no cabe en el contexto se rechaza con `context_full`. Con --block la respuesta de
 // --reply sale en tramos de N caracteres que acaban en `max_tokens`, y un prompt que termina
-// con el principio de esa respuesta la continúa.
+// con el principio de esa respuesta la continúa. Igual las vueltas de --calls.
 // Un turno sin preformatear se contesta con «eco: » y el último mensaje; si trae
 // varios mensajes (una conversación reenviada entera), con «eco[N]: ».
 // Un turno preformateado se contesta con «pre: » y el prompt recibido, para que
@@ -538,6 +538,17 @@ int main(int argc, char* argv[]) {
                                                : QStringLiteral("<tool_call>\n") +
                                                      QString::fromUtf8(QJsonDocument(call.toObject()).toJson(QJsonDocument::Compact)) +
                                                      QStringLiteral("\n</tool_call>");
+                // Con --block, en tramos: si el prompt acaba con el principio de la
+                // vuelta, se sigue desde ahí.
+                bool cut = false;
+                if (block > 0) {
+                    qsizetype said = visible.size() - 1;
+                    for (; said > 0 && !text.endsWith(visible.left(said)); --said) {}
+                    visible = visible.mid(qMax<qsizetype>(said, 0));
+                    cut = visible.size() > block;
+                    if (cut)
+                        visible.truncate(block);
+                }
                 // Partido en dos, como llega del motor.
                 emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible.left(visible.size() / 2)}});
                 emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible.mid(visible.size() / 2)}});
@@ -547,7 +558,7 @@ int main(int argc, char* argv[]) {
                                {"model_state", state()}});
                     continue;
                 }
-                finish = "stop";
+                finish = cut ? "max_tokens" : "stop";
             } else if (mute && preformatted && text.contains(QStringLiteral("<tool_response>")) &&
                        !text.contains(QStringLiteral("stopped without answering"))) {
                 // Tras las herramientas acaba sin decir nada.

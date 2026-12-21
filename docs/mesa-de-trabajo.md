@@ -39,7 +39,13 @@ Herramientas (solo en modo chat y solo si la mesa tiene algo):
 - `desk_edit(file, old_text, new_text)`: cambia un tramo. `old_text` tiene
   que estar en el fichero **una sola vez**; si no aparece, o aparece varias,
   no toca nada y le devuelve los trozos parecidos para que lo intente bien.
-  Con `old_text` vacío añade al final. Nada de reescribir el fichero entero.
+  Con `old_text` vacío añade al final. Para un trozo, no se reescribe el
+  fichero entero.
+- `desk_write(file, content)`: lo reescribe entero, solo cuando la persona
+  pide rehacer casi todo. No copia el texto viejo, así que cuesta la mitad que
+  un `desk_edit` del documento entero (2026-12-21: con Qwen4 un documento de
+  8,6 KB no cabía y la llamada se cortó). Se guarda la versión y sale la misma
+  ficha de cambio, con Deshacer.
 - `desk_create(name, content)`: un fichero nuevo junto a los otros, que entra
   en la mesa.
 - `update_plan`: el del agente, explicado para documentos, para las tareas de
@@ -47,6 +53,13 @@ Herramientas (solo en modo chat y solo si la mesa tiene algo):
 
 Solo puede escribir en ficheros que estén en la mesa. No hay herramienta de
 borrar.
+
+Una llamada larga llega en varios tramos. Si un tramo se corta a media
+llamada, el turno sigue hasta cerrarla con su propio tope (24 tramos, no los 4
+de una respuesta) y el del contexto. Una llamada a medias nunca se ejecuta: si
+ni así se acaba, el fichero se queda como estaba, la nota del mensaje dice qué
+cambio quedó a medias y el modelo lo ve en la conversación, para hacerlo por
+partes.
 
 ## Respaldo
 

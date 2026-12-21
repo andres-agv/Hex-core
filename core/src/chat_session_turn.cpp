@@ -27,6 +27,10 @@ using namespace detail;
 namespace {
 // Una respuesta que llega al tope de un tramo se sigue sola, hasta este número de tramos.
 const int kMaxBlocks = 4;
+// Si el tramo se corta a media llamada a una herramienta, se sigue hasta
+// cerrarla con este otro tope: una reescritura larga no cabe en 4 tramos, y
+// una llamada a medias no sirve de nada (2026-12-21).
+const int kMaxCallBlocks = 24;
 }
 
 void ChatSession::send(const QString& text, const QStringList& images, const QStringList& documents, bool web) {
@@ -221,8 +225,9 @@ bool ChatSession::continueAnswer(const QString& reason, const QString& visible) 
         dispatchTurn();
         return true;
     }
+    const int most = turnTools() && !openCall(m_turn.answerPrefix + visible).isEmpty() ? kMaxCallBlocks : kMaxBlocks;
     if (!m_engine.usesTemplate() || m_turn.stopRequested || visible.isEmpty() ||
-        (!full && reason != QLatin1String("max_tokens")) || m_turn.blocks >= kMaxBlocks)
+        (!full && reason != QLatin1String("max_tokens")) || m_turn.blocks >= most)
         return false;
     const bool needsRoom = full || m_contextUsed + headroom() > contextLength();
     m_turn.answerPrefix += visible;
@@ -577,6 +582,21 @@ void ChatSession::stop() {
     m_runtime.cancel(m_turn.id);
 }
 
+// El fichero de la mesa del que habla `call`: el primero que se nombra.
+QString ChatSession::deskFileIn(const QString& call) const {
+    QString first;
+    qsizetype at = -1;
+    for (const QString& path : m_desk.files()) {
+        const QString name = m_desk.label(path);
+        const qsizetype found = call.indexOf(name);
+        if (found >= 0 && (at < 0 || found < at)) {
+            first = name;
+            at = found;
+        }
+    }
+    return first;
+}
+
 void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool failed) {
     // Lo generado, tal cual; a la conversación va solo la respuesta, sin el
     // razonamiento: es lo que las plantillas esperan de un turno anterior.
@@ -590,6 +610,21 @@ void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool
     const ModelInfo& model = m_runtime.model();
     QString answer = splitThinking(raw, model.thinkOpen, model.thinkClose, m_turn.startsOpen, true).answer;
     QString why = note;
+    // Se cortó a media llamada y no se pudo seguir: la llamada no se hizo, y
+    // se dice, a la persona y al modelo, en vez de dejar el mensaje vacío.
+    QString cutNote;
+    if (turnTools() && (note == QLatin1String("max_tokens") || note == QLatin1String("context_full"))) {
+        const QString call = openCall(raw);
+        if (!call.isEmpty()) {
+            const QString file = deskFileIn(call);
+            why = file.isEmpty() ? tr("The model was cut while it was writing a tool call, so the call was not made.")
+                                 : tr("The change to %1 was cut before it was finished, so it was not applied.")
+                                       .arg(file);
+            cutNote = QStringLiteral("(Note from the app: your last tool call was cut by the length limit before "
+                                     "you finished writing it, so it was not made. Do a long change in smaller "
+                                     "pieces.)");
+        }
+    }
     if (turnTools()) {
         const ToolCallScan scan = scanToolCalls(answer, model.tools, true);
         answer = scan.text.trimmed();
@@ -612,7 +647,9 @@ void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool
         // Al historial, sin lo razonado: solo valía durante el mensaje.
         for (const QJsonValue& message : roundMessages(m_turn.toolRounds))
             m_history.append(message);
-        m_history.append(chatMessage(QStringLiteral("assistant"), answer));
+        m_history.append(chatMessage(QStringLiteral("assistant"),
+                                     cutNote.isEmpty() ? answer
+                                                       : (answer.isEmpty() ? cutNote : answer + QStringLiteral("\n\n") + cutNote)));
         // Las imágenes de la conversación, el motor las tiene desde ahora.
         if (m_engine.usesTemplate() && !failed)
             m_engineImages = imagesIn(m_history);

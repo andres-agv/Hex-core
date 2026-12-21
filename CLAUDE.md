@@ -537,7 +537,9 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   Al motor se le piden tramos de `answerBlockTokens` (1024). Si un tramo acaba en
   `max_tokens`, `ChatSession::continueAnswer` reenvía el mismo prompt con lo dicho
   detrás y el turno sin cerrar: el motor lo reaprovecha entero (1 token
-  reprocesado con el E4B) y sigue; hasta 4 tramos. Si acaba en `context_full`, o
+  reprocesado con el E4B) y sigue; hasta 4 tramos (24 si el tramo acaba a media
+  llamada a una herramienta: una llamada cortada no se ejecuta nunca, y si ni
+  así se cierra, `finishTurn` lo dice en la nota y al modelo, 2026-12-21). Si acaba en `context_full`, o
   no queda sitio para otro tramo, antes se sueltan los turnos antiguos
   (`dropOldest`, de golpe hasta medio contexto, para que el prefijo siga estable
   después) y se continúa, una vez por respuesta. Solo con plantilla del modelo;
@@ -1377,7 +1379,8 @@ que se trabaja en una conversación del chat (un libro por capítulos, una
 documentación). Siguen donde estén: la mesa apunta sus rutas en la tabla
 `desk_files` (esquema 8) y se guarda con la conversación (`open`, `attach` al
 crearse con el primer mensaje; una nueva la vacía). Con algo en ella, el chat
-ofrece `desk_read`, `desk_edit`, `desk_create` y el plan del agente
+ofrece `desk_read`, `desk_edit`, `desk_write` (reescribirlo entero, sin
+copiar el texto viejo), `desk_create` y el plan del agente
 (`PlanTool::Use::Documents`, que solo cambia su párrafo de instrucciones; el
 empuje de `continuePlan` y el tope de 80 llamadas valen igual; sin plan, 24).
 El modelo no recibe el texto: el índice (`Desk::overview`: nombres, palabras y
