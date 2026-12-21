@@ -65,7 +65,9 @@ private slots:
 
     // Con ficheros en la mesa, el mensaje lleva su índice (nombres, palabras y
     // títulos, no el texto) y el modelo tiene las herramientas y el plan. El
-    // índice va solo con el último mensaje: no se queda en la conversación.
+    // índice se queda con el mensaje en el que fue y no se repite mientras la
+    // mesa no cambie: si en el turno siguiente aquel mensaje llegara sin él, el
+    // motor volvería a leer desde ahí (unos 1.000 tokens cada vez, 2026-12-21).
     void elIndiceVaConElMensaje() {
         QTemporaryDir dir;
         ChatSession chat;
@@ -85,10 +87,40 @@ private slots:
         chat.send(QStringLiteral("¿y ahora?"));
         QVERIFY(ends(chat));
         answer = textAt(chat, 3);
-        // El mensaje anterior ya va sin él (la otra vez que sale es la respuesta
-        // de antes, que repetía aquel prompt); el de ahora, con él.
-        QCOMPARE(answer.count(QStringLiteral("¿qué tengo?\n\n[The desk:")), 1);
-        QCOMPARE(answer.count(QStringLiteral("¿y ahora?\n\n[The desk:")), 1);
+        // El mensaje anterior sigue con él (la otra vez que sale es la
+        // respuesta de antes, que repetía aquel prompt); el de ahora, sin él.
+        QCOMPARE(answer.count(QStringLiteral("¿qué tengo?\n\n[The desk:")), 2);
+        QVERIFY(answer.contains(QStringLiteral("¿y ahora?")));
+        QVERIFY(!answer.contains(QStringLiteral("¿y ahora?\n\n[The desk:")));
+        // Con la mesa cambiada, el mensaje nuevo lleva el índice nuevo.
+        QVERIFY(chat.desk()->add(file(dir, "final.md", "# Final\n\nY acabó.")).isEmpty());
+        chat.send(QStringLiteral("¿y con el final?"));
+        QVERIFY(ends(chat));
+        answer = textAt(chat, 5);
+        QVERIFY(answer.contains(QStringLiteral("¿y con el final?\n\n[The desk:")));
+        QVERIFY(answer.contains(QStringLiteral("- final.md (3 words)")));
+    }
+
+    // Vaciada la mesa, sus herramientas se quedan en la conversación (si
+    // cambian, el motor lee el prompt entero otra vez) y el índice dice que
+    // está vacía: el modelo tiene delante uno de antes.
+    void vaciarLaMesaNoCambiaLasHerramientas() {
+        QTemporaryDir dir;
+        ChatSession chat;
+        const QString chapter = file(dir, "capitulo-1.md", kChapter);
+        QVERIFY(chat.desk()->add(chapter).isEmpty());
+        QVERIFY(ready(chat, {}));
+        chat.send(QStringLiteral("¿qué tengo?"));
+        QVERIFY(ends(chat));
+        chat.desk()->remove(chapter);
+        QVERIFY(chat.desk()->isEmpty());
+        chat.send(QStringLiteral("¿y ahora?"));
+        QVERIFY(ends(chat));
+        const QString answer = textAt(chat, 3);
+        for (const char* tool : {"desk_read;", "update_plan;"})
+            QVERIFY2(answer.contains(QLatin1String(tool)), tool);
+        QVERIFY2(answer.contains(QStringLiteral("¿y ahora?\n\n[The desk: there are no files on it now.]")),
+                 qPrintable(answer));
     }
 
     // Cambia solo el trozo pedido; lo demás queda byte a byte. La versión de

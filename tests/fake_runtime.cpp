@@ -6,7 +6,8 @@
 // (con --chars-per-token N, cada N), y lo que no cabe en el contexto se rechaza con `context_full`. Con --block la respuesta de
 // --reply sale en tramos de N caracteres que acaban en `max_tokens`, y un prompt que termina
 // con el principio de esa respuesta la continúa. Igual las vueltas de --calls. Con --log FICHERO
-// apunta en él una línea por turno pedido, con los tokens que recibe.
+// apunta en él una línea por turno pedido, con los tokens que recibe. Con --drip MS la respuesta
+// de --reply sale letra a letra, con MS milisegundos entre una y otra.
 // Un turno sin preformatear se contesta con «eco: » y el último mensaje; si trae
 // varios mensajes (una conversación reenviada entera), con «eco[N]: ».
 // Un turno preformateado se contesta con «pre: » y el prompt recibido, para que
@@ -195,6 +196,8 @@ int main(int argc, char* argv[]) {
     const int callsAt = args.indexOf("--calls");
     const QJsonArray script = callsAt >= 0 ? QJsonDocument::fromJson(args.value(callsAt + 1).toUtf8()).array()
                                            : QJsonArray();
+    const int dripAt = args.indexOf("--drip");
+    const int drip = dripAt >= 0 ? args.value(dripAt + 1).toInt() : -1;
     const int logAt = args.indexOf("--log");
     const QString logPath = logAt >= 0 ? args.value(logAt + 1) : QString();
     const int blockAt = args.indexOf("--block");
@@ -587,7 +590,14 @@ int main(int argc, char* argv[]) {
                     visible.truncate(qMax<qsizetype>(room, 0));
                     finish = "context_full";
                 }
-                emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible}});
+                if (drip < 0) {
+                    emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible}});
+                } else {
+                    for (const QChar letter : std::as_const(visible)) {
+                        emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", QString(letter)}});
+                        QThread::msleep(drip);
+                    }
+                }
             } else {
                 QString head = preformatted ? QStringLiteral("pre")
                                : messages.size() > 1 ? QStringLiteral("eco[%1]").arg(messages.size())

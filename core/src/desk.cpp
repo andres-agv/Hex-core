@@ -204,10 +204,11 @@ void Desk::look(Entry& entry) const {
 }
 
 QString Desk::overview(int maxChars) const {
+    // Vacía también se dice: el modelo puede tener delante un índice de antes.
     if (m_files.isEmpty())
-        return {};
-    const QString head = QStringLiteral(
-        "[The desk: files the person is working on with you. You only have what you read of them: desk_read reads a "
+        return overviewStart() + QStringLiteral(" there are no files on it now.]");
+    const QString head = overviewStart() + QStringLiteral(
+        " files the person is working on with you. You only have what you read of them: desk_read reads a "
         "file (a section, some lines or what matches a word), desk_edit changes one piece of it, desk_write "
         "rewrites it whole and desk_create makes a new file.");
     // Cuantos más títulos, mejor sabe dónde está cada cosa; si no caben, menos.

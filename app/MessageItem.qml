@@ -463,17 +463,12 @@ Item {
             id: answer
             objectName: "answerText"
             readonly property string source: body.answerFrom > 0 ? entry.text.slice(body.answerFrom).trim() : entry.text
-            // Mientras llega, se pinta lo que había hace como mucho 50 ms: con
-            // un repintado por letra, una respuesta larga con código iba a
-            // tirones (cada vez se rehace el texto entero).
+            // Mientras llega, el ritmo lo marca ChatSession (cada ~33 ms, no
+            // con cada token): aquí se pinta en cuanto cambia. Un segundo reloj
+            // aquí se sumaba al suyo y el texto salía a saltos (2026-12-21).
             property string shown: ""
-            onSourceChanged: if (entry.generating && !repaint.running) repaint.start()
+            onSourceChanged: if (entry.generating) shown = source
             Component.onCompleted: shown = source
-            Timer {
-                id: repaint
-                interval: 50
-                onTriggered: answer.shown = answer.source
-            }
             readonly property var pieces: body.mine ? []
                 : Markdown.pieces(entry.generating ? Markdown.settled(answer.shown) : answer.source,
                                   Theme.light, String(Theme.accent),

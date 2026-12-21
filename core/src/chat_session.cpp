@@ -68,6 +68,12 @@ void ChatSession::removeAgentTool(ChatTool* tool) {
 }
 
 ChatSession::ChatSession(QObject* parent) : QObject(parent) {
+    m_showTimer.setSingleShot(true);
+    m_showTimer.setInterval(33);
+    connect(&m_showTimer, &QTimer::timeout, this, [this] {
+        if (m_turn.phase == TurnState::Phase::Generating)
+            showAnswer(m_turn.answerPrefix + m_turn.rawBlock, false);
+    });
     m_idleTimer.setSingleShot(true);
     connect(&m_idleTimer, &QTimer::timeout, this, &ChatSession::unload);
     // Las herramientas, en el orden en que se le declaran y se le explican.
@@ -146,12 +152,18 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
         if (id != m_turn.id)
             return;
         m_turn.rawBlock += text;
-        showAnswer(m_turn.answerPrefix + m_turn.rawBlock, false);
+        if (!m_showTimer.isActive())
+            m_showTimer.start();
     });
     connect(&m_runtime, &RuntimeClient::turnCompleted, this,
             [this](const QString& id, const QJsonObject& event) {
         if (id != m_turn.id)
             return;
+        // Lo que quedaba por pintar de este tramo, antes de decidir qué sigue.
+        if (m_showTimer.isActive()) {
+            m_showTimer.stop();
+            showAnswer(m_turn.answerPrefix + m_turn.rawBlock, false);
+        }
         dropAttachments();
         m_contextUsed = event.value(QStringLiteral("model_state")).toObject()
                             .value(QStringLiteral("cache_position")).toInt();

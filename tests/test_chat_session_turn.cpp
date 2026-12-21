@@ -1,6 +1,8 @@
 // Turnos: enviar, parar, plantilla, recorte de contexto, respuestas cortadas y pensamiento.
 #include "chat_session_fixture.hpp"
 
+#include <QElapsedTimer>
+
 class ChatSessionTurnTest : public QObject {
     Q_OBJECT
 private slots:
@@ -393,6 +395,30 @@ private slots:
         chat.setThinkingLevel(-4);
         QCOMPARE(chat.thinkingLevel(), 0);
         QCOMPARE(changed.count(), 2);
+    }
+
+    // Lo que llega del motor letra a letra no se pinta con cada letra: se
+    // agrupa (unos 33 ms) y al acabar está entero.
+    void seAgrupaLoQueLlega() {
+        const QString reply = QStringLiteral("Una respuesta que llega letra a letra. ").repeated(6);
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--reply", reply, "--drip", "1"}));
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Generating, 5000);
+        int updates = 0;
+        connect(chat.messages(), &QAbstractItemModel::dataChanged, this,
+                [&](const QModelIndex& from, const QModelIndex&, const QList<int>& roles) {
+                    if (from.row() == 1 && (roles.isEmpty() || roles.contains(MessageModel::TextRole)))
+                        ++updates;
+                });
+        QElapsedTimer clock;
+        clock.start();
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QCOMPARE(textAt(chat, 1), reply);
+        // Como mucho uno cada ~33 ms (y alguno de margen), no uno por letra.
+        QVERIFY2(updates <= clock.elapsed() / 30 + 5 && updates < reply.size() / 2,
+                 qPrintable(QStringLiteral("%1 repintados para %2 letras en %3 ms")
+                                .arg(updates).arg(reply.size()).arg(clock.elapsed())));
     }
 };
 

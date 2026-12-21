@@ -444,6 +444,7 @@ private:
     void tellFinished(const QString& note);
     // Las herramientas que se le ofrecen en este mensaje (con `web`, la web si se puede).
     void chooseTools(bool web);
+    bool deskIndexSent(const QString& index) const;
     // Si en este mensaje tiene herramientas, la web o las imágenes.
     bool turnTools() const { return m_toolBox.any(); }
     // La temperatura de este turno: en el agente, la del perfil del modelo si la dice.
@@ -510,6 +511,10 @@ private:
     // Soltar el modelo sin uso: el reloj y si hay un turno esperando a que
     // vuelva a cargarse (cerrarlo y volver a cargarlo lo hace EngineHost).
     QTimer m_idleTimer;
+    // Lo que llega del motor se pinta a ratos (cada ~33 ms), no con cada token:
+    // repintar reescanea toda la respuesta y despierta la vista entera. Es el
+    // único ritmo: la vista pinta en cuanto le llega.
+    QTimer m_showTimer;
     qint64 m_unloadMs = 0;
     bool m_wakeTurn = false;
     // Lo pone o lo quita avisando; `takeWakeTurn` lo quita y dice si estaba.
@@ -557,6 +562,10 @@ private:
     QString m_memoryBlock;
     QString m_memoryNote;  // `MemoryHooks::closingNote`, congelada con el bloque
     bool m_memoryFrozen = false;
+    // La mesa y el lector de documentos, una vez entran en la conversación, se
+    // quedan hasta que acaba (ver `chooseTools`).
+    bool m_keepDesk = false;
+    bool m_keepReader = false;
     QString m_personality;
     QString m_personalityBlock;    // la que vale en esta conversación
 

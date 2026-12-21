@@ -101,7 +101,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: heading.bottom
-        anchors.bottom: contextLow.top
+        anchors.bottom: contextLow.visible ? contextLow.top : composerBox.top
         opacity: conversation.progress
         visible: opacity > 0
         clip: true
@@ -126,7 +126,12 @@ Item {
             following = true;
             toEnd();
         }
-        onContentHeightChanged: if (following && conversation.chat.state === ChatSession.Generating) toEnd()
+        // La persona la está moviendo (la barra, arrastrando o la rueda): no se
+        // la lleva al final por debajo. Al moverla se crean y se miden
+        // mensajes, la altura cambia, y si se seguía el final la vista saltaba
+        // abajo y la barra la volvía a subir, una y otra vez (2026-12-21).
+        readonly property bool handled: bar.pressed || dragging || flicking || moving
+        onContentHeightChanged: if (following && !handled && conversation.chat.state === ChatSession.Generating) toEnd()
         // Volver al final se nota al momento; dejarlo, cuando todo se ha
         // recolocado: la respuesta que encoge un poco (se va el «Leyendo…»)
         // mueve la vista sin que la persona haya subido.
@@ -135,12 +140,21 @@ Item {
         onContentYChanged: {
             if (pinning)
                 return
-            if (atEnd())
+            // Mientras la mueve, se decide al soltar (onHandledChanged).
+            if (handled)
+                following = false
+            else if (atEnd())
                 following = true
             else
                 Qt.callLater(recheck)
         }
-        ScrollBar.vertical: ScrollBar {}
+        // Al soltarla, sigue el final si la dejó abajo (o casi: mientras la
+        // tenía cogida la respuesta ha seguido creciendo).
+        onHandledChanged: if (!handled && !pinning) following = !awayFromEnd
+        ScrollBar.vertical: ScrollBar {
+            id: bar
+            objectName: "messagesBar"
+        }
 
         delegate: MessageItem {
             width: ListView.view.width
@@ -173,7 +187,7 @@ Item {
         // En el margen, a la derecha del texto; si el margen es estrecho, en el
         // borde: en medio tapaba lo que se lee.
         x: Math.min((parent.width + conversation.column) / 2 + 12, parent.width - width - 12)
-        anchors.bottom: contextLow.top
+        anchors.bottom: contextLow.visible ? contextLow.top : composerBox.top
         anchors.bottomMargin: 10
         width: 34
         height: 34
@@ -226,7 +240,6 @@ Item {
         id: contextLow
         objectName: "contextLow"
         visible: conversation.chat.contextLength > 0 && conversation.chat.contextUsed / conversation.chat.contextLength > 0.85
-        height: visible ? implicitHeight : 0
         text: qsTr("Little context left: the oldest turns will stop being sent to the model to make room.")
         font.pixelSize: Theme.fontSmall
         color: Theme.textMuted

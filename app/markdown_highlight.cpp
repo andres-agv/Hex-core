@@ -91,7 +91,7 @@ Family familyOf(const QString& language) {
     return Family::CLike;
 }
 
-Syntax syntaxOf(const QString& language) {
+Syntax buildSyntax(const QString& language) {
     Syntax s;
     s.family = familyOf(language);
     const QString l = language.toLower();
@@ -186,6 +186,22 @@ Syntax syntaxOf(const QString& language) {
 
 bool isWordStart(QChar c) { return c.isLetter() || c == QLatin1Char('_'); }
 bool isWordPart(QChar c) { return c.isLetterOrNumber() || c == QLatin1Char('_'); }
+
+// La de cada lenguaje se hace una vez: mientras llega un bloque de código se
+// colorea cada 50 ms, y rehacer las listas de palabras cada vez se notaba.
+// Solo desde el hilo de la interfaz.
+const Syntax& syntaxOf(const QString& language) {
+    static QHash<QString, Syntax> made;
+    const QString key = language.toLower();
+    auto found = made.constFind(key);
+    if (found == made.constEnd()) {
+        // Un nombre de lenguaje lo escribe el modelo: que no crezca sin fin.
+        if (made.size() >= 64)
+            made.clear();
+        found = made.insert(key, buildSyntax(key));
+    }
+    return *found;
+}
 
 QList<Kind> classify(const QString& code, const Syntax& s) {
     QList<Kind> kinds(code.size(), Plain);

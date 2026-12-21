@@ -106,10 +106,14 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
         for (const StoredDocument& document : std::as_const(storedPapers))
             keepDocument(document);
     chooseTools(web);
-    // El índice de la mesa, mirando antes los ficheros: pueden haber cambiado fuera.
+    // El índice de la mesa, mirando antes los ficheros: pueden haber cambiado
+    // fuera. Se queda con el mensaje en el que fue: solo se manda otro si la
+    // mesa cambió o ese mensaje ya no está (se reabrió, se hizo sitio).
     if (m_toolBox.isActive(m_deskTool)) {
         m_desk.refresh();
-        m_turn.context = m_desk.overview(qBound(800, contextLength() * 3 / 8, 6000));
+        const QString index = m_desk.overview(qBound(800, contextLength() * 3 / 8, 6000));
+        if (!deskIndexSent(index))
+            m_turn.context = index;
     }
     if (persistent()) {
         // La conversación se crea en disco con su primer mensaje, no antes.
@@ -531,7 +535,9 @@ void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool
     // y también las vueltas de herramientas que terminaron.
     const bool accepted = !(failed && raw.isEmpty() && m_turn.toolRounds.isEmpty());
     if (accepted) {
-        m_history.append(m_turn.user);
+        // Como se le envió, con el índice de la mesa y las notas: si el turno
+        // siguiente llegara distinto, el motor lo volvería a leer desde aquí.
+        m_history.append(withAppText(m_turn.user, {m_turn.context, m_turn.appNote}));
         // Al historial, sin lo razonado: solo valía durante el mensaje.
         for (const QJsonValue& message : roundMessages(m_turn.toolRounds))
             m_history.append(message);

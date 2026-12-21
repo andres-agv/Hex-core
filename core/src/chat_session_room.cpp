@@ -21,9 +21,23 @@ namespace {
 // Lo que ocupa un mensaje, en caracteres. Una imagen ocupa unos cientos de
 // tokens, sea cual sea su texto.
 qsizetype messageChars(const QJsonValue& message) {
-    return message.toObject().value(QStringLiteral("content")).toString().size() + 16 +
+    return message.toObject().value(QStringLiteral("content")).toString().size() +
+           message.toObject().value(QStringLiteral("app")).toString().size() + 16 +
            900 * message.toObject().value(QStringLiteral("images")).toArray().size() + documentChars(message);
 }
+}
+
+// Si el último índice de la mesa que hay en la conversación es `index`: el
+// modelo ya lo tiene, con el mensaje en el que se envió.
+bool ChatSession::deskIndexSent(const QString& index) const {
+    if (index.isEmpty())
+        return true;
+    for (qsizetype i = m_history.size() - 1; i >= 0; --i) {
+        const QString app = m_history.at(i).toObject().value(QStringLiteral("app")).toString();
+        if (app.startsWith(Desk::overviewStart()))
+            return app == index || app.startsWith(index + QStringLiteral("\n\n"));
+    }
+    return false;
 }
 
 // El sitio que conviene tener libre antes de pedir un tramo de respuesta.

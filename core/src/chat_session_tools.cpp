@@ -155,8 +155,11 @@ void ChatSession::chooseTools(bool web) {
         }
     } else if (canUseTools()) {
         // Con algo en la mesa de trabajo, sus herramientas y el plan para
-        // las tareas de varios pasos sobre sus ficheros.
-        if (!m_desk.isEmpty()) {
+        // las tareas de varios pasos sobre sus ficheros. Se quedan aunque se
+        // vacíe: las herramientas van al principio del prompt y, si cambian,
+        // el motor lo vuelve a leer todo (de 14 a 44 s con un 35B, 2026-12-21).
+        m_keepDesk = m_keepDesk || !m_desk.isEmpty();
+        if (m_keepDesk) {
             m_planTool->setUse(PlanTool::Use::Documents);
             tools.append({m_planTool, m_deskTool});
         }
@@ -171,8 +174,10 @@ void ChatSession::chooseTools(bool web) {
             tools.append(m_imageTool);
     }
     // En los dos modos, si de un documento adjunto queda algo que el modelo no
-    // tiene delante: no cabía, o se fue con los mensajes más antiguos.
-    if (canUseTools() && (m_documentReader->hasMore() || (m_documentReader->any() && m_trimmed > 0)))
+    // tiene delante: no cabía, o se fue con los mensajes más antiguos. Como la
+    // mesa, una vez entra se queda.
+    m_keepReader = m_keepReader || m_documentReader->hasMore() || (m_documentReader->any() && m_trimmed > 0);
+    if (canUseTools() && m_keepReader)
         tools.append(m_documentReader);
     m_toolBox.setActive(tools);
 }

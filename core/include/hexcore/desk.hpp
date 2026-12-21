@@ -64,6 +64,8 @@ public:
     // El índice que se le da al modelo con el mensaje, en inglés y sin pasar de
     // `maxChars`: cada fichero con sus palabras y sus títulos.
     QString overview(int maxChars) const;
+    // Cómo empieza ese índice, para encontrarlo en la conversación.
+    static QString overviewStart() { return QStringLiteral("[The desk:"); }
     // El fichero al que se refiere el modelo con `name`: el nombre del índice,
     // el nombre a secas o la ruta. Vacío si ninguno de la mesa.
     QString find(const QString& name) const;

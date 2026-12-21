@@ -461,6 +461,20 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   `chat_messages` y `chat_tools` (internos, en `core/src/`), y los modelos de
   la vista en `message_model.hpp`.
   `ConversationStore` guarda las conversaciones en un fichero SQLite.
+  Las conversaciones y la memoria van con `journal_mode = WAL` y
+  `synchronous = NORMAL` (antes de la copia `.bak` de una migración se vuelca el
+  WAL con `wal_checkpoint(TRUNCATE)`).
+- **Ritmo de pintado mientras responde (2026-12-21).** Lo marca solo
+  `ChatSession`: los `text_delta` se juntan en `rawBlock` y `m_showTimer`
+  (33 ms, sin reiniciarse con cada token) los pinta; al acabar el turno se pinta
+  lo que quedara. `MessageItem.qml` pinta en cuanto le cambia el texto, sin
+  reloj propio: con dos relojes encadenados el texto salía a saltos de ~90 ms.
+  El resaltado de código guarda las sintaxis ya montadas (`syntaxOf`, hasta 64).
+- **La lista sigue el final mientras responde** (`following` en
+  `ConversationView.qml`), salvo mientras la persona la mueve (`handled`: la
+  barra cogida, arrastrando o con la rueda): al moverla se miden mensajes, cambia
+  la altura, y si se seguía el final la vista saltaba abajo y la barra la volvía
+  a subir sin parar. Al soltarla, sigue el final si la dejó cerca de él.
 - **El prompt lo formatea el cliente con la plantilla del HNF.** En cada turno se
   envía la conversación entera ya formateada (`preformatted`, `reuse_prefix`,
   `close_turn=false`) y el motor salta lo que ya tiene en el KV. Comprobado con
@@ -1391,8 +1405,15 @@ copiar el texto viejo), `desk_create` y el plan del agente
 empuje de `continuePlan` y el tope de 80 llamadas valen igual; sin plan, 24).
 El modelo no recibe el texto: el índice (`Desk::overview`: nombres, palabras y
 títulos) va con el mensaje de la persona en `TurnState::context` /
-`TurnPromptParts::context`, fijo todo el turno y fuera de la conversación (no
-cambia el mensaje de sistema, así el KV se reutiliza). `desk_edit` cambia un
+`TurnPromptParts::context`, fijo todo el turno, y entra al historial con ese
+mensaje (`withAppText`, en `app`; las notas de la app igual): si en el turno
+siguiente llegara sin él, el motor volvería a leer desde ahí, ~1.000 tokens
+cada vez (2026-12-21). Solo se manda otro cuando la mesa cambia
+(`deskIndexSent`); vaciada, se dice que está vacía. No va en el mensaje de
+sistema, que al cambiar obliga a leerlo todo. Por lo mismo, las herramientas de
+la mesa y el lector de documentos, una vez entran en una conversación, se
+quedan hasta que acaba (`m_keepDesk`, `m_keepReader`); la web no, que es un
+ajuste de la persona. `desk_edit` cambia un
 solo trozo: `old_text` tiene que estar una vez (`desk_text.cpp::locate`, que
 admite otros espacios y saltos de línea y comillas o rayas de otra familia, y
 se le quitan los «12| » de desk_read); si no está o está varias, no toca nada

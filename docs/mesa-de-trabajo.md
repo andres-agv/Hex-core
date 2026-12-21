@@ -25,13 +25,16 @@ panel, la pestaña de ese fichero salta al trozo cambiado y lo marca un momento.
 
 ## Cómo trabaja el modelo
 
-No se le mete ningún documento entero en el contexto. Cada turno recibe solo
-el índice de la mesa: nombres, palabras y los títulos de cada fichero (los
-`#` del Markdown, que en un libro son los capítulos y escenas). Con eso sabe
-dónde está cada cosa y lee lo que necesita. Así cabe un libro entero con
-modelos de 9B.
+No se le mete ningún documento entero en el contexto. Recibe solo el índice de
+la mesa: nombres, palabras y los títulos de cada fichero (los `#` del
+Markdown, que en un libro son los capítulos y escenas). Con eso sabe dónde está
+cada cosa y lee lo que necesita. Así cabe un libro entero con modelos de 9B.
+El índice va con el mensaje en el que se envió y se queda en él; solo se manda
+otro cuando la mesa cambia, para que el motor no tenga que volver a leer el
+turno anterior.
 
-Herramientas (solo en modo chat y solo si la mesa tiene algo):
+Herramientas (solo en modo chat y desde que la mesa tiene algo; si se vacía, se
+quedan hasta que acaba la conversación):
 
 - `desk_read(file, section | from_line/to_line | find)`: lee una sección por
   su título, un tramo de líneas o las líneas con una palabra, con los números

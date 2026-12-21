@@ -103,7 +103,8 @@ QString DeskTool::instructions() const {
     return QStringLiteral(
         "The person keeps files on a desk to work on them with you (a book by chapters, documentation, notes); "
         "the app shows it beside the chat as \"Desk\" (in Spanish, \"Mesa\"), so call it that. "
-        "With each message you get the desk index: the files, their words and their titles, not their text. Read "
+        "You get the desk index with the person's message whenever the desk changes (the latest one is how it is "
+        "now): the files, their words and their titles, not their text. Read "
         "what you need with desk_read before you talk about it or change it. To change a file, use desk_edit on "
         "the piece that changes, copying old_text exactly from what you read; never rewrite or paste the whole "
         "file, and keep the person's style and everything you were not asked to change. Make one desk_edit per "

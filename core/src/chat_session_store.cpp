@@ -190,6 +190,8 @@ void ChatSession::clearConversation() {
     m_memoryNote.clear();
     m_personalityBlock.clear();
     m_memoryFrozen = false;
+    m_keepDesk = false;
+    m_keepReader = false;
     emit statsChanged();
     if (m_conversation != 0) {
         m_conversation = 0;

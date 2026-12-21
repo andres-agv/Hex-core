@@ -49,6 +49,10 @@ int imagesIn(const QJsonArray& messages);
 QJsonArray forTemplate(const QJsonArray& messages);
 // Los mensajes para que formatee el motor: solo papel y texto.
 QJsonArray forEngine(const QJsonArray& messages);
+// El mensaje con lo que la app pone detrás de lo escrito (el índice de la mesa,
+// sus notas), en `app`. Con eso entra también al historial: si en el turno
+// siguiente llegara sin ello, el motor tendría que volver a leer desde ahí.
+QJsonObject withAppText(QJsonObject message, const QStringList& added);
 
 // Una ruta o una URL `file:`, como ruta.
 QString localPath(const QString& pathOrUrl);
