@@ -16,6 +16,8 @@
 
 #include <functional>
 
+#include "hexcore/markdown_features.hpp"
+
 namespace hexui {
 
 namespace {
@@ -108,7 +110,7 @@ static QString linkBareAddresses(const QString& markdown) {
 QString Markdown::toHtml(const QString& text, bool light, const QString& link, const QString& fade) {
     const QString markdown = keepPathSlashes(linkBareAddresses(text));
     QTextDocument document;
-    document.setMarkdown(markdown, QTextDocument::MarkdownFeatures(QTextDocument::MarkdownDialectGitHub | QTextDocument::MarkdownNoHTML));
+    document.setMarkdown(markdown, hexcore::markdownFeatures());
 
     for (QTextBlock block = document.begin(); block.isValid(); block = block.next()) {
         QTextBlockFormat format = block.blockFormat();

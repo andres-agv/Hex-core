@@ -11,12 +11,14 @@
 #include <QTextList>
 #include <QTextTable>
 
+#include "hexcore/markdown_features.hpp"
+
 namespace hexcore::detail {
 
 QString writePdf(const QString& title, const QString& markdown, const QString& path) {
     QTextDocument document;
     document.setDefaultFont(documentFont(10.5));
-    document.setMarkdown(markdown, QTextDocument::MarkdownFeatures(QTextDocument::MarkdownDialectGitHub | QTextDocument::MarkdownNoHTML));
+    document.setMarkdown(markdown, markdownFeatures());
     // Lo que el Markdown no decide: la letra del código, el fondo de sus bloques,
     // el aire de los títulos, el color de los enlaces y las rayas de las tablas.
     struct Span {

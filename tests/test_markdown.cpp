@@ -30,6 +30,19 @@ private slots:
         QVERIFY(at(pieces, 2).value("html").toString().contains("Y ya está."));
     }
 
+    // Una respuesta que empieza con una raya no pierde lo que va hasta la
+    // siguiente: no es una cabecera de metadatos (front matter).
+    void unaRayaAlPrincipioNoEsCabecera() {
+        const QVariantList pieces = Markdown::pieces(QStringLiteral(
+            "---\n\n**Cinco días después**\n\nEl pozo.\n\n---\n\nAhí lo tienes."));
+        QString html;
+        for (const QVariant& piece : pieces)
+            html += piece.toMap().value("html").toString();
+        QVERIFY2(html.contains(QStringLiteral("Cinco días después")), qPrintable(html));
+        QVERIFY(html.contains(QStringLiteral("El pozo.")));
+        QVERIFY(html.contains(QStringLiteral("Ahí lo tienes.")));
+    }
+
     // Una tabla sale como tabla, limpia: sin rejilla, aire en las celdas y
     // una raya fina entre filas (una fila de un píxel con fondo).
     void unaTablaSaleLimpia() {

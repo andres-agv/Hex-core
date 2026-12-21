@@ -7,6 +7,8 @@
 #include <QTextList>
 #include <QTextTable>
 
+#include "hexcore/markdown_features.hpp"
+
 namespace hexcore::detail {
 
 QFont documentFont(qreal points) {
@@ -124,8 +126,7 @@ void readFrame(QTextFrame* root, QList<Item>& items, QHash<const QTextList*, int
 
 QList<Item> readDocument(const QString& markdown) {
     QTextDocument document;
-    document.setMarkdown(markdown, QTextDocument::MarkdownFeatures(QTextDocument::MarkdownDialectGitHub |
-                                                                   QTextDocument::MarkdownNoHTML));
+    document.setMarkdown(markdown, markdownFeatures());
     QList<Item> items;
     QHash<const QTextList*, int> lists;
     readFrame(document.rootFrame(), items, lists);
