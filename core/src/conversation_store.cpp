@@ -138,6 +138,15 @@ QDateTime parse(const QVariant& value) {
     return QDateTime::fromString(value.toString(), Qt::ISODateWithMs);
 }
 
+// Una fila de «SELECT id, title, updated_at, pinned, mode, tools».
+ConversationSummary summaryAt(const QSqlQuery& query) {
+    ConversationSummary summary{query.value(0).toLongLong(), query.value(1).toString(), parse(query.value(2))};
+    summary.pinned = query.value(3).toBool();
+    summary.mode = query.value(4).toString();
+    summary.tools = query.value(5).toString().split(QLatin1Char(','), Qt::SkipEmptyParts);
+    return summary;
+}
+
 // Unas palabras de `text` alrededor de la posición `at`, en una línea.
 QString excerpt(const QString& text, qsizetype at) {
     const qsizetype before = 30, length = 100;
@@ -222,6 +231,11 @@ bool ConversationStore::open(const QString& path, QString* error) {
     // Sin esto SQLite no borra los mensajes al borrar su conversación.
     if (!query.exec(QStringLiteral("PRAGMA foreign_keys = ON")))
         return fail(query.lastError().text());
+    // Guardar un mensaje no espera al disco cada vez (se escribe en el hilo de
+    // la interfaz): con WAL se sincroniza al pasar el diario al fichero. Si no
+    // se puede (una unidad de red), sigue como estaba.
+    query.exec(QStringLiteral("PRAGMA journal_mode = WAL"));
+    query.exec(QStringLiteral("PRAGMA synchronous = NORMAL"));
     if (!query.exec(QStringLiteral("PRAGMA user_version")) || !query.next())
         return fail(query.lastError().text());
     const int version = query.value(0).toInt();
@@ -243,8 +257,11 @@ bool ConversationStore::open(const QString& path, QString* error) {
     } else if (version < kSchema) {
         // Antes de tocarlo, una copia del fichero como estaba, junto a él. Si
         // ya hay una de esa versión (un intento anterior), vale esa.
-        if (path != QLatin1String(":memory:"))
+        // Con WAL lo último puede estar aún en el diario: primero al fichero.
+        if (path != QLatin1String(":memory:")) {
+            query.exec(QStringLiteral("PRAGMA wal_checkpoint(TRUNCATE)"));
             QFile::copy(path, path + QStringLiteral(".v%1.bak").arg(version));
+        }
         if (!db.transaction())
             return fail(db.lastError().text());
         // Cada paso que falte, en orden.
@@ -310,21 +327,18 @@ QList<ConversationSummary> ConversationStore::conversations(const QString& mode)
     query.addBindValue(text(mode));
     query.addBindValue(text(mode));
     query.exec();
-    while (query.next()) {
-        ConversationSummary summary{query.value(0).toLongLong(), query.value(1).toString(), parse(query.value(2))};
-        summary.pinned = query.value(3).toBool();
-        summary.mode = query.value(4).toString();
-        summary.tools = query.value(5).toString().split(QLatin1Char(','), Qt::SkipEmptyParts);
-        list.append(summary);
-    }
+    while (query.next())
+        list.append(summaryAt(query));
     return list;
 }
 
 ConversationSummary ConversationStore::conversation(qint64 id) const {
-    for (const ConversationSummary& summary : conversations())
-        if (summary.id == id)
-            return summary;
-    return {};
+    if (!isOpen())
+        return {};
+    QSqlQuery query(QSqlDatabase::database(m_connection, false));
+    query.prepare(QStringLiteral("SELECT id, title, updated_at, pinned, mode, tools FROM conversations WHERE id = ?"));
+    query.addBindValue(id);
+    return query.exec() && query.next() ? summaryAt(query) : ConversationSummary{};
 }
 
 bool ConversationStore::setConversationTools(qint64 conversation, const QStringList& tools) {

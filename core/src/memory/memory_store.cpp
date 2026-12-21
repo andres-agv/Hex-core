@@ -153,6 +153,9 @@ bool MemoryStore::open(const QString& path, QString* error) {
     if (!db.open())
         return fail(db.lastError().text());
     QSqlQuery query(db);
+    // Como conversations.db: sin esperar al disco en cada escritura.
+    query.exec(QStringLiteral("PRAGMA journal_mode = WAL"));
+    query.exec(QStringLiteral("PRAGMA synchronous = NORMAL"));
     if (!query.exec(QStringLiteral("PRAGMA user_version")) || !query.next())
         return fail(query.lastError().text());
     const int version = query.value(0).toInt();

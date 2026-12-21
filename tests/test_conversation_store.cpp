@@ -20,6 +20,31 @@ private slots:
         QVERIFY(store.conversations().isEmpty());
     }
 
+    // En disco va con WAL: guardar un mensaje no espera al disco cada vez. Y
+    // una conversación se busca por su id, también la que no existe.
+    void enDiscoVaConWal() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("conversaciones.db");
+        {
+            ConversationStore store;
+            QVERIFY(store.open(path));
+            const qint64 id = store.createConversation("una", "m");
+            QCOMPARE(store.conversation(id).title, QStringLiteral("una"));
+            QCOMPARE(store.conversation(id + 1).id, 0);
+        }
+        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("mirar-wal"));
+        db.setDatabaseName(path);
+        QVERIFY(db.open());
+        {
+            QSqlQuery query(db);
+            QVERIFY(query.exec(QStringLiteral("PRAGMA journal_mode")) && query.next());
+            QCOMPARE(query.value(0).toString(), QStringLiteral("wal"));
+        }
+        db.close();
+        db = {};
+        QSqlDatabase::removeDatabase(QStringLiteral("mirar-wal"));
+    }
+
     void guardaYDevuelveEnOrden() {
         ConversationStore store;
         QVERIFY(store.open(":memory:"));
