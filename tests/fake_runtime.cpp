@@ -5,7 +5,8 @@
 // guion de --calls, no dice nada hasta que el prompt diga que acabó sin contestar). Cada carácter cuenta como un token
 // (con --chars-per-token N, cada N), y lo que no cabe en el contexto se rechaza con `context_full`. Con --block la respuesta de
 // --reply sale en tramos de N caracteres que acaban en `max_tokens`, y un prompt que termina
-// con el principio de esa respuesta la continúa. Igual las vueltas de --calls.
+// con el principio de esa respuesta la continúa. Igual las vueltas de --calls. Con --log FICHERO
+// apunta en él una línea por turno pedido, con los tokens que recibe.
 // Un turno sin preformatear se contesta con «eco: » y el último mensaje; si trae
 // varios mensajes (una conversación reenviada entera), con «eco[N]: ».
 // Un turno preformateado se contesta con «pre: » y el prompt recibido, para que
@@ -194,6 +195,8 @@ int main(int argc, char* argv[]) {
     const int callsAt = args.indexOf("--calls");
     const QJsonArray script = callsAt >= 0 ? QJsonDocument::fromJson(args.value(callsAt + 1).toUtf8()).array()
                                            : QJsonArray();
+    const int logAt = args.indexOf("--log");
+    const QString logPath = logAt >= 0 ? args.value(logAt + 1) : QString();
     const int blockAt = args.indexOf("--block");
     const int block = blockAt >= 0 ? args.value(blockAt + 1).toInt() : 0;
 
@@ -447,6 +450,11 @@ int main(int argc, char* argv[]) {
             for (const QJsonValue& m : messages)
                 received += m.toObject().value("content").toString().size();
             received /= perToken;
+            if (!logPath.isEmpty()) {
+                QFile log(logPath);
+                if (log.open(QIODevice::Append | QIODevice::Text))
+                    log.write(QStringLiteral("turno %1\n").arg(received).toUtf8());
+            }
             const QJsonObject generation = request.value("generation").toObject();
             const bool preformatted = generation.value("preformatted").toBool();
             if (preformatted && (!generation.value("reuse_prefix").toBool() ||

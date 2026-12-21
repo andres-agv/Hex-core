@@ -4306,6 +4306,18 @@
         <source>Answered.</source>
         <translation>Contestado.</translation>
     </message>
+    <message>
+        <source>Making room in the conversation…</source>
+        <translation>Haciendo sitio en la conversación…</translation>
+    </message>
+    <message>
+        <source>The change to %1 was cut before it was finished, so it was not applied.</source>
+        <translation>El cambio de %1 se cortó antes de acabar y no se aplicó.</translation>
+    </message>
+    <message>
+        <source>The model was cut while it was writing a tool call, so the call was not made.</source>
+        <translation>El modelo se cortó mientras escribía una llamada a una herramienta y no se hizo.</translation>
+    </message>
 </context>
 <context>
     <name>hexcore::CommandRunner</name>

@@ -291,6 +291,41 @@ private slots:
         QCOMPARE(textAt(chat, 3), QStringLiteral("eco[3]: sigue"));
     }
 
+    // Al reabrir una conversación larga, el motor aún no la tiene y no se sabe
+    // cuánto ocupa: si no deja sitio para contestar, se hace sitio antes de
+    // enviarla, y el motor la lee una sola vez, no una entera y otra recortada.
+    void reabrirUnaLargaHaceSitioAntes() {
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        const QString reply = QStringLiteral("respuesta larga ").repeated(20);
+        qint64 first = 0;
+        {
+            ChatSession chat;
+            chat.setStore(&store);
+            QVERIFY(startReady(chat, {"--bos", "<bos>", "--ctx", "4096", "--chars-per-token", "3", "--reply", reply}));
+            for (int i = 0; i < 10; ++i) {
+                chat.send(QStringLiteral("mensaje %1 ").arg(i) + QStringLiteral("con relleno ").repeated(25));
+                QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+            }
+            first = chat.currentConversation();
+        }
+        QTemporaryDir dir;
+        const QString log = dir.filePath("peticiones.txt");
+        ChatSession chat;
+        chat.setStore(&store);
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--ctx", "1200", "--chars-per-token", "3", "--reply", reply,
+                                  "--log", log}));
+        chat.openConversation(first);
+        chat.send(QStringLiteral("sigue"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 21), reply);
+        QVERIFY(textAt(chat, 21, MessageModel::NoteRole).isEmpty());
+        QVERIFY(chat.trimmedMessages() > 0);
+        QFile requests(log);
+        QVERIFY(requests.open(QIODevice::ReadOnly));
+        QCOMPARE(requests.readAll().count("turno "), 1);
+    }
+
     // El recorte también vale cuando formatea el motor: se le reenvía lo que queda.
     void recortaTambienCuandoFormateaElMotor() {
         ChatSession chat;

@@ -61,6 +61,8 @@ struct TurnState {
     QString answerPrefix;
     int blocks = 1;
     bool rebuilt = false;
+    // Ya se hizo sitio antes de enviarlo (ver dispatchTurn).
+    bool roomMade = false;
 
     // La nota de la app que se le añade al mensaje para la vuelta siguiente:
     // dijo que había hecho una imagen sin llamar a create_image, o acabó sin

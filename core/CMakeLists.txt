@@ -139,6 +139,7 @@ qt_add_library(hexcore STATIC
     include/hexcore/chat_session.hpp
     src/chat_session.cpp
     src/chat_session_turn.cpp
+    src/chat_session_room.cpp
     src/chat_session_tools.cpp
     src/chat_session_images.cpp
     src/chat_session_store.cpp

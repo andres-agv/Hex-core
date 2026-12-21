@@ -417,6 +417,7 @@ private:
     // que ya no caben (foldedRounds), con una lista de lo que hicieron.
     QJsonArray turnToolMessages() const;
     int headroom() const;
+    int promptEstimate(const QString& system) const;
     // chat_session_tools.cpp: las herramientas del turno.
     bool takeToolCalls(const QString& reason, const QString& visible);
     QString openCall(const QString& raw) const;

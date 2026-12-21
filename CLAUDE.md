@@ -542,7 +542,13 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   así se cierra, `finishTurn` lo dice en la nota y al modelo, 2026-12-21). Si acaba en `context_full`, o
   no queda sitio para otro tramo, antes se sueltan los turnos antiguos
   (`dropOldest`, de golpe hasta medio contexto, para que el prefijo siga estable
-  después) y se continúa, una vez por respuesta. Solo con plantilla del modelo;
+  después) y se continúa, una vez por respuesta. Al reabrir una conversación
+  (`m_contextUsed` es 0: el motor aún no la tiene) se mide por encima con
+  `promptEstimate` (3 caracteres por token) y, si no deja sitio para un tramo,
+  se suelta antes de enviarla: si no, el motor la leía entera, se llenaba a
+  media respuesta y la releía recortada (2026-12-21, Qwen4 35B con 20k: 96 s y
+  luego 51 s parado). Mientras relee sale «Haciendo sitio en la conversación…».
+  Solo con plantilla del modelo;
   cuando formatea el motor la respuesta se queda cortada con su nota.
 - No hay tope de contexto por velocidad como el de Hexos (18.000): medido con el
   E4B y contexto automático de 61.440, generar va a 78 tok/s con 6-12k ocupados
