@@ -1772,8 +1772,8 @@
     </message>
     <message>
         <location filename="../Main.qml" line="78"/>
-        <source>What Hex remembers between conversations. Only what you ask it to remember, and you can see and forget all of it.</source>
-        <translation>Lo que Hex recuerda entre conversaciones. Solo lo que le pides que recuerde, y puedes verlo y olvidarlo todo.</translation>
+        <source>What Hex remembers between conversations. You can see, change and forget all of it.</source>
+        <translation>Lo que Hex recuerda entre conversaciones. Puedes verlo, cambiarlo y olvidarlo todo.</translation>
     </message>
     <message>
         <location filename="../Main.qml" line="79"/>
@@ -1844,6 +1844,57 @@
     </message>
 </context>
 <context>
+    <name>MemoryFactRow</name>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Added by you</source>
+        <translation>Añadido por ti</translation>
+    </message>
+    <message>
+        <source>You asked to remember it</source>
+        <translation>Pediste que lo recordara</translation>
+    </message>
+    <message>
+        <source>Pinned</source>
+        <translation>Fijado</translation>
+    </message>
+    <message>
+        <source>Doesn&apos;t fit: the model doesn&apos;t see it</source>
+        <translation>No cabe: el modelo no lo ve</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Desfijar</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Fijar</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Editar</translation>
+    </message>
+    <message>
+        <source>Forget</source>
+        <translation>Olvidar</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Guardar</translation>
+    </message>
+    <message>
+        <source>Noted while you talked</source>
+        <translation>Apuntado mientras hablabais</translation>
+    </message>
+    <message>
+        <source>Important</source>
+        <translation>Importante</translation>
+    </message>
+</context>
+<context>
     <name>MemoryPage</name>
     <message>
         <location filename="../MemoryPage.qml" line="19"/>
@@ -1862,11 +1913,6 @@
         <location filename="../MemoryPage.qml" line="168"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
-    </message>
-    <message>
-        <location filename="../MemoryPage.qml" line="48"/>
-        <source>What Hex remembers about you between conversations. It saves something when you ask it to (“remember that…”) or when you write it here. It is kept only on this computer.</source>
-        <translation>Lo que Hex recuerda de ti entre conversaciones. Guarda algo cuando se lo pides («recuerda que…») o cuando lo escribes aquí. Se queda solo en este ordenador.</translation>
     </message>
     <message>
         <location filename="../MemoryPage.qml" line="51"/>
@@ -1924,39 +1970,64 @@
         <translation>Añadir</translation>
     </message>
     <message>
-        <location filename="../MemoryPage.qml" line="104"/>
-        <source>What it remembers</source>
-        <translation>Lo que recuerda</translation>
+        <source>What Hex remembers about you between conversations. It notes what seems worth it while you talk, always with your own words, and also what you ask it to remember or write here. It forgets it when you say so (“forget about my dog”). It is kept only on this computer.</source>
+        <translation>Lo que Hex recuerda de ti entre conversaciones. Apunta lo que cree que vale la pena mientras habláis, siempre con tus palabras, y también lo que le pides que recuerde o escribes aquí. Lo olvida si se lo dices («olvida lo de mi perro»). Se queda solo en este ordenador.</translation>
     </message>
     <message>
-        <location filename="../MemoryPage.qml" line="114"/>
-        <source>Nothing yet.</source>
-        <translation>Nada todavía.</translation>
+        <source>Your profile</source>
+        <translation>Tu ficha</translation>
     </message>
     <message>
-        <location filename="../MemoryPage.qml" line="129"/>
-        <source>Added by you</source>
-        <translation>Añadido por ti</translation>
+        <source>Nothing yet. It fills in as you talk, and you can also add things yourself.</source>
+        <translation>Nada todavía. Se va rellenando mientras habláis, y también puedes añadir cosas tú.</translation>
     </message>
     <message>
-        <location filename="../MemoryPage.qml" line="129"/>
-        <source>You asked to remember it</source>
-        <translation>Pediste que lo recordara</translation>
+        <source>It remembers one thing about you.</source>
+        <translation>Recuerda una cosa de ti.</translation>
     </message>
     <message>
-        <location filename="../MemoryPage.qml" line="134"/>
-        <source>Edit</source>
-        <translation>Editar</translation>
+        <source>It remembers %1 things about you.</source>
+        <translation>Recuerda %1 cosas de ti.</translation>
     </message>
     <message>
-        <location filename="../MemoryPage.qml" line="145"/>
-        <source>Forget</source>
-        <translation>Olvidar</translation>
+        <source>They don&apos;t all fit with this model: the pinned ones go first, then the important ones, then the newest. Pin the ones it must always know.</source>
+        <translation>No caben todos con este modelo: van primero los fijados, luego los importantes y después los más nuevos. Fija los que tenga que saber siempre.</translation>
     </message>
     <message>
-        <location filename="../MemoryPage.qml" line="159"/>
-        <source>Save</source>
-        <translation>Guardar</translation>
+        <source>Who you are</source>
+        <translation>Quién eres</translation>
+    </message>
+    <message>
+        <source>Your name, your family, your work, your health…</source>
+        <translation>Tu nombre, tu familia, tu trabajo, tu salud…</translation>
+    </message>
+    <message>
+        <source>Habits</source>
+        <translation>Hábitos</translation>
+    </message>
+    <message>
+        <source>What you usually do and how you like things done.</source>
+        <translation>Lo que sueles hacer y cómo te gusta que se hagan las cosas.</translation>
+    </message>
+    <message>
+        <source>You like</source>
+        <translation>Te gusta</translation>
+    </message>
+    <message>
+        <source>What you enjoy.</source>
+        <translation>Lo que disfrutas.</translation>
+    </message>
+    <message>
+        <source>You don&apos;t like</source>
+        <translation>No te gusta</translation>
+    </message>
+    <message>
+        <source>What you would rather avoid.</source>
+        <translation>Lo que prefieres evitar.</translation>
+    </message>
+    <message>
+        <source>Other things</source>
+        <translation>Otras cosas</translation>
     </message>
 </context>
 <context>
@@ -2170,6 +2241,18 @@
         <location filename="../MessageItem.qml" line="444"/>
         <source>Copy the answer</source>
         <translation>Copiar la respuesta</translation>
+    </message>
+    <message>
+        <source>Noted about you</source>
+        <translation>Apuntado sobre ti</translation>
+    </message>
+    <message>
+        <source>Note corrected</source>
+        <translation>Nota corregida</translation>
+    </message>
+    <message>
+        <source>Forgotten</source>
+        <translation>Olvidado</translation>
     </message>
     <message>
         <source>Plan updated</source>
@@ -4238,11 +4321,6 @@
         <translation>Mirando la papelera…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="236"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
-    </message>
-    <message>
         <location filename="../../core/src/disk_change_tools.cpp" line="258"/>
         <source>Recycle bin of %1</source>
         <translation>Papelera de %1</translation>
@@ -4271,6 +4349,11 @@
         <location filename="../../core/src/disk_change_tools.cpp" line="278"/>
         <source>Emptying the recycle bin…</source>
         <translation>Vaciando la papelera…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/disk_change_tools.cpp" line="236"/>
+        <source>Writing the answer…</source>
+        <translation>Escribiendo la respuesta…</translation>
     </message>
 </context>
 <context>
@@ -4357,11 +4440,6 @@
         <translation>Ejecutando el comando…</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="288"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
-    </message>
-    <message>
         <location filename="../../core/src/command_runner.cpp" line="326"/>
         <source>It can delete or change a lot, and that cannot be undone.</source>
         <translation>Puede borrar o cambiar mucho, y no tiene vuelta atrás.</translation>
@@ -4428,6 +4506,11 @@
     <message>
         <source>It stays running in the background until it is stopped.</source>
         <translation>Se queda en marcha en segundo plano hasta que se pare.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/command_runner.cpp" line="288"/>
+        <source>Writing the answer…</source>
+        <translation>Escribiendo la respuesta…</translation>
     </message>
 </context>
 <context>
@@ -4692,11 +4775,6 @@
         <translation>Crear ficheros</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_writer.cpp" line="33"/>
-        <source>Writes a document where you say (text, Markdown, Word or PDF) and offers it under the answer, also on the phone. It never overwrites anything, and asks you first.</source>
-        <translation>Escribe un documento donde le digas (texto, Markdown, Word o PDF) y lo deja bajo la respuesta, también en el móvil. Nunca sobrescribe nada, y te pregunta antes.</translation>
-    </message>
-    <message>
         <location filename="../../core/src/file_writer.cpp" line="72"/>
         <source>Writing the file…</source>
         <translation>Escribiendo el fichero…</translation>
@@ -4705,11 +4783,6 @@
         <location filename="../../core/src/file_writer.cpp" line="78"/>
         <source>Preparing %1…</source>
         <translation>Preparando %1…</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/file_writer.cpp" line="83"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
     </message>
     <message>
         <location filename="../../core/src/file_writer.cpp" line="130"/>
@@ -4735,6 +4808,16 @@
         <location filename="../../core/src/file_writer.cpp" line="137"/>
         <source>Do not create it</source>
         <translation>No crearlo</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/file_writer.cpp" line="33"/>
+        <source>Writes a document where you say (text, Markdown, Word or PDF) and offers it under the answer, also on the phone. It never overwrites anything, and asks you first.</source>
+        <translation>Escribe un documento donde le digas (texto, Markdown, Word o PDF) y lo deja bajo la respuesta, también en el móvil. Nunca sobrescribe nada, y te pregunta antes.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/file_writer.cpp" line="83"/>
+        <source>Writing the answer…</source>
+        <translation>Escribiendo la respuesta…</translation>
     </message>
 </context>
 <context>
@@ -4819,11 +4902,6 @@
         <translation>Midiendo lo que se movería…</translation>
     </message>
     <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="340"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
-    </message>
-    <message>
         <location filename="../../core/src/disk_change_tools.cpp" line="366"/>
         <source>Create this folder?</source>
         <translation>¿Crear esta carpeta?</translation>
@@ -4882,6 +4960,11 @@
         <location filename="../../core/src/disk_change_tools.cpp" line="476"/>
         <source>Moving… %1 of %2</source>
         <translation>Moviendo… %1 de %2</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/disk_change_tools.cpp" line="340"/>
+        <source>Writing the answer…</source>
+        <translation>Escribiendo la respuesta…</translation>
     </message>
 </context>
 <context>
@@ -4995,11 +5078,6 @@
         <translation>Buscando qué programas lo usan…</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_closer.cpp" line="156"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
-    </message>
-    <message>
         <location filename="../../core/src/program_closer.cpp" line="227"/>
         <source>process %1</source>
         <translation>proceso %1</translation>
@@ -5039,6 +5117,11 @@
         <source>Closing programs…</source>
         <translation>Cerrando programas…</translation>
     </message>
+    <message>
+        <location filename="../../core/src/program_closer.cpp" line="156"/>
+        <source>Writing the answer…</source>
+        <translation>Escribiendo la respuesta…</translation>
+    </message>
 </context>
 <context>
     <name>hexcore::ProgramDownloader</name>
@@ -5061,11 +5144,6 @@
         <location filename="../../core/src/program_downloader.cpp" line="100"/>
         <source>Looking at %1…</source>
         <translation>Mirando %1…</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/program_downloader.cpp" line="104"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
     </message>
     <message>
         <location filename="../../core/src/program_downloader.cpp" line="161"/>
@@ -5132,6 +5210,11 @@
         <source>Downloading %1… %2%</source>
         <translation>Descargando %1… %2 %</translation>
     </message>
+    <message>
+        <location filename="../../core/src/program_downloader.cpp" line="104"/>
+        <source>Writing the answer…</source>
+        <translation>Escribiendo la respuesta…</translation>
+    </message>
 </context>
 <context>
     <name>hexcore::ProgramFinder</name>
@@ -5194,11 +5277,6 @@
         <translation>Mirando la ficha de %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/program_installer.cpp" line="314"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
-    </message>
-    <message>
         <location filename="../../core/src/program_installer.cpp" line="360"/>
         <source>Install this program?</source>
         <translation>¿Instalar este programa?</translation>
@@ -5242,6 +5320,11 @@
         <location filename="../../core/src/program_installer.cpp" line="392"/>
         <source>Installing %1… %2%</source>
         <translation>Instalando %1… %2 %</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="314"/>
+        <source>Writing the answer…</source>
+        <translation>Escribiendo la respuesta…</translation>
     </message>
 </context>
 <context>
@@ -5466,11 +5549,6 @@
         <translation>Midiendo lo que se borraría…</translation>
     </message>
     <message>
-        <location filename="../../core/src/trash_tool.cpp" line="332"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
-    </message>
-    <message>
         <location filename="../../core/src/trash_tool.cpp" line="395"/>
         <source>Delete for good?</source>
         <translation>¿Borrar del todo?</translation>
@@ -5509,6 +5587,11 @@
         <location filename="../../core/src/trash_tool.cpp" line="468"/>
         <source>Deleting…</source>
         <translation>Borrando…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/trash_tool.cpp" line="332"/>
+        <source>Writing the answer…</source>
+        <translation>Escribiendo la respuesta…</translation>
     </message>
 </context>
 <context>
@@ -5774,6 +5857,17 @@
     </message>
 </context>
 <context>
+    <name>hexcore::detail::MemoryTool</name>
+    <message>
+        <source>Updating what it knows about you…</source>
+        <translation>Poniendo al día lo que sabe de ti…</translation>
+    </message>
+    <message>
+        <source>Going on with the answer…</source>
+        <translation>Siguiendo con la respuesta…</translation>
+    </message>
+</context>
+<context>
     <name>hexcore::detail::PlanTool</name>
     <message>
         <source>Planning the steps…</source>
@@ -5852,10 +5946,6 @@
         <translation>Añadir ficheros a la mesa</translation>
     </message>
     <message>
-        <source>Text, Markdown and PDF</source>
-        <translation>Texto, Markdown y PDF</translation>
-    </message>
-    <message>
         <source>All files</source>
         <translation>Todos los ficheros</translation>
     </message>
@@ -5910,6 +6000,10 @@
     <message>
         <source>Go back to it</source>
         <translation>Volver a ella</translation>
+    </message>
+    <message>
+        <source>Text, Markdown and PDF</source>
+        <translation>Texto, Markdown y PDF</translation>
     </message>
 </context>
 <context>

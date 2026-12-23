@@ -75,7 +75,7 @@ ApplicationWindow {
         { group: qsTr("Model"), name: qsTr("Models"), about: qsTr("Hex's catalog. Models are downloaded only when you ask; once downloaded, choose them in Engine and model. Without Internet, the ones you have keep working."), icon: "boxes", page: 1, ready: true },
         { group: qsTr("Assistant"), name: qsTr("Conversation"), about: qsTr("How the model answers: how freely it chooses its words."), icon: "message-square", page: 2, ready: true },
         { group: qsTr("Assistant"), name: qsTr("Personality"), about: qsTr("Who the assistant is: its name, what it calls you, its tone and your standing instructions. From the next conversation."), icon: "user", page: 9, ready: true },
-        { group: qsTr("Assistant"), name: qsTr("Memory"), about: qsTr("What Hex remembers between conversations. Only what you ask it to remember, and you can see and forget all of it."), icon: "bookmark", page: 10, ready: true },
+        { group: qsTr("Assistant"), name: qsTr("Memory"), about: qsTr("What Hex remembers between conversations. You can see, change and forget all of it."), icon: "bookmark", page: 10, ready: true },
         { group: qsTr("Assistant"), name: qsTr("Web"), about: qsTr("Whether the model may search the web and read pages, and which search engine it uses."), icon: "globe", page: 3, ready: true },
         { group: qsTr("Assistant"), name: qsTr("Tools"), icon: "wrench", page: 7, ready: false },
         { group: qsTr("Application"), name: qsTr("Interface"), about: qsTr("How Hex looks and starts: the colours, the accent, the language, and whether it stays on in the background. Everything applies at once."), icon: "palette", page: 4, ready: true },

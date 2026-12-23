@@ -268,7 +268,8 @@ private slots:
             QTest::qWait(5);
         }
         QTest::qWait(100);
-        QVERIFY2(qAbs(list->property("contentY").toDouble() - still) < 1,
+        // Unos píxeles son el redondeo del asa; irse al final son más de cien.
+        QVERIFY2(qAbs(list->property("contentY").toDouble() - still) < 10,
                  qPrintable(QStringLiteral("%1 -> %2").arg(still).arg(list->property("contentY").toDouble())));
         QTest::mouseRelease(window, Qt::LeftButton, {}, handle);
         chat.stop();

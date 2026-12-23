@@ -2,10 +2,17 @@
 
 #include "hexcore/memory/extraction.hpp"
 #include "hexcore/memory/memory_context.hpp"
+#include "hexcore/memory/note_rules.hpp"
+#include "hexcore/memory/person_requests.hpp"
+#include "hexcore/memory/spelling.hpp"
 
 #include <QDateTime>
 #include <QTimer>
 #include <QVariantMap>
+
+#include <algorithm>
+#include <iterator>
+#include <utility>
 
 namespace hexcore::memory {
 
@@ -33,17 +40,32 @@ bool MemoryService::working() const {
     return !m_turn.isEmpty() || (available() && m_store->nextJob().id != 0);
 }
 
+QList<Fact> MemoryService::ordered() const {
+    QList<Fact> facts = m_store->facts(FactState::Confirmed);
+    std::stable_sort(facts.begin(), facts.end(), [](const Fact& a, const Fact& b) {
+        return a.pinned != b.pinned ? a.pinned : a.important && !b.important;
+    });
+    return facts;
+}
+
 QVariantList MemoryService::factsForView() const {
     QVariantList out;
     if (!available())
         return out;
-    for (const Fact& f : m_store->facts(FactState::Confirmed)) {
+    const QList<Fact> facts = ordered();
+    const QList<qint64> used = m_contextTokens > 0
+                                   ? memoryBlock(facts, memoryBudgetChars(m_contextTokens)).used : QList<qint64>();
+    for (const Fact& f : facts) {
         out.append(QVariantMap{{QStringLiteral("id"), f.id},
                                {QStringLiteral("sentence"), f.sentence},
                                {QStringLiteral("quote"), f.quote},
                                {QStringLiteral("origin"), originName(f.origin)},
                                {QStringLiteral("conversation"), f.conversationId},
-                               {QStringLiteral("confirmedAt"), f.confirmedAt.toLocalTime()}});
+                               {QStringLiteral("confirmedAt"), f.confirmedAt.toLocalTime()},
+                               {QStringLiteral("pinned"), f.pinned},
+                               {QStringLiteral("section"), sectionName(f.section)},
+                               {QStringLiteral("important"), f.important},
+                               {QStringLiteral("fits"), m_contextTokens <= 0 || used.contains(f.id)}});
     }
     return out;
 }
@@ -76,6 +98,34 @@ bool MemoryService::forget(qint64 id) {
     return true;
 }
 
+bool MemoryService::setPinned(qint64 id, bool pinned) {
+    if (!available() || !m_store->setPinned(id, pinned))
+        return false;
+    emit factsChanged();
+    return true;
+}
+
+bool MemoryService::revise(qint64 id, const QString& text, const QString& section, bool important) {
+    const QString clean = text.simplified();
+    if (!available() || clean.isEmpty() || clean.size() > kMaxSentence ||
+        !m_store->setPlace(id, sectionFromName(section), important))
+        return false;
+    // Con otras palabras es uno nuevo, que hereda el apartado; si no, sigue
+    // siendo lo que dijo ella.
+    const Fact fact = m_store->fact(id);
+    if (clean != fact.sentence.simplified() && clean != fact.quote.simplified())
+        m_store->edit(id, clean, clean);
+    emit factsChanged();
+    return true;
+}
+
+void MemoryService::setContextTokens(int tokens) {
+    if (tokens <= 0 || tokens == m_contextTokens)
+        return;
+    m_contextTokens = tokens;
+    emit factsChanged();
+}
+
 bool MemoryService::forgetAll() {
     if (!available() || !m_store->forgetAll())
         return false;
@@ -92,12 +142,135 @@ QString MemoryService::contextFor(qint64, int contextTokens) {
     return block.text;
 }
 
-QString MemoryService::closingNote() {
-    return m_enabled && available() ? rememberNote() : QString();
+QString MemoryService::closingNote(bool notes) {
+    return m_enabled && available() ? rememberNote(notes) : QString();
+}
+
+bool MemoryService::fits(qint64 id) const {
+    return m_contextTokens <= 0 ||
+           memoryBlock(m_store->facts(FactState::Confirmed), memoryBudgetChars(m_contextTokens)).used.contains(id);
+}
+
+NoteAnswer MemoryService::takeNote(const Note& note, const PersonMessage& from) {
+    using Outcome = NoteAnswer::Outcome;
+    if (!takesNotes())
+        return {Outcome::Skipped, QStringLiteral("Not kept: the person has turned the memory off.")};
+    const QString sentence = noteSentence(note.quote, from.text);
+    if (sentence.isEmpty())
+        return {Outcome::Failed,
+                QStringLiteral("Error: not kept, because those are not words of the person's last message. Copy the "
+                               "part that states the fact as they wrote it, in one short sentence. If it is not in "
+                               "that message, do not keep it. To fix the spelling of a sentence that is already "
+                               "in the profile, call correct.")};
+    const QList<Fact> known = m_store->facts(FactState::Confirmed);
+    if (std::any_of(known.cbegin(), known.cend(), [&](const Fact& f) { return sameNote(f.sentence, sentence); }))
+        return {Outcome::Skipped, QStringLiteral("It was already in the profile: nothing to do.")};
+    // Sustituir quita el viejo de la ficha: solo si se sabe cuál y el mensaje habla de él.
+    qint64 replaced = 0;
+    if (!note.replaces.isEmpty())
+        if (const QList<Fact> old = namedFacts(note.replaces, known); old.size() == 1 && mentions(from.text, old.first()))
+            replaced = old.first().id;
+    const qint64 id = m_store->addNote(sentence, settledSection(note.section, sentence), note.important,
+                                       asksToRemember(from.text) ? FactOrigin::Explicit : FactOrigin::Extracted,
+                                       replaced, from.conversation, from.message);
+    if (!id)
+        return {Outcome::Failed, QStringLiteral("Error: it could not be kept. Do not say that it was.")};
+    emit factsChanged();
+    emit remembered(sentence);
+    QString text = QStringLiteral("Kept in the profile: \"%1\".").arg(sentence);
+    if (!note.replaces.isEmpty())
+        text += replaced ? QStringLiteral(" The old sentence is gone.")
+                         : QStringLiteral(" Nothing was replaced, because it is not clear which sentence is old: if "
+                                          "two of them contradict each other, ask the person which one is right.");
+    if (!fits(id))
+        text += QStringLiteral(" But the profile is full for this model, so it will not see this one until there is "
+                               "room: tell the person, and that they can remove or pin sentences in Settings, Memory.");
+    return {Outcome::Done, text};
+}
+
+NoteAnswer MemoryService::fixNote(const QString& fixed, const PersonMessage& from) {
+    using Outcome = NoteAnswer::Outcome;
+    if (!takesNotes())
+        return {Outcome::Skipped, QStringLiteral("Not changed: the person has turned the memory off.")};
+    const QString clean = fixed.simplified();
+    if (clean.isEmpty() || clean.size() > kMaxSentence)
+        return {Outcome::Failed, QStringLiteral("Error: not changed. Give the whole sentence, short and well written.")};
+    const QList<Fact> known = m_store->facts(FactState::Confirmed);
+    if (std::any_of(known.cbegin(), known.cend(), [&](const Fact& f) { return f.sentence == clean; }))
+        return {Outcome::Skipped, QStringLiteral("The profile already says exactly that: nothing to do.")};
+    // Las erratas, siempre; cambiar un nombre o un número, si lo dice ella al pedirlo.
+    const auto matching = [&](const QString& told) {
+        QList<Fact> out;
+        std::copy_if(known.cbegin(), known.cend(), std::back_inserter(out),
+                     [&](const Fact& f) { return respells(clean, f.sentence, told); });
+        return out;
+    };
+    QList<Fact> found = matching({});
+    if (found.isEmpty() && asksToCorrect(from.text))
+        found = matching(from.text);
+    if (found.isEmpty())
+        return {Outcome::Skipped,
+                QStringLiteral("Not changed: no sentence of the profile is that one with only its spelling fixed. "
+                               "Give the whole sentence as it is, changing only the misspelled words. If the fact "
+                               "itself changed, call remember with replaces. The person can also edit it in "
+                               "Settings, Memory.")};
+    if (found.size() > 1)
+        return {Outcome::Skipped, QStringLiteral("Not changed: more than one sentence is that similar. Ask the person "
+                                                 "which one, or to edit it in Settings, Memory.")};
+    if (!m_store->respell(found.first().id, clean))
+        return {Outcome::Failed, QStringLiteral("Error: it could not be changed. Do not say that it was.")};
+    emit factsChanged();
+    return {Outcome::Done, QStringLiteral("Corrected in the profile: \"%1\" now reads \"%2\".")
+                               .arg(found.first().sentence, clean)};
+}
+
+NoteAnswer MemoryService::dropNote(const QString& what, const PersonMessage& from) {
+    using Outcome = NoteAnswer::Outcome;
+    if (!takesNotes())
+        return {Outcome::Skipped, QStringLiteral("Not deleted: the person has turned the memory off.")};
+    const QList<Fact> found = namedFacts(what, m_store->facts(FactState::Confirmed));
+    if (found.isEmpty())
+        return {Outcome::Skipped, QStringLiteral("There is nothing like that in the profile now: nothing was deleted "
+                                                 "by this call. If a note from the app says it was already deleted, "
+                                                 "that is done.")};
+    QStringList close;
+    for (const Fact& fact : found)
+        close.append(fact.sentence);
+    // No tiene vuelta atrás: uno solo, y que sea la persona quien lo deja atrás.
+    if (found.size() > 1)
+        return {Outcome::Skipped, forgetWhichNote(close)};
+    if (!letsGo(from.text, found.first()))
+        return {Outcome::Skipped,
+                QStringLiteral("Not deleted: the person has not said that they want \"%1\" forgotten. If you think "
+                               "they do, ask them.").arg(close.first())};
+    if (!m_store->forget(found.first().id))
+        return {Outcome::Failed, QStringLiteral("Error: it could not be deleted. Do not say that it was.")};
+    emit factsChanged();
+    return {Outcome::Done, QStringLiteral("Deleted from the profile: \"%1\". Do not use it any more.").arg(close.first())};
 }
 
 bool MemoryService::keepsMessage(const QString& personMessage) {
     return m_enabled && available() && asksToRemember(personMessage) && !asksForDocument(personMessage);
+}
+
+QString MemoryService::noteFor(const QString& personMessage) {
+    if (!m_enabled || !available())
+        return {};
+    const ForgetRequest request = forgetRequest(personMessage);
+    if (request.everything)
+        return forgetAllNote();
+    const ForgetMatch match = matchForget(request, m_store->facts(FactState::Confirmed));
+    QStringList gone, close;
+    for (const Fact& fact : match.erase)
+        if (m_store->forget(fact.id))
+            gone.append(fact.sentence);
+    for (const Fact& fact : match.close)
+        close.append(fact.sentence);
+    if (!gone.isEmpty()) {
+        emit factsChanged();
+        return forgottenNote(gone);
+    }
+    return close.isEmpty() ? QString() : forgetWhichNote(close);
 }
 
 QSet<qint64> MemoryService::rememberedMessages(qint64 conversation) const {
@@ -113,8 +286,9 @@ QSet<qint64> MemoryService::rememberedMessages(qint64 conversation) const {
 void MemoryService::turnSaved(qint64 conversation, qint64 userMessage) {
     if (!m_enabled || !available() || !m_read)
         return;
-    // Fase 1: solo lo que la persona pide recordar.
-    if (!asksToRemember(m_read(conversation, userMessage)))
+    // Solo lo que la persona pide recordar, y si el modelo no lo apuntó ya.
+    if (!asksToRemember(m_read(conversation, userMessage)) ||
+        rememberedMessages(conversation).contains(userMessage))
         return;
     m_store->enqueue(QStringLiteral("extract"), conversation, userMessage);
     emit workingChanged();
@@ -158,6 +332,17 @@ void MemoryService::tryRun() {
     emit workingChanged();
 }
 
+void MemoryService::saveLiteral(const QString& message, const Job& job) {
+    // Con un documento de por medio, lo que quería era el documento.
+    if (asksForDocument(message))
+        return;
+    const QString sentence = literalRequest(message);
+    if (sentence.isEmpty() || !m_store->addLiteral(sentence, job.conversationId, job.messageId))
+        return;
+    emit factsChanged();
+    emit remembered(sentence);
+}
+
 void MemoryService::backgroundFinished(const QString& id, const QString& answer) {
     if (id.isEmpty() || id != m_turn)
         return;
@@ -168,8 +353,11 @@ void MemoryService::backgroundFinished(const QString& id, const QString& answer)
     const Extraction extraction = parseExtraction(answer);
     if (!extraction.ok) {
         m_store->failJob(job, extraction.error);
+        if (m_store->job(job).state == Job::State::Failed)
+            saveLiteral(message, info);
     } else {
         QStringList saved;
+        bool known = false;
         // Si pidió recordarlo lo dice el mensaje, no el modelo.
         const bool asked = asksToRemember(message);
         for (Proposal proposal : extraction.proposals) {
@@ -178,7 +366,10 @@ void MemoryService::backgroundFinished(const QString& id, const QString& answer)
                 continue;
             proposal.explicitRequest = true;
             proposal.sentence = literalSentence(proposal, message);
-            if (m_store->propose(proposal, message, info.conversationId, info.messageId) != 0)
+            Verdict verdict = Verdict::Invalid;
+            const qint64 id = m_store->propose(proposal, message, info.conversationId, info.messageId, &verdict);
+            known = known || verdict == Verdict::Duplicate;
+            if (id != 0)
                 saved.append(proposal.sentence.trimmed());
         }
         m_store->finishJob(job);
@@ -186,6 +377,8 @@ void MemoryService::backgroundFinished(const QString& id, const QString& answer)
             emit factsChanged();
             for (const QString& sentence : std::as_const(saved))
                 emit remembered(sentence);
+        } else if (!known) {
+            saveLiteral(message, info);
         }
     }
     emit workingChanged();
@@ -196,14 +389,17 @@ void MemoryService::backgroundFailed(const QString& id, const QString& reason, b
     if (id.isEmpty() || id != m_turn)
         return;
     const qint64 job = std::exchange(m_job, 0);
+    const QString message = std::exchange(m_message, {});
     m_turn.clear();
-    m_message.clear();
     // Apartado para dejar paso a la persona: vuelve a la cola sin gastar intento
     // y se repite cuando el modelo quede libre (`backgroundAvailable`).
     if (yielded) {
         m_store->yieldJob(job);
     } else {
         m_store->failJob(job, reason);
+        const Job info = m_store->job(job);
+        if (info.state == Job::State::Failed)
+            saveLiteral(message, info);
         scheduleRun();
     }
     emit workingChanged();

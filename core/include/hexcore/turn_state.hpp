@@ -69,7 +69,7 @@ struct TurnState {
     // contestar tras usar herramientas (cada aviso, una vez por turno).
     QString appNote;
     // Lo que la app pone con el mensaje de la persona en todo este turno (el
-    // índice de la mesa de trabajo), fijo de principio a fin: si cambiara a
+    // índice de la mesa de trabajo y, detrás, la nota de la memoria), fijo de principio a fin: si cambiara a
     // media vuelta, el motor tendría que reprocesar el turno entero.
     QString context;
     bool imageNudged = false;

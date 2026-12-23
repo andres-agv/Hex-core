@@ -1,8 +1,11 @@
 #include "hexcore/memory/memory_store.hpp"
 
+#include "hexcore/memory/note_rules.hpp"
+
 #include <QSqlDatabase>
 #include <QSqlError>
 #include <QSqlQuery>
+#include <QSqlRecord>
 #include <QUuid>
 #include <QVariant>
 
@@ -34,7 +37,10 @@ const char* kCreate[] = {
     " confirmed_at TEXT,"
     " superseded_at TEXT,"
     " last_used_at TEXT,"
-    " uses INTEGER NOT NULL DEFAULT 0)",
+    " uses INTEGER NOT NULL DEFAULT 0,"
+    " pinned INTEGER NOT NULL DEFAULT 0,"
+    " section TEXT NOT NULL DEFAULT '',"
+    " important INTEGER NOT NULL DEFAULT 0)",
     "CREATE INDEX facts_by_key ON facts(subject, attribute, state)",
     "CREATE TABLE jobs ("
     " id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -50,7 +56,7 @@ const char* kCreate[] = {
 
 const char* kFactColumns =
     "id, subject, attribute, value, sentence, state, origin, quote, conversation_id, message_id, replaces,"
-    " created_at, confirmed_at, superseded_at, last_used_at, uses";
+    " created_at, confirmed_at, superseded_at, last_used_at, uses, pinned, section, important";
 
 QString stamp(const QDateTime& when) {
     return (when.isValid() ? when : QDateTime::currentDateTimeUtc()).toUTC().toString(Qt::ISODateWithMs);
@@ -83,6 +89,9 @@ Fact readFact(const QSqlQuery& q) {
     f.supersededAt = parse(q.value(13));
     f.lastUsedAt = parse(q.value(14));
     f.uses = q.value(15).toInt();
+    f.pinned = q.value(16).toBool();
+    f.section = sectionFromName(q.value(17).toString());
+    f.important = q.value(18).toBool();
     return f;
 }
 
@@ -175,6 +184,21 @@ bool MemoryStore::open(const QString& path, QString* error) {
         if (!query.exec(QStringLiteral("PRAGMA user_version = %1").arg(kSchema)) || !db.commit())
             return fail(db.lastError().text());
     }
+    // Llegaron después (2026-12-22). Se añaden sin subir la versión: un Hex
+    // anterior no las mira y sigue abriendo el fichero.
+    const QSqlRecord had = db.record(QStringLiteral("facts"));
+    const std::pair<QString, QString> later[] = {
+        {QStringLiteral("pinned"), QStringLiteral("INTEGER NOT NULL DEFAULT 0")},
+        {QStringLiteral("section"), QStringLiteral("TEXT NOT NULL DEFAULT ''")},
+        {QStringLiteral("important"), QStringLiteral("INTEGER NOT NULL DEFAULT 0")},
+    };
+    for (const auto& [name, type] : later)
+        if (!had.contains(name) && !query.exec(QStringLiteral("ALTER TABLE facts ADD COLUMN %1 %2").arg(name, type)))
+            return fail(query.lastError().text());
+    // Lo que ya había, a su apartado.
+    if (!had.contains(QStringLiteral("section")))
+        for (const Fact& fact : facts(FactState::Confirmed))
+            setPlace(fact.id, guessSection(fact.sentence), false);
     // Lo que corría cuando Hex se cerró vuelve a la cola.
     query.exec(QStringLiteral("UPDATE jobs SET state = 'pending' WHERE state = 'running'"));
     return true;
@@ -209,10 +233,16 @@ Fact MemoryStore::fact(qint64 id) const {
 }
 
 qint64 MemoryStore::insert(const Fact& f) {
+    // El que sustituye a otro sigue fijado, importante y en su apartado.
+    const Fact old = f.replaces > 0 ? fact(f.replaces) : Fact{};
+    const Section place = f.section != Section::None ? f.section
+                          : old.id != 0              ? old.section
+                                                     : guessSection(f.sentence);
     QSqlQuery q(QSqlDatabase::database(m_connection));
     q.prepare(QStringLiteral(
         "INSERT INTO facts (subject, attribute, value, sentence, state, origin, quote, conversation_id,"
-        " message_id, replaces, created_at, confirmed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"));
+        " message_id, replaces, created_at, confirmed_at, pinned, section, important)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"));
     q.addBindValue(f.subject);
     q.addBindValue(f.attribute);
     q.addBindValue(f.value);
@@ -225,6 +255,10 @@ qint64 MemoryStore::insert(const Fact& f) {
     q.addBindValue(idOrNull(f.replaces));
     q.addBindValue(stamp(f.createdAt));
     q.addBindValue(f.confirmedAt.isValid() ? QVariant(stamp(f.confirmedAt)) : QVariant(QMetaType(QMetaType::QString)));
+    q.addBindValue(f.pinned || old.pinned);
+    // Nunca NULL: la columna no lo admite.
+    q.addBindValue(place == Section::None ? QStringLiteral("") : sectionName(place));
+    q.addBindValue(f.important || old.important);
     if (!q.exec())
         return 0;
     return q.lastInsertId().toLongLong();
@@ -340,12 +374,88 @@ qint64 MemoryStore::writeManual(const QString& subject, const QString& attribute
     return id;
 }
 
+qint64 MemoryStore::addLiteral(const QString& sentence, qint64 conversationId, qint64 messageId,
+                               const QDateTime& now) {
+    return addNote(sentence, Section::None, false, FactOrigin::Explicit, 0, conversationId, messageId, now);
+}
+
+qint64 MemoryStore::addNote(const QString& sentence, Section section, bool important, FactOrigin origin,
+                            qint64 replaces, qint64 conversationId, qint64 messageId, const QDateTime& now) {
+    const QString clean = sentence.simplified();
+    if (!isOpen() || normalize(clean).isEmpty() || clean.size() > kMaxSentence)
+        return 0;
+    for (const Fact& known : facts(FactState::Confirmed))
+        if (sameNote(known.sentence, clean))
+            return 0;
+    Fact f;
+    f.subject = QStringLiteral("nota");
+    f.attribute = QStringLiteral("m") + QString::number(messageId);  // cada una, su clave
+    f.value = clean;
+    f.sentence = clean;
+    f.quote = clean;
+    f.section = section;
+    f.important = important;
+    f.replaces = replaces;
+    f.origin = origin;
+    f.state = FactState::Confirmed;
+    f.conversationId = conversationId;
+    f.messageId = messageId;
+    f.createdAt = now.isValid() ? now : QDateTime::currentDateTimeUtc();
+    f.confirmedAt = f.createdAt;
+    QSqlDatabase db = QSqlDatabase::database(m_connection);
+    if (!db.transaction())
+        return 0;
+    const qint64 id = !replaces || supersede(replaces, f.createdAt) ? insert(f) : 0;
+    if (!id || !db.commit()) {
+        db.rollback();
+        return 0;
+    }
+    return id;
+}
+
 qint64 MemoryStore::edit(qint64 id, const QString& value, const QString& sentence, const QDateTime& now) {
     const Fact old = fact(id);
     if (old.id == 0 || old.state != FactState::Confirmed)
         return 0;
     // Sustituye a ese, no a otro de su clave.
     return writeManual(old.subject, old.attribute, value, sentence, id, now);
+}
+
+bool MemoryStore::respell(qint64 id, const QString& sentence) {
+    const Fact old = fact(id);
+    const QString clean = sentence.simplified();
+    if (old.id == 0 || old.state != FactState::Confirmed || clean.isEmpty() || clean.size() > kMaxSentence)
+        return false;
+    // En una nota el valor y la cita son la frase; en lo que sacó el extractor, no.
+    const bool note = old.subject == QLatin1String("nota");
+    QSqlQuery q(QSqlDatabase::database(m_connection));
+    q.prepare(QStringLiteral("UPDATE facts SET sentence = ?, quote = ?, value = ? WHERE id = ?"));
+    q.addBindValue(clean);
+    q.addBindValue(note || old.quote == old.sentence ? clean : old.quote);
+    q.addBindValue(note ? clean : old.value);
+    q.addBindValue(id);
+    return q.exec() && q.numRowsAffected() == 1;
+}
+
+bool MemoryStore::setPinned(qint64 id, bool pinned) {
+    if (!isOpen())
+        return false;
+    QSqlQuery q(QSqlDatabase::database(m_connection));
+    q.prepare(QStringLiteral("UPDATE facts SET pinned = ? WHERE id = ? AND state = 'confirmed'"));
+    q.addBindValue(pinned);
+    q.addBindValue(id);
+    return q.exec() && q.numRowsAffected() == 1;
+}
+
+bool MemoryStore::setPlace(qint64 id, Section section, bool important) {
+    if (!isOpen())
+        return false;
+    QSqlQuery q(QSqlDatabase::database(m_connection));
+    q.prepare(QStringLiteral("UPDATE facts SET section = ?, important = ? WHERE id = ? AND state = 'confirmed'"));
+    q.addBindValue(section == Section::None ? QStringLiteral("") : sectionName(section));
+    q.addBindValue(important);
+    q.addBindValue(id);
+    return q.exec() && q.numRowsAffected() == 1;
 }
 
 bool MemoryStore::confirm(qint64 id, const QDateTime& now) {
@@ -359,9 +469,10 @@ bool MemoryStore::confirm(qint64 id, const QDateTime& now) {
     // Solo una corrección sustituye, y a quien corregía (si no lo sustituyó ya otro).
     const qint64 current = fact(candidate.replaces).state == FactState::Confirmed ? candidate.replaces : 0;
     QSqlQuery q(db);
-    q.prepare(QStringLiteral("UPDATE facts SET state = 'confirmed', confirmed_at = ?, replaces = ? WHERE id = ?"));
+    q.prepare(QStringLiteral("UPDATE facts SET state = 'confirmed', confirmed_at = ?, replaces = ?, pinned = ? WHERE id = ?"));
     q.addBindValue(stamp(when));
     q.addBindValue(idOrNull(current));
+    q.addBindValue(current && fact(current).pinned);
     q.addBindValue(id);
     if ((current && !supersede(current, when)) || !q.exec() || !db.commit()) {
         db.rollback();

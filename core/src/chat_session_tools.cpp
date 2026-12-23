@@ -19,6 +19,7 @@
 #include "chat_tools.hpp"
 #include "document_reader.hpp"
 #include "desk_tool.hpp"
+#include "hexcore/memory/memory_hooks.hpp"
 #include "plan_tool.hpp"
 #include "hexcore/document_writer.hpp"
 #include "hexcore/thinking.hpp"
@@ -41,6 +42,8 @@ const int kMaxPlanNudges = 6;
 const int kPlanStale = 4;
 // Una respuesta así de larga con solo el último paso pendiente es el informe final.
 const int kReportChars = 300;
+// El contexto mínimo para que el modelo lleve la ficha de la persona.
+const int kNotesContext = 8192;
 // Lo que dio una llamada, para saber si repetirla cambió algo: sin las cifras
 // (tiempos, tamaños, números de proceso), que cambian aunque no cambie nada.
 QString outcomeOf(const ToolResult& result) {
@@ -166,6 +169,12 @@ void ChatSession::chooseTools(bool web) {
         // El tiempo sale a Internet como la web: va con su mismo permiso.
         if (web && webAvailable())
             tools.append({&m_webTools, &m_weatherTool});
+        // La ficha de la persona. Se decide al empezar la conversación, con el
+        // bloque de memoria; con poco contexto, el sitio es para conversar.
+        if (!m_memoryFrozen)
+            m_keepNotes = persistent() && m_memory && m_memory->takesNotes() && contextLength() >= kNotesContext;
+        if (m_keepNotes)
+            tools.append(m_memoryTool);
         tools.append(m_documentTool);
         // Con el motor de otro equipo el modelo de imagen es un nombre de
         // fichero de allí: aquí no está, y no hay que buscarlo.
@@ -450,6 +459,8 @@ void ChatSession::runNextTool() {
         context.userText = m_turn.user.value(QLatin1String("content")).toString();
         context.room = pageRoom();
         context.memory = turnMemory();
+        context.conversation = m_conversation;
+        context.message = m_turn.userMessage;
         tool->run(call, context);
         return;
     }

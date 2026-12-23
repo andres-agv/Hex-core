@@ -34,14 +34,14 @@ Column {
               : qsTr("Pages visited: %1").arg(webBlock.count) + (webBlock.open ? "  ▾" : "  ▸")
         onClicked: if (!webBlock.working) webBlock.open = !webBlock.open
         // Con un documento, la hoja; con una imagen, el cuadro; con el disco,
-        // los comandos, los programas, el equipo o el plan, el suyo; con la
+        // los comandos, los programas, el equipo, el plan o la memoria, el suyo; con la
         // web (sin tipo), el globo.
         Item {
             readonly property bool document: webBlock.working && webBlock.activityKind === "document"
             readonly property bool picture: webBlock.working && webBlock.activityKind === "image"
             readonly property string symbol: !webBlock.working ? ""
                 : ({ "disk": "hard-drive", "command": "terminal", "programs": "package", "computer": "cpu",
-                     "plan": "check" })[webBlock.activityKind] || ""
+                     "plan": "check", "memory": "save" })[webBlock.activityKind] || ""
             x: 8
             width: 14
             height: 14

@@ -114,6 +114,9 @@ struct ToolContext {
     int room = 0;
     // La memoria entre conversaciones, si la hay.
     memory::MemoryHooks* memory = nullptr;
+    // Dónde está guardado ese mensaje; 0 si no se guarda.
+    qint64 conversation = 0;
+    qint64 message = 0;
 };
 
 // Una herramienta del chat (o un grupo de ellas que van juntas, como las de la

@@ -3,14 +3,23 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import HexCore.Backend
 
-// Configuración › Memoria: encenderla o apagarla, añadir algo a mano y ver,
-// editar u olvidar lo que recuerda (también todo de una vez).
+// Configuración › Memoria: encenderla o apagarla, añadir algo a mano y la ficha
+// de la persona por apartados (cada recuerdo, en `MemoryFactRow`).
 SettingsPage {
     id: page
     objectName: "memoryPage"
     required property AppSettings settings
     // null si no se pudo abrir memory.db.
     property MemoryService memory: null
+    readonly property var facts: memory ? memory.facts : []
+    // Los apartados de la ficha; `hint`, lo que se lee cuando está vacío.
+    readonly property var sections: [
+        { id: "about", name: qsTr("Who you are"), hint: qsTr("Your name, your family, your work, your health…") },
+        { id: "habits", name: qsTr("Habits"), hint: qsTr("What you usually do and how you like things done.") },
+        { id: "likes", name: qsTr("You like"), hint: qsTr("What you enjoy.") },
+        { id: "dislikes", name: qsTr("You don't like"), hint: qsTr("What you would rather avoid.") },
+        { id: "", name: qsTr("Other things"), hint: "" }
+    ]
 
     HxDialog {
         id: confirmForgetAll
@@ -45,7 +54,7 @@ SettingsPage {
     SettingsNote {
         Layout.fillWidth: true
         leftPadding: 2
-        text: qsTr("What Hex remembers about you between conversations. It saves something when you ask it to (“remember that…”) or when you write it here. It is kept only on this computer.")
+        text: qsTr("What Hex remembers about you between conversations. It notes what seems worth it while you talk, always with your own words, and also what you ask it to remember or write here. It forgets it when you say so (“forget about my dog”). It is kept only on this computer.")
     }
     SettingsGroup {
         title: qsTr("Memory")
@@ -100,74 +109,49 @@ SettingsPage {
             }
         }
     }
+    // La ficha: arriba, el resumen; debajo, cada apartado en su tarjeta.
     SettingsGroup {
-        title: qsTr("What it remembers")
+        title: qsTr("Your profile")
         actions: SettingsButton {
             objectName: "settingsMemoryForgetAll"
-            visible: page.memory !== null && page.memory.facts.length > 0
+            visible: page.facts.length > 0
             text: qsTr("Forget everything")
             onClicked: confirmForgetAll.open()
         }
         SettingRow {
-            visible: !page.memory || page.memory.facts.length === 0
-            descriptionName: "settingsMemoryEmpty"
-            description: qsTr("Nothing yet.")
+            descriptionName: page.facts.length === 0 ? "settingsMemoryEmpty" : "settingsMemoryCount"
+            description: page.facts.length === 0
+                         ? qsTr("Nothing yet. It fills in as you talk, and you can also add things yourself.")
+                         : page.facts.length === 1 ? qsTr("It remembers one thing about you.")
+                         : qsTr("It remembers %1 things about you.").arg(page.facts.length)
         }
-        Repeater {
-            objectName: "settingsMemoryList"
-            model: page.memory ? page.memory.facts : []
+        SettingRow {
+            visible: page.facts.some(fact => !fact.fits)
+            descriptionName: "settingsMemoryFull"
+            description: qsTr("They don't all fit with this model: the pinned ones go first, then the important ones, then the newest. Pin the ones it must always know.")
+        }
+    }
+    Repeater {
+        objectName: "settingsMemoryList"
+        model: page.sections
+        SettingsGroup {
+            id: sectionGroup
+            required property var modelData
+            readonly property var facts: page.facts.filter(fact => fact.section === modelData.id)
+            objectName: "settingsMemorySection_" + modelData.id
+            title: modelData.name
+            // Lo que no es de ningún apartado, solo si lo hay.
+            visible: facts.length > 0 || modelData.hint !== ""
             SettingRow {
-                id: factRow
-                required property var modelData
-                property bool editing: false
-                objectName: "settingsFact_" + modelData.id
-                // Sus palabras: lo que escribió aquí o lo que dijo al pedirlo (la
-                // frase guardada va en inglés, para el modelo).
-                readonly property string words: modelData.origin === "manual" ? modelData.sentence : modelData.quote
-                title: editing ? "" : words.charAt(0).toUpperCase() + words.slice(1)
-                description: editing ? ""
-                    : (modelData.origin === "manual" ? qsTr("Added by you") : qsTr("You asked to remember it"))
-                      + " · " + new Date(modelData.confirmedAt).toLocaleDateString(Qt.locale(), Locale.ShortFormat)
-                SettingsButton {
-                    visible: !factRow.editing
-                    kind: "quiet"
-                    text: qsTr("Edit")
-                    onClicked: {
-                        factEdit.text = factRow.words
-                        factRow.editing = true
-                        factEdit.forceActiveFocus()
-                    }
-                }
-                SettingsButton {
-                    visible: !factRow.editing
-                    objectName: "settingsFactForget"
-                    kind: "quiet"
-                    text: qsTr("Forget")
-                    onClicked: page.memory.forget(factRow.modelData.id)
-                }
-                below: RowLayout {
-                    visible: factRow.editing
-                    Layout.fillWidth: true
-                    SettingsField {
-                        id: factEdit
-                        Layout.fillWidth: true
-                        maximumLength: 200
-                        onAccepted: factSave.clicked()
-                    }
-                    SettingsButton {
-                        id: factSave
-                        text: qsTr("Save")
-                        kind: "accent"
-                        enabled: factEdit.text.trim() !== ""
-                        onClicked: {
-                            if (page.memory.edit(factRow.modelData.id, factEdit.text.trim()))
-                                factRow.editing = false
-                        }
-                    }
-                    SettingsButton {
-                        text: qsTr("Cancel")
-                        onClicked: factRow.editing = false
-                    }
+                visible: sectionGroup.facts.length === 0
+                description: sectionGroup.modelData.hint
+                descriptionColor: Theme.textDim
+            }
+            Repeater {
+                model: sectionGroup.facts
+                MemoryFactRow {
+                    memory: page.memory
+                    sections: page.sections
                 }
             }
         }

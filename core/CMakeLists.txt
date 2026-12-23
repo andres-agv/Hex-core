@@ -77,6 +77,8 @@ qt_add_library(hexcore STATIC
     src/text_fold.cpp
     src/document_reader.hpp
     src/document_reader.cpp
+    src/memory_tool.hpp
+    src/memory_tool.cpp
     src/plan_tool.hpp
     src/plan_tool.cpp
     include/hexcore/desk.hpp
@@ -156,6 +158,12 @@ qt_add_library(hexcore STATIC
     src/memory/memory_context.cpp
     include/hexcore/memory/extraction.hpp
     src/memory/extraction.cpp
+    include/hexcore/memory/person_requests.hpp
+    src/memory/person_requests.cpp
+    include/hexcore/memory/note_rules.hpp
+    src/memory/note_rules.cpp
+    include/hexcore/memory/spelling.hpp
+    src/memory/spelling.cpp
     include/hexcore/memory/memory_service.hpp
     src/memory/memory_service.cpp
     include/hexcore/memory_wiring.hpp

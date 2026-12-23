@@ -11,6 +11,7 @@
 #include "builtin_tools.hpp"
 #include "document_reader.hpp"
 #include "desk_tool.hpp"
+#include "memory_tool.hpp"
 #include "plan_tool.hpp"
 #include "hexcore/thinking.hpp"
 
@@ -80,10 +81,11 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     m_documentTool = new detail::DocumentTool(this);
     m_documentReader = new detail::DocumentReader(this);
     m_imageTool = new detail::ImageTool([this](const ToolCall& call) { return beginImage(call); }, this);
+    m_memoryTool = new detail::MemoryTool(this);
     m_planTool = new detail::PlanTool(this);
     m_deskTool = new detail::DeskTool(&m_desk, this);
-    for (ChatTool* tool : QList<ChatTool*>{m_planTool, &m_webTools, &m_weatherTool, m_documentTool, m_documentReader,
-                                           m_deskTool, m_imageTool})
+    for (ChatTool* tool : QList<ChatTool*>{m_planTool, &m_webTools, &m_weatherTool, m_memoryTool, m_documentTool,
+                                           m_documentReader, m_deskTool, m_imageTool})
         plug(tool);
     // Detrás, las del catálogo del modo agente: las que trae Hex. Las demás
     // (un plugin) llegan después por `addAgentTool`.

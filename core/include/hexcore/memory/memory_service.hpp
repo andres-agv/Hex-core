@@ -19,17 +19,21 @@
 // la persona escribe. No conoce a `ChatSession` ni a `ConversationStore`: las
 // tres funciones que necesita se las da `attachMemory` (memory_wiring.hpp).
 //
-// Fase 1: solo se guarda lo que la persona pide recordar («recuerda que…») y
-// lo que escribe aquí. Lo deducido por el modelo (candidatos) es la fase 2.
+// Lo que entra: lo que la persona escribe aquí, lo que el modelo apunta en su
+// ficha mientras conversa (`takeNote`) y, de red por si no lo hace, lo que ella
+// pide recordar («recuerda que…»): de esos mensajes saca algo el extractor y,
+// si no saca nada, se guarda su frase tal cual (`literalRequest`).
 namespace hexcore::memory {
 
 class MemoryService : public QObject, public MemoryHooks {
     Q_OBJECT
     Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY enabledChanged)
     Q_PROPERTY(bool available READ available CONSTANT)
-    // Los confirmados, del más nuevo al más antiguo. Cada uno: id, sentence,
-    // quote, origin (explicit, extracted, manual), conversation (0 si no hay),
-    // confirmedAt.
+    // Los confirmados: los fijados primero, luego los importantes y, en cada
+    // grupo, del más nuevo al más antiguo. Cada uno: id, sentence, quote, origin
+    // (explicit, extracted, manual), conversation (0 si no hay), confirmedAt,
+    // pinned, section (about, habits, likes, dislikes o vacío), important y fits
+    // (cabe en lo que se le da al modelo elegido).
     Q_PROPERTY(QVariantList facts READ factsForView NOTIFY factsChanged)
     // Trabajos esperando o en marcha.
     Q_PROPERTY(bool working READ working NOTIFY workingChanged)
@@ -57,14 +61,26 @@ public:
     // Configuración › Memoria. Lo que escribe la persona entra confirmado.
     Q_INVOKABLE bool add(const QString& text);
     Q_INVOKABLE bool edit(qint64 id, const QString& text);
+    // Lo mismo, con su apartado (`sectionName`; vacío, ninguno) y si es importante.
+    Q_INVOKABLE bool revise(qint64 id, const QString& text, const QString& section, bool important);
     Q_INVOKABLE bool forget(qint64 id);
+    Q_INVOKABLE bool setPinned(qint64 id, bool pinned);
     Q_INVOKABLE bool forgetAll();
 
     // MemoryHooks
     QString contextFor(qint64 conversation, int contextTokens) override;
     void turnSaved(qint64 conversation, qint64 userMessage) override;
-    QString closingNote() override;
+    QString closingNote(bool notes) override;
     bool keepsMessage(const QString& personMessage) override;
+    QString noteFor(const QString& personMessage) override;
+    bool takesNotes() const override { return m_enabled && available(); }
+    NoteAnswer takeNote(const Note& note, const PersonMessage& from) override;
+    NoteAnswer fixNote(const QString& fixed, const PersonMessage& from) override;
+    NoteAnswer dropNote(const QString& what, const PersonMessage& from) override;
+
+    // El contexto del modelo elegido: de él sale cuántos recuerdos caben. 0:
+    // aún no se sabe y no cambia nada.
+    void setContextTokens(int tokens);
 
     // Los mensajes de esa conversación de los que salió un recuerdo vigente
     // (para marcarlos en el chat).
@@ -90,6 +106,12 @@ signals:
 private:
     void tryRun();
     void scheduleRun();
+    // Los confirmados, en el orden en que entran en el bloque.
+    QList<Fact> ordered() const;
+    // Si ese recuerdo cabe en lo que se le da al modelo elegido.
+    bool fits(qint64 id) const;
+    // La frase de la persona, tal cual, si `message` la pide guardar.
+    void saveLiteral(const QString& message, const Job& job);
 
     MemoryStore* m_store = nullptr;
     Runner m_run;
@@ -100,6 +122,7 @@ private:
     QString m_turn;       // su turno de fondo
     QString m_message;    // el mensaje del que se extrae
     bool m_scheduled = false;
+    int m_contextTokens = 0;
 };
 
 }

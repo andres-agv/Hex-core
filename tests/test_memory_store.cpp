@@ -310,6 +310,50 @@ private slots:
         QCOMPARE(store.job(id).state, Job::State::Pending);
     }
 
+    // Un fichero de antes de poder fijar: se le añade la columna, sin subirle la
+    // versión (un Hex anterior lo sigue abriendo) ni perder nada.
+    void ficheroSinFijadosSeAbre() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("memory.db");
+        qint64 id = 0;
+        {
+            MemoryStore store;
+            QVERIFY(store.open(path));
+            id = store.addManual("nota", "n1", "Soy zurdo", "Soy zurdo");
+        }
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "antiguo");
+            db.setDatabaseName(path);
+            QVERIFY(db.open());
+            for (const char* column : {"pinned", "section", "important"})
+                QVERIFY(QSqlQuery(db).exec(QStringLiteral("ALTER TABLE facts DROP COLUMN %1").arg(column)));
+            db.close();
+        }
+        QSqlDatabase::removeDatabase("antiguo");
+        {
+            MemoryStore store;
+            QVERIFY(store.open(path));
+            QVERIFY(!store.fact(id).pinned);
+            QVERIFY(!store.fact(id).important);
+            QCOMPARE(store.fact(id).section, Section::About);  // a su apartado
+            QVERIFY(store.setPinned(id, true));
+            QVERIFY(!store.setPinned(id + 1, true));
+        }
+        MemoryStore store;
+        QVERIFY(store.open(path));
+        QVERIFY(store.fact(id).pinned);
+        QCOMPARE(store.fact(id).sentence, QStringLiteral("Soy zurdo"));
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "version");
+            db.setDatabaseName(path);
+            QVERIFY(db.open());
+            QSqlQuery query(db);
+            QVERIFY(query.exec("PRAGMA user_version") && query.next());
+            QCOMPARE(query.value(0).toInt(), 1);
+        }
+        QSqlDatabase::removeDatabase("version");
+    }
+
     void ficheroDeOtraVersionNoSeAbre() {
         QTemporaryDir dir;
         const QString path = dir.filePath("memory.db");

@@ -16,6 +16,9 @@ Item {
     // Lo que va pegado al título, a su derecha (los iconos de un modelo).
     property alias titleExtras: rowTitleExtras.data
     property alias below: rowBelow.data
+    // Solo lo de debajo (mientras se edita): vaciar el nombre y la explicación
+    // no basta, que su sitio se quedaba.
+    property bool belowOnly: false
     width: parent ? parent.width : 0
     implicitHeight: rowColumn.implicitHeight + 32
     Rectangle {
@@ -32,6 +35,7 @@ Item {
         width: parent.width - 40
         spacing: 0
         RowLayout {
+            visible: !row.belowOnly
             Layout.fillWidth: true
             spacing: 20
             ColumnLayout {
@@ -72,7 +76,7 @@ Item {
         ColumnLayout {
             id: rowBelow
             Layout.fillWidth: true
-            Layout.topMargin: implicitHeight > 0 ? 10 : 0
+            Layout.topMargin: implicitHeight > 0 && !row.belowOnly ? 10 : 0
             spacing: 6
         }
     }

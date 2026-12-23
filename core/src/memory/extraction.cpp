@@ -1,5 +1,7 @@
 #include "hexcore/memory/extraction.hpp"
 
+#include "hexcore/memory/person_requests.hpp"
+
 #include <QJsonDocument>
 #include <QJsonObject>
 
@@ -118,15 +120,20 @@ QString literalSentence(const Proposal& proposal, const QString& message) {
 bool asksToRemember(const QString& personMessage) {
     static const char* const kPhrases[] = {
         "recuerda", "recuerdalo", "recuerdame", "acuerdate", "apunta", "apuntate", "apuntalo", "anota", "anotalo",
-        "no olvides", "no te olvides", "guarda en memoria", "guarda en tu memoria", "guardalo en memoria",
-        "remember", "dont forget", "do not forget", "keep in mind", "make a note", "note that", "memorize",
-        "memorise",
+        "no olvides", "no te olvides", "nunca olvides", "no lo olvides", "no se te olvide", "no se te olviden",
+        "quiero que recuerdes", "necesito que recuerdes", "quiero que te acuerdes", "puedes recordar que",
+        "podrias recordar que", "guarda en memoria", "guarda en tu memoria", "guarda en la memoria",
+        "guardalo en memoria", "guardalo en tu memoria", "guardalo en la memoria",
+        "remember", "dont forget", "do not forget", "make a note", "note that", "memorize", "memorise",
+        "save to memory", "save to your memory", "save in your memory", "save it to memory",
+        "save it to your memory", "save this to memory", "save this to your memory", "save that to memory",
+        "save that to your memory",
     };
     const QString text = QLatin1Char(' ') + normalize(personMessage) + QLatin1Char(' ');
     for (const char* phrase : kPhrases)
         if (text.contains(QLatin1Char(' ') + QLatin1String(phrase) + QLatin1Char(' ')))
             return true;
-    return false;
+    return asksInPassing(personMessage);
 }
 
 bool asksForDocument(const QString& personMessage) {

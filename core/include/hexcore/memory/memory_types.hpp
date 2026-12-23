@@ -36,6 +36,15 @@ enum class Verdict {
     Invalid,        // campos vacíos, demasiado largos o con forma mala
 };
 
+// El apartado de la ficha de la persona en el que va un recuerdo.
+enum class Section {
+    None,      // sin apartado claro
+    About,     // quién es: nombre, familia, casa, trabajo, salud
+    Habits,    // lo que suele hacer y cómo le gusta que se hagan las cosas
+    Likes,
+    Dislikes,
+};
+
 struct Fact {
     qint64 id = 0;
     QString subject;    // «yo», «perro», «hermana»… en minúsculas
@@ -53,6 +62,35 @@ struct Fact {
     QDateTime supersededAt;
     QDateTime lastUsedAt;
     int uses = 0;
+    bool pinned = false;        // la persona quiere que entre siempre: va primero en el bloque
+    Section section = Section::None;
+    bool important = false;     // entra detrás de los fijados y delante de los demás
+};
+
+// Una nota que el modelo quiere apuntar en la ficha.
+struct Note {
+    QString quote;      // copiado de lo que escribió la persona
+    Section section = Section::None;
+    bool important = false;
+    QString replaces;   // el recuerdo que queda viejo, si lo hay
+};
+
+// El mensaje de la persona del que sale, y dónde está guardado.
+struct PersonMessage {
+    QString text;
+    qint64 conversation = 0;
+    qint64 message = 0;
+};
+
+// Lo que se le contesta al modelo.
+struct NoteAnswer {
+    enum class Outcome {
+        Done,
+        Skipped,  // no hacía falta, o le toca decirlo a la persona
+        Failed,
+    };
+    Outcome outcome = Outcome::Done;
+    QString text;
 };
 
 QString stateName(FactState state);
@@ -60,5 +98,8 @@ FactState stateFromName(const QString& name, bool* ok = nullptr);
 QString originName(FactOrigin origin);
 FactOrigin originFromName(const QString& name, bool* ok = nullptr);
 QString verdictName(Verdict verdict);
+QString sectionName(Section section);
+// Se entiende también lo parecido («who», «routine», «preferences»).
+Section sectionFromName(const QString& name);
 
 }

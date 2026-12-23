@@ -83,13 +83,15 @@ public:
     }
     void turnSaved(qint64 conversation, qint64 userMessage) override { saved.append({conversation, userMessage}); }
     QString note;
-    QString closingNote() override { return note; }
+    QString closingNote(bool) override { return note; }
     bool keeps = false;
     QStringList checked;
     bool keepsMessage(const QString& message) override {
         checked.append(message);
         return keeps;
     }
+    QString told;
+    QString noteFor(const QString&) override { return told; }
 };
 
 inline bool startReady(ChatSession& chat, const QStringList& extra = {}) {

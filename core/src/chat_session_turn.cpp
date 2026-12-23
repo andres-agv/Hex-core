@@ -150,6 +150,12 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
         m_turn = {};
         return;
     }
+    // Si pide olvidar algo guardado, se olvida aquí y el modelo recibe qué.
+    if (turnMemory() && m_engine.usesTemplate()) {
+        const QString note = m_memory->noteFor(trimmed);
+        if (!note.isEmpty())
+            m_turn.context += (m_turn.context.isEmpty() ? QString() : QStringLiteral("\n\n")) + note;
+    }
     // Mejor recortar antes que quedarse sin sitio a media respuesta: lo que ya
     // hay más lo que traen los documentos.
     if (m_contextUsed + int(documentChars(m_turn.user) / 3) + headroom() > contextLength())
@@ -318,7 +324,8 @@ void ChatSession::dispatchTurn() {
     if (!m_memoryFrozen) {
         memory::MemoryHooks* memory = turnMemory();
         m_memoryBlock = memory && m_engine.usesTemplate() ? memory->contextFor(m_conversation, contextLength()) : QString();
-        m_memoryNote = memory && m_engine.usesTemplate() ? memory->closingNote() : QString();
+        m_memoryNote = memory && m_engine.usesTemplate() ? memory->closingNote(m_toolBox.isActive(m_memoryTool))
+                                                         : QString();
         m_personalityBlock = m_engine.usesTemplate() ? m_personality : QString();
         m_memoryFrozen = true;
     }

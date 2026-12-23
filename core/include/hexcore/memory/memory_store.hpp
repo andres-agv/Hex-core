@@ -18,8 +18,9 @@
 //    lo que hay; uno igual es un duplicado y no entra.
 //  - Solo una corrección («ya no…, ahora…») o editar un recuerdo sustituye: el
 //    corregido pasa a `Superseded` en la misma transacción.
-//  - Lo que propone el modelo entra como `Candidate`; solo lo pedido por la
-//    persona («recuerda que…») o escrito por ella entra `Confirmed`.
+//  - Lo que propone el extractor entra como `Candidate`; solo lo pedido por la
+//    persona («recuerda que…»), lo escrito por ella o lo que apunta el modelo
+//    con sus palabras (`addNote`) entra `Confirmed`.
 namespace hexcore::memory {
 
 // Un trabajo de la cola (extraer de un mensaje; más adelante, resumir).
@@ -68,8 +69,24 @@ public:
     // que escribió como cita. No sustituye a nada (para eso, `edit`).
     qint64 addManual(const QString& subject, const QString& attribute, const QString& value,
                      const QString& sentence, const QDateTime& now = {});
+    // Lo que pidió recordar, con su frase tal cual: cuando el extractor no sacó
+    // nada de ella. Entra confirmado. 0 si ya hay uno vigente que dice lo mismo.
+    qint64 addLiteral(const QString& sentence, qint64 conversationId, qint64 messageId, const QDateTime& now = {});
+    // Una nota de su ficha, con palabras suyas: `origin` dice si la pidió ella o
+    // la apuntó el modelo. Con `replaces`, sustituye a ese. 0 si ya está.
+    qint64 addNote(const QString& sentence, Section section, bool important, FactOrigin origin, qint64 replaces,
+                   qint64 conversationId, qint64 messageId, const QDateTime& now = {});
     // Cambia uno confirmado: el viejo pasa a sustituido y entra el nuevo, manual.
     qint64 edit(qint64 id, const QString& value, const QString& sentence, const QDateTime& now = {});
+
+    // Corrige cómo está escrito uno confirmado: sigue siendo el mismo, de quien
+    // era y de su mensaje. Que solo cambien las erratas lo mira quien llama.
+    bool respell(qint64 id, const QString& sentence);
+
+    // Fijar uno confirmado, o dejar de fijarlo. Lo hereda el que lo sustituya.
+    bool setPinned(qint64 id, bool pinned);
+    // El apartado y la importancia de uno confirmado. También se heredan.
+    bool setPlace(qint64 id, Section section, bool important);
 
     // La persona dice que sí a un candidato. Si era una corrección, sustituye
     // al que corregía, si sigue vigente.

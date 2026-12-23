@@ -34,6 +34,10 @@ inline void attachMemory(ChatSession& chat, memory::MemoryService& memory, Conve
                      &memory::MemoryService::backgroundAvailable, Qt::QueuedConnection);
     QObject::connect(&chat, &ChatSession::conversationRemoved, &memory,
                      &memory::MemoryService::conversationRemoved, Qt::QueuedConnection);
+    // Cuántos recuerdos caben depende del contexto del modelo elegido.
+    const auto fit = [&chat, &memory] { memory.setContextTokens(chat.contextLength()); };
+    QObject::connect(&chat, &ChatSession::modelChanged, &memory, fit);
+    fit();
     // El disquete junto a los mensajes de los que se guardó algo: al abrir una
     // conversación y cada vez que cambian los recuerdos (guardar, olvidar).
     const auto mark = [&chat, &memory] {

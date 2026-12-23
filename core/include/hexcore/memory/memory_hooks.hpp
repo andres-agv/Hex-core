@@ -1,5 +1,7 @@
 #pragma once
 
+#include "hexcore/memory/memory_types.hpp"
+
 #include <QString>
 #include <QtGlobal>
 
@@ -11,7 +13,11 @@
 // tercero, `closingNote`, entró en la fase 1 porque el Qwen 3.5 9B solo hacía
 // caso de «no crees un documento para recordar» si iba después de las
 // instrucciones de las herramientas. El cuarto, `keepsMessage`, porque aun así
-// a veces lo creaba: ahora lo comprueba Hex y no lo crea.
+// a veces lo creaba: ahora lo comprueba Hex y no lo crea. El quinto, `noteFor`,
+// para que «olvida lo de mi perro» lo olvide de verdad y el modelo sepa qué se
+// borró. Los últimos (`takesNotes`, `takeNote`, `fixNote` y `dropNote`), para que el
+// modelo lleve la ficha de la persona con `remember`, `correct` y `forget`: la lista de
+// frases con las que se pide recordar siempre se queda corta.
 namespace hexcore::memory {
 
 class MemoryHooks {
@@ -30,8 +36,12 @@ public:
     virtual void turnSaved(qint64 conversation, qint64 userMessage) = 0;
 
     // Lo que va al final del mensaje de sistema, detrás de las instrucciones
-    // de las herramientas. Se congela con el bloque. Vacío: nada.
-    virtual QString closingNote() { return {}; }
+    // de las herramientas. Se congela con el bloque. Vacío: nada. `notes`: en
+    // esta conversación el modelo tiene `remember` y `forget`.
+    virtual QString closingNote(bool notes) {
+        Q_UNUSED(notes);
+        return {};
+    }
 
     // La memoria se queda con este mensaje de la persona (pide recordar algo y
     // no pide un documento). Entonces `create_document` no se ejecuta: el
@@ -41,6 +51,36 @@ public:
     virtual bool keepsMessage(const QString& personMessage) {
         Q_UNUSED(personMessage);
         return false;
+    }
+
+    // La persona envía este mensaje. Si pide olvidar algo guardado, se olvida
+    // aquí mismo. Devuelve lo que el modelo tiene que saber, que va con el
+    // mensaje (no en el sistema, que se congela). Vacío: nada.
+    virtual QString noteFor(const QString& personMessage) {
+        Q_UNUSED(personMessage);
+        return {};
+    }
+
+    // Si el modelo puede llevar la ficha de la persona. Con `takeNote` apunta
+    // algo suyo, con `fixNote` corrige cómo está escrito (`fixed`, la frase
+    // entera ya bien) y con `dropNote` lo olvida; `from` es el mensaje del turno.
+    // Decide él si compensa, pero solo entran palabras de la persona y solo se
+    // borra lo que ella deja atrás.
+    virtual bool takesNotes() const { return false; }
+    virtual NoteAnswer takeNote(const Note& note, const PersonMessage& from) {
+        Q_UNUSED(note);
+        Q_UNUSED(from);
+        return {NoteAnswer::Outcome::Failed, {}};
+    }
+    virtual NoteAnswer fixNote(const QString& fixed, const PersonMessage& from) {
+        Q_UNUSED(fixed);
+        Q_UNUSED(from);
+        return {NoteAnswer::Outcome::Failed, {}};
+    }
+    virtual NoteAnswer dropNote(const QString& what, const PersonMessage& from) {
+        Q_UNUSED(what);
+        Q_UNUSED(from);
+        return {NoteAnswer::Outcome::Failed, {}};
     }
 };
 

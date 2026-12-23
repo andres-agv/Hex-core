@@ -548,6 +548,8 @@ private:
     Desk m_desk;
     detail::DeskTool* m_deskTool = nullptr;
     void keepDocument(const StoredDocument& document);
+    // La ficha de la persona, que lleva el modelo (`remember` y `forget`).
+    ChatTool* m_memoryTool = nullptr;
     ChatTool* m_imageTool = nullptr;
     ToolBox m_toolBox;
     // Imágenes: las hace ImageMaker; aquí, si se pueden pedir, la VRAM y el
@@ -566,6 +568,7 @@ private:
     QString m_memoryBlock;
     QString m_memoryNote;  // `MemoryHooks::closingNote`, congelada con el bloque
     bool m_memoryFrozen = false;
+    bool m_keepNotes = false;  // el modelo lleva la ficha; congelado también
     // La mesa y el lector de documentos, una vez entran en la conversación, se
     // quedan hasta que acaba (ver `chooseTools`).
     bool m_keepDesk = false;

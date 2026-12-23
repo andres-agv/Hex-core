@@ -169,14 +169,110 @@ private slots:
         QCOMPARE(rig.memory.nextJob().id, qint64(0));
     }
 
-    // Si el modelo se inventa algo que la persona no dijo, no se guarda.
+    // Si el modelo se inventa algo que la persona no dijo, no se guarda: queda
+    // su frase tal cual, con la fecha (dice «mañana»), y el disquete.
     void loQueNoDijoNoSeGuarda() {
         Rig rig;
         QVERIFY(rig.start({"--aux-reply", kLucia}));
         rig.chat.send(QStringLiteral("Recuerda que mañana tengo médico."));
         QVERIFY(rig.idle());
-        QTest::qWait(200);
-        QVERIFY(rig.memory.facts().isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(rig.memory.facts(FactState::Confirmed).size(), 1, 5000);
+        const Fact kept = rig.memory.facts().first();
+        QCOMPARE(kept.sentence, QStringLiteral("mañana tengo médico"));
+        QCOMPARE(kept.origin, hexcore::memory::FactOrigin::Explicit);
+        QVERIFY(rig.service.rememberedMessages(rig.chat.currentConversation()).contains(kept.messageId));
+        const QString block = rig.service.contextFor(99, 8192);
+        const QString line = QStringLiteral("- They said on %1: \"mañana tengo médico\"")
+                                 .arg(QDate::currentDate().toString(Qt::ISODate));
+        QVERIFY2(block.contains(line), qPrintable(block));
+    }
+
+    // El extractor no saca nada, o no contesta con el JSON en ningún intento.
+    void siElExtractorNoSacaNadaSeGuardaLaFrase_data() {
+        QTest::addColumn<QString>("reply");
+        QTest::newRow("sin hechos") << "{\"facts\":[]}";
+        QTest::newRow("sin JSON") << "vale, lo recordaré";
+    }
+    void siElExtractorNoSacaNadaSeGuardaLaFrase() {
+        QFETCH(QString, reply);
+        Rig rig;
+        QVERIFY(rig.start({"--aux-reply", reply}));
+        rig.chat.send(QStringLiteral("Recuerda que no me gusta el cilantro."));
+        QTRY_COMPARE_WITH_TIMEOUT(rig.memory.facts(FactState::Confirmed).size(), 1, 10000);
+        QCOMPARE(rig.memory.facts().first().sentence, QStringLiteral("no me gusta el cilantro"));
+        // Pedirlo otra vez no lo repite.
+        rig.chat.send(QStringLiteral("Recuerda que no me gusta el cilantro."));
+        QVERIFY(rig.idle());
+        QCOMPARE(rig.memory.facts().size(), 1);
+    }
+
+    // Repetir algo que ya sabe no guarda otra copia con la frase entera.
+    void loYaSabidoNoSeRepite() {
+        Rig rig;
+        QVERIFY(rig.start({"--aux-reply", kLucia}));
+        for (int i = 0; i < 2; ++i) {
+            rig.chat.send(QStringLiteral("Recuerda que mi hermana se llama Lucía."));
+            QVERIFY(rig.idle());
+        }
+        QCOMPARE(rig.memory.facts().size(), 1);
+    }
+
+    // «Olvida…» en el chat borra ese recuerdo, y el modelo sabe cuál.
+    void olvidaDesdeElChat() {
+        Rig rig;
+        QVERIFY(rig.start({}));
+        QVERIFY(rig.service.add(QStringLiteral("Mi perro se llama Byte")));
+        QVERIFY(rig.service.add(QStringLiteral("Soy vegetariano")));
+        const auto answer = [&](int row) {
+            return rig.chat.messages()->index(row).data(MessageModel::TextRole).toString();
+        };
+        rig.chat.send(QStringLiteral("Olvida lo de mi perro"));
+        QCOMPARE(rig.memory.facts().size(), 1);
+        QCOMPARE(rig.memory.facts().first().sentence, QStringLiteral("Soy vegetariano"));
+        QVERIFY(rig.idle());
+        QVERIFY2(answer(1).contains(QStringLiteral("just deleted")) &&
+                     answer(1).contains(QStringLiteral("\"Mi perro se llama Byte\"")), qPrintable(answer(1)));
+        // La persona ve lo que escribió, sin la nota.
+        QCOMPARE(answer(0), QStringLiteral("Olvida lo de mi perro"));
+
+        // Sin nada que se le parezca, ni nota; y todo de una vez, en Configuración.
+        QVERIFY(rig.service.noteFor(QStringLiteral("Olvida lo de mi coche")).isEmpty());
+        QCOMPARE(rig.service.noteFor(QStringLiteral("Olvida todo lo que sabes de mí")), hexcore::memory::forgetAllNote());
+        QCOMPARE(rig.memory.facts().size(), 1);
+
+        // Apagada no borra.
+        rig.service.setEnabled(false);
+        QVERIFY(rig.service.noteFor(QStringLiteral("Olvida que soy vegetariano")).isEmpty());
+        QCOMPARE(rig.memory.facts().size(), 1);
+    }
+
+    // Con el contexto del modelo se sabe cuáles no caben; fijar uno lo mete.
+    void fijarUnoLoMeteAunqueNoQuepan() {
+        MemoryStore store;
+        QVERIFY(store.open(QStringLiteral(":memory:")));
+        MemoryService service(&store);
+        const QDateTime start = QDateTime::fromSecsSinceEpoch(1000, QTimeZone::UTC);
+        const auto text = [](int i) { return QStringLiteral("Recuerdo número %1 con texto para ocupar").arg(i); };
+        for (int i = 0; i < 20; ++i)
+            QVERIFY(store.addManual(QStringLiteral("nota"), QStringLiteral("n%1").arg(i), text(i), text(i), start.addSecs(i)));
+        const auto oldest = [&] {
+            for (const QVariant& fact : service.factsForView())
+                if (fact.toMap().value("sentence").toString() == text(0))
+                    return fact.toMap();
+            return QVariantMap();
+        };
+        QVERIFY(oldest().value("fits").toBool());   // sin modelo no se sabe: no se avisa
+        service.setContextTokens(4096);
+        QVERIFY(!oldest().value("fits").toBool());
+        QVERIFY(service.factsForView().first().toMap().value("fits").toBool());
+        QVERIFY(service.setPinned(oldest().value("id").toLongLong(), true));
+        QVERIFY(oldest().value("fits").toBool());
+        QCOMPARE(service.factsForView().first().toMap().value("sentence").toString(), text(0));
+        QVERIFY(service.contextFor(1, 4096).contains(text(0)));
+        // Editarlo no lo suelta.
+        QVERIFY(service.edit(oldest().value("id").toLongLong(), QStringLiteral("Otro texto")));
+        QVERIFY(service.factsForView().first().toMap().value("pinned").toBool());
+        QCOMPARE(service.factsForView().first().toMap().value("sentence").toString(), QStringLiteral("Otro texto"));
     }
 
     // Si la persona escribe mientras corre un turno de fondo, este se aparta
@@ -224,7 +320,7 @@ private slots:
         const QString answer = rig.chat.messages()->data(rig.chat.messages()->index(1), hexcore::MessageModel::TextRole).toString();
         QVERIFY2(!answer.contains(QStringLiteral("vegetariano")), qPrintable(answer));
         QVERIFY2(!answer.contains(hexcore::memory::rememberNote()), qPrintable(answer));
-        QVERIFY(rig.service.closingNote().isEmpty());
+        QVERIFY(rig.service.closingNote(false).isEmpty());
     }
 
     // Lo que se escribe en Configuración: añadir, editar, olvidar.
@@ -253,7 +349,7 @@ private slots:
         QVERIFY(service.factsForView().isEmpty());
         QVERIFY(service.contextFor(1, 8192).isEmpty());
         // Sin recuerdos queda la nota del final, para que «recuerda…» no acabe en un documento.
-        QCOMPARE(service.closingNote(), hexcore::memory::rememberNote());
+        QCOMPARE(service.closingNote(false), hexcore::memory::rememberNote());
     }
 
     // Con más recuerdos de los que caben, uno nuevo entra en el bloque aunque

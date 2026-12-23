@@ -298,6 +298,36 @@ private slots:
         const qint64 id = store.facts(hexcore::memory::FactState::Confirmed).first().id;
         QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("settingsFact_%1").arg(id)));
         QVERIFY(field->property("text").toString().isEmpty());
+        QQuickItem* pin = shown(window->contentItem(), QStringLiteral("settingsFactPin"));
+        QVERIFY(pin);
+        QCOMPARE(pin->property("text").toString(), QStringLiteral("Fijar"));
+        QVERIFY(QMetaObject::invokeMethod(pin, "clicked"));
+        QVERIFY(store.fact(id).pinned);
+        QTRY_VERIFY((pin = shown(window->contentItem(), QStringLiteral("settingsFactPin"))) &&
+                    pin->property("text").toString() == QStringLiteral("Desfijar"));
+        // La ficha: está en «Quién eres» y se puede pasar a otro apartado.
+        QCOMPARE(store.fact(id).section, hexcore::memory::Section::About);
+        store.addNote(QStringLiteral("no me gusta el cilantro"), hexcore::memory::Section::Dislikes, false,
+                      hexcore::memory::FactOrigin::Extracted, 0, 0, 0);
+        QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("settingsFactEdit")), "clicked"));
+        QQuickItem* section = nullptr;
+        QTRY_VERIFY((section = shown(window->contentItem(), QStringLiteral("settingsFactSection"))));
+        const auto shot = [&](const QString& name) {
+            if (const QString dir = qEnvironmentVariable("HEXCORE_SCREENSHOT"); !dir.isEmpty()) {
+                QTest::qWait(300);
+                QVERIFY(window->grabWindow().save(QDir(dir).filePath(name)));
+            }
+        };
+        window->resize(window->width(), 1050);
+        shot(QStringLiteral("hex-core_memoria_editar.png"));
+        QCOMPARE(section->property("currentIndex").toInt(), 0);
+        section->setProperty("currentIndex", 1);
+        QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("settingsFactImportant")), "clicked"));
+        QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("settingsFactSave")), "clicked"));
+        QCOMPARE(store.fact(id).section, hexcore::memory::Section::Habits);
+        QVERIFY(store.fact(id).important);
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("settingsFact_%1").arg(id)));
+        shot(QStringLiteral("hex-core_memoria.png"));
 
         QQuickItem* forgetAll = nullptr;
         QTRY_VERIFY((forgetAll = shown(window->contentItem(), QStringLiteral("settingsMemoryForgetAll"))));

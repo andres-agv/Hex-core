@@ -4,6 +4,7 @@
 
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 // Lo que la memoria le dice al modelo: el bloque de hechos y la nota de
 // cierre. Funciones puras. Cómo se juntan con lo demás del mensaje de sistema
@@ -17,8 +18,11 @@ struct MemoryBlock {
 
 // Los hechos confirmados que quepan en `maxChars` (solo sus líneas: la
 // cabecera y el pie van aparte), siempre enteros (nunca se corta una frase).
-// Primero los confirmados más recientemente; `Fact::uses` no cuenta para el
-// orden. En tercera persona y atribuidos a la persona: en el
+// Primero los fijados, luego los importantes y, en cada grupo, los confirmados más
+// recientemente; los que entran van juntos por apartado (quién es, hábitos, lo
+// que le gusta y lo que no), como la ficha que se ve en Configuración;
+// `Fact::uses` no cuenta para el orden. Lo guardado tal cual lleva su fecha: puede
+// decir «mañana». En tercera persona y atribuidos a la persona: en el
 // experimento antiguo, los hechos en primera persona hacían que el modelo se
 // creyera la persona. Con la orden de no recitarlos y de no decir que ha
 // guardado nada (eso lo hace la persona en Configuración). En inglés, como el
@@ -28,8 +32,16 @@ MemoryBlock memoryBlock(const QList<Fact>& facts, int maxChars);
 
 // La línea fija de cuando la memoria está encendida, al final del sistema:
 // que pedir «recuerda…» solo se conteste (en el idioma de la persona) y no
-// acabe en un documento. Sin palabras fijas de ningún idioma.
-QString rememberNote();
+// acabe en un documento. Sin palabras fijas de ningún idioma. Con `notes`, el
+// modelo lleva la ficha él (`remember` y `forget`), y eso es lo que se le dice.
+QString rememberNote(bool notes = false);
+
+// Lo que se le dice al modelo, junto al mensaje, cuando la persona pide olvidar:
+// lo que ya se borró, entre qué dudó Hex (no se borró nada) o que todo de una
+// vez se hace en Configuración. Con las palabras de los recuerdos.
+QString forgottenNote(const QStringList& gone);
+QString forgetWhichNote(const QStringList& close);
+QString forgetAllNote();
 
 // El tope para los hechos del bloque, en caracteres, para un contexto de `contextTokens`:
 // el menor entre 600 tokens y el 3 % del contexto, a 3 caracteres por token.

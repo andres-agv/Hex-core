@@ -403,8 +403,39 @@ que portar.
   (encender/apagar, añadir, editar, olvidar, olvidarlo todo) y › Personalidad
   (nombre, cómo llamar a la persona, tono, instrucciones; `personality.hpp`,
   claves `assistant/*`), las dos desde la conversación siguiente. El tope del
-  bloque (`memoryBudgetChars`) cuenta solo las líneas de los hechos. Lo
-  deducido sin pedirlo (candidatos) es la fase 2.
+  bloque (`memoryBudgetChars`) cuenta solo las líneas de los hechos. Desde el
+  2026-12-22 el modelo lleva la ficha de la persona, por apartados (`Section`:
+  quién es, hábitos, le gusta, no le gusta), con `remember`, `correct` y `forget`
+  (`MemoryTool`): decide él si algo compensa, dónde va y si es importante, y la
+  memoria comprueba lo que no se le puede fiar (`note_rules`): que sean palabras
+  de la persona en ese mensaje, dos notas por mensaje como mucho, y que solo se
+  borre un recuerdo del que ella habla y que deja atrás. La frase puede venir sin
+  las erratas («37 alños» → «37 años»): `spelling` deja cambiar una letra por
+  palabra, y nunca un número, un nombre propio, el «no» ni el género; si cambia
+  algo más, se guarda la de la persona. `correct` arregla igual una que ya está
+  (`MemoryStore::respell`: sigue siendo la misma nota) y ahí sí vale un nombre o
+  un número si la persona lo dice al pedirlo. La herramienta se fija
+  al empezar la conversación (como el bloque) y no entra con menos de 8192 de
+  contexto, sin almacén ni en el agente. Lo que sigue es la red para cuando no la
+  usa (si ya apuntó algo de ese mensaje, `turnSaved` no lo repite). Lo que
+  se pide con palabras y no necesita al modelo está en `person_requests`:
+  si pidió recordar y el extractor no saca nada (o falla los tres intentos), se
+  guarda su frase tal cual, sin la petición (`literalRequest`,
+  `MemoryStore::addLiteral`), y va al bloque con su fecha porque puede decir
+  «mañana»; antes se perdía sin avisar. «Ten en cuenta…», «guárdalo» y «keep in
+  mind…» también se dicen de la tarea: solo cuentan si lo que acompañan empieza
+  hablando de la persona (`asksInPassing`). «Olvida lo de mi perro» lo borra Hex al
+  enviar (`MemoryHooks::noteFor`), no el modelo, que lo sabe por una nota junto
+  al mensaje (en `m_turn.context`, detrás del índice de la mesa: el sistema
+  está congelado). Borrar no tiene vuelta atrás, así que `matchForget` solo
+  borra lo que lleva todas las palabras, sin otro igual de parecido y hablando
+  de lo guardado («mi…», «que soy…», «de tu memoria»); con «olvida lo de
+  Python» o dos hermanas no borra y el modelo pregunta cuál. Todo de una vez,
+  solo en Configuración. Un recuerdo se puede fijar (`Fact::pinned`): va primero
+  en el bloque y lo hereda el que lo sustituya; la página dice cuáles no caben
+  con el modelo elegido (`setContextTokens`). Las columnas `pinned`, `section` e
+  `important` se añaden sin subir `user_version`: un Hex anterior sigue abriendo
+  el fichero.
 - **Todo texto visible va en español e inglés**, con el sistema de traducción de
   Qt (`qsTr`) desde el principio.
 - **Soltar el modelo tras un rato sin uso** (decidido y hecho el 2026-12-05).
