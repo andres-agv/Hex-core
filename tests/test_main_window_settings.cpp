@@ -91,6 +91,39 @@ private slots:
         QCOMPARE(chat.messages()->rowCount(), 2);
     }
 
+    // La temperatura por defecto es la que trae el modelo, según razone o no. No se
+    // manda (la pone el motor), y es la que se propone al poner una propia.
+    void laTemperaturaPorDefectoEsLaDelModelo() {
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(m_settings.runtimePath(), m_settings.modelPath(), {"--bos", "<bos>", "--think", "--sampling"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(chat.canThink());
+        visitSettings(window, {2});
+        QObject* byDefault = window->findChild<QObject*>("settingsTemperatureDefault");
+        QObject* custom = window->findChild<QObject*>("settingsTemperatureCustom");
+        QObject* field = window->findChild<QObject*>("settingsTemperature");
+        QVERIFY(byDefault && custom && field);
+        QCOMPARE(byDefault->property("text").toString(), QStringLiteral("La del modelo"));
+        QVERIFY(byDefault->property("checked").toBool());
+        QCOMPARE(field->property("text").toString(), QStringLiteral("0.6"));
+        chat.setThinkingLevel(2);
+        QCOMPARE(field->property("text").toString(), QStringLiteral("1"));
+        // Mirarla no la fija: el turno sigue sin mandar ninguna.
+        QVERIFY(chat.temperature() < 0);
+        QVERIFY(QMetaObject::invokeMethod(custom, "clicked"));
+        QCOMPARE(chat.temperature(), 1.0);
+        // Una propia no la mueve el razonamiento.
+        chat.setThinkingLevel(0);
+        QCOMPARE(field->property("text").toString(), QStringLiteral("1"));
+        QCOMPARE(chat.temperature(), 1.0);
+        QVERIFY(QMetaObject::invokeMethod(byDefault, "clicked"));
+        QVERIFY(chat.temperature() < 0);
+    }
+
     // Cambiar el idioma se ve al momento y no recarga nada.
     void cambiarElIdiomaNoRecargaElModelo() {
         hexui::installTranslation(QLocale("es"));

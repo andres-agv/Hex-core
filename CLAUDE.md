@@ -668,7 +668,9 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   su menú de secciones: Motor y modelo, Modelos, Conversación, Web, Interfaz,
   Datos, y apagadas las que aún no existen (Herramientas). Motor, modelo
   y contexto (automático o fijo) se editan en borrador y se aplican con
-  «Guardar y recargar»; temperatura (por defecto la del motor) e idioma se
+  «Guardar y recargar»; temperatura (por defecto no se manda, y vale la que
+  trae el modelo en el HNF o, si no trae, la del motor: `ready.model.sampling`, desde el
+  motor del 2026-12-23, que se enseña ahí y cambia según razone o no) e idioma se
   aplican al cambiarlos. Se guardan en `settings.ini`, junto a `conversations.db`. Cambiar
   motor, modelo o contexto llama a `ChatSession::restart`: cierra el motor,
   espera a que termine y lanza el nuevo; la conversación en pantalla se conserva

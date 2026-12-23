@@ -334,6 +334,7 @@ void RuntimeClient::handle(const QJsonObject& event) {
         m_model.thinkOpen = thinking.value(QStringLiteral("open")).toString();
         m_model.thinkClose = thinking.value(QStringLiteral("close")).toString();
         m_model.tools = ToolFormat::fromAnnouncement(m.value(QStringLiteral("tools")));
+        m_model.sampling = m.value(QStringLiteral("sampling")).toObject();
         m_state = State::Ready;
         emit ready();
     } else if (type == QLatin1String("progress")) {

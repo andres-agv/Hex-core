@@ -100,6 +100,8 @@ class ChatSession : public QObject {
     Q_PROPERTY(bool imageWorking READ imageWorking NOTIFY imageWorkingChanged)
     Q_PROPERTY(bool usesModelTemplate READ usesModelTemplate NOTIFY modelChanged)
     Q_PROPERTY(bool canThink READ canThink NOTIFY modelChanged)
+    // El muestreo por defecto del modelo cargado (`ModelInfo::sampling`).
+    Q_PROPERTY(QVariantMap modelSampling READ modelSampling NOTIFY modelChanged)
     Q_PROPERTY(int thinkingLevel READ thinkingLevel WRITE setThinkingLevel NOTIFY thinkingLevelChanged)
     Q_PROPERTY(int contextUsed READ contextUsed NOTIFY statsChanged)
     Q_PROPERTY(double tokensPerSecond READ tokensPerSecond NOTIFY statsChanged)
@@ -291,6 +293,7 @@ public:
     // El modelo cargado piensa antes de contestar si se le pide: lo anuncia el
     // motor, con las marcas que separan el razonamiento de la respuesta.
     bool canThink() const { return m_engine.usesTemplate() && m_runtime.model().thinks(); }
+    QVariantMap modelSampling() const { return m_runtime.model().sampling.toVariantMap(); }
     // Cuánto se le deja pensar en los turnos siguientes: 0 nada, 1 poco, 2 medio,
     // 3 mucho. Es un tope de tokens de razonamiento y el esfuerzo que se le pasa a
     // la plantilla.
@@ -300,7 +303,8 @@ public:
     // (`ToolPermission::safe`) se hace sin preguntar; lo demás, como siempre.
     bool acceptSafe() const { return m_acceptSafe; }
     void setAcceptSafe(bool on) { m_acceptSafe = on; }
-    // Temperatura de muestreo de los turnos siguientes; negativa: la del motor.
+    // Temperatura de muestreo de los turnos siguientes; negativa: no se
+    // manda, y vale la del modelo (`modelSampling`) o, si no la trae, la del motor.
     double temperature() const { return m_temperature; }
     void setTemperature(double temperature) { m_temperature = temperature; }
     // Envía un mensaje de la persona. No hace nada si el modelo no está libre.

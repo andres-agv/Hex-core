@@ -62,6 +62,10 @@ struct ModelInfo {
     // Cómo llama a herramientas. Sin sintaxis (o con una que no se sabe leer),
     // el modelo cargado no llama, o el motor es anterior y no lo dice.
     ToolFormat tools;
+    // Con qué se muestrea un turno que no pide nada (`sampling` de `ready`): lo que
+    // recomienda el fabricante, si el HNF lo trae (`from_model`), o lo del motor.
+    // En `no_thinking`, lo de los turnos sin razonar. Vacío con un motor anterior.
+    QJsonObject sampling;
 };
 
 // Cliente de `helios_runtime`: lanza el proceso y habla con él por NDJSON

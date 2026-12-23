@@ -586,6 +586,21 @@
         <translation>La del motor</translation>
     </message>
     <message>
+        <location filename="../ConversationSettingsPage.qml" line="66"/>
+        <source>The model&apos;s</source>
+        <translation>La del modelo</translation>
+    </message>
+    <message>
+        <location filename="../ConversationSettingsPage.qml" line="49"/>
+        <source>This model&apos;s: %1.</source>
+        <translation>La de este modelo: %1.</translation>
+    </message>
+    <message>
+        <location filename="../ConversationSettingsPage.qml" line="49"/>
+        <source>The engine&apos;s: %1.</source>
+        <translation>La del motor: %1.</translation>
+    </message>
+    <message>
         <location filename="../ConversationSettingsPage.qml" line="55"/>
         <source>Custom</source>
         <translation>Propia</translation>

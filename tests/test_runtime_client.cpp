@@ -57,6 +57,18 @@ private slots:
         QVERIFY(client.model().bosToken.isEmpty());
     }
 
+    void leeElMuestreoDelModelo() {
+        RuntimeClient client;
+        QVERIFY(startReady(client, {"--sampling"}));
+        QVERIFY(client.model().sampling["from_model"].toBool());
+        QCOMPARE(client.model().sampling["temperature"].toDouble(), 1.0);
+        QCOMPARE(client.model().sampling["no_thinking"]["temperature"].toDouble(), 0.6);
+        // Un motor anterior no lo anuncia.
+        RuntimeClient older;
+        QVERIFY(startReady(older));
+        QVERIFY(older.model().sampling.isEmpty());
+    }
+
     void noEnviaNadaAntesDeEstarListo() {
         RuntimeClient client;
         QVERIFY(client.sendTurn(userMessage("hola")).isEmpty());

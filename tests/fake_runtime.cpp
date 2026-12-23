@@ -217,6 +217,10 @@ int main(int argc, char* argv[]) {
                       {"chat_template_bytes", hasTemplate ? int(chatTemplate.toUtf8().size()) : 0}};
     if (thinks)
         model.insert("thinking", QJsonObject{{"open", kThinkOpen}, {"close", kThinkClose}});
+    // `--sampling`: el modelo trae el muestreo de su fabricante, como los HNF nuevos.
+    if (args.contains("--sampling"))
+        model.insert("sampling", QJsonObject{{"from_model", true}, {"temperature", 1}, {"top_k", 20}, {"top_p", 0.95},
+                                             {"no_thinking", QJsonObject{{"temperature", 0.6}, {"top_k", 20}}}});
     if (args.contains("--tools"))
         model.insert("tools", QJsonObject{{"syntax", "json"},
                                           {"call", QJsonObject{{"open", "<tool_call>"}, {"close", "</tool_call>"}}},
