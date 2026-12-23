@@ -134,7 +134,8 @@ ToolActivity DeskTool::afterwards() const {
 }
 
 QString DeskTool::unavailable() const {
-    return QStringLiteral("Error: the desk tools are only there while the desk has files.");
+    return QStringLiteral("Error: the desk tools are only there while the desk has files. Put them on it "
+                          "with to_desk (files you created here, or a ZIP the person attached) and call this again.");
 }
 
 bool DeskTool::repeatable(const ToolCall& call) const { return call.name == kRead; }

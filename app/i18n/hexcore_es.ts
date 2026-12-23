@@ -1288,6 +1288,14 @@
 <context>
     <name>FileActions</name>
     <message>
+        <source>Could not put it on the desk: %1</source>
+        <translation>No se ha podido pasar a la mesa: %1</translation>
+    </message>
+    <message>
+        <source>On the desk, in %1</source>
+        <translation>En la mesa, en %1</translation>
+    </message>
+    <message>
         <location filename="../FileActions.qml" line="80"/>
         <source>image</source>
         <translation>imagen</translation>
@@ -1337,6 +1345,10 @@
 </context>
 <context>
     <name>FileCard</name>
+    <message>
+        <source>Packed by the model</source>
+        <translation>Empaquetado por el modelo</translation>
+    </message>
     <message>
         <location filename="../FileCard.qml" line="20"/>
         <source>%1 bytes</source>
@@ -2249,6 +2261,30 @@
     <message>
         <source>Note corrected</source>
         <translation>Nota corregida</translation>
+    </message>
+    <message>
+        <source>ZIP created</source>
+        <translation>ZIP creado</translation>
+    </message>
+    <message>
+        <source>Put on the desk</source>
+        <translation>Puesto en la mesa</translation>
+    </message>
+    <message>
+        <source>Put it on the desk</source>
+        <translation>Pasarlo a la mesa</translation>
+    </message>
+    <message>
+        <source>Put all %1 on the desk</source>
+        <translation>Pasar los %1 a la mesa</translation>
+    </message>
+    <message>
+        <source>ZIP unpacked</source>
+        <translation>ZIP descomprimido</translation>
+    </message>
+    <message>
+        <source>Files packed</source>
+        <translation>Ficheros empaquetados</translation>
     </message>
     <message>
         <source>Forgotten</source>
@@ -4191,6 +4227,10 @@
 <context>
     <name>hexcore</name>
     <message>
+        <source>Could not open the ZIP: %1</source>
+        <translation>No se ha podido abrir el ZIP: %1</translation>
+    </message>
+    <message>
         <location filename="../../core/src/image.cpp" line="20"/>
         <source>Could not read the image: %1</source>
         <translation>No se pudo leer la imagen: %1</translation>
@@ -4358,6 +4398,18 @@
 </context>
 <context>
     <name>hexcore::ChatSession</name>
+    <message>
+        <source>%1 could not be unpacked: %2</source>
+        <translation>%1 no se ha podido descomprimir: %2</translation>
+    </message>
+    <message>
+        <source>%1 has nothing to work on here. It is unpacked in %2</source>
+        <translation>%1 no tiene nada con lo que trabajar aquí. Está descomprimido en %2</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Proyecto</translation>
+    </message>
     <message>
         <location filename="../../core/src/chat_session.cpp" line="41"/>
         <source>Waiting for your permission…</source>
@@ -4770,9 +4822,18 @@
 <context>
     <name>hexcore::FileWriter</name>
     <message>
+        <source>text</source>
+        <translation>de texto</translation>
+    </message>
+    <message>
         <location filename="../../core/src/file_writer.cpp" line="32"/>
         <source>Create files</source>
         <translation>Crear ficheros</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/file_writer.cpp" line="33"/>
+        <source>Writes a file where you say (text, Markdown, Word, PDF or code) and offers it under the answer, also on the phone. It never overwrites anything, and asks you first.</source>
+        <translation>Escribe un fichero donde le digas (texto, Markdown, Word, PDF o código) y lo deja bajo la respuesta, también en el móvil. Nunca sobrescribe nada, y te pregunta antes.</translation>
     </message>
     <message>
         <location filename="../../core/src/file_writer.cpp" line="72"/>
@@ -5501,6 +5562,29 @@
     </message>
 </context>
 <context>
+    <name>hexcore::FilePacker</name>
+    <message>
+        <source>Unpacking… %L1 of %L2 files</source>
+        <translation>Descomprimiendo… %L1 de %L2 ficheros</translation>
+    </message>
+    <message>
+        <source>Looking at the files… %L1</source>
+        <translation>Mirando los ficheros… %L1</translation>
+    </message>
+    <message>
+        <source>Packing… %L1 of %L2 files</source>
+        <translation>Empaquetando… %L1 de %L2 ficheros</translation>
+    </message>
+    <message>
+        <source>Packing the files…</source>
+        <translation>Empaquetando los ficheros…</translation>
+    </message>
+    <message>
+        <source>Looking at the result…</source>
+        <translation>Mirando el resultado…</translation>
+    </message>
+</context>
+<context>
     <name>hexcore::TrashTool</name>
     <message>
         <location filename="../../core/src/trash_tool.cpp" line="265"/>
@@ -5857,6 +5941,28 @@
     </message>
 </context>
 <context>
+    <name>hexcore::detail::ToDeskTool</name>
+    <message>
+        <source>Putting the files on the desk…</source>
+        <translation>Pasando los ficheros a la mesa…</translation>
+    </message>
+    <message>
+        <source>Looking at the project…</source>
+        <translation>Mirando el proyecto…</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::detail::ZipTool</name>
+    <message>
+        <source>Packing the files…</source>
+        <translation>Empaquetando los ficheros…</translation>
+    </message>
+    <message>
+        <source>Looking at the result…</source>
+        <translation>Mirando el resultado…</translation>
+    </message>
+</context>
+<context>
     <name>hexcore::detail::MemoryTool</name>
     <message>
         <source>Updating what it knows about you…</source>
@@ -5934,6 +6040,10 @@
 <context>
     <name>PanelDesk</name>
     <message>
+        <source>Unpacking…</source>
+        <translation>Descomprimiendo…</translation>
+    </message>
+    <message>
         <source>Show</source>
         <translation>Ver</translation>
     </message>
@@ -5944,6 +6054,10 @@
     <message>
         <source>Add files to the desk</source>
         <translation>Añadir ficheros a la mesa</translation>
+    </message>
+    <message>
+        <source>Text, Markdown, PDF and ZIP</source>
+        <translation>Texto, Markdown, PDF y ZIP</translation>
     </message>
     <message>
         <source>All files</source>
@@ -6000,10 +6114,6 @@
     <message>
         <source>Go back to it</source>
         <translation>Volver a ella</translation>
-    </message>
-    <message>
-        <source>Text, Markdown and PDF</source>
-        <translation>Texto, Markdown y PDF</translation>
     </message>
 </context>
 <context>

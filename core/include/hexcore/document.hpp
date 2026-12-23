@@ -14,7 +14,8 @@ struct Document {
 
 // Lee un documento para dárselo al modelo como texto: un PDF (el texto de sus
 // páginas, en orden) o cualquier fichero de texto (notas, Markdown, código, CSV…),
-// en UTF-8, UTF-16 con marca o, si no, Latin-1. No ejecuta ni interpreta nada de
+// en UTF-8, UTF-16 con marca o, si no, Latin-1. De un ZIP, la lista de lo que
+// lleva y dónde está (`describeZip`): sacarlo es otra cosa. No ejecuta ni interpreta nada de
 // lo que lee. Falla, diciendo por qué, con un fichero que no es texto, un PDF
 // protegido o un PDF sin texto (escaneado). El texto se corta en `kDocumentMaxChars`.
 bool loadDocument(const QString& path, Document* document, QString* error = nullptr);

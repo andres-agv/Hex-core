@@ -66,7 +66,7 @@ Rectangle {
         title: qsTr("Choose files")
         fileMode: FileDialog.OpenFiles
         nameFilters: (composerBox.chat.vision ? [qsTr("Images") + " (*.png *.jpg *.jpeg *.bmp *.gif *.webp)"] : [])
-            .concat([qsTr("Documents") + " (*.pdf *.txt *.md *.csv *.json *.log)", qsTr("All files") + " (*)"])
+            .concat([qsTr("Documents") + " (*.pdf *.txt *.md *.csv *.json *.log *.zip)", qsTr("All files") + " (*)"])
         onAccepted: {
             composerBox.chat.wake()
             composerBox.attachRequested(selectedFiles)

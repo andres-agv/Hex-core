@@ -26,14 +26,17 @@ QJsonObject documentDeclaration() {
         return QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
                            {QStringLiteral("description"), description}};
     };
-    QJsonObject format = text(QStringLiteral("pdf, docx (Word), txt (plain text) or md (Markdown)."));
+    QJsonObject format = text(QStringLiteral("pdf, docx (Word), txt (plain text), md (Markdown), or code for a "
+                                               "source code or data file, with its extension in name."));
     format.insert(QStringLiteral("enum"), QJsonArray{QStringLiteral("pdf"), QStringLiteral("docx"),
-                                                     QStringLiteral("txt"), QStringLiteral("md")});
+                                                     QStringLiteral("txt"), QStringLiteral("md"), QStringLiteral("code")});
     const QJsonObject properties{
-        {QStringLiteral("name"), text(QStringLiteral("The file name, without extension, in the person's language."))},
+        {QStringLiteral("name"), text(QStringLiteral("The file name, in the person's language. Without extension, "
+                                                     "except with format code: main.cpp, data.csv."))},
         {QStringLiteral("format"), format},
         {QStringLiteral("content"), text(QStringLiteral("The whole document in Markdown: headings, paragraphs, "
-                                                        "lists, tables, bold, code."))}};
+                                                        "lists, tables, bold, code. With format code, the exact "
+                                                        "text of the file and nothing else."))}};
     const QJsonObject parameters{
         {QStringLiteral("type"), QStringLiteral("object")},
         {QStringLiteral("properties"), properties},
@@ -44,8 +47,8 @@ QJsonObject documentDeclaration() {
         {QStringLiteral("function"),
          QJsonObject{{QStringLiteral("name"), QStringLiteral("create_document")},
                      {QStringLiteral("description"),
-                      QStringLiteral("Create a document file for the person (PDF, Word, plain text or Markdown) from "
-                                     "Markdown you write. It appears under your answer with buttons to view it and "
+                      QStringLiteral("Create a file for the person: a document (PDF, Word, plain text or Markdown) from "
+                                     "Markdown you write, or a code or data file (.cpp, .py, .html, .csv…). It appears under your answer with buttons to view it and "
                                      "save it.")},
                      {QStringLiteral("parameters"), parameters}}}};
 }
@@ -104,7 +107,11 @@ QString documentInstructions() {
         "report, a letter, a CV, a summary or notes on a topic), create it with create_document: put the whole document in its "
         "content as Markdown, with headings, lists and tables where they help. Do not paste the document in your "
         "answer as well: after creating it, say in one or two sentences what it contains. For normal answers, "
-        "code and explanations, write in the chat without tools. Spreadsheets (Excel) cannot be created yet.\n");
+        "explanations, write in the chat without tools. A program, a script, a web page or a data file that the "
+        "person is going to use goes in files, not pasted in the chat: call create_document once for each file, all "
+        "of them in the same answer, with format code and its real name (main.cpp, style.css, data.csv), never "
+        ".txt. Write code in the chat only for a short example or to explain something. Spreadsheets (Excel) cannot be created yet: offer a "
+        ".csv.\n");
 }
 
 QString imageInstructions() {
@@ -145,14 +152,17 @@ ToolResult createDocument(const ToolCall& call) {
     const auto argument = [&](const char* name) {
         return call.arguments.value(QLatin1String(name)).toString();
     };
-    const QString content = argument("content").trimmed();
-    const QString format = normalizedDocumentFormat(argument("format"));
+    // Un fichero de código o de datos va tal cual, con su extensión.
+    const QString code = codeFileName(argument("name"), argument("format"));
+    const QString content = code.isEmpty() ? argument("content").trimmed() : codeText(argument("content"));
+    const QString format = code.isEmpty() ? normalizedDocumentFormat(argument("format")) : QStringLiteral("code");
     if (format.isEmpty()) {
         result.failed = true;
-        result.text = QStringLiteral("Error: format must be pdf, docx, txt or md (spreadsheets cannot be created).");
+        result.text = QStringLiteral("Error: format must be pdf, docx, txt or md, or code with a text extension in name "
+                                     "(main.cpp, data.csv). Spreadsheets and programs already compiled cannot be created.");
         return result;
     }
-    if (content.isEmpty()) {
+    if (content.trimmed().isEmpty()) {
         result.failed = true;
         result.text = QStringLiteral("Error: create_document needs the whole document in content, as Markdown.");
         return result;
@@ -170,7 +180,7 @@ ToolResult createDocument(const ToolCall& call) {
                                                 QRegularExpression::MultilineOption);
         name = heading.match(content).captured(1);
     }
-    const QString file = documentFileName(name, format);
+    const QString file = code.isEmpty() ? documentFileName(name, format) : code;
     const QString title = QFileInfo(file).completeBaseName();
     result.extra.insert(QStringLiteral("document"), QJsonObject{{QStringLiteral("name"), file},
                                                                 {QStringLiteral("format"), format},
@@ -179,7 +189,9 @@ ToolResult createDocument(const ToolCall& call) {
     result.text = QStringLiteral("The document \"%1\" was created (%2) and is offered to the person under your "
                                  "answer, with buttons to view it and to save it on their computer. It contains: "
                                  "%3. Tell them in one or two sentences what it contains; do not paste it again.")
-                      .arg(file, format.toUpper(), describeDocument(content));
+                      .arg(file, code.isEmpty() ? format.toUpper() : QStringLiteral("saved exactly as you wrote it"),
+                           code.isEmpty() ? describeDocument(content)
+                                          : QStringLiteral("%1 lines").arg(content.trimmed().count(QLatin1Char('\n')) + 1));
     return result;
 }
 

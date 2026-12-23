@@ -6,6 +6,9 @@
 #include <QFileInfo>
 #include <QPdfDocument>
 #include <QStringDecoder>
+#include <QTemporaryFile>
+
+#include "zip_reader.hpp"
 
 namespace hexcore {
 
@@ -55,6 +58,17 @@ bool loadPdf(QIODevice& device, Document* document, QString* error) {
     return true;
 }
 
+// Un ZIP: la lista de lo que lleva. Un Word también empieza así, y no lo es.
+bool isZip(const QString& name, const QByteArray& start) {
+    return name.endsWith(QLatin1String(".zip"), Qt::CaseInsensitive) && start.startsWith(QByteArray("PK\x03\x04", 4));
+}
+
+bool loadZip(const QString& path, Document* document, QString* error) {
+    QString why;
+    document->text = detail::describeZip(path, &why);
+    return !document->text.isEmpty() || fail(error, tr("Could not open the ZIP: %1").arg(why));
+}
+
 bool loadText(QIODevice& device, Document* document, QString* error) {
     const QByteArray bytes = device.read(kMaxBytes);
     QString text;
@@ -83,12 +97,20 @@ bool loadDocument(const QString& path, Document* document, QString* error) {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
         return fail(error, tr("Could not open the document: %1").arg(file.errorString()));
+    if (isZip(path, file.peek(4)))
+        return loadZip(path, document, error);
     return file.peek(5) == "%PDF-" ? loadPdf(file, document, error) : loadText(file, document, error);
 }
 
 bool loadDocumentData(const QString& name, const QByteArray& bytes, Document* document, QString* error) {
     *document = {};
     document->name = name;
+    if (isZip(name, bytes)) {
+        QTemporaryFile file;
+        if (!file.open() || file.write(bytes) != bytes.size() || !file.flush())
+            return fail(error, tr("Could not open the document: %1").arg(file.errorString()));
+        return loadZip(file.fileName(), document, error);
+    }
     QBuffer buffer;
     buffer.setData(bytes);
     buffer.open(QIODevice::ReadOnly);

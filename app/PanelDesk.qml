@@ -16,10 +16,25 @@ PanelView {
     readonly property var desk: fileActions ? fileActions.chat.desk : null
     // Por qué no entró lo último que se quiso añadir.
     property string problem: ""
+    // Descomprimiendo un ZIP.
+    property bool unpacking: false
+    Connections {
+        target: view.fileActions ? view.fileActions.chat : null
+        function onZipOnDesk(problem) {
+            view.unpacking = false
+            view.problem = problem
+        }
+    }
 
     function addFiles(urls) {
         const problems = []
         for (const url of urls) {
+            // Un proyecto: se descomprime y entra lo que se puede leer.
+            if (/\.zip$/i.test(url.toString())) {
+                unpacking = true
+                view.fileActions.chat.unpackToDesk(url.toString())
+                continue
+            }
             const why = view.desk.add(url.toString())
             if (why !== "")
                 problems.push(why)
@@ -36,7 +51,7 @@ PanelView {
         title: qsTr("Add files to the desk")
         fileMode: FileDialog.OpenFiles
         currentFolder: StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
-        nameFilters: [qsTr("Text, Markdown and PDF") + " (*.md *.markdown *.txt *.text *.rst *.org *.tex *.csv *.pdf)",
+        nameFilters: [qsTr("Text, Markdown, PDF and ZIP") + " (*.md *.markdown *.txt *.text *.rst *.org *.tex *.csv *.pdf *.zip)",
                       qsTr("All files") + " (*)"]
         onAccepted: view.addFiles(selectedFiles)
     }
@@ -76,12 +91,19 @@ PanelView {
 
         Label {
             objectName: "deskEmpty"
-            visible: view.desk && view.desk.count === 0
+            visible: view.desk && view.desk.count === 0 && !view.unpacking
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: qsTr("Put here the files you want to work on in this conversation: chapters, notes, documentation. "
                        + "Hex sees their titles, reads what it needs and changes only the piece you ask for, keeping "
                        + "every previous version. You can also drop them here.")
+            color: Theme.textMuted
+        }
+
+        Label {
+            objectName: "deskUnpacking"
+            visible: view.unpacking
+            text: qsTr("Unpacking…")
             color: Theme.textMuted
         }
 

@@ -42,7 +42,7 @@ const int kMaxPlanNudges = 6;
 const int kPlanStale = 4;
 // Una respuesta así de larga con solo el último paso pendiente es el informe final.
 const int kReportChars = 300;
-// El contexto mínimo para que el modelo lleve la ficha de la persona.
+// El contexto mínimo para llevar la ficha de la persona, hacer ZIP y llenar la mesa.
 const int kNotesContext = 8192;
 // Lo que dio una llamada, para saber si repetirla cambió algo: sin las cifras
 // (tiempos, tamaños, números de proceso), que cambian aunque no cambie nada.
@@ -150,10 +150,11 @@ void ChatSession::chooseTools(bool web) {
         // perfil del modelo admite; las del chat no entran.
         if (canUseTools()) {
             tools = m_agent.allowed(m_agentProfile);
-            // El plan, con cualquier herramienta: sin ninguna no hay pasos que dar.
+            // El plan y empaquetar, con cualquier herramienta: sin ninguna no hay
+            // pasos que dar ni sabe qué hay en el equipo.
             if (!tools.isEmpty()) {
                 m_planTool->setUse(PlanTool::Use::Commands);
-                tools.prepend(m_planTool);
+                tools.append({m_planTool, m_filePacker});
             }
         }
     } else if (canUseTools()) {
@@ -175,7 +176,8 @@ void ChatSession::chooseTools(bool web) {
             m_keepNotes = persistent() && m_memory && m_memory->takesNotes() && contextLength() >= kNotesContext;
         if (m_keepNotes)
             tools.append(m_memoryTool);
-        tools.append(m_documentTool);
+        tools.append(contextLength() < kNotesContext ? QList<ChatTool*>{m_documentTool}
+                                                     : QList<ChatTool*>{m_documentTool, m_zipTool, m_toDeskTool});
         // Con el motor de otro equipo el modelo de imagen es un nombre de
         // fichero de allí: aquí no está, y no hay que buscarlo.
         if (m_imageChat && !m_images.model().isEmpty() &&
@@ -403,9 +405,10 @@ void ChatSession::runNextTool() {
             result.failed = true;
             toolFinished(result);
         };
-        // Con plan, el más alto; en el agente o con la mesa, encadenar es el trabajo.
+        ChatTool* tool = m_toolBox.find(call.name);
+        // Con plan, el más alto; en el agente, con la mesa o creando ficheros, encadenar es el trabajo.
         const int limit = planning()                                         ? kMaxPlanToolCalls
-                          : agent() || m_toolBox.isActive(m_deskTool) ? kMaxAgentToolCalls
+                          : agent() || m_toolBox.isActive(m_deskTool) || (tool && tool->builds()) ? kMaxAgentToolCalls
                                                                              : kMaxToolCalls;
         if (++m_turn.toolCallsMade > limit) {
             refuse(QStringLiteral("Error: the limit of %1 tool calls for this message has been reached. "
@@ -415,7 +418,6 @@ void ChatSession::runNextTool() {
         // La misma llamada con los mismos argumentos daría lo mismo.
         const QString made = call.name + QLatin1Char(' ') +
                              QString::fromUtf8(QJsonDocument(call.arguments).toJson(QJsonDocument::Compact));
-        ChatTool* tool = m_toolBox.find(call.name);
         if (m_turn.callsMade.contains(made) && !(tool && tool->repeatable(call))) {
             refuse(QStringLiteral("Error: you already made this same call in this message, and its result is above. "
                                   "Use that result, try something different, or answer now with what you have."));
@@ -465,6 +467,9 @@ void ChatSession::runNextTool() {
         return;
     }
     const QJsonArray round = closeRound();
+    // La mesa se llenó en esta vuelta (`to_desk`): ya puede trabajar en ella.
+    if (!agent() && !m_desk.isEmpty() && !m_toolBox.isActive(m_deskTool))
+        chooseTools(m_turn.web);
     // Mientras sigue, lo que diga la herramienta de la última llamada.
     const ChatTool* last = round.isEmpty() ? nullptr
                                            : m_toolBox.find(round.last()[QLatin1String("name")].toString());
@@ -542,7 +547,7 @@ bool ChatSession::stopTools() {
         return true;
     }
     const bool changed = std::any_of(m_turn.results.cbegin(), m_turn.results.cend(), [](const ToolResult& r) {
-        return r.permission.value(QLatin1String("allowed")).toBool() && !r.failed;
+        return !r.failed && (r.permission.value(QLatin1String("allowed")).toBool() || r.extra.contains(QLatin1String("made")));
     });
     if (!changed)
         return false;

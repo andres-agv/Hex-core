@@ -47,6 +47,8 @@ struct ToolResult {
     //   `show`: la ruta de un fichero del equipo que se le pone delante a la
     //       persona, en el panel lateral de la ventana.
     //   `page`: la dirección de una página que se le abre ahí mismo.
+    //   `made`: cambió algo en el equipo sin preguntar (un ZIP nuevo): parar el
+    //       turno no lo olvida.
     // Otras claves se guardan igual, para quien las quiera leer después.
     QJsonObject extra;
     // Lo que contestó la persona si la herramienta pidió permiso: `allowed`, el
@@ -168,6 +170,10 @@ public:
     // cambiando, es `cancel`.
     virtual void wrapUp() { cancel(); }
 
+    // Si lo suyo es escribir algo para la persona, que pueden ser muchas llamadas
+    // (un proyecto, un fichero cada una): su tope por mensaje es el alto.
+    virtual bool builds() const { return false; }
+
     // Si `name` es una de sus funciones.
     bool handles(const QString& name) const;
     // Los nombres de sus funciones.
@@ -212,7 +218,7 @@ public:
     // Los nombres de las funciones de este mensaje, para decírselos al modelo.
     QStringList names() const;
     // Lo que se enseña mientras escribe una llamada, de la que se nombra en lo
-    // escrito hasta ahora o, si aún no se ve, de la primera de este mensaje.
+    // escrito hasta ahora; vacío si aún no se ve cuál es.
     ToolActivity writing(const QString& partial) const;
 
 private:

@@ -13,8 +13,14 @@ namespace hexcore {
 //   numeradas, tablas, enlaces), escrito a mano: es XML dentro de un zip.
 // - txt: texto plano, sin marcas de Markdown.
 // - md: el Markdown tal cual.
+//
+// - code: un fichero de texto con su propia extensión (main.cpp, datos.csv,
+//   Makefile): su texto tal cual, sin leerlo como Markdown.
+//
+// `writeDocument` escribe además los ZIP de `create_zip`: con el formato «zip»,
+// el contenido es la lista de lo que lleva, en JSON, y no Markdown.
 
-// Los formatos que se saben crear, en minúsculas.
+// Los que se hacen con Markdown, en minúsculas.
 QStringList documentFormats();
 
 // El formato tal como lo diga el modelo («PDF», «word», «.docx», «texto»…) en
@@ -24,6 +30,14 @@ QString normalizedDocumentFormat(const QString& format);
 // El nombre del fichero: el que propuso el modelo, sin caracteres que no valen
 // en un nombre de fichero y con la extensión del formato.
 QString documentFileName(const QString& name, const QString& format);
+
+// El nombre de un fichero que va tal cual (formato «code»), con su extensión: la
+// que lleva `name` o la del lenguaje que diga `format` («cpp», «python»). Vacío
+// si no es uno de esos: se pidió un PDF o un Word, o es texto corriente.
+QString codeFileName(const QString& name, const QString& format);
+// El texto de uno de esos, sin la valla de código que algún modelo le pone
+// alrededor (```cpp … ```).
+QString codeText(const QString& content);
 
 // Lo que lleva el documento, contado sobre el Markdown y en inglés (es para el
 // modelo): títulos, tablas, elementos de lista, palabras. No necesita pantalla.

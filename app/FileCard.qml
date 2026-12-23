@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import HexCore.Backend
 
 // Un archivo de la web que el modelo le ofrece a la persona: qué es, cuánto
 // ocupa y de dónde viene, y el botón para guardarlo. No se baja hasta que
@@ -9,9 +10,6 @@ Rectangle {
     property var file: ({})
     // Quien guarda y abre los archivos, y sabe dónde quedó cada uno.
     required property FileActions fileActions
-    // Lo que no se abre con un clic porque se ejecutaría: de esos se abre la carpeta.
-    readonly property var runnableSuffixes: ["exe", "msi", "bat", "cmd", "com", "scr", "ps1", "vbs", "js",
-        "jse", "wsf", "hta", "lnk", "jar", "appimage", "sh", "deb", "rpm", "apk", "dmg", "pkg", "reg"]
     // Un tamaño en bytes para la persona; vacío si no se sabe.
     function sizeText(bytes) {
         if (bytes === undefined || bytes < 0)
@@ -67,7 +65,8 @@ Rectangle {
             }
             Label {
                 objectName: "fileDetails"
-                text: card.file.document ? qsTr("Written by the model")
+                text: card.file.format === "zip" ? qsTr("Packed by the model")
+                                         : card.file.document ? qsTr("Written by the model")
                                          : [card.sizeText(card.file.size), card.file.host].filter(part => part).join("  ·  ")
                 font.pixelSize: 11
                 color: Theme.textDim
@@ -108,8 +107,7 @@ Rectangle {
         HxButton {
             objectName: "openFile"
             readonly property string path: card.fileActions.savedFiles[card.file.url] || ""
-            readonly property bool runnable: card.runnableSuffixes.indexOf(
-                path.substring(path.lastIndexOf(".") + 1).toLowerCase()) >= 0
+            readonly property bool runnable: FilePreview.runnable(path)
             anchors.verticalCenter: parent.verticalCenter
             visible: path !== ""
             kind: "quiet"
@@ -119,7 +117,7 @@ Rectangle {
             leftPadding: 12
             rightPadding: 12
             hint: path
-            onClicked: runnable ? Qt.openUrlExternally(Helpers.localFile(path.substring(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")))))
+            onClicked: runnable ? card.fileActions.openFolder(path)
                                 : card.fileActions.open(path)
         }
     }

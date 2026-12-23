@@ -12,6 +12,11 @@ namespace {
 const QHash<QString, QString>& languages() {
     static const QHash<QString, QString> map{
         {"c", "c"}, {"h", "c"}, {"cpp", "cpp"}, {"cc", "cpp"}, {"cxx", "cpp"}, {"hpp", "cpp"}, {"hh", "cpp"},
+        {"hxx", "cpp"}, {"ipp", "cpp"}, {"ino", "cpp"}, {"cu", "cpp"}, {"glsl", "cpp"}, {"hlsl", "cpp"},
+        {"kts", "kotlin"}, {"pyw", "python"}, {"pyi", "python"}, {"cjs", "javascript"}, {"mts", "typescript"},
+        {"sass", "css"}, {"less", "css"}, {"xsl", "xml"}, {"xsd", "xml"}, {"xaml", "xml"}, {"csproj", "xml"},
+        {"plist", "xml"}, {"jsonl", "json"}, {"geojson", "json"}, {"webmanifest", "json"}, {"ipynb", "json"},
+        {"properties", "ini"}, {"editorconfig", "ini"}, {"psm1", "powershell"}, {"sty", "latex"},
         {"cs", "csharp"}, {"java", "java"}, {"kt", "kotlin"}, {"go", "go"}, {"rs", "rust"}, {"swift", "swift"},
         {"py", "python"}, {"rb", "ruby"}, {"php", "php"}, {"lua", "lua"}, {"pl", "perl"}, {"r", "r"},
         {"js", "javascript"}, {"mjs", "javascript"}, {"jsx", "javascript"}, {"ts", "typescript"}, {"tsx", "typescript"},
@@ -24,7 +29,20 @@ const QHash<QString, QString>& languages() {
 }
 
 const QStringList kImages{"png", "jpg", "jpeg", "gif", "bmp", "webp"};
-const QStringList kPlain{"txt", "log", "csv", "tsv", "text", "nfo", "srt", "env", "gitignore"};
+// Los demás que son texto: código sin colores, datos y ficheros de un proyecto.
+const QStringList kPlain{"txt", "log", "csv", "tsv", "text", "nfo", "srt", "vtt", "env", "gitignore", "gitattributes",
+                         "dockerignore", "vue", "svelte", "astro", "dart", "scala", "groovy", "gradle", "zig", "nim",
+                         "hs", "ml", "clj", "ex", "exs", "erl", "jl", "f90", "pas", "vb", "vbs", "ahk", "asm", "s",
+                         "m", "mm", "sol", "v", "sv", "vhd", "lisp", "el", "scm", "vim", "fish", "awk", "sed", "mk",
+                         "pro", "pri", "tf", "hcl", "nix", "proto", "graphql", "prisma", "rst", "adoc", "bib", "ics",
+                         "vcf", "gpx", "kml", "po", "service", "desktop", "reg", "lock", "sln", "vert", "frag",
+                         "tscn", "tres", "godot", "gcode", "scad", "obj", "ejs", "hbs", "twig", "jinja", "http"};
+// Los que se conocen por el nombre entero, sin extensión.
+const QStringList kNamed{"makefile", "dockerfile", "procfile", "jenkinsfile", "gemfile", "rakefile", "vagrantfile",
+                         "license", "readme", "changelog"};
+// Lo que se ejecuta al abrirlo con el equipo.
+const QStringList kRunnable{"exe", "msi", "bat", "cmd", "com", "scr", "ps1", "vbs", "js", "jse", "wsf", "hta", "lnk",
+                            "jar", "appimage", "sh", "deb", "rpm", "apk", "dmg", "pkg", "reg", "ahk", "desktop"};
 
 // Sin bytes nulos en lo primero que se lee: texto.
 bool looksLikeText(const QString& path) {
@@ -65,6 +83,36 @@ QString FilePreview::language(const QString& path) {
     if (name == QLatin1String("dockerfile") || name == QLatin1String("makefile"))
         return name;
     return languages().value(info.suffix().toLower());
+}
+
+QString FilePreview::suffixFor(const QString& language) {
+    static const QHash<QString, QString> suffixes = {
+        {"python", "py"}, {"py", "py"}, {"python3", "py"}, {"c", "c"}, {"cpp", "cpp"}, {"c++", "cpp"},
+        {"cc", "cpp"}, {"h", "h"}, {"hpp", "hpp"}, {"arduino", "ino"}, {"ino", "ino"}, {"cs", "cs"},
+        {"csharp", "cs"}, {"c#", "cs"}, {"java", "java"}, {"kotlin", "kt"}, {"kt", "kt"}, {"swift", "swift"},
+        {"js", "js"}, {"javascript", "js"}, {"jsx", "jsx"}, {"mjs", "mjs"}, {"ts", "ts"}, {"typescript", "ts"},
+        {"tsx", "tsx"}, {"go", "go"}, {"golang", "go"}, {"rust", "rs"}, {"rs", "rs"}, {"php", "php"},
+        {"dart", "dart"}, {"glsl", "glsl"}, {"hlsl", "hlsl"}, {"cuda", "cu"}, {"cu", "cu"}, {"scala", "scala"},
+        {"qml", "qml"}, {"zig", "zig"}, {"bash", "sh"}, {"sh", "sh"}, {"shell", "sh"}, {"zsh", "zsh"},
+        {"powershell", "ps1"}, {"ps1", "ps1"}, {"pwsh", "ps1"}, {"bat", "bat"}, {"cmd", "cmd"}, {"batch", "bat"},
+        {"ruby", "rb"}, {"rb", "rb"}, {"yaml", "yaml"}, {"yml", "yml"}, {"toml", "toml"}, {"ini", "ini"},
+        {"r", "r"}, {"perl", "pl"}, {"lua", "lua"}, {"sql", "sql"}, {"html", "html"}, {"htm", "html"},
+        {"xml", "xml"}, {"svg", "svg"}, {"vue", "vue"}, {"css", "css"}, {"scss", "scss"}, {"json", "json"},
+        {"markdown", "md"}, {"md", "md"}, {"csv", "csv"}, {"gdscript", "gd"}, {"cmake", "cmake"},
+        {"dockerfile", "Dockerfile"}, {"makefile", "mk"}, {"haskell", "hs"}, {"diff", "diff"}};
+    return suffixes.value(language.toLower(), QStringLiteral("txt"));
+}
+
+bool FilePreview::isText(const QString& name) {
+    const QFileInfo info(name);
+    const QString suffix = info.suffix().toLower();
+    return !language(name).isEmpty() || kPlain.contains(suffix) || suffix == QLatin1String("html") ||
+           suffix == QLatin1String("htm") || suffix == QLatin1String("md") || suffix == QLatin1String("markdown") ||
+           kNamed.contains(info.fileName().toLower());
+}
+
+bool FilePreview::runnable(const QString& path) {
+    return kRunnable.contains(QFileInfo(path).suffix().toLower());
 }
 
 QVariantMap FilePreview::text(const QString& path) {

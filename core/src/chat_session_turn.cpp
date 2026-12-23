@@ -90,6 +90,7 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
     // El turno empieza de cero: nada del anterior llega a este.
     m_turn = {};
     m_turn.phase = TurnState::Phase::Preparing;
+    m_turn.web = web;
     m_turn.user = chatMessage(QStringLiteral("user"), trimmed, pictures, papers);
     {
         ChatEvent started;

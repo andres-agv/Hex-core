@@ -1,6 +1,8 @@
 #include "hexcore/document_writer.hpp"
 
 #include "document_content.hpp"
+#include "hexcore/file_preview.hpp"
+#include "zip_tool.hpp"
 
 #include <QFile>
 #include <QFileInfo>
@@ -52,6 +54,53 @@ QString documentFileName(const QString& name, const QString& format) {
     return base + QLatin1Char('.') + format;
 }
 
+QString codeFileName(const QString& name, const QString& format) {
+    const QString asked = format.trimmed().toLower().remove(QRegularExpression(QStringLiteral("^\\.")));
+    const QString kind = normalizedDocumentFormat(asked);
+    if (kind == QLatin1String("pdf") || kind == QLatin1String("docx"))
+        return {};
+    static const QRegularExpression forbidden(QStringLiteral("[:*?\"<>|\\x00-\\x1f]"));
+    QString file = QFileInfo(QString(name).replace(QLatin1Char('\\'), QLatin1Char('/'))).fileName();
+    file = file.replace(forbidden, QStringLiteral(" ")).simplified();
+    while (file.endsWith(QLatin1Char('.')))
+        file.chop(1);
+    // «main.cpp.txt», de cuando solo sabía hacer .txt; «CMakeLists.txt» se llama así.
+    static const QStringList prose{QStringLiteral("txt"), QStringLiteral("text"), QStringLiteral("md"), QStringLiteral("markdown")};
+    static const QStringList named{QStringLiteral("cmakelists.txt"), QStringLiteral("requirements.txt"),
+                                   QStringLiteral("robots.txt"), QStringLiteral("llms.txt")};
+    const auto own = [&](const QString& candidate) {
+        return named.contains(candidate.toLower()) ||
+               (FilePreview::isText(candidate) && !prose.contains(QFileInfo(candidate).suffix().toLower()));
+    };
+    const QString bare = QFileInfo(file).completeBaseName();
+    if (!own(file) && prose.contains(QFileInfo(file).suffix().toLower()) && bare.contains(QLatin1Char('.')) && own(bare))
+        file = bare;
+    if (file.size() > 100)
+        return {};
+    if (own(file))
+        return file;
+    // La extensión la dice el formato: «cpp», «.csv», «python».
+    if (!kind.isEmpty() || asked.isEmpty() || file.isEmpty())
+        return {};
+    const QString known = FilePreview::suffixFor(asked);
+    const QString suffix = known == QLatin1String("txt") ? asked : known;
+    if (suffix == QLatin1String("Dockerfile"))
+        return suffix;
+    static const QRegularExpression plain(QStringLiteral("^[a-z0-9]{1,12}$"));
+    const QString made = file + QLatin1Char('.') + suffix;
+    return plain.match(suffix).hasMatch() && own(made) ? made : QString();
+}
+
+QString codeText(const QString& content) {
+    static const QRegularExpression fence(
+        QStringLiteral("^\\s*(`{3,}|~{3,})[^\\n`]*\\n(.*?)\\n?[ \\t]*\\1\\s*$"), QRegularExpression::DotMatchesEverythingOption);
+    const QRegularExpressionMatch match = fence.match(content);
+    // Con otra valla dentro son varios bloques: no es la de fuera.
+    if (match.hasMatch() && !match.captured(2).contains(QLatin1Char('\n') + match.captured(1)))
+        return match.captured(2);
+    return content;
+}
+
 QString describeDocument(const QString& markdown) {
     static const QRegularExpression heading(QStringLiteral("^\\s{0,3}(#{1,6})\\s+(.+?)\\s*#*\\s*$"));
     static const QRegularExpression separator(QStringLiteral("^\\s*\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?\\s*$"));
@@ -98,8 +147,11 @@ QString describeDocument(const QString& markdown) {
 }
 
 QString writeDocument(const QString& format, const QString& title, const QString& markdown, const QString& path) {
+    if (format == QLatin1String("zip"))
+        return detail::writeZip(markdown, path);
+    const bool code = format == QLatin1String("code");
     const QString kind = normalizedDocumentFormat(format);
-    if (kind.isEmpty())
+    if (kind.isEmpty() && !code)
         return QStringLiteral("unknown format: %1").arg(format);
     if (kind == QLatin1String("pdf")) {
         // QPdfWriter no dice si pudo escribir: se mira antes que se puede.

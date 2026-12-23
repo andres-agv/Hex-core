@@ -1,7 +1,9 @@
 // El panel lateral de la ventana: ficheros del equipo abiertos al lado de la
 // conversación, cada clase con su vista, y el encierro del HTML.
+#include "hexcore/file_packer.hpp"
 #include "window_test_support.hpp"
 
+#include <QScopeGuard>
 #include <QFile>
 #include <QFileInfo>
 #include <QPainter>
@@ -242,6 +244,87 @@ private slots:
         }
         QCOMPARE(catcher.urls.size(), 0);
         QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
+    }
+
+    // Un proyecto sale en archivos sueltos, y un botón los pasa todos a la mesa.
+    void loCreadoPasaALaMesaDeUnaVez() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        window->resize(1300, 850);
+        const auto file = [](const char* name, const char* content) {
+            return QStringLiteral("{\"name\":\"create_document\",\"arguments\":{\"name\":\"%1\",\"format\":\"code\","
+                                  "\"content\":\"%2\"}}").arg(QLatin1String(name), QLatin1String(content));
+        };
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--ctx", "30000", "--reply", "Listo: tres ficheros.", "--tools", "--calls",
+                    QLatin1Char('[') + QStringList{file("main.cpp", "int main() {}"), file("juego.h", "#pragma once"),
+                                                   file("CMakeLists.txt", "project(juego)")}.join(QLatin1Char(',')) + QLatin1Char(']')});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        window->findChild<QObject*>("input")->setProperty("text", QStringLiteral("hazme un juego"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("fileName"), QStringLiteral("CMakeLists.txt")));
+        QQuickItem* button = nullptr;
+        QTRY_VERIFY((button = paintedWith(window->contentItem(), QStringLiteral("toDesk"), QStringLiteral("Pasar los 3 a la mesa"))));
+        const auto shot = [&](const char* name) {
+            const QString shots = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+            if (!shots.isEmpty() && QTest::qWaitForWindowExposed(window)) {
+                QTest::qWait(500);
+                window->grabWindow().save(QDir(shots).filePath(QLatin1String(name)));
+            }
+        };
+        shot("proyecto_suelto.png");
+        QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+        QCOMPARE(chat.desk()->count(), 3);
+        const auto clean = qScopeGuard([folder = QFileInfo(chat.desk()->files().first()).absolutePath()] { QDir(folder).removeRecursively(); });
+        auto* tabs = window->findChild<PanelTabs*>("openTabs");
+        QVERIFY(tabs);
+        QTRY_VERIFY(!button->isVisible());
+        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("downloadNote"),
+                             QStringLiteral("En la mesa, en ") + QDir::toNativeSeparators(QFileInfo(chat.desk()->files().first()).absolutePath())));
+        shot("proyecto_en_la_mesa.png");
+    }
+
+    // Un ZIP soltado en la mesa se descomprime y entra; uno roto lo dice.
+    void unZipSoltadoEnLaMesa() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("juego/src/main.cpp"), "int main() {}\n") ||
+                (QDir(dir.path()).mkpath("juego/src") && write(dir.filePath("juego/src/main.cpp"), "int main() {}\n")));
+        hexcore::FilePacker packer;
+        QSignalSpy packed(&packer, &hexcore::ChatTool::finished);
+        hexcore::ToolCall call;
+        call.name = QStringLiteral("pack_files");
+        call.arguments = {{"paths", QJsonArray{dir.filePath("juego")}}};
+        packer.run(call, {});
+        QVERIFY(!packed.isEmpty() || packed.wait(10000));
+        QVERIFY(write(dir.filePath("roto.zip"), "nada"));
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        window->resize(1300, 850);
+        auto* tabs = window->findChild<PanelTabs*>("openTabs");
+        QVERIFY(tabs);
+        tabs->openDesk();
+        QQuickItem* desk = nullptr;
+        QTRY_VERIFY((desk = shown(window->contentItem(), QStringLiteral("panelDesk"))));
+        const auto drop = [&](const char* name) {
+            return QMetaObject::invokeMethod(desk, "addFiles", Q_ARG(QVariant, QVariant(QVariantList{QUrl::fromLocalFile(dir.filePath(QLatin1String(name)))})));
+        };
+        QVERIFY(drop("juego.zip"));
+        QTRY_COMPARE(chat.desk()->count(), 1);
+        const auto clean = qScopeGuard([root = QFileInfo(chat.desk()->files().first()).dir().absoluteFilePath("..")] { QDir(root).removeRecursively(); });
+        QTRY_VERIFY(!desk->property("unpacking").toBool());
+        QVERIFY(paints(desk, QStringLiteral("main.cpp")));
+        QVERIFY(drop("roto.zip"));
+        QTRY_VERIFY(desk->property("problem").toString().startsWith(QStringLiteral("roto.zip no se ha podido descomprimir")));
+        QCOMPARE(chat.desk()->count(), 1);
     }
 
     // La mesa de trabajo del chat: la primera pestaña, con los ficheros puestos;

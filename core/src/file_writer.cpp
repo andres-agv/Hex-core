@@ -9,6 +9,7 @@
 
 #include "disk_walk.hpp"
 #include "hexcore/document_writer.hpp"
+#include "hexcore/file_preview.hpp"
 #include "hexcore/trash_tool.hpp"
 
 namespace hexcore {
@@ -30,7 +31,7 @@ FileWriter::FileWriter(QObject* parent) : ConfirmedTool(parent) {}
 
 ToolInfo FileWriter::info() const {
     return {QStringLiteral("write_files"), tr("Create files"),
-            tr("Writes a document where you say (text, Markdown, Word or PDF) and offers it under the answer, "
+            tr("Writes a file where you say (text, Markdown, Word, PDF or code) and offers it under the answer, "
                "also on the phone. It never overwrites anything, and asks you first."),
             true, QStringLiteral("files"), QStringLiteral("save")};
 }
@@ -41,7 +42,7 @@ QJsonArray FileWriter::declarations() const {
         {QStringLiteral("function"),
          QJsonObject{{QStringLiteral("name"), QStringLiteral("create_file")},
                      {QStringLiteral("description"),
-                      QStringLiteral("Creates a document on this computer. When you call it, the app asks the person "
+                      QStringLiteral("Creates a document or a code file on this computer. When you call it, the app asks the person "
                                      "for permission and tells you whether they gave it: call it directly, without "
                                      "asking them yourself first.")},
                      {QStringLiteral("parameters"),
@@ -49,9 +50,12 @@ QJsonArray FileWriter::declarations() const {
                                   {QStringLiteral("properties"),
                                    QJsonObject{{QStringLiteral("path"),
                                                 text(QStringLiteral("Full path of the new file. Its extension is the "
-                                                                    "format: .txt, .md, .docx (Word) or .pdf."))},
+                                                                    "format: .txt, .md, .docx (Word), .pdf, or the one "
+                                                                    "of a code or data file (.cpp, .py, .html, "
+                                                                    ".csv)."))},
                                                {QStringLiteral("content"),
-                                                text(QStringLiteral("The whole document, written in Markdown."))},
+                                                text(QStringLiteral("The whole document, written in Markdown; for a code "
+                                                                    "or data file, its exact text."))},
                                                {QStringLiteral("title"),
                                                 text(QStringLiteral("Optional title of the document."))}}},
                                   {QStringLiteral("required"),
@@ -62,7 +66,8 @@ QString FileWriter::instructions() const {
     return QStringLiteral(
         "You can create a document on this computer with create_file: give the full path, with the extension "
         "of the format (.txt, .md, .docx or .pdf; .txt if the person does not say), and the whole text in "
-        "content. Call it when the person asks you to write, save or leave a file somewhere; to make a note or "
+        "content. Code and data files keep their real extension (.cpp, .py, .html, .csv), never .txt, and content "
+        "is their exact text. Call it when the person asks you to write, save or leave a file somewhere; to make a note or "
         "a reminder, write what they told you, and ask what it should say only if they did not say. Nothing is "
         "ever overwritten: if the file exists, choose another name. The file is offered under your answer, "
         "where they can open it or download it from the phone.\n");
@@ -96,9 +101,11 @@ bool FileWriter::prepare(const ToolCall& call, const Work&, ToolPermission* ask,
         *error = QStringLiteral("Error: path must be the full path of the new file, with its name.");
         return false;
     }
-    const QString format = normalizedDocumentFormat(info.suffix());
+    const bool code = codeFileName(info.fileName(), QString()) == info.fileName();
+    const QString format = code ? QStringLiteral("code") : normalizedDocumentFormat(info.suffix());
     if (format.isEmpty()) {
-        *error = QStringLiteral("Error: %1 does not end in a format that can be written: use .txt, .md, .docx or .pdf.")
+        *error = QStringLiteral("Error: %1 does not end in a format that can be written: use .txt, .md, .docx or .pdf, "
+                                "or the extension of a code or data file.")
                      .arg(native(path));
         return false;
     }
@@ -123,16 +130,17 @@ bool FileWriter::prepare(const ToolCall& call, const Work&, ToolPermission* ask,
     m_path = path;
     m_format = format;
     m_title = call.arguments.value(QLatin1String("title")).toString().trimmed();
-    m_content = content;
+    m_content = code ? codeText(content) : content;
     const bool folder = QFileInfo(info.absolutePath()).isDir();
     ask->items.append(QVariantMap{{QStringLiteral("path"), native(path)}, {QStringLiteral("size"), QString()},
                                   {QStringLiteral("folder"), false}, {QStringLiteral("files"), 0}});
     ask->title = tr("Create this file?");
     ask->text = (folder ? tr("The agent wants to create this %1 document with what it wrote.")
                         : tr("The agent wants to create this %1 document with what it wrote, and its folder."))
-                    .arg(format.toUpper());
-    // Nunca pisa nada: se puede aceptar solo.
-    ask->safe = true;
+                    .arg(code ? info.suffix().isEmpty() ? tr("text") : info.suffix().toUpper() : format.toUpper());
+    // Nunca pisa nada: se puede aceptar solo, menos lo que se ejecutaría (un
+    // .bat en la carpeta de inicio).
+    ask->safe = !FilePreview::runnable(path);
     ask->accept = tr("Create it");
     ask->decline = tr("Do not create it");
     return true;
@@ -163,7 +171,7 @@ QString FileWriter::perform(const ToolCall&, const Work&, bool* failed) {
     }
     return QStringLiteral("Created %1 (%2, %3). It is offered under your answer, where the person can open it or "
                           "download it from the phone.")
-        .arg(native(m_path), m_format.toUpper(), sizeText(QFileInfo(m_path).size()));
+        .arg(native(m_path), m_format == QLatin1String("code") ? QStringLiteral("code") : m_format.toUpper(), sizeText(QFileInfo(m_path).size()));
 }
 
 // Su ficha, como la de `show_file`: un fichero de este equipo.

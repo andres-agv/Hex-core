@@ -73,6 +73,10 @@ Item {
             "read_text_file": qsTr("File read"),
             "search_in_files": qsTr("Searched inside files"),
             "create_file": qsTr("File created"),
+            "create_zip": qsTr("ZIP created"),
+            "to_desk": qsTr("Put on the desk"),
+            "pack_files": qsTr("Files packed"),
+            "unpack_zip": qsTr("ZIP unpacked"),
             "update_plan": qsTr("Plan updated"),
             "remember": qsTr("Noted about you"),
             "correct": qsTr("Note corrected"),
@@ -604,6 +608,19 @@ Item {
                         width: Math.min(implicitWidth, body.width)
                     }
                 }
+            }
+            // De una vez, a la mesa: para seguir trabajando en ellos.
+            HxButton {
+                objectName: "toDesk"
+                readonly property var pending: entry.fileActions.deskable(parent.files)
+                visible: pending.length > 0
+                text: pending.length === 1 ? qsTr("Put it on the desk") : qsTr("Put all %1 on the desk").arg(pending.length)
+                font.pixelSize: Theme.fontSmall
+                padding: 5
+                leftPadding: 12
+                rightPadding: 12
+                hint: qsTr("Go on working on it with Hex, without downloading it")
+                onClicked: entry.fileActions.putOnDesk(pending)
             }
         }
     }

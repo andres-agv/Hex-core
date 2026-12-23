@@ -61,7 +61,7 @@ private slots:
         QVERIFY(web.asked.isEmpty());
 
         const QString prompt = textAt(chat, 1);
-        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;web_open;weather;create_document;</tools><system>")),
+        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;web_open;weather;create_document;create_zip;to_desk;</tools><system>")),
                  qPrintable(prompt.left(200)));
         QVERIFY2(prompt.contains(QStringLiteral("Weather in Toledo (Castilla-La Mancha, España), from Open-Meteo.")), qPrintable(prompt));
         QVERIFY(prompt.contains(WeatherWeb::day(1) + QStringLiteral(" (") +
@@ -163,7 +163,7 @@ private slots:
         QVERIFY(startReady(chat, asks(QStringLiteral("Toledo"))));
         chat.send(QStringLiteral("que tiempo hace en Toledo"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
-        QVERIFY2(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)create_document;</tools><system>")),
+        QVERIFY2(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)create_document;create_zip;to_desk;</tools><system>")),
                  qPrintable(textAt(chat, 1).left(200)));
         QVERIFY(web.readUrls.isEmpty());
         QVERIFY(cardsAt(chat, 1).isEmpty());

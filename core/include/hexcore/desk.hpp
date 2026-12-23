@@ -52,6 +52,13 @@ public:
     // Añade un fichero (ruta o dirección `file:`). Devuelve por qué no se
     // pudo, ya en el idioma de la persona, o vacío si está (también si ya estaba).
     Q_INVOKABLE QString add(const QString& pathOrUrl);
+    // Varios de una vez (un proyecto). Devuelve los que han entrado; los que no
+    // son texto ni PDF, no.
+    QStringList addAll(const QStringList& paths);
+    // Dónde se guarda lo que no tiene otro sitio: Documentos/Hex.
+    static QString homeFolder();
+    // Cambia cada vez que se pone la mesa de otra conversación (`open`).
+    quint64 opened() const { return m_opened; }
     // Lo quita de la mesa; el fichero no se toca.
     Q_INVOKABLE void remove(const QString& path);
     QStringList files() const;
@@ -69,7 +76,8 @@ public:
     // El fichero al que se refiere el modelo con `name`: el nombre del índice,
     // el nombre a secas o la ruta. Vacío si ninguno de la mesa.
     QString find(const QString& name) const;
-    // Cómo se llama en el índice: el nombre; con dos iguales, con su carpeta.
+    // Cómo se llama en el índice: el nombre; con dos iguales, con las carpetas
+    // que hagan falta para distinguirlos.
     QString label(const QString& path) const;
     bool editable(const QString& path) const;
 
@@ -82,6 +90,11 @@ public:
     // de la mesa o, con la mesa vacía, en Documentos/Hex. No pisa a ninguno: si
     // el nombre está cogido lleva un número. Queda en la mesa.
     bool create(const QString& name, const QString& text, QString* path, QString* why);
+    // Uno que el modelo ya creó en el chat. Si en la mesa hay uno con ese nombre,
+    // se pone al día (como `write`, guardando su versión); si no, es un fichero
+    // nuevo como el de `create`, pero con la mesa vacía va en una carpeta propia,
+    // `project`, para que un proyecto no se mezcle con otro.
+    bool adopt(const QString& name, const QString& text, const QString& project, QString* path, QString* why);
     // Uno que llega de fuera (subido desde el móvil), tal cual, en el mismo
     // sitio que `create`. Si la mesa no sabe trabajar con él no se queda: se
     // borra y `why` dice por qué, en el idioma de la persona.
@@ -118,14 +131,15 @@ private:
     void look(Entry& entry) const;
     void save();
     QString historyFor(const QString& path) const;
-    // Dónde iría un fichero nuevo con ese nombre (ver `create`); vacío si el
+    // Dónde iría un fichero nuevo con ese nombre (ver `create` y `adopt`); vacío si el
     // nombre no vale.
-    QString freeName(const QString& name, QString* why) const;
+    QString freeName(const QString& name, QString* why, const QString& project = {}) const;
     bool keepVersion(const QString& path, QString* version, QString* why);
     qsizetype rowOf(const QString& path) const;
 
     ConversationStore* m_store = nullptr;
     qint64 m_conversation = 0;
+    quint64 m_opened = 0;
     QList<Entry> m_files;
 };
 

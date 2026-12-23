@@ -108,6 +108,8 @@ ApplicationWindow {
     readonly property real frameButtons: frameControls.visible ? frameControls.width : 0
     // El panel lateral está a la vista (puede estarlo sin nada abierto).
     property bool sidePanelOpen: false
+    // Cuántos ficheros tenía la mesa la última vez que cambió.
+    property int deskCount: 0
     // La letra de la aplicación (ver `applyStyle`): los controles heredan la de
     // la ventana, que por defecto es la del tema del sistema y no esa.
     font.family: Qt.application.font.family
@@ -296,6 +298,14 @@ ApplicationWindow {
         target: window.chat.desk
         function onFileChanged(path) {
             panelTabs.refreshFile(path)
+        }
+        // El modelo puso los primeros ficheros: se enseña. (Al abrir una
+        // conversación que ya la tiene no hay respuesta en curso.)
+        function onCountChanged() {
+            const count = window.chat.desk.count
+            if (count > 0 && window.deskCount === 0 && window.chat.state === ChatSession.Generating)
+                panelTabs.openDesk()
+            window.deskCount = count
         }
     }
     Connections {

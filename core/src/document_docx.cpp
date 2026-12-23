@@ -1,5 +1,7 @@
 #include "document_content.hpp"
+#include "zip_writer.hpp"
 
+#include <QBuffer>
 #include <QDateTime>
 #include <QHash>
 
@@ -253,94 +255,6 @@ QByteArray docxNumbering(const QList<QPair<bool, int>>& nums) {
     return out.toUtf8();
 }
 
-// Un zip sin comprimir: es lo que es un .docx, y Word lo abre igual.
-class ZipWriter {
-public:
-    void add(const QString& name, const QByteArray& data) {
-        const QByteArray file = name.toUtf8();
-        const quint32 crc = crc32(data);
-        const quint32 offset = quint32(m_out.size());
-        QByteArray local;
-        put32(local, 0x04034b50);
-        put16(local, 20);           // versión necesaria
-        put16(local, 0x0800);       // nombres en UTF-8
-        put16(local, 0);            // sin comprimir
-        put16(local, m_time);
-        put16(local, m_date);
-        put32(local, crc);
-        put32(local, quint32(data.size()));
-        put32(local, quint32(data.size()));
-        put16(local, quint16(file.size()));
-        put16(local, 0);
-        m_out += local + file + data;
-
-        put32(m_central, 0x02014b50);
-        put16(m_central, 20);
-        put16(m_central, 20);
-        put16(m_central, 0x0800);
-        put16(m_central, 0);
-        put16(m_central, m_time);
-        put16(m_central, m_date);
-        put32(m_central, crc);
-        put32(m_central, quint32(data.size()));
-        put32(m_central, quint32(data.size()));
-        put16(m_central, quint16(file.size()));
-        put16(m_central, 0);
-        put16(m_central, 0);
-        put16(m_central, 0);
-        put16(m_central, 0);
-        put32(m_central, 0);
-        put32(m_central, offset);
-        m_central += file;
-        ++m_entries;
-    }
-
-    QByteArray finish() {
-        QByteArray out = m_out;
-        const quint32 start = quint32(out.size());
-        out += m_central;
-        put32(out, 0x06054b50);
-        put16(out, 0);
-        put16(out, 0);
-        put16(out, m_entries);
-        put16(out, m_entries);
-        put32(out, quint32(m_central.size()));
-        put32(out, start);
-        put16(out, 0);
-        return out;
-    }
-
-private:
-    static void put16(QByteArray& out, quint16 v) {
-        out.append(char(v & 0xff));
-        out.append(char(v >> 8));
-    }
-    static void put32(QByteArray& out, quint32 v) {
-        put16(out, quint16(v & 0xffff));
-        put16(out, quint16(v >> 16));
-    }
-    static quint32 crc32(const QByteArray& data) {
-        static quint32 table[256] = {};
-        if (table[1] == 0)
-            for (quint32 i = 0; i < 256; ++i) {
-                quint32 c = i;
-                for (int k = 0; k < 8; ++k)
-                    c = (c & 1) ? 0xedb88320u ^ (c >> 1) : c >> 1;
-                table[i] = c;
-            }
-        quint32 crc = 0xffffffffu;
-        for (const char byte : data)
-            crc = table[(crc ^ quint8(byte)) & 0xff] ^ (crc >> 8);
-        return crc ^ 0xffffffffu;
-    }
-
-    QByteArray m_out, m_central;
-    quint16 m_entries = 0;
-    const QDateTime m_now = QDateTime::currentDateTime();
-    const quint16 m_time = quint16((m_now.time().hour() << 11) | (m_now.time().minute() << 5) | (m_now.time().second() / 2));
-    const quint16 m_date = quint16(((qMax(1980, m_now.date().year()) - 1980) << 9) | (m_now.date().month() << 5) | m_now.date().day());
-};
-
 }
 
 QByteArray toDocx(const QList<Item>& items, const QString& title) {
@@ -381,7 +295,11 @@ QByteArray toDocx(const QList<Item>& items, const QString& title) {
         "<dcterms:modified xsi:type=\"dcterms:W3CDTF\">%2</dcterms:modified></cp:coreProperties>")
                              .arg(xml(title), now);
 
-    ZipWriter zip;
+    // Un .docx es un ZIP; sin comprimir, Word lo abre igual.
+    QByteArray bytes;
+    QBuffer out(&bytes);
+    out.open(QIODevice::WriteOnly);
+    ZipWriter zip(&out, false);
     zip.add(QStringLiteral("[Content_Types].xml"), QByteArrayLiteral(
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
         "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
@@ -409,7 +327,8 @@ QByteArray toDocx(const QList<Item>& items, const QString& title) {
     zip.add(QStringLiteral("word/styles.xml"), docxStyles());
     zip.add(QStringLiteral("word/numbering.xml"), docxNumbering(doc.nums));
     zip.add(QStringLiteral("word/_rels/document.xml.rels"), relations.toUtf8());
-    return zip.finish();
+    zip.finish();
+    return bytes;
 }
 
 }

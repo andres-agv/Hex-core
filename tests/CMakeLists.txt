@@ -96,6 +96,13 @@ target_link_libraries(test_memory_notes PRIVATE Qt6::Test Qt6::Gui hexcore)
 target_compile_definitions(test_memory_notes PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
 add_dependencies(test_memory_notes fake_runtime)
 add_test(NAME MemoryNotesTest COMMAND test_memory_notes)
+
+qt_add_executable(test_zip test_zip.cpp)
+target_link_libraries(test_zip PRIVATE Qt6::Test Qt6::Gui Qt6::Network hexcore)
+target_compile_definitions(test_zip PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
+add_dependencies(test_zip fake_runtime)
+add_test(NAME ZipTest COMMAND test_zip)
+
 qt_add_executable(test_remote test_remote.cpp)
 target_link_libraries(test_remote PRIVATE Qt6::Test Qt6::Gui Qt6::Network hexcore)
 target_compile_definitions(test_remote PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")

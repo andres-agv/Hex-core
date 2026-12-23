@@ -283,7 +283,7 @@ private slots:
 
         // Al modelo le vuelve un resumen, no la imagen, y sigue con su respuesta.
         const QString prompt = textAt(chat, 1);
-        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)create_document;create_image;</tools><system>")),
+        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)create_document;create_zip;to_desk;create_image;</tools><system>")),
                  qPrintable(prompt.left(200)));
         QVERIFY(prompt.contains(QStringLiteral("create it with create_image")));
         // Retocar no es cambiar de encuadre (con edit sale la misma foto), y lo que
@@ -587,7 +587,7 @@ private slots:
         QVERIFY(startReady(chat, withTools(kDrawFox)));
         chat.send(QStringLiteral("dibuja un zorro"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
-        QVERIFY(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)create_document;</tools><system>")));
+        QVERIFY(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)create_document;create_zip;to_desk;</tools><system>")));
         QVERIFY(!textAt(chat, 1).contains(QStringLiteral("create_image.")));
         QVERIFY(generatedAt(chat, 1).isEmpty());
         QVERIFY(!chat.imageRuntime().running());

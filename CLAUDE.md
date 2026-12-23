@@ -1155,6 +1155,48 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   tiene; por eso las `test_chat_session_*` no son `QTEST_GUILESS_MAIN`). La
   llamada en sí no la necesita: el núcleo sigue corriendo sin pantalla.
 
+- **Ficheros de código y de datos** (2026-12-23): `create_document` y el
+  `create_file` del agente solo hacían pdf, docx, txt y md, y un programa salía
+  como `main.cpp.txt`. Ahora, además, el formato «code»: el texto tal cual (sin
+  la valla de código, `codeText`) y con su extensión. Cuáles valen lo dice
+  `FilePreview::isText` (la misma tabla con la que el panel los enseña) y el
+  nombre, `codeFileName`: manda la extensión del nombre aunque el modelo diga
+  txt; `CMakeLists.txt` y los suyos no se leen como Markdown. Para varios
+  ficheros, uno por llamada (`ChatTool::builds`: su tope por mensaje es 24 y no
+  8), y el código en el chat solo como ejemplo; un ZIP, solo si lo piden. Lo que se ejecutaría al abrirlo
+  (`FilePreview::runnable`) nunca se abre con el equipo, se abre su carpeta, y
+  en el agente pregunta aunque esté «Aceptar lo seguro».
+- **Empaquetar en un ZIP** (2026-12-23), en los dos modos, propio de cada uno
+  (no sale en el catálogo del agente) y sin pedir permiso (decisión del
+  usuario): solo lee y crea un fichero nuevo. `ZipWriter` (`zip_writer`)
+  escribe el formato, sin ZIP64 (unos 4 GB y 65000 ficheros), comprimiendo con
+  `qCompress`; lo de más de 128 MB va a trozos y sin comprimir. Con él se hace
+  también el .docx. En el agente, `pack_files` (`FilePacker`): rutas del equipo,
+  dónde y qué dejar fuera. No pisa nada (si el nombre está cogido, con un
+  número), escribe a `.<nombre>.hex-partial` y renombra; parar lo deshace
+  (`performing`); lo que no se pudo leer se dice. Va, como el plan, con
+  cualquier otra herramienta puesta. En el chat, `create_zip` (`ZipTool`): lo
+  que escribe el modelo (`files`) y lo que ya hay en la conversación
+  (`include`: documentos creados, imágenes y la mesa, `worksOf`). Es un
+  documento de formato «zip» cuyo contenido es la lista de lo que lleva en
+  JSON, así que la ficha, guardarlo y bajarlo desde el móvil son los de
+  siempre; lo escribe `writeZip`. Con un proyecto en la mesa (una carpeta de
+  Documentos/Hex) entra entero, con sus carpetas y lo que no es texto.
+- **Un ZIP de la persona** (2026-12-23). `ZipReader` (`zip_reader`) no se fía de
+  él: limpia los nombres (`zipEntryName`: nada sale de la carpeta), no crea
+  enlaces, no escribe de cada uno más de lo que dice que ocupa, comprueba la
+  suma y pone topes (2 GB, 20000 ficheros). `unpackZip` siempre crea una carpeta
+  nueva y, si algo falla o se para, la quita; en Windows pasa la marca de
+  «bajado de Internet» a lo que saca. Con zlib: la de Qt en Windows, la del
+  sistema en Linux. Adjunto a un mensaje, el modelo recibe solo la lista
+  (`describeZip`, con su ruta en la primera línea, por la que se encuentra
+  también al reabrir la conversación: `zipOfDescription`); si se le pide,
+  `to_desk` lo descomprime en Documentos/Hex y pone en la mesa lo que es texto
+  (sin `node_modules`, `.git`…, 200 como mucho). Soltado en la mesa o con
+  «Añadir ficheros», lo mismo sin el modelo (`ChatSession::unpackToDesk`). Con menos de 8192 de contexto
+  no van `create_zip` ni `to_desk` (sus explicaciones no dejaban sitio para
+  contestar): quedan el botón y soltarlo en la mesa. En el
+  agente, `unpack_zip`.
 - **Bienvenida del primer arranque** (2026-12-09; maqueta y reglas en la
   documentación privada, `primer-arranque`). `Welcome.qml` va encima de toda la
   ventana: la intro (`WelcomeIntro`: Héctor, el caballo de su logo en
@@ -1425,6 +1467,16 @@ tiene panel.
 
 Lo que falta para el modo chat. De la web: filtro de fecha en la búsqueda y descargar ficheros
 que no sean PDF.
+
+**De una respuesta a la mesa** (2026-12-23, `desk_intake`): los documentos que
+creó el modelo pasan a la mesa sin descargarlos, con el botón de debajo de sus
+fichas (`ChatSession::toDesk`) o pidiéndoselo (`to_desk`, siempre en el chat).
+`Desk::adopt` los escribe de verdad: junto al primero de la mesa o, con ella
+vacía, en Documentos/Hex/<título de la conversación>, una carpeta nueva cada
+vez; uno que ya está con ese nombre se pone al día guardando su versión. Un PDF
+o un Word pasan como Markdown. Las herramientas de la mesa entran en la vuelta
+siguiente del mismo mensaje (`chooseTools` otra vez): el motor relee el prompt
+una vez, y puede cambiarlos en el acto.
 
 **Mesa de trabajo del chat** (2026-12-20, fase 1: núcleo; diseño en
 `docs/mesa-de-trabajo.md`). `Desk` (desk.hpp) son los ficheros de texto con los

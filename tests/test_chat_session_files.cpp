@@ -335,6 +335,23 @@ private slots:
         QVERIFY(made.read(5) == "%PDF-");
     }
 
+    // Código, tal cual y con su extensión; lo que se ejecutaría pregunta siempre.
+    void creaFicherosDeCodigo() {
+        QTemporaryDir dir;
+        for (const QString& name : {QStringLiteral("hola.py"), QStringLiteral("hola.bat")}) {
+            ChatSession chat;
+            chat.setAcceptSafe(true);
+            const bool runs = name.endsWith(QStringLiteral(".bat"));
+            QVERIFY(createFile(chat, {{"path", dir.filePath(name)}, {"content", "# uno\n*dos*\n"}}, runs));
+            if (runs)
+                chat.answerPermission(true);
+            QVERIFY(QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 20000));
+            QFile made(dir.filePath(name));
+            QVERIFY2(made.open(QIODevice::ReadOnly), qPrintable(textAt(chat, 1)));
+            QCOMPARE(made.readAll(), QByteArray("# uno\n*dos*\n"));
+        }
+    }
+
     // Nunca pisa nada, solo los formatos que sabe, y con un no no hace nada.
     void crearUnFicheroNoPisaNada() {
         QTemporaryDir dir;

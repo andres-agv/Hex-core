@@ -10,8 +10,11 @@
 
 #include "builtin_tools.hpp"
 #include "document_reader.hpp"
+#include "desk_intake.hpp"
 #include "desk_tool.hpp"
 #include "memory_tool.hpp"
+#include "zip_tool.hpp"
+#include "hexcore/file_packer.hpp"
 #include "plan_tool.hpp"
 #include "hexcore/thinking.hpp"
 
@@ -84,8 +87,16 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     m_memoryTool = new detail::MemoryTool(this);
     m_planTool = new detail::PlanTool(this);
     m_deskTool = new detail::DeskTool(&m_desk, this);
+    m_zipTool = new detail::ZipTool([this] { return detail::worksOf(m_messages, &m_desk); }, this);
+    m_toDeskTool = new detail::ToDeskTool(&m_desk, [this] {
+        QJsonArray works = detail::worksOf(m_messages, nullptr);
+        for (auto zip = m_zips.cbegin(); zip != m_zips.cend(); ++zip)
+            works.append(QJsonObject{{QStringLiteral("name"), zip.key()}, {QStringLiteral("zip"), zip.value()}});
+        return works;
+    }, [this] { return projectName(); }, this);
+    m_filePacker = new FilePacker(this);
     for (ChatTool* tool : QList<ChatTool*>{m_planTool, &m_webTools, &m_weatherTool, m_memoryTool, m_documentTool,
-                                           m_documentReader, m_deskTool, m_imageTool})
+                                           m_zipTool, m_toDeskTool, m_filePacker, m_documentReader, m_deskTool, m_imageTool})
         plug(tool);
     // Detrás, las del catálogo del modo agente: las que trae Hex. Las demás
     // (un plugin) llegan después por `addAgentTool`.

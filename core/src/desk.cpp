@@ -12,9 +12,12 @@
 #include <QStringEncoder>
 #include <QUrl>
 
+#include <algorithm>
+
 #include "desk_text.hpp"
 #include "hexcore/conversation_store.hpp"
 #include "hexcore/document.hpp"
+#include "hexcore/file_preview.hpp"
 
 namespace hexcore {
 
@@ -125,6 +128,7 @@ void Desk::setStore(ConversationStore* store) { m_store = store; }
 void Desk::open(qint64 conversation) {
     beginResetModel();
     m_files.clear();
+    ++m_opened;
     m_conversation = conversation;
     if (m_store && conversation > 0)
         for (const QString& path : m_store->deskFiles(conversation)) {
@@ -162,6 +166,32 @@ QString Desk::add(const QString& pathOrUrl) {
     save();
     emit countChanged();
     return {};
+}
+
+QStringList Desk::addAll(const QStringList& paths) {
+    QStringList added;
+    QList<Entry> entries;
+    for (const QString& given : paths) {
+        Entry entry{cleanPath(given)};
+        QString text, why;
+        if (rowOf(entry.path) >= 0 || !QFileInfo(entry.path).isFile() || !read(entry.path, &text, &why))
+            continue;
+        look(entry);
+        entries.append(entry);
+        added.append(entry.path);
+    }
+    if (entries.isEmpty())
+        return added;
+    beginInsertRows({}, int(m_files.size()), int(m_files.size() + entries.size()) - 1);
+    m_files.append(entries);
+    endInsertRows();
+    save();
+    emit countChanged();
+    return added;
+}
+
+QString Desk::homeFolder() {
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath(QStringLiteral("Hex"));
 }
 
 void Desk::remove(const QString& path) {
@@ -244,6 +274,14 @@ QString Desk::find(const QString& name) const {
     for (const Entry& entry : m_files)
         if (entry.path.compare(asPath, pathCase()) == 0)
             return entry.path;
+    // Con parte de sus carpetas («src/main.cpp»).
+    const QString inside = QLatin1Char('/') + QDir::fromNativeSeparators(wanted);
+    QStringList under;
+    for (const Entry& entry : m_files)
+        if (entry.path.endsWith(inside, pathCase()))
+            under.append(entry.path);
+    if (under.size() == 1)
+        return under.first();
     // El nombre a secas, si solo hay uno así.
     QString only;
     for (const Entry& entry : m_files)
@@ -256,12 +294,18 @@ QString Desk::find(const QString& name) const {
 }
 
 QString Desk::label(const QString& path) const {
-    const QFileInfo info(path);
-    int same = 0;
-    for (const Entry& entry : m_files)
-        if (QFileInfo(entry.path).fileName().compare(info.fileName(), pathCase()) == 0)
-            ++same;
-    return same > 1 ? info.dir().dirName() + QLatin1Char('/') + info.fileName() : info.fileName();
+    QString name = QFileInfo(path).fileName();
+    const auto same = [&] {
+        return std::count_if(m_files.cbegin(), m_files.cend(), [&](const Entry& entry) {
+            return entry.path.endsWith(QLatin1Char('/') + name, pathCase());
+        });
+    };
+    QDir folder = QFileInfo(path).dir();
+    while (same() > 1 && !folder.isRoot() && !folder.dirName().isEmpty()) {
+        name = folder.dirName() + QLatin1Char('/') + name;
+        folder.setPath(QFileInfo(folder.path()).path());
+    }
+    return name;
 }
 
 bool Desk::editable(const QString& path) const {
@@ -307,20 +351,29 @@ bool Desk::write(const QString& path, const QString& text, QString* version, QSt
     return true;
 }
 
-QString Desk::freeName(const QString& name, QString* why) const {
+QString Desk::freeName(const QString& name, QString* why, const QString& project) const {
     static const QRegularExpression forbidden(QStringLiteral("[\\\\/:*?\"<>|\\x00-\\x1F]"));
     QString clean = QFileInfo(name.trimmed()).fileName().remove(forbidden).trimmed();
-    if (clean.isEmpty() || clean.startsWith(QLatin1Char('.'))) {
+    if (clean.isEmpty() || (clean.startsWith(QLatin1Char('.')) && !FilePreview::isText(clean))) {
         *why = QStringLiteral("give the file a name");
         return {};
     }
-    if (QFileInfo(clean).suffix().isEmpty())
+    if (QFileInfo(clean).suffix().isEmpty() && !FilePreview::isText(clean))
         clean += QStringLiteral(".md");
     // Sin ficheros en la mesa, una carpeta suya: no se llenan los Documentos.
-    const QString folder = !m_files.isEmpty()
-                               ? QFileInfo(m_files.first().path).absolutePath()
-                               : QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
-                                     .filePath(QStringLiteral("Hex"));
+    QString folder = !m_files.isEmpty()
+                         ? QFileInfo(m_files.first().path).absolutePath()
+                         : homeFolder();
+    if (m_files.isEmpty() && !project.isEmpty()) {
+        QString own = QString(project).replace(forbidden, QStringLiteral(" ")).simplified().left(50).trimmed();
+        while (own.endsWith(QLatin1Char('.')) || own.startsWith(QLatin1Char('.')))
+            own = own.mid(own.startsWith(QLatin1Char('.')) ? 1 : 0, own.size() - 1).trimmed();
+        // La de otra conversación con ese nombre es suya.
+        const QString base = folder + QLatin1Char('/') + (own.isEmpty() ? QStringLiteral("Hex") : own);
+        folder = base;
+        for (int n = 2; QFileInfo::exists(folder); ++n)
+            folder = QStringLiteral("%1 (%2)").arg(base).arg(n);
+    }
     const QFileInfo wanted(QDir(folder).filePath(clean));
     QString target = wanted.absoluteFilePath();
     for (int n = 2; QFileInfo::exists(target); ++n)
@@ -338,6 +391,22 @@ bool Desk::create(const QString& name, const QString& text, QString* path, QStri
         return false;
     }
     if (!QDir().mkpath(QFileInfo(target).absolutePath()) || !writeBytes(target, text.toUtf8(), why))
+        return false;
+    *path = QDir::cleanPath(target);
+    add(*path);
+    return true;
+}
+
+bool Desk::adopt(const QString& name, const QString& text, const QString& project, QString* path, QString* why) {
+    const QString file = QFileInfo(name.trimmed()).fileName();
+    // Con varios que se llaman así no se sabe cuál: es uno nuevo.
+    if (const QString there = find(file); !there.isEmpty() && editable(there)) {
+        *path = there;
+        QString now, version;
+        return (read(*path, &now, why) && now == text) || write(*path, text, &version, why);
+    }
+    const QString target = freeName(name, why, project);
+    if (target.isEmpty() || !QDir().mkpath(QFileInfo(target).absolutePath()) || !writeBytes(target, text.toUtf8(), why))
         return false;
     *path = QDir::cleanPath(target);
     add(*path);

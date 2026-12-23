@@ -26,6 +26,7 @@ public:
     ToolActivity afterwards() const override;
     QString unavailable() const override;
 
+    bool builds() const override { return true; }
     void beginMessage() override { m_failures = 0; }
     void run(const ToolCall& call, const ToolContext& context) override;
 

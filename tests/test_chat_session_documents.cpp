@@ -251,7 +251,7 @@ private slots:
         chat.send(QStringLiteral("hazme un pdf con la lista de la compra"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         const QString prompt = textAt(chat, 1);
-        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)create_document;</tools><system>")), qPrintable(prompt));
+        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)create_document;create_zip;to_desk;</tools><system>")), qPrintable(prompt));
         // El primer intento, mal: se le explica; el segundo, bien, con lo que lleva.
         QVERIFY(prompt.contains(QStringLiteral("Error: format must be pdf, docx, txt or md")));
         QVERIFY2(prompt.contains(QStringLiteral("The document \"Lista de la compra semana.pdf\" was created (PDF)")),
@@ -290,6 +290,25 @@ private slots:
         files = other.messages()->data(other.messages()->index(1), MessageModel::FilesRole).toList();
         QCOMPARE(files.size(), 1);
         QCOMPARE(files[0].toMap(), file);
+    }
+
+    // Un fichero de código, con su extensión aunque el modelo diga txt, y tal cual.
+    void elModeloCreaUnFicheroDeCodigo() {
+        ChatSession chat;
+        QVERIFY(startReady(chat, withTools(
+            "[{\"name\":\"create_document\",\"arguments\":{\"name\":\"main.cpp\",\"format\":\"txt\","
+            "\"content\":\"```cpp\\n#include <cstdio>\\n# if 1\\nint main() {}\\n# endif\\n```\"}}]")));
+        chat.send(QStringLiteral("hazme un programa"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY2(textAt(chat, 1).contains(QStringLiteral("\"main.cpp\" was created (saved exactly as you wrote it)")),
+                 qPrintable(textAt(chat, 1)));
+        const QVariantList files = chat.messages()->index(1).data(MessageModel::FilesRole).toList();
+        QCOMPARE(files.size(), 1);
+        QCOMPARE(files[0].toMap().value("name").toString(), QStringLiteral("main.cpp"));
+        QFile made(chat.previewDocument(files[0].toMap()));
+        QVERIFY(made.fileName().endsWith(QStringLiteral("/main.cpp")));
+        QVERIFY(made.open(QIODevice::ReadOnly));
+        QCOMPARE(made.readAll(), QByteArray("#include <cstdio>\n# if 1\nint main() {}\n# endif\n"));
     }
 
     // Tres intentos fallidos y no se le deja más: que diga qué pasaba.

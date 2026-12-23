@@ -79,6 +79,16 @@ qt_add_library(hexcore STATIC
     src/document_reader.cpp
     src/memory_tool.hpp
     src/memory_tool.cpp
+    src/zip_writer.hpp
+    src/zip_writer.cpp
+    src/zip_reader.hpp
+    src/zip_reader.cpp
+    src/zip_tool.hpp
+    src/zip_tool.cpp
+    src/desk_intake.hpp
+    src/desk_intake.cpp
+    include/hexcore/file_packer.hpp
+    src/file_packer.cpp
     src/plan_tool.hpp
     src/plan_tool.cpp
     include/hexcore/desk.hpp
@@ -210,6 +220,15 @@ target_include_directories(hexcore PUBLIC include)
 target_include_directories(hexcore SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
 target_compile_definitions(hexcore PRIVATE HEXCORE_VERSION="${PROJECT_VERSION}")
 target_link_libraries(hexcore PUBLIC Qt6::Core Qt6::Network PRIVATE Qt6::Gui Qt6::Pdf Qt6::Sql hexsodium)
+# zip_reader descomprime con zlib: la que lleva Qt dentro o, si Qt usa la del
+# sistema (en Linux), esa.
+find_package(Qt6ZlibPrivate QUIET)
+if(TARGET Qt6::ZlibPrivate)
+    target_link_libraries(hexcore PRIVATE Qt6::ZlibPrivate)
+else()
+    find_package(ZLIB REQUIRED)
+    target_link_libraries(hexcore PRIVATE ZLIB::ZLIB)
+endif()
 if(WIN32)
     # gpu_info lee la VRAM de la tarjeta con DXGI.
     target_link_libraries(hexcore PRIVATE dxgi)

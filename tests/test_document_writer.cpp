@@ -6,6 +6,7 @@
 #include <QTest>
 
 #include "hexcore/document_writer.hpp"
+#include "hexcore/file_preview.hpp"
 
 using namespace hexcore;
 
@@ -52,6 +53,56 @@ QHash<QString, QByteArray> unzip(const QByteArray& zip) {
 class DocumentWriterTest : public QObject {
     Q_OBJECT
 private slots:
+    // Los de código y datos, con su extensión y no con .txt.
+    void losDeCodigo_data() {
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<QString>("format");
+        QTest::addColumn<QString>("file");
+        QTest::newRow("code") << "main.cpp" << "code" << "main.cpp";
+        QTest::newRow("dice txt") << "main.cpp" << "txt" << "main.cpp";
+        QTest::newRow("con el txt detrás") << "main.cpp.txt" << "txt" << "main.cpp";
+        QTest::newRow("la dice el formato") << "juego" << "cpp" << "juego.cpp";
+        QTest::newRow("el lenguaje") << "juego" << "Python" << "juego.py";
+        QTest::newRow("con punto") << "datos" << ".csv" << "datos.csv";
+        QTest::newRow("sin formato") << "index.html" << "" << "index.html";
+        QTest::newRow("cmake") << "CMakeLists.txt" << "txt" << "CMakeLists.txt";
+        QTest::newRow("sin extensión") << "Makefile" << "code" << "Makefile";
+        QTest::newRow("con punto delante") << ".gitignore" << "code" << ".gitignore";
+        QTest::newRow("con carpeta") << "src\\ui/ventana.qml" << "code" << "ventana.qml";
+        QTest::newRow("un pdf") << "main.cpp" << "pdf" << "";
+        QTest::newRow("texto") << "notas.txt" << "txt" << "";
+        QTest::newRow("markdown") << "README.md" << "md" << "";
+        QTest::newRow("excel") << "Lista" << "xlsx" << "";
+        QTest::newRow("excel con nombre") << "Lista.xlsx" << "code" << "";
+        QTest::newRow("un programa") << "juego.exe" << "code" << "";
+        QTest::newRow("sin decir cuál") << "juego" << "code" << "";
+    }
+    void losDeCodigo() {
+        QFETCH(QString, name);
+        QFETCH(QString, format);
+        QTEST(codeFileName(name, format), "file");
+    }
+
+    void elCodigoVaTalCual() {
+        QCOMPARE(codeText("```cpp\nint a;\n\n# b\n```\n"), QStringLiteral("int a;\n\n# b"));
+        QCOMPARE(codeText("  int a;\n"), QStringLiteral("  int a;\n"));
+        const QString several = QStringLiteral("```cpp\na\n```\ny\n```cpp\nb\n```");
+        QCOMPARE(codeText(several), several);
+        QTemporaryDir dir;
+        const QString code = QStringLiteral("# un comentario\n*p = a * b * c;\n");
+        QCOMPARE(writeDocument("code", "x", code, dir.filePath("x.py")), QString());
+        QFile file(dir.filePath("x.py"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(QString::fromUtf8(file.readAll()), code);
+        // Todo lo que se puede escribir se sabe enseñar, para no abrirlo con el equipo.
+        for (const char* name : {"a.cpp", "a.bat", "a.vbs", "a.reg", "a.csv", "a.vue", "a.html", "a.asm", ".env", "Makefile", "LICENSE"}) {
+            QCOMPARE(writeDocument("code", "x", "hola", dir.filePath(name)), QString());
+            QVERIFY2(FilePreview::kind(dir.filePath(name)) != QLatin1String("none"), name);
+        }
+        QVERIFY(FilePreview::runnable("C:/x/a.BAT"));
+        QVERIFY(!FilePreview::runnable("C:/x/a.cpp"));
+    }
+
     void losFormatos() {
         QCOMPARE(normalizedDocumentFormat(" PDF "), QStringLiteral("pdf"));
         QCOMPARE(normalizedDocumentFormat("word"), QStringLiteral("docx"));

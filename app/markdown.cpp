@@ -1,5 +1,7 @@
 #include "markdown.hpp"
 
+#include "hexcore/file_preview.hpp"
+
 #include <QCache>
 #include <QClipboard>
 #include <QColor>
@@ -409,21 +411,7 @@ QVariantList Markdown::pieces(const QString& markdown, bool light, const QString
 }
 
 QString Markdown::suffix(const QString& language) {
-    static const QHash<QString, QString> suffixes = {
-        {"python", "py"}, {"py", "py"}, {"python3", "py"}, {"c", "c"}, {"cpp", "cpp"}, {"c++", "cpp"},
-        {"cc", "cpp"}, {"h", "h"}, {"hpp", "hpp"}, {"arduino", "ino"}, {"ino", "ino"}, {"cs", "cs"},
-        {"csharp", "cs"}, {"c#", "cs"}, {"java", "java"}, {"kotlin", "kt"}, {"kt", "kt"}, {"swift", "swift"},
-        {"js", "js"}, {"javascript", "js"}, {"jsx", "jsx"}, {"mjs", "mjs"}, {"ts", "ts"}, {"typescript", "ts"},
-        {"tsx", "tsx"}, {"go", "go"}, {"golang", "go"}, {"rust", "rs"}, {"rs", "rs"}, {"php", "php"},
-        {"dart", "dart"}, {"glsl", "glsl"}, {"hlsl", "hlsl"}, {"cuda", "cu"}, {"cu", "cu"}, {"scala", "scala"},
-        {"qml", "qml"}, {"zig", "zig"}, {"bash", "sh"}, {"sh", "sh"}, {"shell", "sh"}, {"zsh", "zsh"},
-        {"powershell", "ps1"}, {"ps1", "ps1"}, {"pwsh", "ps1"}, {"bat", "bat"}, {"cmd", "cmd"}, {"batch", "bat"},
-        {"ruby", "rb"}, {"rb", "rb"}, {"yaml", "yaml"}, {"yml", "yml"}, {"toml", "toml"}, {"ini", "ini"},
-        {"r", "r"}, {"perl", "pl"}, {"lua", "lua"}, {"sql", "sql"}, {"html", "html"}, {"htm", "html"},
-        {"xml", "xml"}, {"svg", "svg"}, {"vue", "vue"}, {"css", "css"}, {"scss", "scss"}, {"json", "json"},
-        {"markdown", "md"}, {"md", "md"}, {"csv", "csv"}, {"gdscript", "gd"}, {"cmake", "cmake"},
-        {"dockerfile", "Dockerfile"}, {"makefile", "mk"}, {"haskell", "hs"}, {"diff", "diff"}};
-    return suffixes.value(language.toLower(), QStringLiteral("txt"));
+    return hexcore::FilePreview::suffixFor(language);
 }
 
 void Markdown::copy(const QString& text) {

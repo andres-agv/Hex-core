@@ -72,7 +72,7 @@ private slots:
         chat.send(QStringLiteral("recuerda que mi perro se llama Byte"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         const QString prompt = textAt(chat, 1);
-        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)create_document;</tools><system>")), qPrintable(prompt));
+        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)create_document;create_zip;to_desk;</tools><system>")), qPrintable(prompt));
         QVERIFY2(prompt.contains(QStringLiteral("Not created: Hex's memory keeps what the person asked you to remember")),
                  qPrintable(prompt));
         QCOMPARE(memory.checked, QStringList{QStringLiteral("recuerda que mi perro se llama Byte")});
@@ -98,7 +98,7 @@ private slots:
         chat.send(QStringLiteral("hola"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QVERIFY2(textAt(chat, 1).startsWith(QStringLiteral(
-                     "pre: <bos>(tools)create_document;</tools><system>MEM-1\n\nYou are an assistant")),
+                     "pre: <bos>(tools)create_document;create_zip;to_desk;</tools><system>MEM-1\n\nYou are an assistant")),
                  qPrintable(textAt(chat, 1)));
     }
 

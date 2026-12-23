@@ -18,13 +18,45 @@ Item {
     // Dónde se guardó cada archivo descargado en esta sesión, por su dirección.
     property var savedFiles: ({})
 
+    // Lo que ya se pasó a la mesa en esta sesión, por su dirección.
+    property var onDesk: ({})
+    // Lo que se puede pasar a la mesa de esos archivos: los documentos que
+    // creó el modelo, en el chat. Un ZIP, no.
+    function deskable(files) {
+        return chat.mode !== "chat" ? [] : files.filter(file => file.document === true && file.format !== "zip" && !onDesk[file.url])
+    }
+    // Los pasa a la mesa, para seguir trabajando en ellos, y la abre. Lo que
+    // pasó se dice debajo del último.
+    function putOnDesk(files) {
+        const done = chat.toDesk(files)
+        const notes = Object.assign({}, downloadNotes)
+        notes[files[files.length - 1].url] = done.error !== "" ? qsTr("Could not put it on the desk: %1").arg(done.error)
+                                                               : qsTr("On the desk, in %1").arg(done.folder)
+        downloadNotes = notes
+        if (done.error === "") {
+            const moved = Object.assign({}, onDesk)
+            for (const file of files)
+                moved[file.url] = true
+            onDesk = moved
+        }
+        if (done.count > 0)
+            tabs.openDesk()
+    }
+
     // Abre un fichero del equipo: en el panel lateral si se sabe enseñar ahí
     // y, si no, con el programa que tenga el equipo.
     function open(path) {
         if (FilePreview.kind(path) !== "none")
             tabs.openFile(path)
+        else if (FilePreview.runnable(path))
+            openFolder(path)
         else
             openOutside(path)
+    }
+
+    // La carpeta donde está: para lo que se ejecutaría al abrirlo.
+    function openFolder(path) {
+        Qt.openUrlExternally(Helpers.localFile(path.substring(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")))))
     }
 
     // Abre un enlace, salga de donde salga (una respuesta, una fuente, una

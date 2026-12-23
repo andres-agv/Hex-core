@@ -35,6 +35,8 @@ struct TurnState {
     Phase phase = Phase::None;
     // El mensaje de la persona, como lo lleva la conversación.
     QJsonObject user;
+    // Si la persona dejó usar la web en este mensaje.
+    bool web = false;
     // El id de la petición en curso en el motor.
     QString id;
     // Lo último que se contó de la respuesta (ver ChatEvent), para no

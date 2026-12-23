@@ -322,6 +322,13 @@ public:
     // donde diga la persona. El resultado llega también en `sourceSaved`, con la
     // `url` del documento.
     Q_INVOKABLE void saveDocument(const QVariantMap& file, const QUrl& target);
+    // Pasa a la mesa documentos que creó el modelo (de los de `files`), como
+    // ficheros de verdad: para seguir trabajando en ellos sin guardarlos y
+    // cargarlos. Devuelve `count`, `folder` y `error` (vacío si fueron todos).
+    Q_INVOKABLE QVariantMap toDesk(const QVariantList& files);
+    // Descomprime un ZIP del equipo (ruta o dirección `file:`) en Documentos/Hex y
+    // pone en la mesa lo que se puede leer. En otro hilo: acaba con `zipOnDesk`.
+    Q_INVOKABLE void unpackToDesk(const QString& zip);
     // Lo escribe en una carpeta temporal para verlo. Devuelve la ruta, o vacío.
     Q_INVOKABLE QString previewDocument(const QVariantMap& file);
     // Un texto pegado demasiado largo para ir como mensaje: se guarda en un
@@ -381,6 +388,8 @@ signals:
     void thinkingLevelChanged();
     void webChanged();
     void asleepChanged();
+    // Acabó `unpackToDesk`: por qué no se pudo, vacío si está en la mesa.
+    void zipOnDesk(const QString& problem);
     void sourceSaved(const QString& url, const QString& path, const QString& error);
     // Una herramienta quiere poner algo delante de la persona, al lado de la
     // conversación: `path` (un fichero del equipo), `page` (la dirección de
@@ -437,6 +446,8 @@ private:
     void closeStopped();
     void resetTools();
     void plug(ChatTool* tool);
+    // Cómo llamar a la carpeta de lo que pase a la mesa: la conversación.
+    QString projectName() const;
     // Contar lo que pasa: `tell` siempre; `tellTurn` y los `show…` solo con un
     // turno en curso, y los `show…` de texto solo si cambia lo que se ve.
     void tell(const ChatEvent& event);
@@ -546,10 +557,15 @@ private:
     detail::PlanTool* m_planTool = nullptr;
     // La mesa de trabajo y sus herramientas.
     Desk m_desk;
+    // Los ZIP que la persona adjuntó en esta conversación: nombre y ruta.
+    QMap<QString, QString> m_zips;
     detail::DeskTool* m_deskTool = nullptr;
     void keepDocument(const StoredDocument& document);
     // La ficha de la persona, que lleva el modelo (`remember` y `forget`).
     ChatTool* m_memoryTool = nullptr;
+    ChatTool* m_zipTool = nullptr;     // en el chat, con lo que hay en la conversación
+    ChatTool* m_toDeskTool = nullptr;  // lo creado en el chat, a la mesa
+    ChatTool* m_filePacker = nullptr;  // en el agente, con lo que hay en el equipo
     ChatTool* m_imageTool = nullptr;
     ToolBox m_toolBox;
     // Imágenes: las hace ImageMaker; aquí, si se pueden pedir, la VRAM y el
