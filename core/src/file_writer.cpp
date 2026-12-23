@@ -77,6 +77,11 @@ ToolActivity FileWriter::writing() const {
     return {tr("Writing the file…"), QStringLiteral("disk")};
 }
 
+ToolActivity FileWriter::preparing(const ToolCall& partial) const {
+    const QString name = QFileInfo(QDir::fromNativeSeparators(partial.arguments.value(QLatin1String("path")).toString())).fileName();
+    return name.isEmpty() ? writing() : ToolActivity{tr("Writing %1…").arg(name), QStringLiteral("disk")};
+}
+
 ToolActivity FileWriter::running(const ToolCall& call) const {
     const QString path = native(call.arguments.value(QLatin1String("path")).toString().trimmed());
     if (!path.isEmpty())
@@ -85,7 +90,7 @@ ToolActivity FileWriter::running(const ToolCall& call) const {
 }
 
 ToolActivity FileWriter::afterwards() const {
-    return {tr("Writing the answer…"), QStringLiteral("disk")};
+    return {tr("Looking at the result…"), QStringLiteral("disk")};
 }
 
 QString FileWriter::unavailable() const {

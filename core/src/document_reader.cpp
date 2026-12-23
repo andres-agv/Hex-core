@@ -126,7 +126,7 @@ ToolActivity DocumentReader::running(const ToolCall& call) const {
 }
 
 ToolActivity DocumentReader::afterwards() const {
-    return {tr("Writing the answer…"), QStringLiteral("document")};
+    return {tr("Reading the document…"), QStringLiteral("document")};
 }
 
 QString DocumentReader::unavailable() const {

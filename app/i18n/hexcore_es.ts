@@ -2279,6 +2279,10 @@
         <translation>Pasar los %1 a la mesa</translation>
     </message>
     <message>
+        <source>Go on working on it with Hex, without downloading it</source>
+        <translation>Seguir trabajando en ello con Hex, sin descargarlo</translation>
+    </message>
+    <message>
         <source>ZIP unpacked</source>
         <translation>ZIP descomprimido</translation>
     </message>
@@ -4361,6 +4365,11 @@
         <translation>Mirando la papelera…</translation>
     </message>
     <message>
+        <location filename="../../core/src/disk_change_tools.cpp" line="236"/>
+        <source>Looking at the result…</source>
+        <translation>Mirando el resultado…</translation>
+    </message>
+    <message>
         <location filename="../../core/src/disk_change_tools.cpp" line="258"/>
         <source>Recycle bin of %1</source>
         <translation>Papelera de %1</translation>
@@ -4390,14 +4399,21 @@
         <source>Emptying the recycle bin…</source>
         <translation>Vaciando la papelera…</translation>
     </message>
-    <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="236"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
-    </message>
 </context>
 <context>
     <name>hexcore::ChatSession</name>
+    <message>
+        <source>Reading the conversation…</source>
+        <translation>Leyendo la conversación…</translation>
+    </message>
+    <message>
+        <source>Reading what you sent…</source>
+        <translation>Leyendo lo que has mandado…</translation>
+    </message>
+    <message>
+        <source>Thinking about the next step…</source>
+        <translation>Pensando el siguiente paso…</translation>
+    </message>
     <message>
         <source>%1 could not be unpacked: %2</source>
         <translation>%1 no se ha podido descomprimir: %2</translation>
@@ -4492,6 +4508,11 @@
         <translation>Ejecutando el comando…</translation>
     </message>
     <message>
+        <location filename="../../core/src/command_runner.cpp" line="288"/>
+        <source>Reading what the command printed…</source>
+        <translation>Leyendo lo que ha dicho el comando…</translation>
+    </message>
+    <message>
         <location filename="../../core/src/command_runner.cpp" line="326"/>
         <source>It can delete or change a lot, and that cannot be undone.</source>
         <translation>Puede borrar o cambiar mucho, y no tiene vuelta atrás.</translation>
@@ -4558,11 +4579,6 @@
     <message>
         <source>It stays running in the background until it is stopped.</source>
         <translation>Se queda en marcha en segundo plano hasta que se pare.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/command_runner.cpp" line="288"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
     </message>
 </context>
 <context>
@@ -4822,6 +4838,10 @@
 <context>
     <name>hexcore::FileWriter</name>
     <message>
+        <source>Writing %1…</source>
+        <translation>Escribiendo %1…</translation>
+    </message>
+    <message>
         <source>text</source>
         <translation>de texto</translation>
     </message>
@@ -4844,6 +4864,11 @@
         <location filename="../../core/src/file_writer.cpp" line="78"/>
         <source>Preparing %1…</source>
         <translation>Preparando %1…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/file_writer.cpp" line="83"/>
+        <source>Looking at the result…</source>
+        <translation>Mirando el resultado…</translation>
     </message>
     <message>
         <location filename="../../core/src/file_writer.cpp" line="130"/>
@@ -4869,16 +4894,6 @@
         <location filename="../../core/src/file_writer.cpp" line="137"/>
         <source>Do not create it</source>
         <translation>No crearlo</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/file_writer.cpp" line="33"/>
-        <source>Writes a document where you say (text, Markdown, Word or PDF) and offers it under the answer, also on the phone. It never overwrites anything, and asks you first.</source>
-        <translation>Escribe un documento donde le digas (texto, Markdown, Word o PDF) y lo deja bajo la respuesta, también en el móvil. Nunca sobrescribe nada, y te pregunta antes.</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/file_writer.cpp" line="83"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
     </message>
 </context>
 <context>
@@ -4963,6 +4978,11 @@
         <translation>Midiendo lo que se movería…</translation>
     </message>
     <message>
+        <location filename="../../core/src/disk_change_tools.cpp" line="340"/>
+        <source>Looking at the result…</source>
+        <translation>Mirando el resultado…</translation>
+    </message>
+    <message>
         <location filename="../../core/src/disk_change_tools.cpp" line="366"/>
         <source>Create this folder?</source>
         <translation>¿Crear esta carpeta?</translation>
@@ -5021,11 +5041,6 @@
         <location filename="../../core/src/disk_change_tools.cpp" line="476"/>
         <source>Moving… %1 of %2</source>
         <translation>Moviendo… %1 de %2</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/disk_change_tools.cpp" line="340"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
     </message>
 </context>
 <context>
@@ -5139,6 +5154,11 @@
         <translation>Buscando qué programas lo usan…</translation>
     </message>
     <message>
+        <location filename="../../core/src/program_closer.cpp" line="156"/>
+        <source>Looking at the result…</source>
+        <translation>Mirando el resultado…</translation>
+    </message>
+    <message>
         <location filename="../../core/src/program_closer.cpp" line="227"/>
         <source>process %1</source>
         <translation>proceso %1</translation>
@@ -5178,11 +5198,6 @@
         <source>Closing programs…</source>
         <translation>Cerrando programas…</translation>
     </message>
-    <message>
-        <location filename="../../core/src/program_closer.cpp" line="156"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
-    </message>
 </context>
 <context>
     <name>hexcore::ProgramDownloader</name>
@@ -5205,6 +5220,11 @@
         <location filename="../../core/src/program_downloader.cpp" line="100"/>
         <source>Looking at %1…</source>
         <translation>Mirando %1…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_downloader.cpp" line="104"/>
+        <source>Looking at the result…</source>
+        <translation>Mirando el resultado…</translation>
     </message>
     <message>
         <location filename="../../core/src/program_downloader.cpp" line="161"/>
@@ -5271,11 +5291,6 @@
         <source>Downloading %1… %2%</source>
         <translation>Descargando %1… %2 %</translation>
     </message>
-    <message>
-        <location filename="../../core/src/program_downloader.cpp" line="104"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
-    </message>
 </context>
 <context>
     <name>hexcore::ProgramFinder</name>
@@ -5311,8 +5326,8 @@
     </message>
     <message>
         <location filename="../../core/src/program_installer.cpp" line="192"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
+        <source>Looking at the result…</source>
+        <translation>Mirando el resultado…</translation>
     </message>
 </context>
 <context>
@@ -5336,6 +5351,11 @@
         <location filename="../../core/src/program_installer.cpp" line="310"/>
         <source>Reading the card of %1…</source>
         <translation>Mirando la ficha de %1…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/program_installer.cpp" line="314"/>
+        <source>Looking at the result…</source>
+        <translation>Mirando el resultado…</translation>
     </message>
     <message>
         <location filename="../../core/src/program_installer.cpp" line="360"/>
@@ -5382,11 +5402,6 @@
         <source>Installing %1… %2%</source>
         <translation>Instalando %1… %2 %</translation>
     </message>
-    <message>
-        <location filename="../../core/src/program_installer.cpp" line="314"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
-    </message>
 </context>
 <context>
     <name>hexcore::ProgramOpener</name>
@@ -5417,8 +5432,8 @@
     </message>
     <message>
         <location filename="../../core/src/program_opener.cpp" line="223"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
+        <source>Looking at the result…</source>
+        <translation>Mirando el resultado…</translation>
     </message>
 </context>
 <context>
@@ -5557,8 +5572,8 @@
     </message>
     <message>
         <location filename="../../core/src/system_monitor.cpp" line="113"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
+        <source>Looking at the result…</source>
+        <translation>Mirando el resultado…</translation>
     </message>
 </context>
 <context>
@@ -5633,6 +5648,11 @@
         <translation>Midiendo lo que se borraría…</translation>
     </message>
     <message>
+        <location filename="../../core/src/trash_tool.cpp" line="332"/>
+        <source>Looking at the result…</source>
+        <translation>Mirando el resultado…</translation>
+    </message>
+    <message>
         <location filename="../../core/src/trash_tool.cpp" line="395"/>
         <source>Delete for good?</source>
         <translation>¿Borrar del todo?</translation>
@@ -5671,11 +5691,6 @@
         <location filename="../../core/src/trash_tool.cpp" line="468"/>
         <source>Deleting…</source>
         <translation>Borrando…</translation>
-    </message>
-    <message>
-        <location filename="../../core/src/trash_tool.cpp" line="332"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
     </message>
 </context>
 <context>
@@ -5824,6 +5839,10 @@
 <context>
     <name>hexcore::WebTools</name>
     <message>
+        <source>Looking at the search results…</source>
+        <translation>Mirando los resultados…</translation>
+    </message>
+    <message>
         <location filename="../../core/src/web_tools.cpp" line="221"/>
         <location filename="../../core/src/web_tools.cpp" line="225"/>
         <source>Using the web…</source>
@@ -5872,14 +5891,13 @@
         <source>Searching the document: %1</source>
         <translation>Buscando en el documento: %1</translation>
     </message>
-    <message>
-        <location filename="../../core/src/document_reader.cpp" line="129"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
-    </message>
 </context>
 <context>
     <name>hexcore::detail::DocumentTool</name>
+    <message>
+        <source>Writing %1…</source>
+        <translation>Escribiendo %1…</translation>
+    </message>
     <message>
         <location filename="../../core/src/builtin_tools.cpp" line="23"/>
         <source>Writing the document…</source>
@@ -5892,8 +5910,8 @@
     </message>
     <message>
         <location filename="../../core/src/builtin_tools.cpp" line="31"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
+        <source>Looking at the result…</source>
+        <translation>Mirando el resultado…</translation>
     </message>
 </context>
 <context>
@@ -5906,8 +5924,8 @@
     </message>
     <message>
         <location filename="../../core/src/builtin_tools.cpp" line="84"/>
-        <source>Writing the answer…</source>
-        <translation>Escribiendo la respuesta…</translation>
+        <source>Looking at the result…</source>
+        <translation>Mirando el resultado…</translation>
     </message>
 </context>
 <context>
@@ -5986,6 +6004,14 @@
 </context>
 <context>
     <name>hexcore::detail::DeskTool</name>
+    <message>
+        <source>Writing the change in %1…</source>
+        <translation>Escribiendo el cambio en %1…</translation>
+    </message>
+    <message>
+        <source>Checking how %1 is now…</source>
+        <translation>Repasando cómo queda %1…</translation>
+    </message>
     <message>
         <source>Working on the documents…</source>
         <translation>Trabajando en los documentos…</translation>

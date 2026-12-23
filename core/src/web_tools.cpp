@@ -222,6 +222,16 @@ ToolActivity WebTools::writing() const {
     return {tr("Using the web…"), {}};
 }
 
+ToolActivity WebTools::preparing(const ToolCall& partial) const {
+    return partial.arguments.isEmpty() ? writing() : running(partial);
+}
+
+ToolActivity WebTools::reading(const QList<ToolCall>& calls) const {
+    if (calls.last().name == QLatin1String("web_search"))
+        return {tr("Looking at the search results…"), {}};
+    return calls.last().name == QLatin1String("web_read") ? running(calls.last()) : afterwards();
+}
+
 ToolActivity WebTools::afterwards() const {
     return {tr("Using the web…"), {}};
 }

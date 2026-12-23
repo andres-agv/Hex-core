@@ -50,6 +50,51 @@ QString difference(const MessageModel& a, const MessageModel& b) {
 class ChatSessionEventsTest : public QObject {
     Q_OBJECT
 private slots:
+    // Acaba solo pensando, sin contestar: el aviso no se queda puesto.
+    void elAvisoNoSeQuedaPuesto() {
+        ChatSession chat;
+        QVERIFY(startReady(chat, withTools(QStringLiteral("[{\"name\":\"create_document\",\"arguments\":{\"name\":\"a\",\"format\":\"md\",\"content\":\"b\"}}]"))
+                                     + QStringList{"--think", "--drip", "60", "--reply", "solo cavilo"}));
+        chat.setThinkingLevel(1);
+        chat.send(QStringLiteral("hazlo"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 20000);
+        QCOMPARE(textAt(chat, 1, MessageModel::ActivityRole), QString());
+    }
+
+    // Cada aviso dice lo que pasa: lo que lee (con cuánto lleva), lo que piensa y
+    // en qué fichero trabaja. Nunca «escribiendo la respuesta» sin escribirla.
+    void losAvisosDicenLoQueHace() {
+        QTemporaryDir dir;
+        const QString path = file(dir, QStringLiteral("snake.py"), "x = 1\n");
+        ChatSession chat;
+        QCOMPARE(chat.desk()->add(path), QString());
+        QVERIFY(startReady(chat, withTools(QStringLiteral(
+            "[{\"name\":\"desk_read\",\"arguments\":{\"file\":\"snake.py\"}},"
+            "{\"name\":\"desk_edit\",\"arguments\":{\"file\":\"snake.py\",\"old_text\":\"x = 1\",\"new_text\":\"x = 2  # %1\"}}]")
+                .arg(QString(200, QLatin1Char('z'))))
+            + QStringList{"--prefill", "4000", "--think", "--drip", "120", "--reply", "cavilo</think>Listo."}));
+        Listener listener(chat);
+        chat.setThinkingLevel(1);
+        chat.send(QStringLiteral("cámbialo"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        QStringList said;
+        for (const ChatEvent& event : listener.events)
+            if (event.type == Type::Activity)
+                said.append(event.text);
+        const QString all = said.join(QStringLiteral(" | "));
+        QVERIFY2(said.first() == QStringLiteral("Reading the conversation… 50 %"), qPrintable(all));
+        QVERIFY2(said.contains(QStringLiteral("Reading snake.py…")), qPrintable(all));
+        QVERIFY2(said.contains(QStringLiteral("Reading snake.py… 50 %")), qPrintable(all));
+        QVERIFY2(said.contains(QStringLiteral("Changing snake.py…")), qPrintable(all));
+        QVERIFY2(said.contains(QStringLiteral("Checking how snake.py is now… 50 %")), qPrintable(all));
+        QVERIFY2(said.contains(QStringLiteral("Thinking about the next step…")), qPrintable(all));
+        QVERIFY2(said.contains(QStringLiteral("Writing the change in snake.py…")), qPrintable(all));
+        QVERIFY2(!all.contains(QStringLiteral("Planning the steps")), qPrintable(all));
+        QVERIFY2(!all.contains(QStringLiteral("next step… 50")), qPrintable(all));
+        QVERIFY2(!all.contains(QStringLiteral("Writing the answer")), qPrintable(all));
+        QVERIFY2(said.last().isEmpty(), qPrintable(all));
+    }
+
     // Un turno sin más: empieza, llega el texto y acaba. Nada se repite.
     void unTurnoSeCuentaDePrincipioAFin() {
         ChatSession chat;

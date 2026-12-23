@@ -233,7 +233,7 @@ ToolActivity BinEmptier::running(const ToolCall&) const {
 }
 
 ToolActivity BinEmptier::afterwards() const {
-    return {tr("Writing the answer…"), QStringLiteral("disk")};
+    return {tr("Looking at the result…"), QStringLiteral("disk")};
 }
 
 QString BinEmptier::unavailable() const {
@@ -337,7 +337,7 @@ ToolActivity ItemMover::running(const ToolCall&) const {
 }
 
 ToolActivity ItemMover::afterwards() const {
-    return {tr("Writing the answer…"), QStringLiteral("disk")};
+    return {tr("Looking at the result…"), QStringLiteral("disk")};
 }
 
 QString ItemMover::unavailable() const {

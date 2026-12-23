@@ -23,12 +23,17 @@ ToolActivity DocumentTool::writing() const {
     return {tr("Writing the document…"), QStringLiteral("document")};
 }
 
+ToolActivity DocumentTool::preparing(const ToolCall& partial) const {
+    const QString name = partial.arguments.value(QLatin1String("name")).toString().trimmed();
+    return name.isEmpty() ? writing() : ToolActivity{tr("Writing %1…").arg(name), QStringLiteral("document")};
+}
+
 ToolActivity DocumentTool::running(const ToolCall&) const {
     return {tr("Creating the document…"), QStringLiteral("document")};
 }
 
 ToolActivity DocumentTool::afterwards() const {
-    return {tr("Writing the answer…"), QStringLiteral("document")};
+    return {tr("Looking at the result…"), QStringLiteral("document")};
 }
 
 QString DocumentTool::unavailable() const {
@@ -81,7 +86,7 @@ ToolActivity ImageTool::running(const ToolCall&) const {
 
 // Tras una imagen, el logo de Hex hasta que empiece a contestar.
 ToolActivity ImageTool::afterwards() const {
-    return {tr("Writing the answer…"), QStringLiteral("image")};
+    return {tr("Looking at the result…"), QStringLiteral("image")};
 }
 
 QString ImageTool::unavailable() const {

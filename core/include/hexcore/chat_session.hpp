@@ -455,6 +455,10 @@ private:
     void showText(const QString& text);
     void showThinking(const QString& thinking);
     void showActivity(const QString& activity, const QString& kind = QStringLiteral("web"));
+    void showReading(int processed, int total);
+    void showWriting(const QString& answer);
+    void showThinkingAhead();
+    void showRound(const QJsonArray& round);
     void showList(ChatEvent::Type type, const QVariantList& items);
     void tellFinished(const QString& note);
     // Las herramientas que se le ofrecen en este mensaje (con `web`, la web si se puede).

@@ -123,6 +123,11 @@ private slots:
             QTest::qWait(300);
             QVERIFY(window->grabWindow().save(QDir(shots).filePath("hex-core_escribiendo_documento.png")));
         }
+        model->setActivity(1, QStringLiteral("Leyendo snake.py, README.md… 40 %"), QStringLiteral("document"));
+        if (!shots.isEmpty()) {
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(QDir(shots).filePath("hex-core_leyendo.png")));
+        }
         model->setActivity(1, QStringLiteral("Buscando en la web: algo"));
         QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("webIcon")));
         QVERIFY(!shown(window->contentItem(), QStringLiteral("documentIcon")));

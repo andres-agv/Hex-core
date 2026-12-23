@@ -1003,6 +1003,14 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   Las herramientas del agente llegarán como plugins MCP; las del chat (las de
   la web y la de los documentos) van integradas, fijas, y el mismo bucle
   servirá para las del agente.
+  **Los avisos dicen lo que pasa** (2026-12-23, `chat_session_activity.cpp`): tras
+  una vuelta salía «Escribiendo la respuesta…» mientras el motor aún leía y el
+  modelo ni había empezado. Ahora, por fases: el motor leyendo, con el tanto por
+  ciento (`prefill_progress`, que el motor ya mandaba y Hex tiraba; solo si hay
+  más de 700 tokens nuevos), lo que lee según las llamadas de la vuelta
+  (`ChatTool::reading`: «Leyendo snake.py…»), «Pensando el siguiente paso…» y la
+  llamada que escribe con su fichero en cuanto lo nombra (`ChatTool::preparing`,
+  con `partialToolCall`). Un aviso no puede decir algo que aún no pasa.
   **Cada herramienta es un `ChatTool`** (`hexcore/chat_tool.hpp`, 2026-12-08):
   sus declaraciones, su párrafo del mensaje de sistema (`instructions`), lo que
   se ve mientras el modelo escribe la llamada, mientras se ejecuta y tras la

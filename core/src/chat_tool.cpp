@@ -67,11 +67,11 @@ QStringList ToolBox::names() const {
 }
 
 ToolActivity ToolBox::writing(const QString& partial) const {
+    const ToolCall call = partialToolCall(partial, names());
     for (const ChatTool* tool : m_active)
-        for (const QString& name : tool->names())
-            if (partial.contains(name))
-                return tool->writing();
-    return m_active.isEmpty() ? ToolActivity{} : m_active.first()->writing();
+        if (tool->handles(call.name))
+            return tool->preparing(call);
+    return {};
 }
 
 }

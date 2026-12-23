@@ -24,6 +24,7 @@ public:
     ToolActivity writing() const override;
     ToolActivity running(const ToolCall& call) const override;
     ToolActivity afterwards() const override;
+    ToolActivity preparing(const ToolCall& partial) const override;
     QString unavailable() const override;
 
     bool builds() const override { return true; }

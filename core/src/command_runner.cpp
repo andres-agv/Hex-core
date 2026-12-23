@@ -369,7 +369,7 @@ ToolActivity CommandRunner::running(const ToolCall&) const {
 }
 
 ToolActivity CommandRunner::afterwards() const {
-    return {tr("Writing the answer…"), QStringLiteral("command")};
+    return {tr("Reading what the command printed…"), QStringLiteral("command")};
 }
 
 QString CommandRunner::unavailable() const {

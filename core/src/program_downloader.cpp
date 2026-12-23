@@ -101,7 +101,7 @@ ToolActivity ProgramDownloader::running(const ToolCall& call) const {
 }
 
 ToolActivity ProgramDownloader::afterwards() const {
-    return {tr("Writing the answer…"), QStringLiteral("programs")};
+    return {tr("Looking at the result…"), QStringLiteral("programs")};
 }
 
 QString ProgramDownloader::unavailable() const {

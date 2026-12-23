@@ -146,6 +146,12 @@ public:
     virtual ToolActivity writing() const = 0;
     virtual ToolActivity running(const ToolCall& call) const = 0;
     virtual ToolActivity afterwards() const = 0;
+    // Lo mismo sabiendo más. `preparing`: la llamada a medio escribir, con su
+    // nombre y los argumentos cortos que ya se ven (el fichero). `reading`: las
+    // llamadas suyas de la vuelta que acaba de terminar, que es lo que el modelo
+    // lee ahora. Lo que digan tiene que ser verdad en ese momento.
+    virtual ToolActivity preparing(const ToolCall& partial) const { Q_UNUSED(partial); return writing(); }
+    virtual ToolActivity reading(const QList<ToolCall>& calls) const { Q_UNUSED(calls); return afterwards(); }
     // Lo que se le contesta al modelo si la llama sin tenerla en este mensaje.
     virtual QString unavailable() const = 0;
 

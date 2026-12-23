@@ -93,6 +93,14 @@ int roundsDone(const QString& prompt) {
     }
     return count;
 }
+// Una llamada en JSON con el nombre delante, como la escriben los modelos.
+QString named(const QJsonObject& call) {
+    QJsonObject rest = call;
+    const QString name = rest.take(QStringLiteral("name")).toString();
+    const QString body = QString::fromUtf8(QJsonDocument(rest).toJson(QJsonDocument::Compact)).mid(1);
+    return QStringLiteral("{\"name\":\"") + name + (rest.isEmpty() ? QStringLiteral("\"") : QStringLiteral("\",")) + body;
+}
+
 // Por dónde va el guion de --calls: las vueltas hechas y, si la app ya le ha
 // devuelto el turno por acabar con pasos del plan sin hacer, un texto del guion
 // (lo que dijo al pararse) que ya se dijo.
@@ -504,6 +512,10 @@ int main(int argc, char* argv[]) {
             }
             if (generation.value("prefill_progress").toBool())
                 emitEvent({{"type", "turn_started"}, {"request_id", id}});
+            // `--prefill N`: tiene N tokens que leer, y lo cuenta a medio camino.
+            if (const int at = args.indexOf("--prefill"); at >= 0)
+                emitEvent({{"type", "prefill_progress"}, {"request_id", id}, {"processed_tokens", args.value(at + 1).toInt() / 2},
+                           {"total_tokens", args.value(at + 1).toInt()}, {"ms", 1}});
             QString finish = "eos";
             QString visible;
             // Un turno de un solo token (el que devuelve una imagen al motor) nunca es lento.
@@ -551,7 +563,7 @@ int main(int argc, char* argv[]) {
                 for (const QJsonValue& call : calls)
                     visible += call.isString() ? call.toString()
                                                : QStringLiteral("<tool_call>\n") +
-                                                     QString::fromUtf8(QJsonDocument(call.toObject()).toJson(QJsonDocument::Compact)) +
+                                                     named(call.toObject()) +
                                                      QStringLiteral("\n</tool_call>");
                 // Con --block, en tramos: si el prompt acaba con el principio de la
                 // vuelta, se sigue desde ahí.
@@ -565,7 +577,15 @@ int main(int argc, char* argv[]) {
                         visible.truncate(block);
                 }
                 // Partido en dos, como llega del motor.
-                emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible.left(visible.size() / 2)}});
+                // Con --drip, despacio: primero lo que piensa y luego la llamada a medias.
+                const qsizetype early = drip > 0 ? 4 : 0;
+                if (early > 0) {
+                    emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible.left(early)}});
+                    QThread::msleep(drip);
+                }
+                emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible.mid(early, visible.size() / 2 - early)}});
+                if (drip > 0)
+                    QThread::msleep(drip);
                 emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible.mid(visible.size() / 2)}});
                 if (!generation.value("stop_tokens").toArray().contains(QJsonValue(QStringLiteral("<tool_response>")))) {
                     emitEvent({{"type", "error"}, {"request_id", id}, {"code", "missing_stop"},

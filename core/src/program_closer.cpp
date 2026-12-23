@@ -153,7 +153,7 @@ ToolActivity ProgramCloser::running(const ToolCall&) const {
 }
 
 ToolActivity ProgramCloser::afterwards() const {
-    return {tr("Writing the answer…"), QStringLiteral("disk")};
+    return {tr("Looking at the result…"), QStringLiteral("disk")};
 }
 
 QString ProgramCloser::unavailable() const {

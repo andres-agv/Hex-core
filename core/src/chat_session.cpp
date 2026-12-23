@@ -161,6 +161,10 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
         if (id == m_turn.id && m_turn.stopRequested)
             m_runtime.cancel(id);
     });
+    connect(&m_runtime, &RuntimeClient::prefillProgress, this, [this](const QString& id, int processed, int total) {
+        if (id == m_turn.id)
+            showReading(processed, total);
+    });
     connect(&m_runtime, &RuntimeClient::textDelta, this, [this](const QString& id, const QString& text) {
         if (id != m_turn.id)
             return;
@@ -397,19 +401,6 @@ void ChatSession::showThinking(const QString& thinking) {
     ChatEvent event;
     event.type = ChatEvent::Type::Thinking;
     event.text = thinking;
-    tell(event);
-}
-
-void ChatSession::showActivity(const QString& activity, const QString& kind) {
-    if (m_turn.phase == TurnState::Phase::None ||
-        (activity == m_turn.shownActivity && kind == m_turn.shownActivityKind))
-        return;
-    m_turn.shownActivity = activity;
-    m_turn.shownActivityKind = kind;
-    ChatEvent event;
-    event.type = ChatEvent::Type::Activity;
-    event.text = activity;
-    event.kind = kind;
     tell(event);
 }
 

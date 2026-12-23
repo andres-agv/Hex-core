@@ -110,7 +110,7 @@ ToolActivity SystemMonitor::running(const ToolCall&) const {
 }
 
 ToolActivity SystemMonitor::afterwards() const {
-    return {tr("Writing the answer…"), QStringLiteral("computer")};
+    return {tr("Looking at the result…"), QStringLiteral("computer")};
 }
 
 QString SystemMonitor::unavailable() const {

@@ -329,7 +329,7 @@ ToolActivity TrashTool::running(const ToolCall&) const {
 }
 
 ToolActivity TrashTool::afterwards() const {
-    return {tr("Writing the answer…"), QStringLiteral("disk")};
+    return {tr("Looking at the result…"), QStringLiteral("disk")};
 }
 
 QString TrashTool::unavailable() const {

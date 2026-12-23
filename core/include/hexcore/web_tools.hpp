@@ -35,6 +35,8 @@ public:
     ToolActivity writing() const override;
     ToolActivity running(const ToolCall& call) const override;
     ToolActivity afterwards() const override;
+    ToolActivity preparing(const ToolCall& partial) const override;
+    ToolActivity reading(const QList<ToolCall>& calls) const override;
     QString unavailable() const override;
 
     // Como `run(call, maxChars)`, con lo que cabe en el turno (`room`), hasta

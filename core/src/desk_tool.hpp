@@ -26,6 +26,8 @@ public:
     ToolActivity writing() const override;
     ToolActivity running(const ToolCall& call) const override;
     ToolActivity afterwards() const override;
+    ToolActivity preparing(const ToolCall& partial) const override;
+    ToolActivity reading(const QList<ToolCall>& calls) const override;
     QString unavailable() const override;
     // Leer otra vez lo mismo tras un cambio da otra cosa.
     bool repeatable(const ToolCall& call) const override;

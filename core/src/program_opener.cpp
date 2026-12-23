@@ -220,7 +220,7 @@ ToolActivity ProgramOpener::running(const ToolCall& call) const {
 }
 
 ToolActivity ProgramOpener::afterwards() const {
-    return {tr("Writing the answer…"), QStringLiteral("programs")};
+    return {tr("Looking at the result…"), QStringLiteral("programs")};
 }
 
 QString ProgramOpener::unavailable() const {

@@ -400,6 +400,40 @@ bool parseToolCall(const QString& body, const QString& syntax, ToolCall* call) {
     return ok;
 }
 
+ToolCall partialToolCall(const QString& text, const QStringList& names) {
+    // Lo que nombra va delante; lo que sigue puede ser un documento entero.
+    const QString head = text.left(3000);
+    ToolCall call;
+    qsizetype first = -1;
+    for (const QString& name : names) {
+        const qsizetype at = head.indexOf(name);
+        // «desk_read» y no «read»: el más largo de los que empiezan antes.
+        if (at >= 0 && (first < 0 || at < first || (at == first && name.size() > call.name.size()))) {
+            first = at;
+            call.name = name;
+        }
+    }
+    if (first < 0)
+        return {};
+    const QString rest = head.mid(first + call.name.size());
+    for (const char* key : {"name", "file", "path", "query", "url", "zip", "search"}) {
+        const QString k = QLatin1String(key);
+        const QRegularExpression value(
+            QStringLiteral("\"%1\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\""      // JSON
+                           "|<parameter=%1>\\s*([^<\\n]+?)\\s*</parameter>"            // Qwen
+                           "|<param\\s+name=\"%1\"\\s*>(?:<!\\[CDATA\\[)?([^<\\]\\n]+)(?:\\]\\]>)?</param>"  // MiniCPM
+                           "|[{,]\\s*%1:<\\|\"\\|>([^\\n]*?)<\\|\"\\|>").arg(k));                              // Gemma
+        const QRegularExpressionMatch found = value.match(rest);
+        if (!found.hasMatch())
+            continue;
+        QString said = found.captured(found.lastCapturedIndex());
+        said.replace(QLatin1String("\\\\"), QLatin1String("\\"));
+        if (said.size() <= 200)
+            call.arguments.insert(k, said);
+    }
+    return call;
+}
+
 QString defuseMarks(QString text, const QStringList& marks) {
     text.replace(QStringLiteral("<|"), QStringLiteral("< |"));
     text.replace(QStringLiteral("|>"), QStringLiteral("| >"));

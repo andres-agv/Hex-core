@@ -138,6 +138,29 @@ ToolActivity DeskTool::running(const ToolCall& call) const {
     return {tr("Reading %1…").arg(file), QStringLiteral("document")};
 }
 
+ToolActivity DeskTool::preparing(const ToolCall& partial) const {
+    const QString file = argument(partial, partial.name == kCreate ? "name" : "file").trimmed();
+    if (file.isEmpty())
+        return writing();
+    return partial.name == kEdit ? ToolActivity{tr("Writing the change in %1…").arg(file), QStringLiteral("document")}
+                                 : running(partial);
+}
+
+ToolActivity DeskTool::reading(const QList<ToolCall>& calls) const {
+    QStringList read, changed;
+    for (const ToolCall& call : calls) {
+        QStringList& list = call.name == kRead ? read : changed;
+        const QString file = argument(call, call.name == kCreate ? "name" : "file").trimmed();
+        if (!list.contains(file))
+            list.append(file);
+    }
+    const QStringList& files = read.isEmpty() ? changed : read;
+    QString names = files.mid(0, 3).join(QStringLiteral(", "));
+    if (files.size() > 3)
+        names += QStringLiteral("…");
+    return {(read.isEmpty() ? tr("Checking how %1 is now…") : tr("Reading %1…")).arg(names), QStringLiteral("document")};
+}
+
 ToolActivity DeskTool::afterwards() const {
     return {tr("Going on with the documents…"), QStringLiteral("document")};
 }

@@ -273,17 +273,15 @@ void ChatSession::showAnswer(const QString& raw, bool final) {
         if (!m_turn.thinking.isEmpty())
             thinking = m_turn.thinking + (thinking.isEmpty() ? QString() : QStringLiteral("\n\n") + thinking);
         // Un documento largo tarda en escribirse: que se vea qué está haciendo.
-        // Se sabe de qué herramienta es cuando asoma su nombre; hasta entonces,
-        // la primera del mensaje.
-        if (scan.open) {
-            const ToolActivity activity = m_toolBox.writing(parts.answer);
-            showActivity(activity.text, activity.kind);
-        }
+        if (scan.open)
+            showWriting(parts.answer);
         // Lo que hacía se quita cuando ya escribe la respuesta, no al razonar:
         // entre una vuelta y otra, quitarlo y volverlo a poner hacía saltar la
         // burbuja arriba y abajo con cada llamada (2026-12-12).
         else if (!answer.trimmed().isEmpty() || (m_turn.toolRounds.isEmpty() && !parts.thinking.isEmpty()))
             showActivity({});
+        else if (!final && !parts.thinking.isEmpty())
+            showThinkingAhead();
     } else if (!raw.isEmpty()) {
         showActivity({});
     }

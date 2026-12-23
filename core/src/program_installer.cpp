@@ -189,7 +189,7 @@ ToolActivity ProgramFinder::running(const ToolCall& call) const {
 }
 
 ToolActivity ProgramFinder::afterwards() const {
-    return {tr("Writing the answer…"), QStringLiteral("programs")};
+    return {tr("Looking at the result…"), QStringLiteral("programs")};
 }
 
 QString ProgramFinder::unavailable() const {
@@ -311,7 +311,7 @@ ToolActivity ProgramInstaller::running(const ToolCall& call) const {
 }
 
 ToolActivity ProgramInstaller::afterwards() const {
-    return {tr("Writing the answer…"), QStringLiteral("programs")};
+    return {tr("Looking at the result…"), QStringLiteral("programs")};
 }
 
 QString ProgramInstaller::unavailable() const {

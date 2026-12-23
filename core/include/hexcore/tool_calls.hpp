@@ -58,6 +58,12 @@ ToolCallScan scanToolCalls(const QString& text, const ToolFormat& format, bool f
 // El contenido de una llamada, lo que va entre sus marcas. false si no se entiende.
 bool parseToolCall(const QString& body, const QString& syntax, ToolCall* call);
 
+// Lo que se ve de una llamada a medio escribir: su nombre, de los de `names` (el
+// último que asome), y los argumentos de texto cortos que ya estén cerrados (el
+// fichero, lo que se busca). Vale para cualquiera de las sintaxis. Es para
+// contarlo, no para ejecutarla.
+ToolCall partialToolCall(const QString& text, const QStringList& names);
+
 // Un texto ajeno que va dentro del prompt (una página, un documento) no puede
 // escribir las marcas especiales del modelo: el motor las tomaría por tokens y
 // podría cerrar la respuesta de la herramienta y hacerse pasar por la persona.

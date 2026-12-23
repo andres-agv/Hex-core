@@ -136,6 +136,8 @@ signals:
     void stopped();
 
     void turnStarted(const QString& id);
+    // Leyendo el prompt: cuántos tokens lleva de los que no tenía ya.
+    void prefillProgress(const QString& id, int processed, int total);
     void textDelta(const QString& id, const QString& text);
     void turnCompleted(const QString& id, const QJsonObject& event);
     void chatTemplateReceived(const QString& id, const QString& chatTemplate);

@@ -28,6 +28,7 @@ public:
     ToolActivity writing() const override;
     ToolActivity running(const ToolCall& call) const override;
     ToolActivity afterwards() const override;
+    ToolActivity reading(const QList<ToolCall>& calls) const override;
     QString unavailable() const override;
 
     void run(const ToolCall& call, const ToolContext& context) override;

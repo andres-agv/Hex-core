@@ -369,6 +369,10 @@ ToolActivity FileReader::running(const ToolCall& call) const {
     return writing();
 }
 
+ToolActivity FileReader::reading(const QList<ToolCall>& calls) const {
+    return calls.last().name == QLatin1String("read_text_file") ? running(calls.last()) : afterwards();
+}
+
 ToolActivity FileReader::afterwards() const {
     return {tr("Reading what was found…"), QStringLiteral("disk")};
 }

@@ -470,12 +470,7 @@ void ChatSession::runNextTool() {
     // La mesa se llenó en esta vuelta (`to_desk`): ya puede trabajar en ella.
     if (!agent() && !m_desk.isEmpty() && !m_toolBox.isActive(m_deskTool))
         chooseTools(m_turn.web);
-    // Mientras sigue, lo que diga la herramienta de la última llamada.
-    const ChatTool* last = round.isEmpty() ? nullptr
-                                           : m_toolBox.find(round.last()[QLatin1String("name")].toString());
-    const ToolActivity activity = last && m_toolBox.isActive(last) ? last->afterwards()
-                                                                   : m_documentTool->afterwards();
-    showActivity(activity.text, activity.kind);
+    showRound(round);
     qsizetype added = 0;
     for (const QJsonValue& call : round)
         added += call[QLatin1String("result")].toString().size();

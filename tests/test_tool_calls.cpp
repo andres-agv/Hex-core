@@ -36,6 +36,27 @@ const QString kQ = QStringLiteral("<|\"|>");
 class ToolCallsTest : public QObject {
     Q_OBJECT
 private slots:
+    // De una llamada a medio escribir se sabe el nombre y el fichero, en
+    // cualquiera de las sintaxis; lo que aún no está cerrado, no.
+    void loQueSeVeDeUnaLlamadaAMedias_data() {
+        QTest::addColumn<QString>("text");
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<QString>("file");
+        QTest::newRow("json") << "<tool_call>\n{\"name\": \"desk_edit\", \"arguments\": {\"file\": \"src/a.py\", \"old_text\": \"x" << "desk_edit" << "src/a.py";
+        QTest::newRow("sin cerrar") << "{\"name\": \"desk_edit\", \"arguments\": {\"file\": \"src/a" << "desk_edit" << "";
+        QTest::newRow("qwen") << "<tool_call>\n<function=desk_edit>\n<parameter=file>\nsnake.py\n</parameter>\n<parameter=old_text>\nab" << "desk_edit" << "snake.py";
+        QTest::newRow("minicpm") << "<function name=\"desk_edit\"><param name=\"file\">snake.py</param><param name=\"old" << "desk_edit" << "snake.py";
+        QTest::newRow("gemma") << "call:desk_edit{file:<|\"|>snake.py<|\"|>,old_text:<|\"|>a" << "desk_edit" << "snake.py";
+        QTest::newRow("dentro del texto") << "{\"name\": \"desk_edit\", \"arguments\": {\"old_text\": \"{\\\"file\\\": \\\"otro.py\\\"}" << "desk_edit" << "";
+        QTest::newRow("sin nombre") << "<tool_call>\n{\"na" << "" << "";
+    }
+    void loQueSeVeDeUnaLlamadaAMedias() {
+        QFETCH(QString, text);
+        const ToolCall call = partialToolCall(text, {QStringLiteral("desk"), QStringLiteral("desk_edit"), QStringLiteral("desk_read")});
+        QTEST(call.name, "name");
+        QTEST(call.arguments.value("file").toString(), "file");
+    }
+
     void elAnuncioDelMotor() {
         const ToolFormat format = gemma();
         QCOMPARE(format.syntax, QStringLiteral("gemma4"));
