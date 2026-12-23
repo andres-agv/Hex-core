@@ -42,6 +42,12 @@ quedan hasta que acaba la conversación):
 - `desk_edit(file, old_text, new_text)`: cambia un tramo. `old_text` tiene
   que estar en el fichero **una sola vez**; si no aparece, o aparece varias,
   no toca nada y le devuelve los trozos parecidos para que lo intente bien.
+  Para un pasaje largo, `old_text` son sus primeras palabras y `old_end` las
+  últimas: copiarlo entero era tanto que el modelo señalaba solo el principio,
+  escribía la escena completa y la vieja se quedaba debajo (2026-12-23). Si el
+  resultado repite un pasaje que antes no estaba repetido (`newlyRepeated`), no
+  se escribe y se le explica; lo mismo en `desk_write` y `desk_create`. En código
+  no se mira.
   Con `old_text` vacío añade al final. Para un trozo, no se reescribe el
   fichero entero.
 - `desk_write(file, content)`: lo reescribe entero, solo cuando la persona

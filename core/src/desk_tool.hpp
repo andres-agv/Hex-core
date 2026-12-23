@@ -38,6 +38,9 @@ private:
     QJsonObject changeCard(const QString& path, int line, const QString& removed, const QString& added,
                            const QString& version) const;
     ToolResult create(const ToolCall& call);
+    // Por qué no se escribe `after` en lugar de `before`: dejaría el mismo pasaje
+    // dos veces. Vacío si no lo hace. En código no se mira.
+    static QString repeats(const QString& name, const QString& before, const QString& after, const QString& how);
 
     Desk* m_desk;
 };

@@ -1,5 +1,6 @@
 #include "desk_text.hpp"
 
+#include <QHash>
 #include <QRegularExpression>
 #include <QSet>
 
@@ -179,6 +180,65 @@ QStringList matching(const QString& text, const QString& wanted, int maxChars) {
         out.append(line);
     }
     return out;
+}
+
+QList<Repeated> repeatedParagraphs(const QString& text) {
+    constexpr int kLong = 25;
+    constexpr double kSame = 0.75;
+    // Un párrafo por línea, como se escribe en una novela; si las líneas son
+    // cortas es que están partidas, y el párrafo acaba en la línea en blanco.
+    QStringList rows;
+    for (const QString& line : lines(text))
+        if (!line.trimmed().isEmpty())
+            rows.append(line);
+    const bool wrapped = !rows.isEmpty() && wordCount(text) / rows.size() < 15;
+    const QStringList pieces =
+        wrapped ? text.split(QRegularExpression(QStringLiteral("\\n[ \\t]*\\n")), Qt::SkipEmptyParts) : lines(text);
+
+    QList<Repeated> found;
+    // De cada tres palabras seguidas, en qué párrafos están.
+    QHash<QString, QList<int>> where;
+    QList<int> sizes;
+    bool code = false;
+    for (const QString& piece : pieces) {
+        const bool fence = piece.count(QLatin1String("```")) % 2 == 1;
+        const bool skip = code || piece.contains(QLatin1String("```"));
+        code = code != fence;
+        const QStringList said = fold(piece).split(QRegularExpression(QStringLiteral("\\W+")), Qt::SkipEmptyParts);
+        if (skip || said.size() < kLong)
+            continue;
+        QSet<QString> threes;
+        for (qsizetype i = 0; i + 2 < said.size(); ++i)
+            threes.insert(said.at(i) + QLatin1Char(' ') + said.at(i + 1) + QLatin1Char(' ') + said.at(i + 2));
+        QHash<int, int> shared;
+        for (const QString& three : std::as_const(threes))
+            for (const int other : where.value(three))
+                ++shared[other];
+        const bool again = std::any_of(shared.keyValueBegin(), shared.keyValueEnd(), [&](const auto& hit) {
+            return hit.second >= kSame * qMax(int(threes.size()), sizes.at(hit.first));
+        });
+        if (again)
+            found.append({piece.simplified().left(60), int(said.size())});
+        for (const QString& three : std::as_const(threes))
+            where[three].append(int(sizes.size()));
+        sizes.append(int(threes.size()));
+    }
+    return found;
+}
+
+QList<Repeated> newlyRepeated(const QString& before, const QString& after) {
+    constexpr int kPassage = 50;
+    QList<Repeated> now = repeatedParagraphs(after);
+    // Lo que ya estaba repetido no es de este cambio.
+    for (const Repeated& had : repeatedParagraphs(before)) {
+        const auto same = std::find_if(now.begin(), now.end(), [&](const Repeated& r) { return r.start == had.start; });
+        if (same != now.end())
+            now.erase(same);
+    }
+    int words = 0;
+    for (const Repeated& r : std::as_const(now))
+        words += r.words;
+    return words >= kPassage ? now : QList<Repeated>();
 }
 
 }

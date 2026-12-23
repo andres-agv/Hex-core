@@ -10,6 +10,8 @@
 #include <QJsonDocument>
 #include <QRegularExpression>
 
+#include "../core/src/desk_text.hpp"
+
 using hexcore::Desk;
 
 namespace {
@@ -43,6 +45,15 @@ QByteArray bytesOf(const QString& path) {
     QFile in(path);
     return in.open(QIODevice::ReadOnly) ? in.readAll() : QByteArray();
 }
+
+// Una escena de dos párrafos largos, para reescribirla.
+const QString kPort = QStringLiteral(
+    "La capitana bajó al puerto con tres faroles y una lista de nombres que nadie quería oír, y fue leyendo cada uno "
+    "despacio, delante de las barcas vacías, mientras el viento le doblaba el papel y los pescadores miraban al suelo.");
+const QString kStorm = QStringLiteral(
+    "La tormenta entró por el este antes de que acabara la lista, y las barcas empezaron a golpearse unas contra otras "
+    "como puertas mal cerradas, y ella siguió leyendo, porque dejar un nombre a medias era peor que haberlo pagado por adelantado.");
+const QString kScene = "# Capítulo 6\n\n" + kPort + "\n\n" + kStorm + "\n\nNadie habló en un buen rato.\n";
 
 const QByteArray kChapter = "# Capítulo 1\n\nEra una vez.\n\n## La llegada\n\nLlegó.\n";
 
@@ -157,6 +168,95 @@ private slots:
         QVERIFY2(textAt(chat, 1).contains("old_text is in capitulo-1.md 2 times (lines 1, 2)"), qPrintable(textAt(chat, 1)));
         QCOMPARE(bytesOf(path), QByteArray("Hola.\nHola.\n"));
         QVERIFY(chat.desk()->versions(path).isEmpty());
+    }
+
+    // Lo que pasó con un capítulo (2026-12-23): el modelo reescribió una escena,
+    // señaló solo su principio y la vieja se quedó debajo de la nueva. No se
+    // escribe, se le dice cómo, y con el principio y el final sale bien.
+    void unaEscenaReescritaNoSeRepite() {
+        QTemporaryDir dir;
+        const QString path = file(dir, "capitulo-6.md", kScene.toUtf8());
+        // La escena nueva, con alguna palabra distinta, como la escribe un modelo.
+        const QString again = QString(kPort + "\n\n" + kStorm).replace("tres faroles", "dos faroles") + "\n\nY amaneció.";
+        ChatSession chat;
+        QVERIFY(chat.desk()->add(path).isEmpty());
+        QJsonObject whole = edit("capitulo-6.md", "Nadie habló en un buen rato.", again);
+        QJsonObject marked = edit("capitulo-6.md", "La capitana bajó al puerto", again);
+        QJsonObject arguments = marked.value("arguments").toObject();
+        arguments.insert("old_end", "pagado por adelantado.");
+        marked.insert("arguments", arguments);
+        QVERIFY(ready(chat, {whole, marked}));
+        chat.send(QStringLiteral("reescribe la escena del puerto"));
+        QVERIFY(ends(chat));
+        const QString answer = textAt(chat, 1);
+        QVERIFY2(answer.contains("would have the same text twice"), qPrintable(answer));
+        QVERIFY(answer.contains("La capitana bajó al puerto con dos faroles") || answer.contains("La capitana bajó al puerto con tres faroles"));
+        const QString now = QString::fromUtf8(bytesOf(path));
+        QCOMPARE(now.count("La capitana bajó al puerto"), 1);
+        QVERIFY(now.contains("dos faroles") && !now.contains("tres faroles"));
+        QVERIFY(now.startsWith("# Capítulo 6\n\n") && now.endsWith("Nadie habló en un buen rato.\n"));
+        QCOMPARE(chat.desk()->versions(path).size(), 1);
+    }
+
+    // Tampoco reescribiéndolo entero. Lo que ya estaba repetido se puede arreglar.
+    void niReescribiendoloEntero() {
+        QTemporaryDir dir;
+        const QString good = file(dir, "bueno.md", kScene.toUtf8());
+        const QString broken = file(dir, "roto.md", (kScene + "\n" + kPort + "\n\n" + kStorm + "\n").toUtf8());
+        ChatSession chat;
+        QVERIFY(chat.desk()->add(good).isEmpty());
+        QVERIFY(chat.desk()->add(broken).isEmpty());
+        QVERIFY(ready(chat, {call("desk_write", {{"file", "bueno.md"}, {"content", kScene + "\n" + kPort + "\n\n" + kStorm}}),
+                             edit("roto.md", "Nadie habló en un buen rato.", "Nadie habló."),
+                             call("desk_write", {{"file", "roto.md"}, {"content", kScene}})}));
+        chat.send(QStringLiteral("arréglalos"));
+        QVERIFY(ends(chat));
+        QCOMPARE(bytesOf(good), kScene.toUtf8());
+        QCOMPARE(bytesOf(broken), kScene.toUtf8());
+        QCOMPARE(chat.desk()->versions(broken).size(), 2);
+    }
+
+    // El final tiene que estar, una vez y sin llevarse un título por delante.
+    void elFinalDelPasajeSeComprueba() {
+        QTemporaryDir dir;
+        const QString text = "# Uno\n\nEmpieza aquí. Sigue. Acaba así.\n\n# Dos\n\nOtra cosa. Acaba allá. Y allá.\n";
+        const QString path = file(dir, "a.md", text.toUtf8());
+        const auto with = [](const QString& end) {
+            return call("desk_edit", {{"file", "a.md"}, {"old_text", "Empieza aquí."}, {"old_end", end}, {"new_text", "Nuevo."}});
+        };
+        ChatSession chat;
+        QVERIFY(chat.desk()->add(path).isEmpty());
+        QVERIFY(ready(chat, {with("No está."), with("allá."), with("Acaba allá.")}));
+        chat.send(QStringLiteral("cámbialo"));
+        QVERIFY(ends(chat));
+        const QString answer = textAt(chat, 1);
+        QVERIFY2(answer.contains("old_end is not in a.md"), qPrintable(answer));
+        QVERIFY(answer.contains("old_end is more than once in a.md"));
+        QVERIFY(answer.contains("there is a title, \"# Dos\""));
+        QCOMPARE(bytesOf(path), text.toUtf8());
+    }
+
+    // Una frase que vuelve, un diálogo corto o un código parecido no son un error.
+    void loQueVuelveAPropositoSePuede() {
+        using hexcore::detail::newlyRepeated;
+        const QString refrain = QStringLiteral("Y el mar, que no sabe de nombres ni de deudas, siguió golpeando la piedra como la había golpeado siempre, sin prisa y sin memoria de nadie, noche tras noche.");
+        QVERIFY(newlyRepeated(kScene, kScene + "\n" + refrain + "\n\nOtra cosa.\n\n" + refrain).isEmpty());
+        QVERIFY(newlyRepeated({}, QStringLiteral("—¿Quién eres?\n\n—Nadie.\n\n").repeated(40)).isEmpty());
+        QVERIFY(newlyRepeated({}, "```\n" + kPort + "\n" + kStorm + "\n```\n\n```\n" + kPort + "\n" + kStorm + "\n```").isEmpty());
+        QCOMPARE(newlyRepeated(kScene, kScene + "\n" + kPort + "\n\n" + kStorm).size(), 2);
+        // Con las líneas partidas, el párrafo es hasta la línea en blanco.
+        const auto wrap = [](const QString& text) {
+            QString out;
+            int column = 0;
+            for (const QString& word : text.split(' ')) {
+                column += int(word.size()) + 1;
+                out += (column > 60 ? "\n" : " ") + word;
+                if (column > 60)
+                    column = 0;
+            }
+            return out.trimmed();
+        };
+        QCOMPARE(newlyRepeated({}, wrap(kPort) + "\n\n" + wrap(kStorm) + "\n\n" + wrap(kPort) + "\n\n" + wrap(kStorm)).size(), 2);
     }
 
     // Uno que no está tampoco: se le enseñan las líneas más parecidas.

@@ -38,6 +38,18 @@ bool section(const QString& text, const QString& title, int* from, int* to);
 // Hasta `count` líneas que más palabras comparten con `piece`, con su número:
 // para que el modelo vea qué hay de verdad donde creía que estaba su trozo.
 QStringList nearest(const QString& text, const QString& piece, int count);
+// Un párrafo que está dos veces, con casi las mismas palabras: cómo empieza y
+// cuántas palabras tiene.
+struct Repeated {
+    QString start;
+    int words = 0;
+};
+// Los párrafos largos (de 25 palabras o más) de `text` que repiten uno de antes.
+// No mira los bloques de código, que se parecen entre sí.
+QList<Repeated> repeatedParagraphs(const QString& text);
+// Los que `after` repite y `before` no, si entre todos son un pasaje (50
+// palabras) y no una frase que vuelve a propósito. Vacío: el cambio no repite nada.
+QList<Repeated> newlyRepeated(const QString& before, const QString& after);
 // Las líneas que contienen `wanted` (sin mirar mayúsculas ni acentos), con su
 // número, sin pasar de `maxChars`.
 QStringList matching(const QString& text, const QString& wanted, int maxChars);

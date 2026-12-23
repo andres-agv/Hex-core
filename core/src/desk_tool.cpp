@@ -5,6 +5,7 @@
 
 #include "desk_text.hpp"
 #include "hexcore/desk.hpp"
+#include "hexcore/file_preview.hpp"
 
 namespace hexcore::detail {
 
@@ -76,12 +77,19 @@ QJsonArray DeskTool::declarations() const {
         function(kEdit,
                  QStringLiteral("Changes one piece of a desk file: old_text, copied exactly from the file and long "
                                 "enough to appear only once, is replaced by new_text. Everything else stays as it "
-                                "is. With old_text empty, new_text is added at the end. The previous version is "
+                                "is. To rewrite a long passage, do not copy it whole: give its first words in "
+                                "old_text and its last words in old_end, and everything between them is replaced "
+                                "too. With old_text empty, new_text is added at the end. The previous version is "
                                 "kept, and the person can undo the change."),
                  {{QStringLiteral("file"), file},
                   {QStringLiteral("old_text"),
                    param("string", QStringLiteral("The exact text to replace, without the line numbers."))},
-                  {QStringLiteral("new_text"), param("string", QStringLiteral("The text that goes in its place."))}},
+                  {QStringLiteral("old_end"),
+                   param("string", QStringLiteral("Only for a long passage: its last words, copied exactly. Then "
+                                                  "old_text is only its first words."))},
+                  {QStringLiteral("new_text"),
+                   param("string", QStringLiteral("The text that goes in its place, and only that: what is before and "
+                                                  "after stays in the file, so do not write it again."))}},
                  {QStringLiteral("file"), QStringLiteral("old_text"), QStringLiteral("new_text")}),
         function(kWrite,
                  QStringLiteral("Replaces the whole text of a desk file with content. Only when the person asks to "
@@ -108,7 +116,8 @@ QString DeskTool::instructions() const {
         "what you need with desk_read before you talk about it or change it. To change a file, use desk_edit on "
         "the piece that changes, copying old_text exactly from what you read; never rewrite or paste the whole "
         "file, and keep the person's style and everything you were not asked to change. Make one desk_edit per "
-        "piece. Only when the person asks to rewrite most of a file, use desk_write with its whole new text: it "
+        "piece; when you rewrite a whole scene or several paragraphs, mark all of it with old_text and old_end, or "
+        "the old version stays in the file under the new one. Only when the person asks to rewrite most of a file, use desk_write with its whole new text: it "
         "does not need old_text, so it is half as long. When you are done, say briefly what you changed and where; do not paste the new text in your "
         "answer unless the person asks for it. If they only ask for ideas or an opinion, answer without changing "
         "the files.\n");
@@ -238,6 +247,25 @@ ToolResult DeskTool::edit(const ToolCall& call, const QString& path) {
                                      .arg(name).arg(found.size()).arg(where.join(QStringLiteral(", "))));
         }
         span = found.first();
+        // Un pasaje largo, por su principio y su final.
+        const QString oldEnd = withoutNumbers(argument(call, "old_end"));
+        if (!oldEnd.trimmed().isEmpty()) {
+            const qsizetype from = span.at;
+            const QString rest = text.mid(from);
+            const QList<Span> ends = locate(rest, oldEnd);
+            if (ends.size() != 1)
+                return failure(call, QStringLiteral("Error: old_end is %1 in %2 after old_text, so nothing was changed. Copy "
+                                                    "the last words of the passage exactly, enough of them to appear only "
+                                                    "once.").arg(ends.isEmpty() ? QStringLiteral("not") : QStringLiteral("more than once"), name));
+            span.size = ends.first().at + ends.first().size;
+            // Llevarse un título entero es que el final estaba en otro sitio.
+            const QStringList kept = headings(newText);
+            for (const QString& title : headings(text.mid(span.at, span.size)))
+                if (!kept.contains(title))
+                    return failure(call, QStringLiteral("Error: from old_text to old_end there is a title, \"%1\", that is not "
+                                                        "in new_text, so nothing was changed. Check old_end, or keep the "
+                                                        "title in new_text.").arg(title));
+        }
     }
     QString changed = text;
     QString added = newText;
@@ -247,6 +275,13 @@ ToolResult DeskTool::edit(const ToolCall& call, const QString& path) {
     changed.replace(span.at, span.size, added);
     if (changed == text)
         return failure(call, QStringLiteral("Error: new_text is the same as what is there: nothing changed."));
+    if (const QString twice = repeats(name, text, changed,
+                                      QStringLiteral("new_text repeats paragraphs that are already in the file outside "
+                                                     "old_text. If you are rewriting that passage, mark all of it: its first "
+                                                     "words in old_text and its last words in old_end. If not, leave those "
+                                                     "paragraphs out of new_text. To move a passage, take it out first."));
+        !twice.isEmpty())
+        return failure(call, twice);
     QString version;
     if (!m_desk->write(path, changed, &version, &why))
         return failure(call, QStringLiteral("Error: %1 could not be changed: %2.").arg(name, why));
@@ -272,6 +307,10 @@ ToolResult DeskTool::write(const ToolCall& call, const QString& path) {
         return failure(call, QStringLiteral("Error: %1 could not be read: %2.").arg(name, why));
     if (content == text)
         return failure(call, QStringLiteral("Error: content is the same as what is there: nothing changed."));
+    if (const QString twice = repeats(name, text, content, QStringLiteral("content has the same passage twice. Write the "
+                                                                          "whole text again with each scene only once."));
+        !twice.isEmpty())
+        return failure(call, twice);
     QString version;
     if (!m_desk->write(path, content, &version, &why))
         return failure(call, QStringLiteral("Error: %1 could not be changed: %2.").arg(name, why));
@@ -280,6 +319,21 @@ ToolResult DeskTool::write(const ToolCall& call, const QString& path) {
                       .arg(name).arg(lineCount(content));
     result.extra.insert(QStringLiteral("card"), changeCard(path, 1, text, content, version));
     return result;
+}
+
+QString DeskTool::repeats(const QString& name, const QString& before, const QString& after, const QString& how) {
+    // En código es normal que dos trozos se parezcan.
+    if (!FilePreview::language(name).isEmpty())
+        return {};
+    const QList<Repeated> twice = newlyRepeated(before, after);
+    if (twice.isEmpty())
+        return {};
+    QStringList starts;
+    for (const Repeated& one : twice.mid(0, 4))
+        starts.append(QStringLiteral("- \"%1…\"").arg(one.start));
+    return QStringLiteral("Error: nothing was changed, because %1 would have the same text twice: %2 These would be "
+                          "repeated (%3):\n%4")
+        .arg(name, how, QString::number(twice.size()), starts.join(QLatin1Char('\n')));
 }
 
 // La ficha del cambio en el chat (DeskChanges.qml), con lo que hace falta para
@@ -300,6 +354,10 @@ ToolResult DeskTool::create(const ToolCall& call) {
     const QString content = argument(call, "content");
     if (content.trimmed().isEmpty())
         return failure(call, QStringLiteral("Error: content is empty: give the whole text of the new file."));
+    if (const QString twice = repeats(argument(call, "name"), {}, content,
+                                      QStringLiteral("content has the same passage twice. Write it only once."));
+        !twice.isEmpty())
+        return failure(call, twice);
     QString path, why;
     if (!m_desk->create(argument(call, "name"), content, &path, &why))
         return failure(call, QStringLiteral("Error: the file could not be created: %1.").arg(why));
