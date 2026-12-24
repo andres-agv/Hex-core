@@ -170,12 +170,12 @@ void ChatSession::chooseTools(bool web) {
         // El tiempo sale a Internet como la web: va con su mismo permiso.
         if (web && webAvailable())
             tools.append({&m_webTools, &m_weatherTool});
-        // La ficha de la persona. Se decide al empezar la conversación, con el
+        // La ficha de la persona y lo hablado otras veces. Se decide al empezar la conversación, con el
         // bloque de memoria; con poco contexto, el sitio es para conversar.
         if (!m_memoryFrozen)
             m_keepNotes = persistent() && m_memory && m_memory->takesNotes() && contextLength() >= kNotesContext;
         if (m_keepNotes)
-            tools.append(m_memoryTool);
+            tools.append({m_memoryTool, m_recallTool});
         tools.append(contextLength() < kNotesContext ? QList<ChatTool*>{m_documentTool}
                                                      : QList<ChatTool*>{m_documentTool, m_zipTool, m_toDeskTool});
         // Con el motor de otro equipo el modelo de imagen es un nombre de

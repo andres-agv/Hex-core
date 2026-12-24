@@ -298,13 +298,8 @@ private slots:
         const qint64 id = store.facts(hexcore::memory::FactState::Confirmed).first().id;
         QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("settingsFact_%1").arg(id)));
         QVERIFY(field->property("text").toString().isEmpty());
-        QQuickItem* pin = shown(window->contentItem(), QStringLiteral("settingsFactPin"));
-        QVERIFY(pin);
-        QCOMPARE(pin->property("text").toString(), QStringLiteral("Fijar"));
-        QVERIFY(QMetaObject::invokeMethod(pin, "clicked"));
-        QVERIFY(store.fact(id).pinned);
-        QTRY_VERIFY((pin = shown(window->contentItem(), QStringLiteral("settingsFactPin"))) &&
-                    pin->property("text").toString() == QStringLiteral("Desfijar"));
+        // Es de quién es: va siempre, y no hay nada que priorizar.
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("settingsFactPriority")));
         // La ficha: está en «Quién eres» y se puede pasar a otro apartado.
         QCOMPARE(store.fact(id).section, hexcore::memory::Section::About);
         store.addNote(QStringLiteral("no me gusta el cilantro"), hexcore::memory::Section::Dislikes, false,
@@ -322,12 +317,32 @@ private slots:
         shot(QStringLiteral("hex-core_memoria_editar.png"));
         QCOMPARE(section->property("currentIndex").toInt(), 0);
         section->setProperty("currentIndex", 1);
-        QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("settingsFactImportant")), "clicked"));
         QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("settingsFactSave")), "clicked"));
         QCOMPARE(store.fact(id).section, hexcore::memory::Section::Habits);
-        QVERIFY(store.fact(id).important);
         QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("settingsFact_%1").arg(id)));
+
+        // Lo prioritario sube a su apartado, y vuelve al suyo al quitarlo.
+        QVERIFY(memory.add(QStringLiteral("Estoy desarrollando un motor que se llama FARO")));
+        const qint64 motor = store.facts(hexcore::memory::FactState::Confirmed).first().id;
+        const auto inPlace = [&](const QString& place) {
+            QQuickItem* group = shown(window->contentItem(), QStringLiteral("settingsMemorySection_") + place);
+            return group ? shown(group, QStringLiteral("settingsFact_%1").arg(motor)) : nullptr;
+        };
+        const auto press = [&](const QString& place, const QString& says) {
+            QQuickItem* row = inPlace(place);
+            QQuickItem* button = row ? shown(row, QStringLiteral("settingsFactPriority")) : nullptr;
+            return button && button->property("text").toString() == says && QMetaObject::invokeMethod(button, "clicked");
+        };
+        const QString own = hexcore::memory::sectionName(store.fact(motor).section);
+        QTRY_VERIFY(inPlace(own));
+        QVERIFY(press(own, QStringLiteral("Priorizar")));
+        QVERIFY(store.fact(motor).priority);
+        QTRY_VERIFY(inPlace(QStringLiteral("priority")));
+        QVERIFY(!inPlace(own));
         shot(QStringLiteral("hex-core_memoria.png"));
+        QVERIFY(press(QStringLiteral("priority"), QStringLiteral("Quitar prioridad")));
+        QVERIFY(!store.fact(motor).priority);
+        QTRY_VERIFY(inPlace(own));
 
         QQuickItem* forgetAll = nullptr;
         QTRY_VERIFY((forgetAll = shown(window->contentItem(), QStringLiteral("settingsMemoryForgetAll"))));

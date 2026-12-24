@@ -43,8 +43,8 @@ QString firstOf(const QJsonObject& arguments, std::initializer_list<const char*>
 QJsonArray MemoryTool::declarations() const {
     return {
         function(kRemember,
-                 QStringLiteral("Keeps one lasting fact about the person in their profile, which you see in every "
-                                "conversation."),
+                 QStringLiteral("Keeps one lasting fact about the person in their profile. In later conversations you "
+                                "see who they are from the start, and the rest when they bring it up."),
                  {{QStringLiteral("quote"),
                    text(QStringLiteral("Their own words, copied from their last message, not translated: only the part "
                                        "that states the fact, with its \"not\" if it has one. Fix spelling mistakes "

@@ -184,6 +184,47 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(loose.state(), ChatSession::State::Ready, 5000);
         QVERIFY(other.saved.isEmpty());
     }
+
+    // Lo que viene al caso va con el mensaje, no en el sistema, y se queda con
+    // él. La memoria sabe qué tiene delante el modelo: el bloque, desde el primer
+    // mensaje, y lo que ya se le puso.
+    void loQueVieneAlCasoVaConElMensaje() {
+        FakeMemory memory;
+        memory.block = QStringLiteral("MEM-1");
+        memory.matching = QStringLiteral("NOTA-A");
+        ChatSession chat;
+        chat.setMemoryHooks(&memory);
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(textAt(chat, 1), QStringLiteral("pre: <bos><system>MEM-1\n<user>hola\n\nNOTA-A\nñ"));
+        QCOMPARE(textAt(chat, 0), QStringLiteral("hola"));   // en pantalla no sale
+        QVERIFY(memory.shown.first().contains(QStringLiteral("MEM-1")));
+        QVERIFY(!memory.shown.first().contains(QStringLiteral("NOTA-A")));
+        memory.matching.clear();
+        chat.send(QStringLiteral("sigue"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY2(textAt(chat, 3).startsWith(QStringLiteral("pre: <bos><system>MEM-1\n<user>hola\n\nNOTA-A\n")),
+                 qPrintable(textAt(chat, 3)));
+        QVERIFY(textAt(chat, 3).endsWith(QStringLiteral("<user>sigue\nñ")));
+        QVERIFY(memory.shown.last().contains(QStringLiteral("NOTA-A")));
+        QCOMPARE(memory.asked, 1);
+    }
+
+    // Si pide olvidar algo, solo va eso.
+    void siPideOlvidarNoSeLeTraeNada() {
+        FakeMemory memory;
+        memory.told = QStringLiteral("OLVIDADO");
+        memory.matching = QStringLiteral("NOTA-A");
+        ChatSession chat;
+        chat.setMemoryHooks(&memory);
+        QVERIFY(startReady(chat, {"--bos", "<bos>"}));
+        chat.send(QStringLiteral("olvida lo de mi perro"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(textAt(chat, 1).contains(QStringLiteral("OLVIDADO")));
+        QVERIFY(!textAt(chat, 1).contains(QStringLiteral("NOTA-A")));
+        QVERIFY(memory.shown.isEmpty());
+    }
 };
 
 QTEST_MAIN(ChatSessionMemoryTest)

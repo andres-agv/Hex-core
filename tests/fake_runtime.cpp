@@ -6,7 +6,7 @@
 // (con --chars-per-token N, cada N), y lo que no cabe en el contexto se rechaza con `context_full`. Con --block la respuesta de
 // --reply sale en tramos de N caracteres que acaban en `max_tokens`, y un prompt que termina
 // con el principio de esa respuesta la continúa. Igual las vueltas de --calls. Con --log FICHERO
-// apunta en él una línea por turno pedido, con los tokens que recibe. Con --drip MS la respuesta
+// apunta en él una línea por turno pedido, con los tokens que recibe, y otra («reset») cada vez que se vacía. Con --drip MS la respuesta
 // de --reply sale letra a letra, con MS milisegundos entre una y otra.
 // Un turno sin preformatear se contesta con «eco: » y el último mensaje; si trae
 // varios mensajes (una conversación reenviada entera), con «eco[N]: ».
@@ -327,6 +327,11 @@ int main(int argc, char* argv[]) {
             continue;
         }
         if (type == "reset") {
+            if (!logPath.isEmpty()) {
+                QFile log(logPath);
+                if (log.open(QIODevice::Append | QIODevice::Text))
+                    log.write("reset\n");
+            }
             g_position = 0;
             g_kv.clear();
             emitEvent({{"type", "result"}, {"request_id", id}, {"ok", true}, {"model_state", state()}});

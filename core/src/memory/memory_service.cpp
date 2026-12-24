@@ -16,6 +16,16 @@
 
 namespace hexcore::memory {
 
+namespace {
+
+QList<Fact> inFront(const QList<Fact>& facts) {
+    QList<Fact> out;
+    std::copy_if(facts.cbegin(), facts.cend(), std::back_inserter(out), alwaysKnown);
+    return out;
+}
+
+}
+
 MemoryService::MemoryService(MemoryStore* store, QObject* parent) : QObject(parent), m_store(store) {}
 
 void MemoryService::setRunner(Runner run, ReadyCheck ready) {
@@ -43,7 +53,7 @@ bool MemoryService::working() const {
 QList<Fact> MemoryService::ordered() const {
     QList<Fact> facts = m_store->facts(FactState::Confirmed);
     std::stable_sort(facts.begin(), facts.end(), [](const Fact& a, const Fact& b) {
-        return a.pinned != b.pinned ? a.pinned : a.important && !b.important;
+        return a.priority != b.priority ? a.priority : a.important && !b.important;
     });
     return facts;
 }
@@ -53,8 +63,7 @@ QVariantList MemoryService::factsForView() const {
     if (!available())
         return out;
     const QList<Fact> facts = ordered();
-    const QList<qint64> used = m_contextTokens > 0
-                                   ? memoryBlock(facts, memoryBudgetChars(m_contextTokens)).used : QList<qint64>();
+    const QList<qint64> used = inBlock(facts);
     for (const Fact& f : facts) {
         out.append(QVariantMap{{QStringLiteral("id"), f.id},
                                {QStringLiteral("sentence"), f.sentence},
@@ -62,10 +71,10 @@ QVariantList MemoryService::factsForView() const {
                                {QStringLiteral("origin"), originName(f.origin)},
                                {QStringLiteral("conversation"), f.conversationId},
                                {QStringLiteral("confirmedAt"), f.confirmedAt.toLocalTime()},
-                               {QStringLiteral("pinned"), f.pinned},
                                {QStringLiteral("section"), sectionName(f.section)},
-                               {QStringLiteral("important"), f.important},
-                               {QStringLiteral("fits"), m_contextTokens <= 0 || used.contains(f.id)}});
+                               {QStringLiteral("priority"), f.priority},
+                               {QStringLiteral("always"), alwaysKnown(f)},
+                               {QStringLiteral("fits"), used.contains(f.id)}});
     }
     return out;
 }
@@ -92,23 +101,23 @@ bool MemoryService::edit(qint64 id, const QString& text) {
 }
 
 bool MemoryService::forget(qint64 id) {
-    if (!available() || !m_store->forget(id))
+    if (!available() || !erase(id))
         return false;
     emit factsChanged();
     return true;
 }
 
-bool MemoryService::setPinned(qint64 id, bool pinned) {
-    if (!available() || !m_store->setPinned(id, pinned))
+bool MemoryService::setPriority(qint64 id, bool priority) {
+    if (!available() || !m_store->setPriority(id, priority))
         return false;
     emit factsChanged();
     return true;
 }
 
-bool MemoryService::revise(qint64 id, const QString& text, const QString& section, bool important) {
+bool MemoryService::revise(qint64 id, const QString& text, const QString& section) {
     const QString clean = text.simplified();
     if (!available() || clean.isEmpty() || clean.size() > kMaxSentence ||
-        !m_store->setPlace(id, sectionFromName(section), important))
+        !m_store->setSection(id, sectionFromName(section)))
         return false;
     // Con otras palabras es uno nuevo, que hereda el apartado; si no, sigue
     // siendo lo que dijo ella.
@@ -137,7 +146,7 @@ bool MemoryService::forgetAll() {
 QString MemoryService::contextFor(qint64, int contextTokens) {
     if (!m_enabled || !available())
         return {};
-    const MemoryBlock block = memoryBlock(m_store->facts(FactState::Confirmed), memoryBudgetChars(contextTokens));
+    const MemoryBlock block = memoryBlock(inFront(m_store->facts(FactState::Confirmed)), memoryBudgetChars(contextTokens));
     m_store->markUsed(block.used);
     return block.text;
 }
@@ -146,9 +155,14 @@ QString MemoryService::closingNote(bool notes) {
     return m_enabled && available() ? rememberNote(notes) : QString();
 }
 
-bool MemoryService::fits(qint64 id) const {
-    return m_contextTokens <= 0 ||
-           memoryBlock(m_store->facts(FactState::Confirmed), memoryBudgetChars(m_contextTokens)).used.contains(id);
+QList<qint64> MemoryService::inBlock(const QList<Fact>& facts) const {
+    const QList<Fact> front = inFront(facts);
+    if (m_contextTokens > 0)
+        return memoryBlock(front, memoryBudgetChars(m_contextTokens)).used;
+    QList<qint64> all;
+    for (const Fact& fact : front)
+        all.append(fact.id);
+    return all;
 }
 
 NoteAnswer MemoryService::takeNote(const Note& note, const PersonMessage& from) {
@@ -182,9 +196,10 @@ NoteAnswer MemoryService::takeNote(const Note& note, const PersonMessage& from) 
         text += replaced ? QStringLiteral(" The old sentence is gone.")
                          : QStringLiteral(" Nothing was replaced, because it is not clear which sentence is old: if "
                                           "two of them contradict each other, ask the person which one is right.");
-    if (!fits(id))
-        text += QStringLiteral(" But the profile is full for this model, so it will not see this one until there is "
-                               "room: tell the person, and that they can remove or pin sentences in Settings, Memory.");
+    if (alwaysKnown(m_store->fact(id)) && !inBlock(m_store->facts(FactState::Confirmed)).contains(id))
+        text += QStringLiteral(" But the profile is full for this model, so in new conversations it will only see this "
+                               "one when they bring it up: tell the person, and that they can remove sentences in "
+                               "Settings, Memory.");
     return {Outcome::Done, text};
 }
 
@@ -243,8 +258,10 @@ NoteAnswer MemoryService::dropNote(const QString& what, const PersonMessage& fro
         return {Outcome::Skipped,
                 QStringLiteral("Not deleted: the person has not said that they want \"%1\" forgotten. If you think "
                                "they do, ask them.").arg(close.first())};
-    if (!m_store->forget(found.first().id))
+    if (!erase(found.first().id))
         return {Outcome::Failed, QStringLiteral("Error: it could not be deleted. Do not say that it was.")};
+    // Pedirlo y confirmárselo también lo dicen.
+    m_store->hideMessage(from.message, from.conversation);
     emit factsChanged();
     return {Outcome::Done, QStringLiteral("Deleted from the profile: \"%1\". Do not use it any more.").arg(close.first())};
 }
@@ -254,6 +271,7 @@ bool MemoryService::keepsMessage(const QString& personMessage) {
 }
 
 QString MemoryService::noteFor(const QString& personMessage) {
+    m_forgot = false;
     if (!m_enabled || !available())
         return {};
     const ForgetRequest request = forgetRequest(personMessage);
@@ -262,11 +280,12 @@ QString MemoryService::noteFor(const QString& personMessage) {
     const ForgetMatch match = matchForget(request, m_store->facts(FactState::Confirmed));
     QStringList gone, close;
     for (const Fact& fact : match.erase)
-        if (m_store->forget(fact.id))
+        if (erase(fact.id))
             gone.append(fact.sentence);
     for (const Fact& fact : match.close)
         close.append(fact.sentence);
     if (!gone.isEmpty()) {
+        m_forgot = true;
         emit factsChanged();
         return forgottenNote(gone);
     }
@@ -284,6 +303,8 @@ QSet<qint64> MemoryService::rememberedMessages(qint64 conversation) const {
 }
 
 void MemoryService::turnSaved(qint64 conversation, qint64 userMessage) {
+    if (std::exchange(m_forgot, false) && available())
+        m_store->hideMessage(userMessage, conversation);
     if (!m_enabled || !available() || !m_read)
         return;
     // Solo lo que la persona pide recordar, y si el modelo no lo apuntó ya.

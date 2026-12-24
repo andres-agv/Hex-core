@@ -151,9 +151,14 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
         m_turn = {};
         return;
     }
-    // Si pide olvidar algo guardado, se olvida aquí y el modelo recibe qué.
+    // Si pide olvidar algo guardado, se olvida aquí y el modelo recibe qué. Si
+    // no, los recuerdos que vienen al caso y no tiene delante. Van con el
+    // mensaje: el sistema está congelado.
     if (turnMemory() && m_engine.usesTemplate()) {
-        const QString note = m_memory->noteFor(trimmed);
+        QString note = m_memory->noteFor(trimmed);
+        freezeMemory();
+        if (note.isEmpty())
+            note = m_memory->matchingFor(trimmed, shownText());
         if (!note.isEmpty())
             m_turn.context += (m_turn.context.isEmpty() ? QString() : QStringLiteral("\n\n")) + note;
     }
@@ -290,6 +295,24 @@ void ChatSession::showAnswer(const QString& raw, bool final) {
     showText(withSaid(answer));
 }
 
+// La memoria se pide una vez por conversación y se congela (ver MemoryHooks).
+void ChatSession::freezeMemory() {
+    if (m_memoryFrozen)
+        return;
+    memory::MemoryHooks* memory = turnMemory();
+    m_memoryBlock = memory && m_engine.usesTemplate() ? memory->contextFor(m_conversation, contextLength()) : QString();
+    m_memoryNote = memory && m_engine.usesTemplate() ? memory->closingNote(m_toolBox.isActive(m_memoryTool)) : QString();
+    m_personalityBlock = m_engine.usesTemplate() ? m_personality : QString();
+    m_memoryFrozen = true;
+}
+
+QString ChatSession::shownText() const {
+    QStringList text{m_memoryBlock};
+    for (const QJsonValue& message : m_history)
+        text += {message[QLatin1String("content")].toString(), message[QLatin1String("app")].toString()};
+    return text.join(QLatin1Char('\n'));
+}
+
 void ChatSession::dispatchTurn() {
     // El motor se soltó por falta de uso (o se está soltando): se vuelve a
     // cargar y el turno sale cuando esté listo.
@@ -319,15 +342,7 @@ void ChatSession::dispatchTurn() {
         m_attachments.append(m_runtime.sendImage(image.pixels, image.width, image.height, image.stride));
         return true;
     };
-    // La memoria se pide una vez por conversación y se congela (ver MemoryHooks).
-    if (!m_memoryFrozen) {
-        memory::MemoryHooks* memory = turnMemory();
-        m_memoryBlock = memory && m_engine.usesTemplate() ? memory->contextFor(m_conversation, contextLength()) : QString();
-        m_memoryNote = memory && m_engine.usesTemplate() ? memory->closingNote(m_toolBox.isActive(m_memoryTool))
-                                                         : QString();
-        m_personalityBlock = m_engine.usesTemplate() ? m_personality : QString();
-        m_memoryFrozen = true;
-    }
+    freezeMemory();
     // Las instrucciones de las herramientas y la memoria van al principio del
     // prompt: si cambian (se pone o se quita la web, se reabre la conversación
     // con otra memoria), el motor reprocesa todo, imágenes incluidas.
@@ -431,6 +446,7 @@ void ChatSession::dispatchTurn() {
         for (auto it = sampling.begin(); it != sampling.end(); ++it)
             generation.insert(it.key(), it.value());
     }
+    m_engineSawImages = m_engineSawImages || !m_attachments.isEmpty();
     m_turn.id = m_runtime.sendTurn(payload, generation, QStringLiteral("0"), m_attachments);
     m_turn.phase = TurnState::Phase::Generating;
     setState(State::Generating);

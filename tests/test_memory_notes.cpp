@@ -185,6 +185,7 @@ private slots:
         QCOMPARE(fact.sentence, QStringLiteral("soy celíaco"));
         QCOMPARE(fact.section, Section::About);
         QVERIFY(fact.important);
+        QVERIFY(!fact.priority);  // eso solo lo marca la persona
         QCOMPARE(fact.origin, FactOrigin::Extracted);
         QTRY_VERIFY(rig.chat.messages()->index(0).data(MessageModel::RememberedRole).toBool());
         QVERIFY2(rig.answer().contains(QStringLiteral("You keep a profile of the person")), qPrintable(rig.answer()));
@@ -230,13 +231,13 @@ private slots:
         Rig rig;
         QVERIFY(rig.start({remember(QStringLiteral("ahora trabajo en Vigo"), QStringLiteral("about"),
                                     QStringLiteral("normal"), QStringLiteral("trabajo en Oviedo"))}));
-        const qint64 old = rig.memory.addNote(QStringLiteral("trabajo en Oviedo"), Section::About, true,
+        const qint64 old = rig.memory.addNote(QStringLiteral("trabajo en Oviedo"), Section::About, false,
                                               FactOrigin::Extracted, 0, 0, 0);
-        QVERIFY(rig.service.setPinned(old, true));
+        QVERIFY(rig.service.setPriority(old, true));
         QVERIFY(rig.say(QStringLiteral("Al final ahora trabajo en Vigo")));
         QCOMPARE(rig.kept().size(), 1);
         QCOMPARE(rig.kept().first().sentence, QStringLiteral("ahora trabajo en Vigo"));
-        QVERIFY(rig.kept().first().pinned);
+        QVERIFY(rig.kept().first().priority);
         QCOMPARE(rig.memory.fact(old).state, FactState::Superseded);
     }
 
@@ -331,23 +332,25 @@ private slots:
         QVERIFY(!off.answer().contains(QStringLiteral("You keep a profile")));
     }
 
-    // En Configuración: cambiar el apartado y la importancia no toca sus palabras.
+    // En Configuración: cambiar el apartado o la prioridad no toca sus palabras.
     void sePuedeCambiarDeApartado() {
         MemoryStore store;
         QVERIFY(store.open(QStringLiteral(":memory:")));
         MemoryService service(&store);
         const qint64 id = store.addNote(QStringLiteral("ceno tarde"), Section::About, false, FactOrigin::Extracted, 0, 0, 0);
-        QVERIFY(service.revise(id, QStringLiteral("ceno tarde"), QStringLiteral("habits"), true));
+        QVERIFY(service.revise(id, QStringLiteral("ceno tarde"), QStringLiteral("habits")));
+        QVERIFY(!store.fact(id).priority);
+        QVERIFY(service.setPriority(id, true));
         QCOMPARE(store.fact(id).section, Section::Habits);
-        QVERIFY(store.fact(id).important);
+        QVERIFY(store.fact(id).priority);
         QCOMPARE(store.fact(id).origin, FactOrigin::Extracted);
         // Con otras palabras es otro, en el mismo sitio.
-        QVERIFY(service.revise(id, QStringLiteral("ceno a las once"), QStringLiteral("habits"), true));
+        QVERIFY(service.revise(id, QStringLiteral("ceno a las once"), QStringLiteral("habits")));
         const QList<Fact> now = store.facts(FactState::Confirmed);
         QCOMPARE(now.size(), 1);
         QCOMPARE(now.first().sentence, QStringLiteral("ceno a las once"));
         QCOMPARE(now.first().section, Section::Habits);
-        QVERIFY(now.first().important);
+        QVERIFY(now.first().priority);
     }
 };
 

@@ -414,6 +414,10 @@ private:
     void resetEngine();
     // chat_session_turn.cpp: el turno de la persona.
     void dispatchTurn();
+    // Pide el bloque de la memoria, una vez por conversación.
+    void freezeMemory();
+    // Lo que el modelo tiene delante de esta conversación, bloque incluido.
+    QString shownText() const;
     // El bucle del turno: qué toca cuando el motor acaba un tramo.
     void blockCompleted(const QString& reason, const QString& visible);
     void showAnswer(const QString& raw, bool final);
@@ -522,6 +526,9 @@ private:
     // Cuántas imágenes de `m_history`, en orden, se da por hecho que el motor
     // tiene en el KV. Si la cuenta falla el motor lo dice y se rehace de cero.
     int m_engineImages = 0;
+    // Si al motor se le ha dado alguna imagen desde que se vació: mientras la
+    // tenga, no se puede reaprovechar para otra conversación (`clearConversation`).
+    bool m_engineSawImages = false;
     int m_blockTokens = 1024;
     int m_pastedTexts = 0;
     double m_temperature = -1;
@@ -567,6 +574,7 @@ private:
     void keepDocument(const StoredDocument& document);
     // La ficha de la persona, que lleva el modelo (`remember` y `forget`).
     ChatTool* m_memoryTool = nullptr;
+    ChatTool* m_recallTool = nullptr;
     ChatTool* m_zipTool = nullptr;     // en el chat, con lo que hay en la conversación
     ChatTool* m_toDeskTool = nullptr;  // lo creado en el chat, a la mesa
     ChatTool* m_filePacker = nullptr;  // en el agente, con lo que hay en el equipo

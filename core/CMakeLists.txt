@@ -79,6 +79,8 @@ qt_add_library(hexcore STATIC
     src/document_reader.cpp
     src/memory_tool.hpp
     src/memory_tool.cpp
+    src/recall_tool.hpp
+    src/recall_tool.cpp
     src/zip_writer.hpp
     src/zip_writer.cpp
     src/zip_reader.hpp
@@ -110,6 +112,8 @@ qt_add_library(hexcore STATIC
     include/hexcore/conversation_store.hpp
     src/conversation_store.cpp
     src/conversation_store_desk.cpp
+    src/conversation_store_search.cpp
+    include/hexcore/past_talk.hpp
     include/hexcore/file_download.hpp
     src/file_download.cpp
     include/hexcore/engine_manager.hpp
@@ -165,6 +169,8 @@ qt_add_library(hexcore STATIC
     src/memory/fact_rules.cpp
     include/hexcore/memory/memory_store.hpp
     src/memory/memory_store.cpp
+    src/memory/memory_store_dates.hpp
+    src/memory/memory_store_queue.cpp
     include/hexcore/memory/memory_context.hpp
     src/memory/memory_context.cpp
     include/hexcore/memory/extraction.hpp
@@ -175,8 +181,15 @@ qt_add_library(hexcore STATIC
     src/memory/note_rules.cpp
     include/hexcore/memory/spelling.hpp
     src/memory/spelling.cpp
+    include/hexcore/memory/recall.hpp
+    src/memory/recall.cpp
+    include/hexcore/memory/matching.hpp
+    src/memory/matching.cpp
+    src/memory/word_family.hpp
+    src/memory/word_family.cpp
     include/hexcore/memory/memory_service.hpp
     src/memory/memory_service.cpp
+    src/memory/memory_service_recall.cpp
     include/hexcore/memory_wiring.hpp
     include/hexcore/hex_host.hpp
     src/hex_host.cpp

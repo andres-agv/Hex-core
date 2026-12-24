@@ -68,6 +68,10 @@ qt_add_executable(test_memory_store test_memory_store.cpp)
 target_link_libraries(test_memory_store PRIVATE Qt6::Test Qt6::Sql hexcore)
 add_test(NAME MemoryStoreTest COMMAND test_memory_store)
 
+qt_add_executable(test_memory_matching test_memory_matching.cpp profile_fixture.hpp)
+target_link_libraries(test_memory_matching PRIVATE Qt6::Test hexcore)
+add_test(NAME MemoryMatchingTest COMMAND test_memory_matching)
+
 qt_add_executable(test_settings test_settings.cpp)
 target_link_libraries(test_settings PRIVATE Qt6::Test hexcore)
 target_compile_definitions(test_settings PRIVATE HEX_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
@@ -96,6 +100,12 @@ target_link_libraries(test_memory_notes PRIVATE Qt6::Test Qt6::Gui hexcore)
 target_compile_definitions(test_memory_notes PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
 add_dependencies(test_memory_notes fake_runtime)
 add_test(NAME MemoryNotesTest COMMAND test_memory_notes)
+
+qt_add_executable(test_recall test_recall.cpp)
+target_link_libraries(test_recall PRIVATE Qt6::Test Qt6::Gui Qt6::Sql hexcore)
+target_compile_definitions(test_recall PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
+add_dependencies(test_recall fake_runtime)
+add_test(NAME RecallTest COMMAND test_recall)
 
 qt_add_executable(test_zip test_zip.cpp)
 target_link_libraries(test_zip PRIVATE Qt6::Test Qt6::Gui Qt6::Network hexcore)
@@ -153,8 +163,8 @@ set(HEXCORE_WINDOW_TEST_TARGETS ${window_test_targets} PARENT_SCOPE)
 
 # Contra el motor y un modelo reales. Sin HEXCORE_RUNTIME y HEXCORE_MODEL se salta.
 qt_add_executable(test_runtime_real test_runtime_real.hpp test_runtime_real.cpp test_runtime_real_memoria.cpp
-    test_runtime_real_chat.cpp test_runtime_real_web.cpp test_runtime_real_imagenes.cpp)
-target_link_libraries(test_runtime_real PRIVATE Qt6::Test Qt6::Gui hexcore)
+    test_runtime_real_recall.cpp test_runtime_real_chat.cpp test_runtime_real_web.cpp test_runtime_real_imagenes.cpp)
+target_link_libraries(test_runtime_real PRIVATE Qt6::Test Qt6::Gui Qt6::Sql hexcore)
 add_test(NAME RuntimeRealTest COMMAND test_runtime_real)
 set_tests_properties(RuntimeRealTest PROPERTIES SKIP_RETURN_CODE 77)
 set_tests_properties(RuntimeRealTest ${window_tests} PROPERTIES TIMEOUT 900)
@@ -162,7 +172,7 @@ set_tests_properties(RuntimeRealTest ${window_tests} PROPERTIES TIMEOUT 900)
 # Las pruebas necesitan las DLL de Qt a mano.
 get_target_property(_qt_core_location Qt6::Core LOCATION)
 get_filename_component(_qt_bin "${_qt_core_location}" DIRECTORY)
-set_tests_properties(VersionTest MemoryRulesTest MemoryStoreTest RuntimeClientTest ChatTemplateTest ThinkingTest DocumentTest WebTest SettingsTest ConversationStoreTest ${_chat_session_tests} MemoryServiceTest MemoryNotesTest RemoteTest RemoteLimitsTest ${window_tests} RuntimeRealTest PROPERTIES
+set_tests_properties(VersionTest MemoryRulesTest MemoryStoreTest RuntimeClientTest ChatTemplateTest ThinkingTest DocumentTest WebTest SettingsTest ConversationStoreTest ${_chat_session_tests} MemoryServiceTest MemoryNotesTest RecallTest RemoteTest RemoteLimitsTest ${window_tests} RuntimeRealTest PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_qt_bin}")
 
 qt_add_executable(test_model_library test_model_library.cpp)

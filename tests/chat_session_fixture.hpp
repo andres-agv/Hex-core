@@ -92,6 +92,12 @@ public:
     }
     QString told;
     QString noteFor(const QString&) override { return told; }
+    QString matching;
+    QStringList shown;
+    QString matchingFor(const QString&, const QString& inFront) override {
+        shown.append(inFront);
+        return matching;
+    }
 };
 
 inline bool startReady(ChatSession& chat, const QStringList& extra = {}) {

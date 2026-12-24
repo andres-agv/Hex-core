@@ -17,7 +17,9 @@
 // para que «olvida lo de mi perro» lo olvide de verdad y el modelo sepa qué se
 // borró. Los últimos (`takesNotes`, `takeNote`, `fixNote` y `dropNote`), para que el
 // modelo lleve la ficha de la persona con `remember`, `correct` y `forget`: la lista de
-// frases con las que se pide recordar siempre se queda corta.
+// frases con las que se pide recordar siempre se queda corta. Y `recall`, para que
+// busque en las conversaciones anteriores, que no ve de otra manera. `matchingFor`
+// le pone con el mensaje los recuerdos que vienen al caso, que en el bloque no van.
 namespace hexcore::memory {
 
 class MemoryHooks {
@@ -61,6 +63,15 @@ public:
         return {};
     }
 
+    // Los recuerdos que vienen claramente al caso de este mensaje y que el
+    // modelo no tiene delante (`shown`: el bloque y la conversación), para
+    // ponerlos con él: así no gasta otra pasada en buscarlos. Vacío: ninguno.
+    virtual QString matchingFor(const QString& personMessage, const QString& shown) {
+        Q_UNUSED(personMessage);
+        Q_UNUSED(shown);
+        return {};
+    }
+
     // Si el modelo puede llevar la ficha de la persona. Con `takeNote` apunta
     // algo suyo, con `fixNote` corrige cómo está escrito (`fixed`, la frase
     // entera ya bien) y con `dropNote` lo olvida; `from` es el mensaje del turno.
@@ -80,6 +91,12 @@ public:
     virtual NoteAnswer dropNote(const QString& what, const PersonMessage& from) {
         Q_UNUSED(what);
         Q_UNUSED(from);
+        return {NoteAnswer::Outcome::Failed, {}};
+    }
+
+    // Lo que se dijo en otras conversaciones, en citas. Va donde `takesNotes`.
+    virtual NoteAnswer recall(const RecallRequest& request) {
+        Q_UNUSED(request);
         return {NoteAnswer::Outcome::Failed, {}};
     }
 };

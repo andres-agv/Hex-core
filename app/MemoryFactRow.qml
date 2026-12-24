@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import HexCore.Backend
 
 // Un recuerdo en Configuración › Memoria: lo que dice, de dónde salió, y los
-// botones para fijarlo, cambiarlo (también de apartado) u olvidarlo.
+// botones para hacerlo prioritario, cambiarlo (también de apartado) u olvidarlo.
 SettingRow {
     id: row
     required property var modelData
@@ -21,13 +21,14 @@ SettingRow {
            : modelData.origin === "explicit" ? qsTr("You asked to remember it")
            : qsTr("Noted while you talked"))
           + " · " + new Date(modelData.confirmedAt).toLocaleDateString(Qt.locale(), Locale.ShortFormat)
-          + (modelData.pinned ? " · " + qsTr("Pinned") : modelData.important ? " · " + qsTr("Important") : "")
-          + (modelData.fits ? "" : " · " + qsTr("Doesn't fit: the model doesn't see it"))
+          + (modelData.fits ? " · " + qsTr("Always known") : "")
     SettingsButton {
-        objectName: "settingsFactPin"
+        objectName: "settingsFactPriority"
+        // Lo que ya va siempre no lo necesita, salvo que no quepa.
+        visible: !row.modelData.always || !row.modelData.fits
         kind: "quiet"
-        text: row.modelData.pinned ? qsTr("Unpin") : qsTr("Pin")
-        onClicked: row.memory.setPinned(row.modelData.id, !row.modelData.pinned)
+        text: row.modelData.priority ? qsTr("Remove priority") : qsTr("Make priority")
+        onClicked: row.memory.setPriority(row.modelData.id, !row.modelData.priority)
     }
     SettingsButton {
         objectName: "settingsFactEdit"
@@ -35,7 +36,6 @@ SettingRow {
         text: qsTr("Edit")
         onClicked: {
             factText.text = row.words
-            factImportant.on = row.modelData.important
             factSection.follow()
             row.editing = true
             factText.forceActiveFocus()
@@ -69,19 +69,7 @@ SettingRow {
                 textRole: "name"
                 chosenIndex: Math.max(0, row.sections.findIndex(s => s.id === row.modelData.section))
             }
-            HxSwitch {
-                id: factImportant
-                objectName: "settingsFactImportant"
-                text: qsTr("Important")
-                onClicked: on = !on
-            }
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("Important")
-                elide: Text.ElideRight
-                font.pixelSize: Theme.fontSettings
-                color: Theme.textSoft
-            }
+            Item { Layout.fillWidth: true }
             SettingsButton {
                 id: factSave
                 objectName: "settingsFactSave"
@@ -91,7 +79,7 @@ SettingRow {
                 onClicked: {
                     // Al guardar, la lista se rehace y esta fila se va.
                     row.memory.revise(row.modelData.id, factText.text.trim(),
-                                      row.sections[factSection.currentIndex].id, factImportant.on)
+                                      row.sections[factSection.currentIndex].id)
                 }
             }
             SettingsButton {

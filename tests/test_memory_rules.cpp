@@ -285,7 +285,8 @@ private slots:
         QVERIFY(!block.text.contains(QStringLiteral("Bilbao")));
         QVERIFY(!block.text.contains(QStringLiteral("fontanero")));
         QCOMPARE(block.used, QList<qint64>{1});
-        QVERIFY(block.text.contains(QStringLiteral("do not list it or recite it")));
+        // Ninguna orden de callarse: lo que no viene al caso no está.
+        QVERIFY(!block.text.contains(QStringLiteral("Do not ")));
     }
 
     void bloqueVacioSinNada() {
@@ -553,12 +554,12 @@ private slots:
         QVERIFY(!forgetRequest(QStringLiteral("Olvida todo lo de mi perro")).everything);
     }
 
-    // Los fijados entran antes que los nuevos cuando no caben todos.
-    void losFijadosVanPrimero() {
+    // Los prioritarios entran antes que los nuevos cuando no caben todos.
+    void losPrioritariosVanPrimero() {
         Fact old = fact(1, "soy alérgico a las nueces", FactState::Confirmed, 0, QDateTime::fromSecsSinceEpoch(10));
         const Fact fresh = fact(2, "me gusta mucho el té verde", FactState::Confirmed, 0, QDateTime::fromSecsSinceEpoch(99));
         QCOMPARE(memoryBlock({old, fresh}, 50).used, QList<qint64>{2});
-        old.pinned = true;
+        old.priority = true;
         QCOMPARE(memoryBlock({old, fresh}, 50).used, QList<qint64>{1});
         QCOMPARE(memoryBlock({fresh, old}, 500).used, (QList<qint64>{1, 2}));
     }

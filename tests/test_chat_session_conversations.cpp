@@ -391,6 +391,53 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QCOMPARE(store.messages(chat.currentConversation()).size(), 2);
     }
+
+    // Las instrucciones son iguales en todas las conversaciones: si formatea el
+    // cliente, al cambiar de una a otra no se vacía el motor y no las relee.
+    void alCambiarDeConversacionElMotorConservaLasInstrucciones() {
+        QTemporaryDir dir;
+        const QString log = dir.filePath("peticiones.txt");
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--log", log}));
+        chat.send(QStringLiteral("uno"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        const qint64 first = chat.currentConversation();
+        chat.newConversation();
+        QCOMPARE(chat.contextUsed(), 0);
+        chat.send(QStringLiteral("dos"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        // De la anterior no lleva nada.
+        QCOMPARE(textAt(chat, 1), QStringLiteral("pre: <bos><user>dos\nñ"));
+        chat.openConversation(first);
+        chat.send(QStringLiteral("tres"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(!textAt(chat, 3).contains(QStringLiteral("dos")));
+        QFile requests(log);
+        QVERIFY(requests.open(QIODevice::ReadOnly));
+        const QByteArray said = requests.readAll();
+        QCOMPARE(said.count("turno "), 3);
+        QCOMPARE(said.count("reset"), 0);
+    }
+
+    // Si formatea el motor, los turnos se apilan en él: ahí sí se vacía.
+    void siFormateaElMotorAlCambiarDeConversacionSeVacia() {
+        QTemporaryDir dir;
+        const QString log = dir.filePath("peticiones.txt");
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--log", log}));
+        QVERIFY(!chat.usesModelTemplate());
+        chat.send(QStringLiteral("uno"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        chat.newConversation();
+        chat.send(QStringLiteral("dos"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QFile requests(log);
+        QVERIFY(requests.open(QIODevice::ReadOnly));
+        QCOMPARE(requests.readAll().count("reset"), 1);
+    }
 };
 
 QTEST_MAIN(ChatSessionConversationsTest)

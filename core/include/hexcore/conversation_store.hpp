@@ -7,6 +7,8 @@
 
 #include <memory>
 
+#include "hexcore/past_talk.hpp"
+
 class QTemporaryDir;
 
 namespace hexcore {
@@ -91,6 +93,18 @@ public:
     // vacío las da todas. Con `mode`, solo entre las de ese modo.
     QList<ConversationSummary> search(const QString& filter, const QString& mode = {}) const;
     QList<StoredMessage> messages(qint64 conversation) const;
+    // Lo que escribió la persona en ese mensaje; vacío si no existe o no es suyo.
+    QString messageText(qint64 conversation, qint64 message) const;
+    // Lo que se dijo en las conversaciones del chat con palabras que empiezan
+    // así, por parecido: con `all`, todas en un mismo mensaje; si no, alguna.
+    QList<PastTalk> talksAbout(const QStringList& beginnings, bool all, const TalkFilter& filter = {}) const;
+    // Todos los que llevan todas esas palabras (`statementWords`: con espacios, es
+    // una frase seguida), sin tope ni texto: lo que escribió la persona o, si lo
+    // dice la respuesta, a qué contesta.
+    QList<MessagePlace> messagesSaying(const QStringList& words) const;
+    // Las conversaciones del chat en las que la persona escribió esos días, de
+    // la última a la primera; sin `question` ni lo que se dijo.
+    QList<PastTalk> talksOn(const TalkFilter& filter) const;
     void removeConversation(qint64 conversation);
     // Le cambia el título. No la mueve en la lista: renombrarla no es usarla.
     // false si no existe o el título queda vacío.
@@ -138,11 +152,13 @@ public:
     QString deskHistoryFolder() const;
 
 private:
+    void prepareIndex();
     bool wrote(bool ok, const QString& why);
     bool insertDocuments(qint64 message, const QList<StoredDocument>& documents, QString* why);
 
     QString m_writeError;
     QString m_connection;
+    bool m_indexed = false;                  // hay índice para buscar lo dicho
     QString m_files;                          // carpeta de las imágenes
     std::unique_ptr<QTemporaryDir> m_temporary;   // con `:memory:`
 };

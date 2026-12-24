@@ -81,6 +81,7 @@ Item {
             "remember": qsTr("Noted about you"),
             "correct": qsTr("Note corrected"),
             "forget": qsTr("Forgotten"),
+            "recall": qsTr("Earlier conversations searched"),
             "desk_read": qsTr("Document read"),
             "desk_edit": qsTr("Document changed"),
             "desk_write": qsTr("Document rewritten"),

@@ -11,6 +11,8 @@
 
 #include <utility>
 
+#include "memory_store_dates.hpp"
+
 namespace hexcore::memory {
 
 namespace {
@@ -38,7 +40,7 @@ const char* kCreate[] = {
     " superseded_at TEXT,"
     " last_used_at TEXT,"
     " uses INTEGER NOT NULL DEFAULT 0,"
-    " pinned INTEGER NOT NULL DEFAULT 0,"
+    " pinned INTEGER NOT NULL DEFAULT 0,"  // `Fact::priority`
     " section TEXT NOT NULL DEFAULT '',"
     " important INTEGER NOT NULL DEFAULT 0)",
     "CREATE INDEX facts_by_key ON facts(subject, attribute, state)",
@@ -57,14 +59,6 @@ const char* kCreate[] = {
 const char* kFactColumns =
     "id, subject, attribute, value, sentence, state, origin, quote, conversation_id, message_id, replaces,"
     " created_at, confirmed_at, superseded_at, last_used_at, uses, pinned, section, important";
-
-QString stamp(const QDateTime& when) {
-    return (when.isValid() ? when : QDateTime::currentDateTimeUtc()).toUTC().toString(Qt::ISODateWithMs);
-}
-
-QDateTime parse(const QVariant& value) {
-    return value.isNull() ? QDateTime() : QDateTime::fromString(value.toString(), Qt::ISODateWithMs);
-}
 
 // 0 se guarda como NULL: «sin conversación».
 QVariant idOrNull(qint64 id) {
@@ -89,44 +83,12 @@ Fact readFact(const QSqlQuery& q) {
     f.supersededAt = parse(q.value(13));
     f.lastUsedAt = parse(q.value(14));
     f.uses = q.value(15).toInt();
-    f.pinned = q.value(16).toBool();
+    f.priority = q.value(16).toBool();
     f.section = sectionFromName(q.value(17).toString());
     f.important = q.value(18).toBool();
     return f;
 }
 
-Job::State jobStateFromName(const QString& name) {
-    if (name == QLatin1String("running")) return Job::State::Running;
-    if (name == QLatin1String("done")) return Job::State::Done;
-    if (name == QLatin1String("failed")) return Job::State::Failed;
-    return Job::State::Pending;
-}
-
-Job readJob(const QSqlQuery& q) {
-    Job j;
-    j.id = q.value(0).toLongLong();
-    j.kind = q.value(1).toString();
-    j.conversationId = q.value(2).toLongLong();
-    j.messageId = q.value(3).toLongLong();
-    j.state = jobStateFromName(q.value(4).toString());
-    j.attempts = q.value(5).toInt();
-    j.error = q.value(6).toString();
-    j.createdAt = parse(q.value(7));
-    return j;
-}
-
-const char* kJobColumns = "id, kind, conversation_id, message_id, state, attempts, error, created_at";
-
-}
-
-QString jobStateName(Job::State state) {
-    switch (state) {
-    case Job::State::Pending: return QStringLiteral("pending");
-    case Job::State::Running: return QStringLiteral("running");
-    case Job::State::Done: return QStringLiteral("done");
-    case Job::State::Failed: return QStringLiteral("failed");
-    }
-    return {};
 }
 
 MemoryStore::MemoryStore()
@@ -198,7 +160,13 @@ bool MemoryStore::open(const QString& path, QString* error) {
     // Lo que ya había, a su apartado.
     if (!had.contains(QStringLiteral("section")))
         for (const Fact& fact : facts(FactState::Confirmed))
-            setPlace(fact.id, guessSection(fact.sentence), false);
+            setSection(fact.id, guessSection(fact.sentence));
+    // También sin subir la versión (2026-12-24): lo que `recall` no enseña.
+    for (const char* table : {"CREATE TABLE IF NOT EXISTS hidden_messages ("
+                              " message_id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL)",
+                              "CREATE TABLE IF NOT EXISTS marks (name TEXT PRIMARY KEY, value TEXT NOT NULL)"})
+        if (!query.exec(QString::fromLatin1(table)))
+            return fail(query.lastError().text());
     // Lo que corría cuando Hex se cerró vuelve a la cola.
     query.exec(QStringLiteral("UPDATE jobs SET state = 'pending' WHERE state = 'running'"));
     return true;
@@ -233,7 +201,7 @@ Fact MemoryStore::fact(qint64 id) const {
 }
 
 qint64 MemoryStore::insert(const Fact& f) {
-    // El que sustituye a otro sigue fijado, importante y en su apartado.
+    // El que sustituye a otro sigue siendo prioritario, importante y en su apartado.
     const Fact old = f.replaces > 0 ? fact(f.replaces) : Fact{};
     const Section place = f.section != Section::None ? f.section
                           : old.id != 0              ? old.section
@@ -255,7 +223,7 @@ qint64 MemoryStore::insert(const Fact& f) {
     q.addBindValue(idOrNull(f.replaces));
     q.addBindValue(stamp(f.createdAt));
     q.addBindValue(f.confirmedAt.isValid() ? QVariant(stamp(f.confirmedAt)) : QVariant(QMetaType(QMetaType::QString)));
-    q.addBindValue(f.pinned || old.pinned);
+    q.addBindValue(f.priority || old.priority);
     // Nunca NULL: la columna no lo admite.
     q.addBindValue(place == Section::None ? QStringLiteral("") : sectionName(place));
     q.addBindValue(f.important || old.important);
@@ -437,23 +405,22 @@ bool MemoryStore::respell(qint64 id, const QString& sentence) {
     return q.exec() && q.numRowsAffected() == 1;
 }
 
-bool MemoryStore::setPinned(qint64 id, bool pinned) {
+bool MemoryStore::setPriority(qint64 id, bool priority) {
     if (!isOpen())
         return false;
     QSqlQuery q(QSqlDatabase::database(m_connection));
     q.prepare(QStringLiteral("UPDATE facts SET pinned = ? WHERE id = ? AND state = 'confirmed'"));
-    q.addBindValue(pinned);
+    q.addBindValue(priority);
     q.addBindValue(id);
     return q.exec() && q.numRowsAffected() == 1;
 }
 
-bool MemoryStore::setPlace(qint64 id, Section section, bool important) {
+bool MemoryStore::setSection(qint64 id, Section section) {
     if (!isOpen())
         return false;
     QSqlQuery q(QSqlDatabase::database(m_connection));
-    q.prepare(QStringLiteral("UPDATE facts SET section = ?, important = ? WHERE id = ? AND state = 'confirmed'"));
+    q.prepare(QStringLiteral("UPDATE facts SET section = ? WHERE id = ? AND state = 'confirmed'"));
     q.addBindValue(section == Section::None ? QStringLiteral("") : sectionName(section));
-    q.addBindValue(important);
     q.addBindValue(id);
     return q.exec() && q.numRowsAffected() == 1;
 }
@@ -469,10 +436,11 @@ bool MemoryStore::confirm(qint64 id, const QDateTime& now) {
     // Solo una corrección sustituye, y a quien corregía (si no lo sustituyó ya otro).
     const qint64 current = fact(candidate.replaces).state == FactState::Confirmed ? candidate.replaces : 0;
     QSqlQuery q(db);
-    q.prepare(QStringLiteral("UPDATE facts SET state = 'confirmed', confirmed_at = ?, replaces = ?, pinned = ? WHERE id = ?"));
+    q.prepare(QStringLiteral("UPDATE facts SET state = 'confirmed', confirmed_at = ?, replaces = ?, pinned = ?, important = ? WHERE id = ?"));
     q.addBindValue(stamp(when));
     q.addBindValue(idOrNull(current));
-    q.addBindValue(current && fact(current).pinned);
+    q.addBindValue(candidate.priority || (current && fact(current).priority));
+    q.addBindValue(candidate.important || (current && fact(current).important));
     q.addBindValue(id);
     if ((current && !supersede(current, when)) || !q.exec() || !db.commit()) {
         db.rollback();
@@ -525,7 +493,12 @@ bool MemoryStore::forgetAll() {
     if (!isOpen())
         return false;
     QSqlQuery q(QSqlDatabase::database(m_connection));
-    return q.exec(QStringLiteral("DELETE FROM facts")) && q.exec(QStringLiteral("DELETE FROM jobs"));
+    if (!q.exec(QStringLiteral("DELETE FROM facts")) || !q.exec(QStringLiteral("DELETE FROM jobs")))
+        return false;
+    q.prepare(QStringLiteral("INSERT OR REPLACE INTO marks (name, value) VALUES ('forgotten_until', ?)"));
+    q.addBindValue(stamp({}));
+    // La fecha ya cubre los mensajes sueltos.
+    return q.exec() && q.exec(QStringLiteral("DELETE FROM hidden_messages"));
 }
 
 int MemoryStore::candidatesSince(const QDateTime& since) const {
@@ -558,6 +531,9 @@ void MemoryStore::conversationRemoved(qint64 conversationId) {
     jobs.prepare(QStringLiteral("DELETE FROM jobs WHERE conversation_id = ? AND state IN ('pending', 'failed')"));
     jobs.addBindValue(conversationId);
     jobs.exec();
+    jobs.prepare(QStringLiteral("DELETE FROM hidden_messages WHERE conversation_id = ?"));
+    jobs.addBindValue(conversationId);
+    jobs.exec();
 }
 
 void MemoryStore::markUsed(const QList<qint64>& ids, const QDateTime& now) {
@@ -571,77 +547,6 @@ void MemoryStore::markUsed(const QList<qint64>& ids, const QDateTime& now) {
         q.addBindValue(id);
         q.exec();
     }
-}
-
-qint64 MemoryStore::enqueue(const QString& kind, qint64 conversationId, qint64 messageId) {
-    if (!isOpen() || kind.isEmpty() || messageId <= 0)
-        return 0;
-    QSqlQuery q(QSqlDatabase::database(m_connection));
-    q.prepare(QStringLiteral("INSERT OR IGNORE INTO jobs (kind, conversation_id, message_id, state, created_at)"
-                             " VALUES (?, ?, ?, 'pending', ?)"));
-    q.addBindValue(kind);
-    q.addBindValue(conversationId);
-    q.addBindValue(messageId);
-    q.addBindValue(stamp({}));
-    if (!q.exec())
-        return 0;
-    QSqlQuery find(QSqlDatabase::database(m_connection));
-    find.prepare(QStringLiteral("SELECT id FROM jobs WHERE kind = ? AND message_id = ?"));
-    find.addBindValue(kind);
-    find.addBindValue(messageId);
-    return find.exec() && find.next() ? find.value(0).toLongLong() : 0;
-}
-
-Job MemoryStore::nextJob() const {
-    if (!isOpen())
-        return {};
-    QSqlQuery q(QSqlDatabase::database(m_connection));
-    if (!q.exec(QStringLiteral("SELECT %1 FROM jobs WHERE state = 'pending' ORDER BY id LIMIT 1")
-                    .arg(QLatin1String(kJobColumns))) ||
-        !q.next())
-        return {};
-    return readJob(q);
-}
-
-Job MemoryStore::job(qint64 id) const {
-    if (!isOpen())
-        return {};
-    QSqlQuery q(QSqlDatabase::database(m_connection));
-    q.prepare(QStringLiteral("SELECT %1 FROM jobs WHERE id = ?").arg(QLatin1String(kJobColumns)));
-    q.addBindValue(id);
-    return q.exec() && q.next() ? readJob(q) : Job{};
-}
-
-void MemoryStore::startJob(qint64 id) {
-    QSqlQuery q(QSqlDatabase::database(m_connection));
-    q.prepare(QStringLiteral("UPDATE jobs SET state = 'running' WHERE id = ? AND state = 'pending'"));
-    q.addBindValue(id);
-    q.exec();
-}
-
-void MemoryStore::finishJob(qint64 id) {
-    QSqlQuery q(QSqlDatabase::database(m_connection));
-    q.prepare(QStringLiteral("UPDATE jobs SET state = 'done', error = '' WHERE id = ?"));
-    q.addBindValue(id);
-    q.exec();
-}
-
-void MemoryStore::failJob(qint64 id, const QString& error, int maxAttempts) {
-    QSqlQuery q(QSqlDatabase::database(m_connection));
-    q.prepare(QStringLiteral(
-        "UPDATE jobs SET attempts = attempts + 1, error = ?,"
-        " state = CASE WHEN attempts + 1 >= ? THEN 'failed' ELSE 'pending' END WHERE id = ?"));
-    q.addBindValue(error);
-    q.addBindValue(maxAttempts);
-    q.addBindValue(id);
-    q.exec();
-}
-
-void MemoryStore::yieldJob(qint64 id) {
-    QSqlQuery q(QSqlDatabase::database(m_connection));
-    q.prepare(QStringLiteral("UPDATE jobs SET state = 'pending' WHERE id = ? AND state = 'running'"));
-    q.addBindValue(id);
-    q.exec();
 }
 
 }

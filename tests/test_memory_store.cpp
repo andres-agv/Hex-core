@@ -310,9 +310,9 @@ private slots:
         QCOMPARE(store.job(id).state, Job::State::Pending);
     }
 
-    // Un fichero de antes de poder fijar: se le añade la columna, sin subirle la
+    // Un fichero de antes de los apartados: se le añaden las columnas, sin subirle la
     // versión (un Hex anterior lo sigue abriendo) ni perder nada.
-    void ficheroSinFijadosSeAbre() {
+    void ficheroSinApartadosSeAbre() {
         QTemporaryDir dir;
         const QString path = dir.filePath("memory.db");
         qint64 id = 0;
@@ -333,15 +333,14 @@ private slots:
         {
             MemoryStore store;
             QVERIFY(store.open(path));
-            QVERIFY(!store.fact(id).pinned);
             QVERIFY(!store.fact(id).important);
             QCOMPARE(store.fact(id).section, Section::About);  // a su apartado
-            QVERIFY(store.setPinned(id, true));
-            QVERIFY(!store.setPinned(id + 1, true));
+            QVERIFY(store.setPriority(id, true));
+            QVERIFY(!store.setPriority(id + 1, true));
         }
         MemoryStore store;
         QVERIFY(store.open(path));
-        QVERIFY(store.fact(id).pinned);
+        QVERIFY(store.fact(id).priority);
         QCOMPARE(store.fact(id).sentence, QStringLiteral("Soy zurdo"));
         {
             QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "version");
@@ -352,6 +351,39 @@ private slots:
             QCOMPARE(query.value(0).toInt(), 1);
         }
         QSqlDatabase::removeDatabase("version");
+    }
+
+    // Lo que se fijó con un Hex anterior es prioritario, y al quitarle la
+    // prioridad no vuelve a serlo la próxima vez que se abre.
+    void loFijadoPasaAPrioritario() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("memory.db");
+        qint64 id = 0, other = 0;
+        {
+            MemoryStore store;
+            QVERIFY(store.open(path));
+            id = store.addManual("nota", "n1", "Mi motor se llama FARO", "Mi motor se llama FARO");
+            other = store.addNote("Mi hija juega al ajedrez", Section::About, true, FactOrigin::Extracted, 0, 1, 1);
+        }
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "fijado");
+            db.setDatabaseName(path);
+            QVERIFY(db.open());
+            QVERIFY(QSqlQuery(db).exec(QStringLiteral("UPDATE facts SET pinned = 1 WHERE id = %1").arg(id)));
+            db.close();
+        }
+        QSqlDatabase::removeDatabase("fijado");
+        {
+            MemoryStore store;
+            QVERIFY(store.open(path));
+            QVERIFY(store.fact(id).priority);
+            QVERIFY(!store.fact(other).priority);  // importante para el modelo, no para ella
+            QVERIFY(store.fact(other).important);
+            QVERIFY(store.setPriority(id, false));
+        }
+        MemoryStore store;
+        QVERIFY(store.open(path));
+        QVERIFY(!store.fact(id).priority);
     }
 
     void ficheroDeOtraVersionNoSeAbre() {

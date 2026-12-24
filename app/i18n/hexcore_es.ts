@@ -1870,20 +1870,16 @@
         <translation>Pediste que lo recordara</translation>
     </message>
     <message>
-        <source>Pinned</source>
-        <translation>Fijado</translation>
+        <source>Always known</source>
+        <translation>Lo sabe siempre</translation>
     </message>
     <message>
-        <source>Doesn&apos;t fit: the model doesn&apos;t see it</source>
-        <translation>No cabe: el modelo no lo ve</translation>
+        <source>Make priority</source>
+        <translation>Priorizar</translation>
     </message>
     <message>
-        <source>Unpin</source>
-        <translation>Desfijar</translation>
-    </message>
-    <message>
-        <source>Pin</source>
-        <translation>Fijar</translation>
+        <source>Remove priority</source>
+        <translation>Quitar prioridad</translation>
     </message>
     <message>
         <source>Edit</source>
@@ -1901,10 +1897,6 @@
         <source>Noted while you talked</source>
         <translation>Apuntado mientras hablabais</translation>
     </message>
-    <message>
-        <source>Important</source>
-        <translation>Importante</translation>
-    </message>
 </context>
 <context>
     <name>MemoryPage</name>
@@ -1917,8 +1909,8 @@
     </message>
     <message>
         <location filename="../MemoryPage.qml" line="24"/>
-        <source>Forget everything Hex remembers about you? This cannot be undone. Your conversations are not touched.</source>
-        <translation>¿Olvidar todo lo que Hex recuerda de ti? No se puede deshacer. Tus conversaciones no se tocan.</translation>
+        <source>Forget everything Hex remembers about you? This cannot be undone. Your conversations stay, but it will no longer search what was said in them until now.</source>
+        <translation>¿Olvidar todo lo que Hex recuerda de ti? No se puede deshacer. Las conversaciones se quedan, pero ya no buscará lo que se dijo en ellas hasta ahora.</translation>
     </message>
     <message>
         <location filename="../MemoryPage.qml" line="38"/>
@@ -1943,8 +1935,8 @@
     </message>
     <message>
         <location filename="../MemoryPage.qml" line="56"/>
-        <source>New conversations start with what it remembers.</source>
-        <translation>Las conversaciones nuevas empiezan con lo que recuerda.</translation>
+        <source>New conversations start knowing who you are.</source>
+        <translation>Las conversaciones nuevas empiezan sabiendo quién eres.</translation>
     </message>
     <message>
         <location filename="../MemoryPage.qml" line="57"/>
@@ -1982,8 +1974,8 @@
         <translation>Añadir</translation>
     </message>
     <message>
-        <source>What Hex remembers about you between conversations. It notes what seems worth it while you talk, always with your own words, and also what you ask it to remember or write here. It forgets it when you say so (“forget about my dog”). It is kept only on this computer.</source>
-        <translation>Lo que Hex recuerda de ti entre conversaciones. Apunta lo que cree que vale la pena mientras habláis, siempre con tus palabras, y también lo que le pides que recuerde o escribes aquí. Lo olvida si se lo dices («olvida lo de mi perro»). Se queda solo en este ordenador.</translation>
+        <source>What Hex remembers about you between conversations. It notes what seems worth it while you talk, always with your own words, and also what you ask it to remember or write here. It forgets it when you say so (“forget about my dog”). When you refer to something you talked about before, it can also search your earlier conversations. It is kept only on this computer.</source>
+        <translation>Lo que Hex recuerda de ti entre conversaciones. Apunta lo que cree que vale la pena mientras habláis, siempre con tus palabras, y también lo que le pides que recuerde o escribes aquí. Lo olvida si se lo dices («olvida lo de mi perro»). Si te refieres a algo de lo que ya hablasteis, también puede buscarlo en las conversaciones anteriores. Se queda solo en este ordenador.</translation>
     </message>
     <message>
         <source>Your profile</source>
@@ -2002,8 +1994,16 @@
         <translation>Recuerda %1 cosas de ti.</translation>
     </message>
     <message>
-        <source>They don&apos;t all fit with this model: the pinned ones go first, then the important ones, then the newest. Pin the ones it must always know.</source>
-        <translation>No caben todos con este modelo: van primero los fijados, luego los importantes y después los más nuevos. Fija los que tenga que saber siempre.</translation>
+        <source>Your name, your health and how you like to be answered go into every conversation. The rest it only sees when you bring it up, the priority ones first.</source>
+        <translation>Tu nombre, tu salud y cómo te gusta que te conteste van en todas las conversaciones. Lo demás solo lo ve cuando hablas de ello, y los prioritarios, primero.</translation>
+    </message>
+    <message>
+        <source>Priority</source>
+        <translation>Prioritarios</translation>
+    </message>
+    <message>
+        <source>What matters most to you now. Hex sees it when what you say has to do with it, before the rest.</source>
+        <translation>Lo que más te importa ahora. Hex lo ve cuando lo que dices tiene que ver, y antes que lo demás.</translation>
     </message>
     <message>
         <source>Who you are</source>
@@ -2293,6 +2293,10 @@
     <message>
         <source>Forgotten</source>
         <translation>Olvidado</translation>
+    </message>
+    <message>
+        <source>Earlier conversations searched</source>
+        <translation>Buscado en otras conversaciones</translation>
     </message>
     <message>
         <source>Plan updated</source>
@@ -5978,6 +5982,17 @@
     <message>
         <source>Looking at the result…</source>
         <translation>Mirando el resultado…</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::detail::RecallTool</name>
+    <message>
+        <source>Searching your earlier conversations…</source>
+        <translation>Buscando en vuestras conversaciones anteriores…</translation>
+    </message>
+    <message>
+        <source>Reading what you talked about…</source>
+        <translation>Leyendo lo que hablasteis…</translation>
     </message>
 </context>
 <context>

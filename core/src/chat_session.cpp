@@ -13,6 +13,7 @@
 #include "desk_intake.hpp"
 #include "desk_tool.hpp"
 #include "memory_tool.hpp"
+#include "recall_tool.hpp"
 #include "zip_tool.hpp"
 #include "hexcore/file_packer.hpp"
 #include "plan_tool.hpp"
@@ -85,6 +86,7 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     m_documentReader = new detail::DocumentReader(this);
     m_imageTool = new detail::ImageTool([this](const ToolCall& call) { return beginImage(call); }, this);
     m_memoryTool = new detail::MemoryTool(this);
+    m_recallTool = new detail::RecallTool(this);
     m_planTool = new detail::PlanTool(this);
     m_deskTool = new detail::DeskTool(&m_desk, this);
     m_zipTool = new detail::ZipTool([this] { return detail::worksOf(m_messages, &m_desk); }, this);
@@ -95,8 +97,8 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
         return works;
     }, [this] { return projectName(); }, this);
     m_filePacker = new FilePacker(this);
-    for (ChatTool* tool : QList<ChatTool*>{m_planTool, &m_webTools, &m_weatherTool, m_memoryTool, m_documentTool,
-                                           m_zipTool, m_toDeskTool, m_filePacker, m_documentReader, m_deskTool, m_imageTool})
+    for (ChatTool* tool : QList<ChatTool*>{m_planTool, &m_webTools, &m_weatherTool, m_memoryTool, m_recallTool,
+                                           m_documentTool, m_zipTool, m_toDeskTool, m_filePacker, m_documentReader, m_deskTool, m_imageTool})
         plug(tool);
     // Detrás, las del catálogo del modo agente: las que trae Hex. Las demás
     // (un plugin) llegan después por `addAgentTool`.
@@ -246,6 +248,7 @@ void ChatSession::engineLaunching() {
     m_background.engineStarted();
     m_synced = m_history.isEmpty();
     m_engineImages = 0;
+    m_engineSawImages = false;
     m_contextUsed = 0;
     setState(State::Loading);
 }
@@ -272,6 +275,7 @@ void ChatSession::setThinkingLevel(int level) {
 }
 
 void ChatSession::resetEngine() {
+    m_engineSawImages = false;
     if (m_engine.asleep() || m_engine.unloading())
         return;   // el motor que se cargue empezará vacío
     m_runtime.send({{QStringLiteral("type"), QStringLiteral("reset")},

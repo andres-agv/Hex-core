@@ -18,14 +18,13 @@ struct MemoryBlock {
 
 // Los hechos confirmados que quepan en `maxChars` (solo sus líneas: la
 // cabecera y el pie van aparte), siempre enteros (nunca se corta una frase).
-// Primero los fijados, luego los importantes y, en cada grupo, los confirmados más
-// recientemente; los que entran van juntos por apartado (quién es, hábitos, lo
+// Primero los prioritarios, luego los importantes y, en cada grupo, los confirmados más recientemente; los que entran van juntos por apartado (quién es, hábitos, lo
 // que le gusta y lo que no), como la ficha que se ve en Configuración;
 // `Fact::uses` no cuenta para el orden. Lo guardado tal cual lleva su fecha: puede
 // decir «mañana». En tercera persona y atribuidos a la persona: en el
 // experimento antiguo, los hechos en primera persona hacían que el modelo se
-// creyera la persona. Con la orden de no recitarlos y de no decir que ha
-// guardado nada (eso lo hace la persona en Configuración). En inglés, como el
+// creyera la persona. Sin órdenes de callárselos: aquí solo llega quién es
+// (`alwaysKnown`). En inglés, como el
 // resto de instrucciones; el modelo contesta en el idioma de la persona.
 // Solo cuenta lo que llega en estado `Confirmed`.
 MemoryBlock memoryBlock(const QList<Fact>& facts, int maxChars);
@@ -35,6 +34,10 @@ MemoryBlock memoryBlock(const QList<Fact>& facts, int maxChars);
 // acabe en un documento. Sin palabras fijas de ningún idioma. Con `notes`, el
 // modelo lleva la ficha él (`remember` y `forget`), y eso es lo que se le dice.
 QString rememberNote(bool notes = false);
+
+// Los recuerdos que Hex pone junto a un mensaje porque vienen al caso
+// (`clearMatches`). Vacío sin ninguno.
+QString matchingNote(const QList<Fact>& facts);
 
 // Lo que se le dice al modelo, junto al mensaje, cuando la persona pide olvidar:
 // lo que ya se borró, entre qué dudó Hex (no se borró nada) o que todo de una

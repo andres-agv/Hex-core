@@ -62,9 +62,9 @@ struct Fact {
     QDateTime supersededAt;
     QDateTime lastUsedAt;
     int uses = 0;
-    bool pinned = false;        // la persona quiere que entre siempre: va primero en el bloque
     Section section = Section::None;
-    bool important = false;     // entra detrás de los fijados y delante de los demás
+    bool important = false;     // delicado, según el modelo al apuntarlo; no se enseña
+    bool priority = false;      // lo marca la persona: si viene al caso, va antes que los demás
 };
 
 // Una nota que el modelo quiere apuntar en la ficha.
@@ -80,6 +80,15 @@ struct PersonMessage {
     QString text;
     qint64 conversation = 0;
     qint64 message = 0;
+};
+
+// Lo que el modelo busca en las conversaciones anteriores.
+struct RecallRequest {
+    QString query;
+    QString from;   // «2026-12-24», o vacío
+    QString to;     // ese día entra
+    qint64 conversation = 0;  // la de ahora: esa ya la tiene delante
+    int room = 0;   // los caracteres que caben
 };
 
 // Lo que se le contesta al modelo.

@@ -45,6 +45,10 @@ private slots:
     void piensaSiSeLePide();  // test_runtime_real_chat.cpp
     void usaLaWebSiLeHaceFalta();  // test_runtime_real_web.cpp
     void consigueUnArchivo();  // test_runtime_real_web.cpp
+    void buscaEnLoHablado();  // test_runtime_real_recall.cpp
+    void elChatNuevoNoReleeLasInstrucciones();  // test_runtime_real_recall.cpp
+    void loQueVieneAlCasoSeUsaConNaturalidad();  // test_runtime_real_recall.cpp
+    void sabeLoSuyoSinSacarlo();  // test_runtime_real_recall.cpp
     void reiniciarConOtroContexto();  // test_runtime_real_chat.cpp
     void unaRespuestaLargaSeSigueSola();  // test_runtime_real_chat.cpp
     void siElContextoSeLlenaAMediaRespuestaSigue();  // test_runtime_real_chat.cpp

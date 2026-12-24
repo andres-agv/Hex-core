@@ -2,9 +2,11 @@
 
 #include "hexcore/memory/fact_rules.hpp"
 #include "hexcore/memory/memory_types.hpp"
+#include "hexcore/past_talk.hpp"
 
 #include <QDateTime>
 #include <QList>
+#include <QSet>
 #include <QString>
 
 // Los recuerdos en disco, en `memory.db` junto a `conversations.db`. Fichero
@@ -83,10 +85,10 @@ public:
     // era y de su mensaje. Que solo cambien las erratas lo mira quien llama.
     bool respell(qint64 id, const QString& sentence);
 
-    // Fijar uno confirmado, o dejar de fijarlo. Lo hereda el que lo sustituya.
-    bool setPinned(qint64 id, bool pinned);
-    // El apartado y la importancia de uno confirmado. También se heredan.
-    bool setPlace(qint64 id, Section section, bool important);
+    // Hacer prioritario uno confirmado, o dejar de hacerlo, y su apartado. Lo
+    // hereda el que lo sustituya.
+    bool setPriority(qint64 id, bool priority);
+    bool setSection(qint64 id, Section section);
 
     // La persona dice que sí a un candidato. Si era una corrección, sustituye
     // al que corregía, si sigue vigente.
@@ -95,8 +97,17 @@ public:
     bool reject(qint64 id);
     // Olvidar: borra el hecho y su historial (lo que sustituyó).
     bool forget(qint64 id);
-    // Olvidar todo.
+    // Olvidar todo. Lo dicho hasta entonces tampoco vuelve por `recall`.
     bool forgetAll();
+
+    // Los mensajes que dicen algo que la persona pidió olvidar: solo cuáles son.
+    // `recall` no los enseña, ni a ellos ni a su respuesta.
+    void hideMessage(qint64 messageId, qint64 conversationId);
+    // Todos o ninguno.
+    bool hideMessages(const QList<MessagePlace>& messages);
+    QSet<qint64> hiddenMessages() const;
+    // Cuándo se olvidó todo; sin valor si nunca.
+    QDateTime forgottenUntil() const;
 
     // Los candidatos creados desde `since` (para la cuota diaria).
     int candidatesSince(const QDateTime& since) const;

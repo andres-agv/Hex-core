@@ -4,6 +4,7 @@
 #include "hexcore/memory/person_requests.hpp"
 #include "hexcore/memory/spelling.hpp"
 
+#include <QRegularExpression>
 #include <QSet>
 
 #include <algorithm>
@@ -97,6 +98,71 @@ Section settledSection(Section given, const QString& sentence) {
     const Section guess = guessSection(sentence);
     const auto taste = [](Section s) { return s == Section::Likes || s == Section::Dislikes; };
     return given == Section::None || (taste(given) && taste(guess)) ? guess : given;
+}
+
+bool isOngoing(const QString& sentence) {
+    static const QSet<QString> kBefore = {QStringLiteral("estoy"), QStringLiteral("estamos"), QStringLiteral("ando"),
+                                          QStringLiteral("llevo"), QStringLiteral("sigo"), QStringLiteral("im"),
+                                          QStringLiteral("am"), QStringLiteral("been")};
+    const QStringList said = words(normalize(sentence));
+    for (qsizetype i = 0; i < said.size(); ++i) {
+        const QString& word = said.at(i);
+        if (word.startsWith(QLatin1String("proyecto")) || word == QLatin1String("project") ||
+            word == QLatin1String("projects"))
+            return true;
+        if (!word.endsWith(QLatin1String("ndo")) && !word.endsWith(QLatin1String("ing")))
+            continue;
+        // «llevo dos años montando», «estoy ahora escribiendo».
+        for (qsizetype before = std::max<qsizetype>(0, i - 3); before < i; ++before)
+            if (kBefore.contains(said.at(before)))
+                return true;
+    }
+    return false;
+}
+
+bool isHome(const QString& sentence) {
+    return saysAny(padded(sentence), {"vivo en", "vivimos en", "i live in", "we live in"});
+}
+
+bool alwaysKnown(const Fact& fact) {
+    const QString text = padded(fact.sentence);
+    static const QRegularExpression kSomeoneElse(QStringLiteral(
+        " (mi|mis|nuestro|nuestra|nuestros|nuestras|my|our) ([a-z]+ )?(madre|padre|padres|mama|papa|herman[oa]s?|hij[oa]s?|"
+        "mujer|marido|espos[oa]|pareja|novi[oa]|abuel[oa]s?|ti[oa]s?|prim[oa]s?|sobrin[oa]s?|suegr[oa]s?|cunad[oa]s?|"
+        "niet[oa]s?|amig[oa]s?|jef[ea]|vecin[oa]s?|companer[oa]s?|perr[oa]s?|gat[oa]s?|mother|father|mom|dad|parents|"
+        "sister|brother|son|daughter|kids?|wife|husband|partner|girlfriend|boyfriend|friend|boss|dog|cat) "));
+    const bool own = !text.contains(kSomeoneElse);
+    // Lo primero, la salud, esté dicha como esté: ante la duda, que lo sepa.
+    static const QRegularExpression kHealth(QStringLiteral(
+        " (alerg|allerg|intoleran|diabet|celiac|coeliac|asma |asthma|embaraz|pregnan|vegetarian|vegan|medic[oa] |doctor "
+        "|medicacion|medicament|medication|prohib|anticoag|insulin|epilep|hipertens|marcapas|corazon|penicil|ibuprof|"
+        "enfermedad|enferm[oa] |disease|no puedo comer|no puedo tomar|i cant eat|i cant take)"));
+    if (own && text.contains(kHealth))
+        return true;
+    if (!own || isOngoing(fact.sentence) || isHome(fact.sentence))
+        return false;
+    static const QRegularExpression kAge(QStringLiteral(" tengo \\d+ anos | im \\d+ | i am \\d+ "));
+    if (text.contains(kAge) ||
+        saysAny(text, {"me llamo", "mi nombre", "llamame", "my name is", "call me",
+                       // Cómo hay que hablarle.
+                       "respuesta", "respuestas", "contestame", "respondeme", "hablame", "tratame", "tuteame",
+                       "explicame", "answers", "replies", "answer me", "talk to me"}))
+        return true;
+    // «soy electricista», no «soy del Betis», «soy malísimo cocinando» ni un gusto.
+    static const QRegularExpression kIs(QStringLiteral(
+        " (soy|i am|im) (?!(de|del|fan|hincha|seguidor|seguidora|aficionado|aficionada|muy|mas|un poco|bastante|tan|"
+        "bueno|buena|buen|malo|mala|mal|from|very|good|bad|into|a fan|a big)\\b|\\w+isim[oa]\\b)"));
+    const bool taste = fact.section == Section::Likes || fact.section == Section::Dislikes;
+    if (!taste && text.contains(kIs))
+        return true;
+    // Un dato importante dicho de otra manera («Voy en silla de ruedas»), si habla de sí
+    // misma y no de su trabajo ni de algo suyo («Héctor es un motor»: cuando salga).
+    static const QRegularExpression kOfSelf(QStringLiteral(
+        "^ (yo )?(no )?(me|voy|estoy|uso|necesito|puedo|oigo|veo|tengo|he|padezco|sufro|prefiero|i|im|ive) "));
+    return fact.important && !taste && text.contains(kOfSelf) &&
+           !saysAny(text, {"mi", "mis", "my", "soy", "im", "i am", "trabajo", "work", "se llama", "is called",
+                           "he creado", "he hecho", "he montado", "he desarrollado", "he programado", "he escrito",
+                           "ive made", "ive built", "ive written"});
 }
 
 bool sameNote(const QString& one, const QString& other) {

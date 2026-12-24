@@ -19,13 +19,14 @@ inline void attachMemory(ChatSession& chat, memory::MemoryService& memory, Conve
         },
         [&chat] { return chat.backgroundReady(); });
     memory.setMessageReader([store](qint64 conversation, qint64 message) -> QString {
-        if (!store || !store->isOpen())
-            return {};
-        for (const StoredMessage& stored : store->messages(conversation))
-            if (stored.id == message && stored.role == QLatin1String("user"))
-                return stored.text;
-        return {};
+        return store ? store->messageText(conversation, message) : QString();
     });
+    if (store)
+        memory.setArchive([store](const QStringList& words, const TalkFilter& filter) {
+                              return store->talksAbout(words, false, filter);
+                          },
+                          [store](const TalkFilter& filter) { return store->talksOn(filter); },
+                          [store](const QStringList& words) { return store->messagesSaying(words); });
     QObject::connect(&chat, &ChatSession::backgroundFinished, &memory, &memory::MemoryService::backgroundFinished,
                      Qt::QueuedConnection);
     QObject::connect(&chat, &ChatSession::backgroundFailed, &memory, &memory::MemoryService::backgroundFailed,

@@ -22,6 +22,16 @@ Section guessSection(const QString& sentence);
 // El que dijo el modelo, salvo que confunda lo que gusta con lo que no.
 Section settledSection(Section given, const QString& sentence);
 
+// Si cuenta algo que tiene entre manos: «estoy desarrollando…», «mi proyecto…».
+bool isOngoing(const QString& sentence);
+// Si dice dónde vive.
+bool isHome(const QString& sentence);
+// Si es de lo que el modelo tiene que saber siempre: quién es la persona, su
+// salud y cómo quiere que se le conteste. Lo demás (proyectos, familia, gustos,
+// dónde vive), aunque sea prioritario, lo ve cuando ella lo menciona: teniéndolo
+// delante lo sacaba en un «hola», y prohibírselo no bastaba.
+bool alwaysKnown(const Fact& fact);
+
 // Si dos frases dicen lo mismo con las mismas palabras (sin contar las cortas).
 bool sameNote(const QString& one, const QString& other);
 

@@ -285,6 +285,7 @@ bool ConversationStore::open(const QString& path, QString* error) {
         "SELECT (SELECT MAX(u.id) FROM messages u WHERE u.conversation_id = a.conversation_id AND u.id < a.id)"
         " FROM messages a WHERE a.%1)").arg(QLatin1String(orphan)));
     query.exec(QStringLiteral("UPDATE messages SET in_context = 0 WHERE %1").arg(QLatin1String(orphan)));
+    prepareIndex();
     if (path == QLatin1String(":memory:")) {
         m_temporary = std::make_unique<QTemporaryDir>();
         m_files = m_temporary->path();

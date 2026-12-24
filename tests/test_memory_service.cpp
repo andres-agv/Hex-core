@@ -84,9 +84,11 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(remembered.count(), 2, 5000);
         QCOMPARE(rig.memory.facts(FactState::Confirmed).size(), 2);
         QVERIFY(rig.memory.facts(FactState::Superseded).isEmpty());
-        const QString block = rig.service.contextFor(99, 8192);
-        QVERIFY2(block.contains(QStringLiteral("mi hermana mayor se llama Lucía")), qPrintable(block));
-        QVERIFY2(block.contains(QStringLiteral("mi hermana pequeña se llama Ana")), qPrintable(block));
+        // Delante no van: llegan al hablar de ellas.
+        QVERIFY(rig.service.contextFor(99, 8192).isEmpty());
+        const QString note = rig.service.matchingFor(QStringLiteral("¿Qué les regalo a mis hermanas?"), {});
+        QVERIFY2(note.contains(QStringLiteral("mi hermana mayor se llama Lucía")), qPrintable(note));
+        QVERIFY2(note.contains(QStringLiteral("mi hermana pequeña se llama Ana")), qPrintable(note));
     }
 
     // Qué mensajes se quedó la memoria (no hay que crear un documento para
@@ -150,10 +152,17 @@ private slots:
         QVERIFY(rig.idle());
         QTRY_COMPARE_WITH_TIMEOUT(rig.memory.facts(FactState::Confirmed).size(), 1, 5000);
         rig.chat.newConversation();
+        const QString line = QStringLiteral("- They said: \"mi hermana se llama Lucía\"");
+        const auto answer = [&](int row) {
+            return rig.chat.messages()->index(row).data(hexcore::MessageModel::TextRole).toString();
+        };
+        // En un «hola» no se le enseña; al hablar de ella, sí.
         rig.chat.send(QStringLiteral("hola"));
         QVERIFY(rig.idle());
-        const QString answer = rig.chat.messages()->data(rig.chat.messages()->index(1), hexcore::MessageModel::TextRole).toString();
-        QVERIFY2(answer.contains(QStringLiteral("- They said: \"mi hermana se llama Lucía\"")), qPrintable(answer));
+        QVERIFY2(!answer(1).contains(line), qPrintable(answer(1)));
+        rig.chat.send(QStringLiteral("¿Qué le regalo a mi hermana?"));
+        QVERIFY(rig.idle());
+        QVERIFY2(answer(3).contains(line), qPrintable(answer(3)));
     }
 
     // Lo que no pide recordar no gasta ni un turno de fondo.
@@ -181,7 +190,7 @@ private slots:
         QCOMPARE(kept.sentence, QStringLiteral("mañana tengo médico"));
         QCOMPARE(kept.origin, hexcore::memory::FactOrigin::Explicit);
         QVERIFY(rig.service.rememberedMessages(rig.chat.currentConversation()).contains(kept.messageId));
-        const QString block = rig.service.contextFor(99, 8192);
+        const QString block = rig.service.matchingFor(QStringLiteral("Estoy nervioso por lo del médico"), {});
         const QString line = QStringLiteral("- They said on %1: \"mañana tengo médico\"")
                                  .arg(QDate::currentDate().toString(Qt::ISODate));
         QVERIFY2(block.contains(line), qPrintable(block));
@@ -246,13 +255,13 @@ private slots:
         QCOMPARE(rig.memory.facts().size(), 1);
     }
 
-    // Con el contexto del modelo se sabe cuáles no caben; fijar uno lo mete.
-    void fijarUnoLoMeteAunqueNoQuepan() {
+    // Con el contexto del modelo se sabe cuáles no caben; con prioridad entra.
+    void elPrioritarioEntraAunqueNoQuepan() {
         MemoryStore store;
         QVERIFY(store.open(QStringLiteral(":memory:")));
         MemoryService service(&store);
         const QDateTime start = QDateTime::fromSecsSinceEpoch(1000, QTimeZone::UTC);
-        const auto text = [](int i) { return QStringLiteral("Recuerdo número %1 con texto para ocupar").arg(i); };
+        const auto text = [](int i) { return QStringLiteral("Soy el socio número %1 de un club con texto").arg(i); };
         for (int i = 0; i < 20; ++i)
             QVERIFY(store.addManual(QStringLiteral("nota"), QStringLiteral("n%1").arg(i), text(i), text(i), start.addSecs(i)));
         const auto oldest = [&] {
@@ -265,13 +274,13 @@ private slots:
         service.setContextTokens(4096);
         QVERIFY(!oldest().value("fits").toBool());
         QVERIFY(service.factsForView().first().toMap().value("fits").toBool());
-        QVERIFY(service.setPinned(oldest().value("id").toLongLong(), true));
+        QVERIFY(service.setPriority(oldest().value("id").toLongLong(), true));
         QVERIFY(oldest().value("fits").toBool());
         QCOMPARE(service.factsForView().first().toMap().value("sentence").toString(), text(0));
         QVERIFY(service.contextFor(1, 4096).contains(text(0)));
         // Editarlo no lo suelta.
         QVERIFY(service.edit(oldest().value("id").toLongLong(), QStringLiteral("Otro texto")));
-        QVERIFY(service.factsForView().first().toMap().value("pinned").toBool());
+        QVERIFY(service.factsForView().first().toMap().value("priority").toBool());
         QCOMPARE(service.factsForView().first().toMap().value("sentence").toString(), QStringLiteral("Otro texto"));
     }
 
@@ -360,7 +369,7 @@ private slots:
         MemoryService service(&store);
         const QDateTime start = QDateTime::fromSecsSinceEpoch(1000, QTimeZone::UTC);
         for (int i = 0; i < 60; ++i) {
-            const QString text = QStringLiteral("Recuerdo antiguo número %1 con texto para ocupar sitio").arg(i);
+            const QString text = QStringLiteral("Soy el socio número %1 de un club con texto para ocupar").arg(i);
             QVERIFY(store.addManual(QStringLiteral("nota"), QStringLiteral("n%1").arg(i), text, text, start.addSecs(i)));
         }
         for (int conversation = 1; conversation <= 5; ++conversation) {
@@ -369,7 +378,7 @@ private slots:
             QVERIFY2(!block.contains(QStringLiteral("número 0 ")), "tienen que sobrar recuerdos para que la prueba valga");
         }
         // Más largo que los demás: no cabe en lo que sobre detrás de ellos.
-        const QString fresh = QStringLiteral("Se muda a Gijón en enero y le deja el piso de Oviedo a su hermana Lucía");
+        const QString fresh = QStringLiteral("Soy vecino de Gijón desde enero y le dejo el piso de Oviedo a una hermana, Lucía");
         QVERIFY(store.addManual(QStringLiteral("nota"), QStringLiteral("nueva"), fresh, fresh, start.addSecs(1000)));
         QVERIFY2(service.contextFor(6, 61440).contains(fresh), "el recuerdo nuevo no llega al modelo");
     }

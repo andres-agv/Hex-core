@@ -607,6 +607,39 @@ private slots:
         QVERIFY(!textAt(chat, 1).contains(QStringLiteral("create_image.")));
         QVERIFY(generatedAt(chat, 1).isEmpty());
     }
+
+    // Dos conversaciones que empiezan igual, cada una con su imagen: el motor
+    // solo compara el marcador, así que entre una y otra se vacía. Después,
+    // sin imágenes, ya no hace falta.
+    void laImagenDeUnaConversacionNoSeQuedaEnLaSiguiente() {
+        QTemporaryDir dir;
+        const QString red = picture(dir, "roja.png", Qt::red), blue = picture(dir, "azul.png", Qt::blue);
+        const QString log = dir.filePath("peticiones.txt");
+        ChatSession chat;
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--log", log}));
+        QSignalSpy failures(&chat.runtime(), &hexcore::RuntimeClient::requestFailed);
+        const auto resets = [&] {
+            QFile requests(log);
+            return requests.open(QIODevice::ReadOnly) ? requests.readAll().count("reset") : -1;
+        };
+        chat.send(QStringLiteral("mira"), {red});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(textAt(chat, 1).contains(QStringLiteral("#ff0000")));
+        chat.newConversation();
+        chat.send(QStringLiteral("mira"), {blue});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY(textAt(chat, 1).contains(QStringLiteral("#0000ff")));
+        QCOMPARE(resets(), 1);
+        chat.newConversation();
+        chat.send(QStringLiteral("hola"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(resets(), 2);
+        chat.newConversation();
+        chat.send(QStringLiteral("hola otra vez"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(resets(), 2);
+        QCOMPARE(failures.count(), 0);
+    }
 };
 
 QTEST_MAIN(ChatSessionImagesTest)

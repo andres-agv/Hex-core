@@ -215,7 +215,11 @@ void ChatSession::reloadConversations() {
 
 // Deja la pantalla y el motor sin conversación. Lo guardado en disco no se toca.
 void ChatSession::clearConversation() {
-    if (m_state == State::Ready)
+    // Con plantilla cada turno lleva el prompt entero y el motor tira lo que no
+    // coincide: sin vaciarlo se queda las instrucciones, iguales en todas, y un
+    // 35B no las vuelve a leer. Con imágenes sí se vacía: el motor solo compara
+    // su marcador, y tomaría la de la conversación anterior por la de esta.
+    if (m_state == State::Ready && (!m_engine.usesTemplate() || m_engineSawImages))
         resetEngine();
     tell({});   // por defecto, `Cleared`
     m_history = {};

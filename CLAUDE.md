@@ -431,11 +431,64 @@ que portar.
   borra lo que lleva todas las palabras, sin otro igual de parecido y hablando
   de lo guardado («mi…», «que soy…», «de tu memoria»); con «olvida lo de
   Python» o dos hermanas no borra y el modelo pregunta cuál. Todo de una vez,
-  solo en Configuración. Un recuerdo se puede fijar (`Fact::pinned`): va primero
-  en el bloque y lo hereda el que lo sustituya; la página dice cuáles no caben
-  con el modelo elegido (`setContextTokens`). Las columnas `pinned`, `section` e
-  `important` se añaden sin subir `user_version`: un Hex anterior sigue abriendo
-  el fichero.
+  solo en Configuración. La página dice cuáles tiene siempre delante el modelo elegido
+  (`setContextTokens`). Las columnas `section` e `important` se añaden sin subir
+  `user_version`: un Hex anterior sigue abriendo el fichero.
+- **Prioritario, no fijado** (2026-12-24). Fijar metía el recuerdo en todas las
+  conversaciones y salía en un «hola», así que ya no existe. Un prioritario
+  (`Fact::priority`, en la columna `pinned`: lo fijado con un Hex anterior ya lo es)
+  solo se ve cuando viene al caso, como los demás, pero coge sitio antes y le basta
+  con rozar el tema (`clearMatches`). Solo lo marca la persona, en Configuración,
+  donde tiene su apartado encima de los otros; lo que va siempre se queda en el suyo.
+  Lo hereda el que lo sustituya. `Fact::important` es otra cosa: lo que el modelo
+  cree delicado al apuntarlo. No se enseña ni da prioridad; hace que vaya siempre lo
+  que habla de ella y `alwaysKnown` no conoce («voy en silla de ruedas»), y que
+  baste una palabra en común.
+- **Buscar en conversaciones anteriores** (`recall`, 2026-12-24). `RecallTool`
+  va con `MemoryTool` (misma condición, fijada al empezar) y pregunta a la
+  memoria por `MemoryHooks::recall`; dos búsquedas por mensaje como mucho,
+  porque cada una es otra pasada del modelo. El índice lo lleva
+  `ConversationStore` (`conversation_store_search.cpp`): `messages_fts`, FTS5
+  sin copia del texto, al día con disparadores dentro del fichero, y se crea al
+  abrir si falta, sin subir `user_version`; sin él, todo va igual menos buscar.
+  Con 20 000 mensajes tarda unos milisegundos. `recall.hpp` tiene lo puro: con
+  qué palabras (el principio de cada una, sin relleno), qué trozos (pregunta y
+  respuesta juntas, los que llevan más palabras, dos por conversación) y el
+  texto. No mira el agente ni la conversación en curso. Solo con fechas, la
+  lista de lo que se habló esos días. Si no sale nada, los títulos de las
+  últimas (o de esos días): el índice busca palabras, y que «el coche» era «la
+  furgoneta» lo ve el modelo. Pedirle sinónimos de entrada salió peor: rellenaba
+  la búsqueda y dejaba de encontrar «¿de qué hablamos ayer?». Con el Qwen 3.5 9B
+  (`HEXCORE_RECALL=3`, `test_runtime_real buscaEnLoHablado`): busca 33 de 33
+  veces que debe, 3 de 24 sin motivo, y 43 de 45 respuestas buenas. Lo olvidado no vuelve por ahí: al olvidar
+  un recuerdo se apuntan en `memory.db` (`hidden_messages`, solo los ids) los
+  mensajes que llevan todas sus palabras (`messagesSaying`, sin tope: con uno,
+  lo muy dicho volvería; si ninguna dice de qué va, como en «me gusta el té», la
+  frase seguida, que «gusta» está en medio historial), el suyo y el que lo pide, y si no se puede, no se olvida; «olvidarlo
+  todo» corta en esa fecha (`marks`). Las conversaciones no se tocan.
+- **Delante, solo quién es la persona; lo demás, cuando lo menciona** (2026-12-24).
+  En el bloque va lo que dice `alwaysKnown` (`note_rules`): nombre, edad,
+  salud (suya, dicha como sea: ante la duda, va) y cómo quiere que se le conteste.
+  Proyectos, familia, gustos y dónde vive (llega con «¿qué tiempo hará?» o «cerca»,
+  `isHome`) no, ni siendo prioritarios. Con todo delante, el modelo sacaba el
+  proyecto en un «hola»; pedirle que se callara no bastaba con el 9B y, si no lo
+  tiene, no hay nada que pedirle.
+- **Recuerdos que van solos con el mensaje** (2026-12-24, `MemoryHooks::matchingFor`,
+  `matching.hpp`). Hex pone de 0 a 3 con el mensaje, sin otra pasada del modelo, si
+  comparten dos palabras de peso, o una si la persona dice «mi…», si es un nombre
+  propio del recuerdo o si es importante o prioritario. Si además cuenta algo suyo («hoy he
+  programado una app»), basta con la familia o el tema (`word_family`: «programado»
+  trae «estoy desarrollando un motor en CUDA»); preguntando en general («¿qué es
+  arduino?»), no. Los temas son pocos y sin palabras de dos sentidos. «¿Qué sabes de
+  mí?» (`asksWhatIsKnown`) lo trae todo hasta el tope del bloque. Van en
+  `m_turn.context` (el sistema está congelado), no se repiten mientras sigan en la
+  conversación (`ChatSession::shownText`) y no cuentan como uso. Solo recuerdos de
+  la ficha; los chats, con `recall`. Se mide con `HEXCORE_DISCREET=<vueltas>`
+  (`sabeLoSuyoSinSacarlo`) y `HEXCORE_ATTACH=1`
+  (`loQueVieneAlCasoSeUsaConNaturalidad`).
+  Sin ninguna nota de callarse, en charla suelta sacó algo de la ficha el 9B 0 de 22
+  veces y el 35B HQ3/HQ8 3 de 22 (nunca el proyecto; sobre todo «sin gluten» al
+  proponer recetas).
 - **Todo texto visible va en español e inglés**, con el sistema de traducción de
   Qt (`qsTr`) desde el principio.
 - **Soltar el modelo tras un rato sin uso** (decidido y hecho el 2026-12-05).
@@ -511,6 +564,15 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   `close_turn=false`) y el motor salta lo que ya tiene en el KV. Comprobado con
   el E4B: mismos tokens de entrada y misma respuesta que el formato del motor, y
   el segundo turno reutiliza el primero.
+- **Al cambiar de conversación no se vacía el motor** (2026-12-24,
+  `ChatSession::clearConversation`): se queda las instrucciones y las
+  herramientas, iguales en todas. Con el 35B HQ3/HQ8, «Hola» en un chat nuevo
+  pasó de 17 s a 2-4 s, también tras charlas de 20 mensajes o con búsqueda; si la
+  memoria cambió entre medias relee desde su bloque (11 s). El primero tras
+  cargar el modelo cuesta lo de siempre. Sí se vacía si formatea el motor (los turnos se le apilan) o
+  si ha visto alguna imagen (`m_engineSawImages`: solo compara el marcador, y
+  tomaría la de otra conversación por la de esta). Se mide con
+  `HEXCORE_NEWCHAT=1` (`elChatNuevoNoReleeLasInstrucciones`).
 - Si el HNF no trae plantilla, no se puede interpretar o el motor no anuncia
   los tokens, formatea el motor como antes (`ChatSession::usesModelTemplate` y
   `templateNote` dicen cuál y por qué).

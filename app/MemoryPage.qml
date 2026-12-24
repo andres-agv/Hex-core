@@ -20,6 +20,11 @@ SettingsPage {
         { id: "dislikes", name: qsTr("You don't like"), hint: qsTr("What you would rather avoid.") },
         { id: "", name: qsTr("Other things"), hint: "" }
     ]
+    // Encima de los apartados: no es uno de ellos, cada recuerdo tiene además el suyo.
+    readonly property var priority: ({ id: "priority", name: qsTr("Priority"),
+        hint: qsTr("What matters most to you now. Hex sees it when what you say has to do with it, before the rest.") })
+    // Quién es va siempre, prioritario o no: se queda en su sitio.
+    function placeOf(fact) { return fact.priority && !fact.always ? "priority" : fact.section }
 
     HxDialog {
         id: confirmForgetAll
@@ -30,7 +35,7 @@ SettingsPage {
         anchors.centerIn: parent
         width: Math.max(280, Math.min(440, (parent ? parent.width : 480) - 48))
         contentItem: Label {
-            text: qsTr("Forget everything Hex remembers about you? This cannot be undone. Your conversations are not touched.")
+            text: qsTr("Forget everything Hex remembers about you? This cannot be undone. Your conversations stay, but it will no longer search what was said in them until now.")
             wrapMode: Text.Wrap
         }
         footer: DialogButtonBox {
@@ -54,7 +59,7 @@ SettingsPage {
     SettingsNote {
         Layout.fillWidth: true
         leftPadding: 2
-        text: qsTr("What Hex remembers about you between conversations. It notes what seems worth it while you talk, always with your own words, and also what you ask it to remember or write here. It forgets it when you say so (“forget about my dog”). It is kept only on this computer.")
+        text: qsTr("What Hex remembers about you between conversations. It notes what seems worth it while you talk, always with your own words, and also what you ask it to remember or write here. It forgets it when you say so (“forget about my dog”). When you refer to something you talked about before, it can also search your earlier conversations. It is kept only on this computer.")
     }
     SettingsGroup {
         title: qsTr("Memory")
@@ -62,7 +67,7 @@ SettingsPage {
             title: qsTr("Remember between conversations")
             descriptionName: "settingsMemoryState"
             description: !page.memory ? qsTr("The memory could not be opened on this computer.")
-                       : page.settings.memoryEnabled ? qsTr("New conversations start with what it remembers.")
+                       : page.settings.memoryEnabled ? qsTr("New conversations start knowing who you are.")
                        : qsTr("It does not use or save anything. What it already remembers is kept.")
             descriptionColor: !page.memory ? Theme.danger : Theme.textMuted
             SegmentBar {
@@ -128,16 +133,16 @@ SettingsPage {
         SettingRow {
             visible: page.facts.some(fact => !fact.fits)
             descriptionName: "settingsMemoryFull"
-            description: qsTr("They don't all fit with this model: the pinned ones go first, then the important ones, then the newest. Pin the ones it must always know.")
+            description: qsTr("Your name, your health and how you like to be answered go into every conversation. The rest it only sees when you bring it up, the priority ones first.")
         }
     }
     Repeater {
         objectName: "settingsMemoryList"
-        model: page.sections
+        model: [page.priority].concat(page.sections)
         SettingsGroup {
             id: sectionGroup
             required property var modelData
-            readonly property var facts: page.facts.filter(fact => fact.section === modelData.id)
+            readonly property var facts: page.facts.filter(fact => page.placeOf(fact) === modelData.id)
             objectName: "settingsMemorySection_" + modelData.id
             title: modelData.name
             // Lo que no es de ningún apartado, solo si lo hay.
