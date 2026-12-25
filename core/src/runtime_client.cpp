@@ -11,6 +11,7 @@ namespace {
 const int kProtocol = 2;
 // Lo más que puede ocupar una imagen que llega del motor.
 const qint64 kMaxImageBytes = 1024ll * 1024 * 1024;
+const qint64 kMaxVideoBytes = 2 * kMaxImageBytes;
 }
 
 static bool ensureExecutable(const QString& program) {
@@ -171,6 +172,12 @@ QString RuntimeClient::requestImage(const QJsonObject& params) {
     return send(request);
 }
 
+QString RuntimeClient::requestVideo(const QJsonObject& params) {
+    QJsonObject request = params;
+    request.insert(QStringLiteral("type"), QStringLiteral("video"));
+    return send(request);
+}
+
 QString RuntimeClient::cancel(const QString& turnId) {
     return send({{QStringLiteral("type"), QStringLiteral("cancel")},
                  {QStringLiteral("target"), turnId}});
@@ -184,6 +191,12 @@ void RuntimeClient::shutdown() {
         return;
     }
     // Aún cargando el modelo: no lee stdin, así que no hay cierre ordenado posible.
+    abort();
+}
+
+void RuntimeClient::abort() {
+    if (!running())
+        return;
     if (m_remote) {
         // Al otro lado, cortar la conexión cierra su motor.
         if (m_socket)
@@ -194,10 +207,37 @@ void RuntimeClient::shutdown() {
     m_process.kill();
 }
 
+// Lo que dice el otro lado no se cree sin más: un motor prestado falso tumbaría
+// a Hex anunciando algo enorme. Una imagen, como mucho cuatro bytes por píxel;
+// un video, lo que ocuparían sus fotogramas en crudo (el fichero hecho es
+// siempre mucho menos) y nunca más de 2 GB.
+static qint64 mostBytes(const QJsonObject& event, bool video) {
+    const qint64 width = qBound(qint64(0), event.value(QStringLiteral("width")).toInteger(), qint64(1) << 16);
+    const qint64 height = qBound(qint64(0), event.value(QStringLiteral("height")).toInteger(), qint64(1) << 16);
+    if (!video)
+        return qMin(kMaxImageBytes, width * height * 4);
+    const qint64 frames = qBound(qint64(0), event.value(QStringLiteral("frames")).toInteger(), qint64(1) << 14);
+    if (width * height == 0 || frames == 0)
+        return 0;
+    return qMin(kMaxVideoBytes / (width * height * 3), frames) * width * height * 3;
+}
+
+// Ya llegaron todos los bytes tras la línea de resultado.
+void RuntimeClient::binaryDone() {
+    const QJsonObject event = std::exchange(m_binaryEvent, {});
+    const QByteArray bytes = std::exchange(m_binary, {});
+    const QString id = event.value(QStringLiteral("request_id")).toString();
+    if (event.value(QStringLiteral("type")).toString() == QLatin1String("video_result"))
+        emit videoReceived(id, event, bytes);
+    else
+        emit imageReceived(id, event, bytes);
+}
+
 void RuntimeClient::readEvents() {
     m_stdout += m_remote ? remoteRead() : m_process.readAllStandardOutput();
     for (;;) {
-        // Tras un `image_result` vienen sus bytes tal cual, y luego un salto de línea.
+        // Tras un `image_result` o `video_result` vienen sus bytes tal cual, y luego
+        // un salto de línea.
         if (m_binaryLeft > 0) {
             const qint64 take = qMin<qint64>(m_binaryLeft, m_stdout.size());
             m_binary += m_stdout.left(take);
@@ -205,9 +245,7 @@ void RuntimeClient::readEvents() {
             m_binaryLeft -= take;
             if (m_binaryLeft > 0)
                 return;
-            const QJsonObject event = std::exchange(m_binaryEvent, {});
-            emit imageReceived(event.value(QStringLiteral("request_id")).toString(), event,
-                               std::exchange(m_binary, {}));
+            binaryDone();
             continue;
         }
         const qsizetype end = m_stdout.indexOf('\n');
@@ -226,17 +264,15 @@ void RuntimeClient::readEvents() {
             continue;
         }
         const QJsonObject event = doc.object();
-        if (event.value(QStringLiteral("type")).toString() == QLatin1String("image_result")) {
+        const QString type = event.value(QStringLiteral("type")).toString();
+        if (type == QLatin1String("image_result") || type == QLatin1String("video_result")) {
             emit eventReceived(event);
             const qint64 bytes = event.value(QStringLiteral("bytes")).toInteger();
-            // Lo que dice el otro lado no se cree sin más: un motor prestado
-            // falso tumbaría a Hex anunciando una imagen enorme. Como mucho,
-            // cuatro bytes por píxel de la imagen que dice traer.
-            const qint64 pixels = qMax<qint64>(0, event.value(QStringLiteral("width")).toInteger()) *
-                                  qMax<qint64>(0, event.value(QStringLiteral("height")).toInteger());
-            if (bytes < 0 || bytes > qMin(kMaxImageBytes, pixels * 4)) {
+            if (bytes < 0 || bytes > mostBytes(event, type == QLatin1String("video_result"))) {
                 m_stdout.clear();
-                fail(tr("The engine announced an image of an impossible size."));
+                fail(type == QLatin1String("video_result")
+                         ? tr("The engine announced a video of an impossible size.")
+                         : tr("The engine announced an image of an impossible size."));
                 if (m_remote) {
                     if (m_socket)
                         m_socket->abort();
@@ -251,7 +287,7 @@ void RuntimeClient::readEvents() {
             m_binary.reserve(bytes);
             m_binaryLeft = bytes;
             if (bytes <= 0)
-                emit imageReceived(event.value(QStringLiteral("request_id")).toString(), std::exchange(m_binaryEvent, {}), {});
+                binaryDone();
             continue;
         }
         handle(event);
@@ -311,17 +347,11 @@ void RuntimeClient::handle(const QJsonObject& event) {
         const QJsonObject m = event.value(QStringLiteral("model")).toObject();
         m_model.kind = m.value(QStringLiteral("kind")).toString(QStringLiteral("text"));
         const QJsonObject image = m.value(QStringLiteral("image")).toObject();
-        if (!image.isEmpty()) {
-            m_model.image.defaultWidth = image.value(QStringLiteral("default_width")).toInt(1024);
-            m_model.image.defaultHeight = image.value(QStringLiteral("default_height")).toInt(1024);
-            m_model.image.sizeMultiple = qMax(1, image.value(QStringLiteral("size_multiple")).toInt(16));
-            m_model.image.maxPixels = image.value(QStringLiteral("max_pixels")).toInteger(4194304);
-            m_model.image.nativePixels = image.value(QStringLiteral("native_pixels")).toInteger(0);
-            m_model.image.defaultSteps = image.value(QStringLiteral("default_steps")).toInt();
-            m_model.image.stepsFixed = image.value(QStringLiteral("steps_fixed")).toBool();
-            m_model.image.references = image.value(QStringLiteral("references")).toBool();
-            m_model.image.alpha = image.value(QStringLiteral("alpha")).toBool();
-        }
+        if (!image.isEmpty())
+            m_model.image = ImageInfo::fromAnnouncement(image);
+        const QJsonObject video = m.value(QStringLiteral("video")).toObject();
+        if (!video.isEmpty())
+            m_model.video = VideoInfo::fromAnnouncement(video);
         m_model.architecture = m.value(QStringLiteral("architecture")).toString();
         m_model.maxSeqLen = m.value(QStringLiteral("max_seq_len")).toInt();
         m_model.multimodal = m.value(QStringLiteral("multimodal")).toBool();
@@ -338,8 +368,9 @@ void RuntimeClient::handle(const QJsonObject& event) {
         m_state = State::Ready;
         emit ready();
     } else if (type == QLatin1String("progress")) {
-        emit imageProgress(id, event.value(QStringLiteral("phase")).toString(),
-                           event.value(QStringLiteral("step")).toInt(), event.value(QStringLiteral("steps")).toInt());
+        emit generationProgress(id, event.value(QStringLiteral("phase")).toString(),
+                                event.value(QStringLiteral("step")).toInt(),
+                                event.value(QStringLiteral("steps")).toInt());
     } else if (type == QLatin1String("prefill_progress")) {
         emit prefillProgress(id, event.value(QStringLiteral("processed_tokens")).toInt(),
                              event.value(QStringLiteral("total_tokens")).toInt());

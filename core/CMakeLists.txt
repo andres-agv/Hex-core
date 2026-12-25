@@ -8,6 +8,7 @@ qt_add_library(hexcore STATIC
     include/hexcore/runtime_client.hpp
     src/runtime_client.cpp
     src/runtime_client_remote.cpp
+    src/media_info.cpp
     include/hexcore/chat_template.hpp
     src/chat_template.cpp
     include/hexcore/thinking.hpp
@@ -130,6 +131,7 @@ qt_add_library(hexcore STATIC
     include/hexcore/settings.hpp
     src/settings.cpp
     src/settings_remote.cpp
+    src/settings_studio.cpp
     include/hexcore/background_turns.hpp
     src/background_turns.cpp
     include/hexcore/system_prompt.hpp
@@ -156,6 +158,7 @@ qt_add_library(hexcore STATIC
     src/chat_session.cpp
     src/chat_session_turn.cpp
     src/chat_session_activity.cpp
+    src/chat_session_aside.cpp
     src/chat_session_room.cpp
     src/chat_session_tools.cpp
     src/chat_session_images.cpp
@@ -193,6 +196,14 @@ qt_add_library(hexcore STATIC
     include/hexcore/memory_wiring.hpp
     include/hexcore/hex_host.hpp
     src/hex_host.cpp
+    include/hexcore/studio/studio_types.hpp
+    include/hexcore/studio/studio_store.hpp
+    include/hexcore/studio/studio.hpp
+    src/studio/studio_types.cpp
+    src/studio/studio_store.cpp
+    src/studio/studio.cpp
+    src/studio/studio_engine.cpp
+    src/hex_host_studio.cpp
     src/hex_host_sharing.cpp
     src/hex_host_phone.cpp
     include/hexcore/personality.hpp

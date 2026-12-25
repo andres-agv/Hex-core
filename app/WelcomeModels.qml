@@ -23,7 +23,7 @@ ColumnLayout {
     readonly property var offers: {
         const out = []
         for (const m of models.catalog) {
-            if (m.kind === "image" || m.variants.length === 0)
+            if (!Helpers.converses(m.kind) || m.variants.length === 0)
                 continue
             const v = m.variants.find(x => x.state !== "available")
                    || m.variants.find(x => x.key === m.preferred) || m.variants[0]
@@ -225,7 +225,7 @@ ColumnLayout {
         nameFilters: [qsTr("HNF models") + " (*.hnf)", qsTr("All files") + " (*)"]
         onAccepted: {
             const path = step.settings.localPath(selectedFile)
-            if (step.models.kindOf(path) === "image")
+            if (!step.models.converses(path))
                 return
             step.settings.setEngine(step.settings.runtimePath, path, step.settings.contextTokens)
             step.chosen("")

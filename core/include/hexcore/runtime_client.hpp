@@ -3,6 +3,7 @@
 #include <QByteArray>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QList>
 #include <QObject>
 #include <QProcess>
 #include <QString>
@@ -36,13 +37,54 @@ struct ImageInfo {
     bool stepsFixed = false;     // los pasos que se pidan se ignoran
     bool references = false;     // admite fotos de referencia (editar)
     bool alpha = false;          // puede hacer imágenes con fondo transparente
+
+    static ImageInfo fromAnnouncement(const QJsonObject& image);
+};
+
+// Lo que anuncia un modelo de video (`ready.model.video`). Lo que no diga el
+// motor se queda en lo de entrada; lo que diga se acota, que puede venir del
+// motor de otro equipo.
+struct VideoInfo {
+    // Una calidad que el modelo hace bien («480p», «720p»), por sus píxeles.
+    struct Resolution {
+        QString name;
+        qint64 pixels = 0;
+    };
+    int sizeMultiple = 32;       // ancho y alto, múltiplos de esto
+    QList<Resolution> resolutions;
+    QString defaultResolution;
+    int fps = 24;
+    // Los fotogramas posibles: de `minFrames` a `maxFrames`, de `frameStep` en
+    // `frameStep` (Wan los quiere de la forma 4k+1).
+    int minFrames = 1;
+    int maxFrames = 1;
+    int frameStep = 1;
+    int defaultFrames = 1;
+    int defaultSteps = 0;
+    bool stepsFixed = false;     // los pasos que se pidan se ignoran
+    double guidance = 0;         // 0: el modelo no la tiene
+    double minGuidance = 0;
+    double maxGuidance = 0;
+    bool negativePrompt = false;
+    bool firstFrame = false;     // puede empezar en una imagen
+    bool lastFrame = false;      // puede acabar en otra
+    int references = 0;          // cuántas imágenes de referencia más admite
+
+    static VideoInfo fromAnnouncement(const QJsonObject& video);
+    // Los fotogramas admitidos más cercanos a `seconds` segundos.
+    int framesFor(double seconds) const;
+    double secondsOf(int frames) const { return fps > 0 ? double(frames) / fps : 0; }
+    // La calidad llamada `name`; la de entrada si no la hay.
+    Resolution resolution(const QString& name) const;
 };
 
 // Lo que el motor anuncia en `ready` sobre el modelo cargado.
 struct ModelInfo {
-    // "text" o "image". Un motor anterior a los modelos de imagen no lo dice: es texto.
+    // "text", "image" o "video". Un motor anterior a los modelos de imagen no lo
+    // dice: es texto.
     QString kind = QStringLiteral("text");
     ImageInfo image;
+    VideoInfo video;
     QString architecture;
     int maxSeqLen = 0;
     bool multimodal = false;
@@ -122,13 +164,21 @@ public:
     QString sendImage(const QByteArray& rgb, int width, int height, int stride, bool alpha = false);
     // Pide una imagen a un modelo de imagen: `params` lleva `prompt` y, si se
     // quieren, `width`, `height`, `steps`, `seed` y `attachment_ids`. El resultado
-    // llega por `imageReceived`; el progreso, por `imageProgress`.
+    // llega por `imageReceived`; el progreso, por `generationProgress`.
     QString requestImage(const QJsonObject& params);
+    // Pide un video a un modelo de video: `params` lleva `prompt` y, si se
+    // quieren, `negative_prompt`, `width`, `height`, `frames`, `steps`,
+    // `guidance`, `seed`, `first_frame` y `last_frame` (ids de `sendImage`). El
+    // fichero ya hecho llega por `videoReceived`; el progreso, por
+    // `generationProgress`.
+    QString requestVideo(const QJsonObject& params);
     QString cancel(const QString& turnId);
     QString send(QJsonObject request);
 
     // Pide el cierre ordenado. `stopped()` llega cuando el proceso termina.
     void shutdown();
+    // Lo corta sin esperar a que conteste (no responde a nada). `stopped` llega igual.
+    void abort();
 
 signals:
     void ready();
@@ -147,8 +197,10 @@ signals:
     // Una imagen terminada: la línea `image_result` y sus píxeles RGB8, `stride`
     // bytes por fila.
     void imageReceived(const QString& id, const QJsonObject& event, const QByteArray& rgb);
-    // Cómo va una imagen: `phase` es encode, denoise o decode.
-    void imageProgress(const QString& id, const QString& phase, int step, int steps);
+    // Un video terminado: la línea `video_result` y el fichero (MP4) tal cual.
+    void videoReceived(const QString& id, const QJsonObject& event, const QByteArray& file);
+    // Cómo va una imagen o un video: `phase` es encode, denoise, decode o mux.
+    void generationProgress(const QString& id, const QString& phase, int step, int steps);
 
     // Todo evento tal como llegó, también los que tienen señal propia.
     void eventReceived(const QJsonObject& event);
@@ -157,6 +209,7 @@ signals:
 
 private:
     void readEvents();
+    void binaryDone();
     void readDiagnostics();
     void diagnosticLine(const QByteArray& line);
     void write(const QByteArray& bytes);
@@ -183,8 +236,8 @@ private:
     bool m_remoteConnected = false;
     QString m_remoteError;
     QByteArray m_stdout;
-    // Los bytes de una imagen que aún faltan por llegar tras su `image_result`,
-    // lo recibido y la línea que los anunció.
+    // Los bytes de una imagen o un video que aún faltan por llegar tras su
+    // línea de resultado, lo recibido y la línea que los anunció.
     qint64 m_binaryLeft = 0;
     QByteArray m_binary;
     QJsonObject m_binaryEvent;

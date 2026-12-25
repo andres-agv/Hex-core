@@ -5,6 +5,7 @@
 #include "panel_tabs.hpp"
 #include "system_start.hpp"
 #include "title_bar.hpp"
+#include "video_thumbs.hpp"
 #include "web_guard.hpp"
 
 #include "hexcore/background_tasks.hpp"
@@ -161,6 +162,10 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
                                                       QStringLiteral("lo crea la aplicación"));
     qmlRegisterUncreatableType<hexcore::EngineLink>("HexCore.Backend", 1, 0, "EngineLink",
                                                     QStringLiteral("lo crea la aplicación"));
+    qmlRegisterUncreatableType<hexcore::studio::Studio>("HexCore.Backend", 1, 0, "Studio",
+                                                        QStringLiteral("lo crea la aplicación"));
+    static VideoThumbs videoThumbs;
+    qmlRegisterSingletonInstance("HexCore.Backend", 1, 0, "VideoThumbs", &videoThumbs);
     static Markdown markdown;
     qmlRegisterSingletonInstance("HexCore.Backend", 1, 0, "Markdown", &markdown);
     static TitleBar titleBar;
@@ -199,6 +204,7 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
                                  {QStringLiteral("remote"), QVariant::fromValue(remote)},
                                  {QStringLiteral("lender"), QVariant::fromValue(host->lender())},
                                  {QStringLiteral("engineLink"), QVariant::fromValue(host->link())},
+                                 {QStringLiteral("studioService"), QVariant::fromValue(host->studio())},
                                  {QStringLiteral("storageError"), storageError},
                                  {QStringLiteral("visible"), !hidden}});
     engine.loadFromModule("HexCore", "Main");

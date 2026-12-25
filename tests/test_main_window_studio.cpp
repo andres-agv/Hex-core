@@ -1,0 +1,216 @@
+// El Estudio en la ventana: el tercer modo, el formulario, lo que sale (con un
+// video de verdad en el reproductor) y el chat apagado mientras tanto.
+#include "window_test_support.hpp"
+
+#include <QMediaCaptureSession>
+#include <QMediaFormat>
+#include <QMediaPlayer>
+#include <QMediaRecorder>
+#include <QPainter>
+#include <QVideoFrame>
+#include <QVideoFrameInput>
+
+#include "hexcore/hex_host.hpp"
+
+using hexcore::studio::Studio;
+
+namespace {
+
+// Un MP4 corto hecho aquí mismo: una bola que cruza la pantalla.
+bool makeClip(const QString& path) {
+    QVideoFrameInput input;
+    QMediaCaptureSession session;
+    QMediaRecorder recorder;
+    session.setVideoFrameInput(&input);
+    session.setRecorder(&recorder);
+    QMediaFormat format(QMediaFormat::MPEG4);
+    format.setVideoCodec(QMediaFormat::VideoCodec::H264);
+    recorder.setMediaFormat(format);
+    recorder.setVideoFrameRate(24);
+    recorder.setOutputLocation(QUrl::fromLocalFile(path));
+    int sent = 0;
+    const auto feed = [&] {
+        for (; sent <= 48; ++sent) {
+            QImage image(640, 368, QImage::Format_RGB32);
+            image.fill(QColor(0x2b, 0x3a, 0x55));
+            QPainter painter(&image);
+            painter.setBrush(QColor(0xf4, 0xc2, 0x7a));
+            painter.drawEllipse(QPoint(40 + sent * 11, 180), 36, 36);
+            painter.end();
+            QVideoFrame frame(image);
+            frame.setStartTime(sent * 1000000LL / 24);
+            frame.setEndTime((sent + 1) * 1000000LL / 24);
+            if (!input.sendVideoFrame(sent < 48 ? frame : QVideoFrame()))
+                return;
+        }
+    };
+    QObject::connect(&input, &QVideoFrameInput::readyToSendVideoFrame, &input, feed);
+    recorder.setAutoStop(true);
+    recorder.record();
+    return QTest::qWaitFor([&] { return sent > 48 && recorder.recorderState() == QMediaRecorder::StoppedState; }, 15000) &&
+           QFileInfo(path).size() > 0;
+}
+
+}
+
+class MainWindowStudioTest : public WindowTestBase {
+    Q_OBJECT
+private:
+    QTemporaryDir m_folder;
+    bool m_clip = false;
+
+    static void shoot(QQuickWindow* window, const QString& name) {
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (folder.isEmpty())
+            return;
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTest::qWait(500);
+        QVERIFY(window->grabWindow().save(QDir(folder).filePath(QStringLiteral("hex-core_estudio_%1.png").arg(name))));
+    }
+    static bool press(QQuickWindow* window, const char* name) {
+        QQuickItem* item = shown(window->contentItem(), QLatin1String(name));
+        return item && item->isEnabled() && QMetaObject::invokeMethod(item, "clicked");
+    }
+
+private slots:
+    void initTestCase() {
+        const QString clip = m_folder.filePath(QStringLiteral("bola.mp4"));
+        m_clip = makeClip(clip);
+        if (m_clip)
+            qputenv("HEXCORE_FAKE_VIDEO", clip.toLocal8Bit());
+        else
+            qWarning("este equipo no sabe grabar H.264: el reproductor queda sin probar");
+    }
+    void init() { resetSettings(); }
+
+    void generaYApagaElChat() {
+        QVERIFY(hexui::installTranslation(QLocale(QLocale::Spanish)));
+        ChatSession session;
+        m_settings.setEngine(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), 0);
+        m_settings.setStudioVideoModel(absolute(QStringLiteral("m/wan2.2-ti2v-5b.hnf")));
+        m_settings.setStudioImageModel(absolute(QStringLiteral("m/flux2-klein.hnf")));
+        session.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                      {"--bos", "<bos>", "--reply", "una respuesta algo larga", "--drip", "40"});
+        QTRY_COMPARE_WITH_TIMEOUT(session.state(), ChatSession::State::Ready, 5000);
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, session, m_settings);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        window->resize(1280, 800);
+        Studio& studio = *engine.findChild<hexcore::HexHost*>()->studio();
+
+        QVERIFY(press(window, "modeStudio"));
+        QCOMPARE(textOf(window, "modeTitle"), QStringLiteral("HexStudio"));
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("composerBox")));
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("conversations")));
+        QCOMPARE(textOf(window, "studioModelName"), QStringLiteral("wan2.2-ti2v-5b"));
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("studioUnknown")));
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("studioGenerate"))->isEnabled());
+        shoot(window, QStringLiteral("vacio"));
+
+        // Mientras el chat responde, aquí no se genera, y se dice.
+        window->findChild<QObject*>("studioPrompt")->setProperty("text", QStringLiteral("Un faro al atardecer, lento"));
+        QVERIFY(shown(window->contentItem(), QStringLiteral("studioGenerate"))->isEnabled());
+        session.send(QStringLiteral("hola"));
+        QTRY_VERIFY(!shown(window->contentItem(), QStringLiteral("studioGenerate"))->isEnabled());
+        QVERIFY(textOf(window, "studioOutcome").contains(QStringLiteral("El chat")));
+        QTRY_COMPARE_WITH_TIMEOUT(session.state(), ChatSession::State::Ready, 5000);
+
+        QVERIFY(press(window, "studioGenerate"));
+        QTRY_COMPARE_WITH_TIMEOUT(studio.current().value("phase").toString(), QStringLiteral("denoise"), 5000);
+        QTRY_VERIFY(textOf(window, "studioStateText").contains(QStringLiteral("Paso")));
+        QVERIFY(textOf(window, "engineModel").contains(QStringLiteral("wan2.2")));
+        shoot(window, QStringLiteral("generando"));
+
+        // El chat, apagado y diciendo por qué; «Verlo» trae aquí.
+        QVERIFY(press(window, "modeChat"));
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("asideNotice")));
+        QVERIFY(!window->findChild<QQuickItem*>("input")->isEnabled());
+        shoot(window, QStringLiteral("chat_apagado"));
+        QVERIFY(press(window, "asideOpenStudio"));
+        QCOMPARE(textOf(window, "modeTitle"), QStringLiteral("HexStudio"));
+
+        QVERIFY(press(window, "studioStop"));
+        QTRY_VERIFY_WITH_TIMEOUT(!session.aside(), 5000);
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("studioRetry")));
+        QVERIFY(window->findChild<QQuickItem*>("input")->isEnabled());
+
+        // Ya se sabe lo que admite el modelo: las calidades, en el formulario.
+        QTRY_VERIFY(!shown(window->contentItem(), QStringLiteral("studioUnknown")));
+        QVERIFY(paintedWith(window->contentItem(), QStringLiteral("studioQualityChoice"), QStringLiteral("720p")));
+        window->findChild<QObject*>("studioPrompt")->setProperty("text", QStringLiteral("Una bola que cruza el cielo"));
+        QVERIFY(QMetaObject::invokeMethod(
+            paintedWith(window->contentItem(), QStringLiteral("studioCountChoice"), QStringLiteral("2")), "clicked"));
+        QVERIFY(textOf(window, "studioOutcome").contains(QStringLiteral("1280 × 704")));
+        QVERIFY(press(window, "studioGenerate"));
+        QTRY_VERIFY_WITH_TIMEOUT(!session.aside() && studio.pending() == 0, 15000);
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("studioSave")));
+        const QString path = studio.requests().first().toMap().value("results").toList().first().toMap().value("path").toString();
+        QVERIFY(QFileInfo::exists(path));
+        if (m_clip) {
+            auto* media = window->findChild<QMediaPlayer*>(QStringLiteral("studioMedia"));
+            QVERIFY(media);
+            QTRY_VERIFY_WITH_TIMEOUT(media->position() > 200, 10000);
+            QCOMPARE(media->error(), QMediaPlayer::NoError);
+            QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(path + QStringLiteral(".jpg")), 10000);
+        }
+        shoot(window, QStringLiteral("video"));
+
+        // Borrar se pregunta, y el fichero se va aunque se estuviera viendo.
+        QVERIFY(press(window, "studioDelete"));
+        QObject* confirm = window->findChild<QObject*>("studioConfirmDelete");
+        QTRY_VERIFY(confirm->property("opened").toBool());
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("studioConfirmDeleteButton"), "clicked"));
+        QTRY_COMPARE(studio.requests().first().toMap().value("results").toList().size(), 1);
+        QVERIFY(!QFileInfo::exists(path));
+
+        // Una imagen, y con ella un video.
+        QVERIFY(QMetaObject::invokeMethod(
+            paintedWith(window->contentItem(), QStringLiteral("studioKindChoice"), QStringLiteral("Imagen")), "clicked"));
+        QCOMPARE(textOf(window, "studioModelName"), QStringLiteral("flux2-klein"));
+        window->findChild<QObject*>("studioPrompt")->setProperty("text", QStringLiteral("Un zorro"));
+        QVERIFY(press(window, "studioGenerate"));
+        QTRY_VERIFY_WITH_TIMEOUT(shown(window->contentItem(), QStringLiteral("studioAnimate")), 10000);
+        QVERIFY(shown(window->contentItem(), QStringLiteral("studioPicture")));
+        shoot(window, QStringLiteral("imagen"));
+        QVERIFY(press(window, "studioAnimate"));
+        QCOMPARE(textOf(window, "studioModelName"), QStringLiteral("wan2.2-ti2v-5b"));
+        QVERIFY(shown(window->contentItem(), QStringLiteral("studioFirstFrame"))->property("full").toBool());
+        QVERIFY(press(window, "studioAdvanced"));
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("studioSteps")));
+        QVERIFY(shown(window->contentItem(), QStringLiteral("studioGuidance")));
+        shoot(window, QStringLiteral("animar"));
+        m_settings.setTheme(QStringLiteral("light"));
+        shoot(window, QStringLiteral("claro"));
+
+        window->resize(window->minimumWidth(), window->minimumHeight());
+        QTest::qWait(100);
+        // No caben las dos mitades: el formulario y, al elegir algo, el resultado.
+        QVERIFY(shown(window->contentItem(), QStringLiteral("studioPrompt")));
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("studioPicture")));
+        shoot(window, QStringLiteral("estrecha"));
+        QVERIFY(press(window, "studioRow"));
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("studioPicture")));
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("studioPrompt")));
+        for (const char* name : {"studioReuse", "studioDelete", "studioAddVariant"}) {
+            QQuickItem* item = shown(window->contentItem(), QLatin1String(name));
+            QVERIFY2(item, name);
+            QTRY_VERIFY2(item->mapToScene(QPointF(item->width(), 0)).x() <= window->width(),
+                         qPrintable(QStringLiteral("%1 llega a %2").arg(QLatin1String(name)).arg(
+                             item->mapToScene(QPointF(item->width(), 0)).x())));
+        }
+        shoot(window, QStringLiteral("estrecha_resultado"));
+        window->resize(1280, 800);
+
+        // Los ajustes vuelven al Estudio, y el chat sigue donde estaba.
+        window->setProperty("showSettings", true);
+        QCOMPARE(textOf(window, "closeSettings"), QStringLiteral("Volver al Estudio"));
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("closeSettings"), "clicked"));
+        QVERIFY(press(window, "modeChat"));
+        QVERIFY(shown(window->contentItem(), QStringLiteral("composerBox")));
+        QCOMPARE(session.messages()->rowCount(), 2);
+    }
+};
+
+QTEST_MAIN(MainWindowStudioTest)
+#include "test_main_window_studio.moc"

@@ -39,4 +39,19 @@ bool loadRgbImage(const QString& path, RgbImage* image, QString* error, bool kee
     return true;
 }
 
+QImage imageFromEngine(const QJsonObject& event, const QByteArray& pixels) {
+    const int width = event.value(QStringLiteral("width")).toInt();
+    const int height = event.value(QStringLiteral("height")).toInt();
+    const int channels = event.value(QStringLiteral("kind")).toString() == QLatin1String("rgba8") ? 4 : 3;
+    const bool transparent = channels == 4 && event.value(QStringLiteral("transparent")).toBool();
+    const qint64 stride = event.value(QStringLiteral("stride")).toInteger(qint64(width) * channels);
+    if (width <= 0 || height <= 0 || stride < qint64(width) * channels || stride > (1 << 30) ||
+        pixels.size() < stride * height)
+        return {};
+    const QImage view(reinterpret_cast<const uchar*>(pixels.constData()), width, height, qsizetype(stride),
+                      channels == 4 ? QImage::Format_RGBA8888 : QImage::Format_RGB888);
+    // Una copia: los píxeles son de quien llama.
+    return channels == 4 && !transparent ? view.convertToFormat(QImage::Format_RGB888) : view.copy();
+}
+
 }

@@ -3,7 +3,7 @@ target_link_libraries(test_version PRIVATE Qt6::Test hexcore)
 add_test(NAME VersionTest COMMAND test_version)
 
 # Runtime de mentira: el mismo protocolo que helios_runtime, sin modelo ni GPU.
-qt_add_executable(fake_runtime fake_runtime.cpp)
+qt_add_executable(fake_runtime fake_runtime.cpp fake_media.cpp)
 target_link_libraries(fake_runtime PRIVATE Qt6::Core)
 
 qt_add_executable(test_runtime_client test_runtime_client.cpp)
@@ -79,7 +79,7 @@ add_test(NAME SettingsTest COMMAND test_settings)
 
 # ChatSession sobre el runtime de mentira, un ejecutable por tema; lo común,
 # en chat_session_fixture.hpp.
-foreach(topic Turn Events Conversations Engine Images ImageSizes Documents Web Weather Memory Agent Changes Files Profile Programs Installer Downloads Plugins Plan Desk)
+foreach(topic Turn Events Conversations Engine Images ImageSizes Documents Web Weather Memory Agent Changes Files Profile Programs Installer Downloads Plugins Plan Desk Aside)
     string(TOLOWER ${topic} name)
     qt_add_executable(test_chat_session_${name} test_chat_session_${name}.cpp chat_session_fixture.hpp)
     target_link_libraries(test_chat_session_${name} PRIVATE Qt6::Test Qt6::Gui hexcore)
@@ -88,6 +88,13 @@ foreach(topic Turn Events Conversations Engine Images ImageSizes Documents Web W
     add_test(NAME ChatSession${topic}Test COMMAND test_chat_session_${name})
     list(APPEND _chat_session_tests ChatSession${topic}Test)
 endforeach()
+
+# El Estudio (imágenes y videos fuera del chat) sobre el runtime de mentira.
+qt_add_executable(test_studio test_studio.cpp)
+target_link_libraries(test_studio PRIVATE Qt6::Test Qt6::Gui hexcore)
+target_compile_definitions(test_studio PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
+add_dependencies(test_studio fake_runtime)
+add_test(NAME StudioTest COMMAND test_studio)
 
 qt_add_executable(test_memory_service test_memory_service.cpp)
 target_link_libraries(test_memory_service PRIVATE Qt6::Test Qt6::Gui hexcore)
@@ -147,7 +154,7 @@ target_link_libraries(window_test_support PUBLIC Qt6::Test Qt6::Network hexui)
 target_compile_definitions(window_test_support PUBLIC FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
 set(window_test_targets)
 set(window_tests)
-foreach(topic IN ITEMS chat composer messages streaming images settings models updates welcome sharing panel browser frame)
+foreach(topic IN ITEMS chat composer messages streaming images settings models updates welcome sharing panel browser frame studio)
     qt_add_executable(test_main_window_${topic} test_main_window_${topic}.cpp)
     target_link_libraries(test_main_window_${topic} PRIVATE window_test_support Qt6::Test Qt6::Network hexui hexuiplugin)
     add_dependencies(test_main_window_${topic} fake_runtime)
@@ -158,6 +165,8 @@ foreach(topic IN ITEMS chat composer messages streaming images settings models u
     list(APPEND window_test_targets test_main_window_${topic})
     list(APPEND window_tests MainWindow${first}${rest}Test)
 endforeach()
+# Graba el video que luego se ve en el reproductor.
+target_link_libraries(test_main_window_studio PRIVATE Qt6::Multimedia)
 # Las traducciones se meten en cada uno desde el CMakeLists de arriba.
 set(HEXCORE_WINDOW_TEST_TARGETS ${window_test_targets} PARENT_SCOPE)
 

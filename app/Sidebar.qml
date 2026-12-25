@@ -3,16 +3,19 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import HexCore.Backend
 
-// La barra lateral. Con la conversación: conversación nueva, las guardadas
-// (con su buscador), el aviso de versión nueva y Ajustes. Con los ajustes
-// abiertos es su menú de secciones. Lo que se pulsa se pide con señales: la
-// ventana decide qué se enseña.
+// La barra lateral. Arriba, el modo (HexChat, HexAgent o HexStudio); en medio,
+// las conversaciones (`ConversationList`) o lo hecho en el Estudio
+// (`StudioList`), y al pie el motor, el aviso de versión nueva y Ajustes. Con
+// los ajustes abiertos es su menú de secciones. Lo que se pulsa se pide con
+// señales: la ventana decide qué se enseña.
 Rectangle {
     id: sidebar
     required property ChatSession chat
     required property AppUpdater updater
     required property EngineManager engines
     required property AppSettings settings
+    // El Estudio en esta ventana (qué se mira y con qué modelo).
+    required property StudioState studio
     // El nombre del modelo cargado, para la tarjeta del motor.
     property string loadedModelName: ""
     // Hay un motor más nuevo que el instalado.
@@ -34,59 +37,6 @@ Rectangle {
     signal engineRequested()
     // La salida de algo que sigue en marcha, para verla en el panel.
     signal logRequested(string path)
-
-    // El nombre de cada grupo de conversaciones (`period` del modelo).
-    function periodName(period) {
-        switch (Number(period)) {
-        case 0: return qsTr("Today")
-        case 1: return qsTr("Yesterday")
-        case 2: return qsTr("Previous 7 days")
-        case 3: return qsTr("Previous 30 days")
-        case 5: return qsTr("Pinned")
-        }
-        return qsTr("Older")
-    }
-
-    HxDialog {
-        id: confirmDelete
-        objectName: "confirmDelete"
-        // Sobre toda la ventana, no solo sobre la barra.
-        parent: Overlay.overlay
-        property var target: 0
-        property string targetTitle: ""
-        title: qsTr("Delete conversation")
-        modal: true
-        anchors.centerIn: parent
-        width: Math.min(420, (parent ? parent.width : 468) - 48)
-
-        Label {
-            width: confirmDelete.availableWidth
-            text: qsTr("Delete “%1”? This cannot be undone.").arg(confirmDelete.targetTitle)
-            wrapMode: Text.Wrap
-        }
-
-        footer: DialogButtonBox {
-            HxButton {
-                objectName: "confirmDeleteButton"
-                text: qsTr("Delete")
-                DialogButtonBox.buttonRole: DialogButtonBox.DestructiveRole
-                onClicked: {
-                    sidebar.chat.deleteConversation(confirmDelete.target)
-                    confirmDelete.close()
-                }
-            }
-            HxButton {
-                text: qsTr("Cancel")
-                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-                onClicked: confirmDelete.close()
-            }
-        }
-    }
-
-    AgentToolsDialog {
-        id: agentToolsDialog
-        chat: sidebar.chat
-    }
 
     objectName: "sidebar"
     // Con los ajustes abiertos es su menú: entonces siempre está.
@@ -117,230 +67,46 @@ Rectangle {
                 objectName: "modeTitle"
                 Layout.fillWidth: true
                 Layout.leftMargin: 4
-                text: sidebar.chat.mode === "agent" ? "HexAgent" : "HexChat"
+                text: sidebar.studio.open ? "HexStudio" : sidebar.chat.mode === "agent" ? "HexAgent" : "HexChat"
                 font.pixelSize: 16
                 font.weight: Font.Bold
                 color: Theme.text
                 elide: Text.ElideRight
             }
-            // Se cambia con el interruptor; a media respuesta, no.
+            // Se cambia con el interruptor. A media respuesta no se pasa del
+            // chat al agente ni al revés; al Estudio, que solo es mirar, sí.
             ModeSwitch {
                 objectName: "modeSwitch"
-                enabled: sidebar.chat.state !== ChatSession.Generating
-                value: sidebar.chat.mode === "agent" ? "agent" : "chat"
+                readonly property string conversing: sidebar.chat.mode === "agent" ? "agent" : "chat"
+                readonly property bool answering: sidebar.chat.state === ChatSession.Generating
+                value: sidebar.studio.open ? "studio" : conversing
                 choices: [
-                    { value: "chat", icon: "message-square", name: "modeChat",
+                    { value: "chat", icon: "message-square", name: "modeChat", blocked: answering && conversing !== "chat",
                       hint: "HexChat · " + qsTr("Talk with the model: the web, documents and images.") },
-                    { value: "agent", icon: "terminal", name: "modeAgent",
-                      hint: "HexAgent · " + qsTr("The model works on this computer with the tools you give it.") }
+                    { value: "agent", icon: "terminal", name: "modeAgent", blocked: answering && conversing !== "agent",
+                      hint: "HexAgent · " + qsTr("The model works on this computer with the tools you give it.") },
+                    { value: "studio", icon: "clapperboard", name: "modeStudio", blocked: false,
+                      hint: "HexStudio · " + qsTr("Create images and videos with a form, without a conversation.") }
                 ]
-                onChosen: value => sidebar.chat.mode = value
-            }
-        }
-
-        // Conversación nueva: una fila con su icono, como la de Ajustes.
-        HxButton {
-            id: newConversationRow
-            objectName: "newConversation"
-            kind: "quiet"
-            align: Text.AlignLeft
-            text: qsTr("New conversation")
-            quietText: Theme.text
-            leftPadding: 11 + 16 + 9
-            Layout.fillWidth: true
-            Layout.topMargin: 4
-            enabled: sidebar.chat.state === ChatSession.Ready
-            onClicked: sidebar.chat.newConversation()
-            HxIcon {
-                x: 11
-                anchors.verticalCenter: parent.verticalCenter
-                name: "plus"
-                tone: newConversationRow.enabled ? Theme.text : Theme.textDim
-            }
-        }
-
-        // En modo agente, las herramientas encendidas: se eligen en su
-        // diálogo (el +, o cualquiera de ellas) y valen para todas las
-        // conversaciones.
-        ColumnLayout {
-            objectName: "agentTools"
-            visible: sidebar.chat.mode === "agent"
-            Layout.fillWidth: true
-            Layout.topMargin: 8
-            spacing: 2
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 4
-                Label {
-                    Layout.fillWidth: true
-                    text: qsTr("Tools").toLocaleUpperCase()
-                    font.pixelSize: Theme.fontSmall - 1
-                    font.weight: Font.DemiBold
-                    font.letterSpacing: 1.4
-                    color: Theme.textDim
-                    leftPadding: 10
-                }
-                AbstractButton {
-                    id: chooseTools
-                    objectName: "agentToolsChoose"
-                    text: qsTr("Choose tools")
-                    implicitWidth: 26
-                    implicitHeight: 26
-                    Accessible.name: text
-                    ToolTip.text: text
-                    ToolTip.visible: hovered
-                    ToolTip.delay: 600
-                    onClicked: agentToolsDialog.open()
-                    background: Rectangle {
-                        radius: 8
-                        color: chooseTools.hovered ? Theme.surfaceHover : "transparent"
-                    }
-                    contentItem: Item {
-                        HxIcon {
-                            anchors.centerIn: parent
-                            name: "plus"
-                            size: 15
-                            tone: Theme.textSoft
-                        }
-                    }
+                onChosen: value => {
+                    sidebar.studio.open = value === "studio"
+                    if (value !== "studio")
+                        sidebar.chat.mode = value
                 }
             }
-            Repeater {
-                // Los temas encendidos, cada uno con cuántos permisos tiene.
-                model: sidebar.chat.agentCatalog.filter(tool => tool.within === "" && sidebar.chat.agentTools.indexOf(tool.id) >= 0)
-                AbstractButton {
-                    id: activeTool
-                    required property var modelData
-                    // De lo que cuelga del tema, cuánto hay encendido: el
-                    // número y no los nombres, que con un tema grande no caben.
-                    readonly property var options: sidebar.chat.agentCatalog.filter(tool => tool.within === modelData.id)
-                    readonly property int active: options.filter(tool => sidebar.chat.agentTools.indexOf(tool.id) >= 0).length
-                    readonly property string extras: options.length === 0 ? ""
-                        : qsTr("%1 of %2 permissions on").arg(active).arg(options.length)
-                    objectName: "agentTool"
-                    Layout.fillWidth: true
-                    implicitHeight: activeRow.implicitHeight + 14
-                    text: modelData.title
-                    Accessible.name: extras === "" ? text : text + ", " + extras
-                    ToolTip.text: extras
-                    ToolTip.visible: hovered && extras !== ""
-                    ToolTip.delay: 600
-                    onClicked: agentToolsDialog.open()
-                    background: Rectangle {
-                        radius: 8
-                        color: activeTool.hovered ? Theme.surfaceHover : "transparent"
-                    }
-                    contentItem: Item {
-                        RowLayout {
-                            id: activeRow
-                            anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
-                            spacing: 10
-                            HxIcon {
-                                name: activeTool.modelData.icon
-                                size: 16
-                                tone: Theme.accent
-                            }
-                            Label {
-                                text: activeTool.text
-                                font.pixelSize: Theme.fontSize
-                                color: Theme.text
-                                elide: Text.ElideRight
-                                Layout.maximumWidth: activeRow.width - 90
-                            }
-                            Item { Layout.fillWidth: true }
-                            // Cuántos permisos del tema hay encendidos («2/3»):
-                            // un número tenue al final de la fila, sin adorno.
-                            Label {
-                                objectName: "agentToolExtras"
-                                visible: activeTool.options.length > 0
-                                text: activeTool.active + "/" + activeTool.options.length
-                                font.pixelSize: Theme.fontSmall
-                                font.features: { "tnum": 1 }
-                                color: activeTool.active > 0 ? Theme.textMuted : Theme.textDim
-                                Accessible.name: activeTool.extras
-                            }
-                        }
-                    }
-                }
-            }
-            Label {
-                objectName: "agentToolsNone"
-                visible: sidebar.chat.agentTools.length === 0
-                Layout.fillWidth: true
-                leftPadding: 10
-                text: qsTr("None turned on.")
-                font.pixelSize: Theme.fontSmall
-                color: Theme.textDim
-            }
         }
 
-        RunningTasks {
-            Layout.fillWidth: true
-            onLogRequested: path => sidebar.logRequested(path)
-        }
-
-        HxField {
-            id: search
-            objectName: "conversationSearch"
-            visible: sidebar.chat.persistent && (saved.count > 0 || text !== "")
-            placeholderText: qsTr("Search conversations")
-            font.pixelSize: Theme.fontSmall
-            padding: 5
-            Layout.fillWidth: true
-            Layout.topMargin: 10
-            Layout.bottomMargin: 2
-            onTextChanged: sidebar.chat.conversationFilter = text
-            Keys.onEscapePressed: text = ""
-        }
-        Label {
-            visible: sidebar.chat.persistent && saved.count === 0
-            text: search.text !== "" ? qsTr("Nothing found.") : qsTr("No saved conversations yet.")
-            font.pixelSize: Theme.fontSmall
-            color: Theme.textDim
-            leftPadding: 6
-            wrapMode: Text.Wrap
-            Layout.fillWidth: true
-        }
-        ListView {
-            id: saved
-            objectName: "conversations"
-            visible: sidebar.chat.persistent
+        ConversationList {
+            visible: !sidebar.studio.open
+            chat: sidebar.chat
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            spacing: 2
-            model: sidebar.chat.conversations
-            ScrollBar.vertical: ScrollBar {}
-            // Por fechas: Hoy, Ayer, los 7 días de antes…, con su nombre
-            // pequeño, en mayúsculas espaciadas, encima.
-            section.property: "period"
-            section.delegate: Label {
-                required property string section
-                objectName: "conversationPeriod"
-                width: ListView.view ? ListView.view.width : 0
-                text: sidebar.periodName(section).toLocaleUpperCase()
-                font.pixelSize: Theme.fontSmall - 1
-                font.weight: Font.DemiBold
-                font.letterSpacing: 1.4
-                color: Theme.textDim
-                leftPadding: 10
-                topPadding: 14
-                bottomPadding: 6
-            }
-
-            delegate: ConversationRow {
-                chat: sidebar.chat
-                onDeleteRequested: (conversationId, title) => {
-                    confirmDelete.target = conversationId
-                    confirmDelete.targetTitle = title
-                    confirmDelete.open()
-                }
-            }
+            onLogRequested: path => sidebar.logRequested(path)
         }
-        Item {
-            visible: !sidebar.chat.persistent
+        StudioList {
+            visible: sidebar.studio.open
+            studio: sidebar.studio
+            Layout.fillWidth: true
             Layout.fillHeight: true
         }
 
@@ -358,6 +124,7 @@ Rectangle {
         EngineCard {
             chat: sidebar.chat
             settings: sidebar.settings
+            studio: sidebar.studio
             modelName: sidebar.loadedModelName
             pendingSetup: sidebar.pendingSetup
             Layout.fillWidth: true
@@ -417,7 +184,7 @@ Rectangle {
         AbstractButton {
             id: backButton
             objectName: "closeSettings"
-            text: qsTr("Back to the conversation")
+            text: sidebar.studio.open ? qsTr("Back to the Studio") : qsTr("Back to the conversation")
             Accessible.name: text
             hoverEnabled: true
             Layout.fillWidth: true

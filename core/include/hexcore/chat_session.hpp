@@ -143,6 +143,9 @@ class ChatSession : public QObject {
     // El motor se cerró por llevar un rato sin uso: la sesión sigue en Ready y
     // el mensaje siguiente lo vuelve a cargar.
     Q_PROPERTY(bool asleep READ asleep NOTIFY asleepChanged)
+    // El Estudio está usando la tarjeta: ni el chat ni el agente cargan un
+    // modelo ni aceptan mensajes hasta que acabe (ver `setAside`).
+    Q_PROPERTY(bool aside READ aside NOTIFY asideChanged)
     // La mesa de trabajo de la conversación en pantalla (desk.hpp).
     Q_PROPERTY(hexcore::Desk* desk READ desk CONSTANT)
 public:
@@ -282,6 +285,12 @@ public:
     // tras un rato sin uso: el mensaje siguiente lo vuelve a cargar. Solo si
     // está listo y no trabaja.
     Q_INVOKABLE void releaseEngine() { unload(); }
+    // Se aparta para que otro (el Estudio) use la tarjeta: cierra sus motores
+    // y avisa con `cardFreed` cuando ya no ocupan nada. False si no puede: está
+    // respondiendo o cargando. Con false vuelve; el modelo no se carga hasta
+    // que haga falta, como tras un rato sin uso.
+    bool setAside(bool on);
+    bool aside() const { return m_aside; }
     // Tras cuántos minutos sin uso se cierra el motor para soltar la VRAM y la
     // RAM; 0, nunca. Cuenta desde que la sesión queda lista (al cargar o al
     // acabar una respuesta). La conversación se queda en pantalla y el mensaje
@@ -388,6 +397,9 @@ signals:
     void thinkingLevelChanged();
     void webChanged();
     void asleepChanged();
+    void asideChanged();
+    // Apartada (`setAside`) y con sus motores ya cerrados.
+    void cardFreed();
     // Acabó `unpackToDesk`: por qué no se pudo, vacío si está en la mesa.
     void zipOnDesk(const QString& problem);
     void sourceSaved(const QString& url, const QString& path, const QString& error);
@@ -512,6 +524,15 @@ private:
     MessageModel m_messages;
     State m_state = State::Idle;
     QString m_error;
+
+    // chat_session_aside.cpp: apartada mientras otro usa la tarjeta, si ya la
+    // ha dejado, y el motor que se eligió entre tanto.
+    void checkCard();
+    void parkNext();
+    struct NextEngine { QString runtime, model; QStringList arguments; };
+    std::optional<NextEngine> m_nextEngine;
+    bool m_aside = false;
+    bool m_cardFree = false;
 
     // Lo que se envía al modelo: los turnos terminados que aún caben.
     QJsonArray m_history;

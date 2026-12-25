@@ -39,7 +39,7 @@ void HexHost::wireSharing() {
     QObject::connect(&settings, &hexcore::Settings::imageModelChanged, lender, followLocal);
     QObject::connect(models, &hexcore::ModelLibrary::folderChanged, lender, followLocal);
     lender->setKindOf([models](const QString& file) {
-        return models->kindOf(file) == QLatin1String("image") ? QStringLiteral("image") : QStringLiteral("text");
+        return models->converses(file) ? QStringLiteral("text") : models->kindOf(file);
     });
     // Antes del primer motor prestado, este equipo suelta el suyo (como tras un
     // rato sin uso) y se espera a que lo haya soltado.

@@ -47,7 +47,7 @@ Rectangle {
         // bienvenida): se retoma y vuelve a contar como la elegida.
         for (const m of models.catalog)
             for (const v of m.variants)
-                if (m.kind !== "image" && (v.state === "paused" || v.state === "downloading") && modelKey === "") {
+                if (Helpers.converses(m.kind) && (v.state === "paused" || v.state === "downloading") && modelKey === "") {
                     modelKey = v.key
                     if (v.state === "paused" && !again)
                         models.download(v.key)

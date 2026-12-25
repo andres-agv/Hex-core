@@ -41,7 +41,7 @@ ImageMaker::ImageMaker(QObject* parent) : QObject(parent) {
     });
     connect(&m_runtime, &RuntimeClient::failed, this, &ImageMaker::engineLost);
     connect(&m_runtime, &RuntimeClient::stopped, this, [this] { engineLost(tr("the image engine stopped")); });
-    connect(&m_runtime, &RuntimeClient::imageProgress, this,
+    connect(&m_runtime, &RuntimeClient::generationProgress, this,
             [this](const QString& id, const QString& phase, int step, int steps) {
         if (id != m_requestId)
             return;
@@ -276,18 +276,12 @@ void ImageMaker::done(const QString& id, const QJsonObject& event, const QByteAr
     m_requestId.clear();
     const int width = event.value(QStringLiteral("width")).toInt();
     const int height = event.value(QStringLiteral("height")).toInt();
-    // rgb8, o rgba8 si se pidió alfa; con fondo transparente se guarda con él.
-    const int channels = event.value(QStringLiteral("kind")).toString() == QLatin1String("rgba8") ? 4 : 3;
-    const bool transparent = channels == 4 && event.value(QStringLiteral("transparent")).toBool();
-    const qint64 stride = event.value(QStringLiteral("stride")).toInteger(qint64(width) * channels);
-    if (width <= 0 || height <= 0 || stride < qint64(width) * channels || rgb.size() < stride * height) {
+    const QImage picture = imageFromEngine(event, rgb);
+    if (picture.isNull()) {
         fail(tr("the image engine sent an incomplete image"));
         return;
     }
-    QImage picture(reinterpret_cast<const uchar*>(rgb.constData()), width, height, int(stride),
-                   channels == 4 ? QImage::Format_RGBA8888 : QImage::Format_RGB888);
-    if (channels == 4 && !transparent)
-        picture = picture.convertToFormat(QImage::Format_RGB888);
+    const bool transparent = picture.hasAlphaChannel();
     QDir temp(QStandardPaths::writableLocation(QStandardPaths::TempLocation));
     const QString key = QString::fromLatin1(QCryptographicHash::hash(rgb, QCryptographicHash::Sha1).toHex().left(16));
     QString path = temp.filePath(QStringLiteral("Hex-core/images/%1.png").arg(key));

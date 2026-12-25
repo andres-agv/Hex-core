@@ -205,6 +205,7 @@ function setState(s) {
   dot.className = "dot " + ({ ready: "ready", generating: "busy", loading: "busy", failed: "failed" }[s.state] || "");
   let text = s.state === "ready" ? (s.asleep ? t("asleep") : t("ready")) : t(s.state);
   if (s.imageWorking) text = t("image");
+  if (s.aside) text = t("aside");
   if (s.state === "failed" && s.error) text = s.error;
   $("stateText").textContent = text;
   updateComposer();
@@ -232,7 +233,7 @@ function updateComposer() {
   $("sendIcon").innerHTML = generating ? '<rect x="5" y="5" width="14" height="14" rx="2"/>'
                                        : '<path d="M12 19V5M5 12l7-7 7 7"/>';
   const hasContent = $("input").value.trim() !== "" || pending.length > 0 || pendingDocs.length > 0;
-  btn.disabled = !generating && (state.state !== "ready" || !hasContent);
+  btn.disabled = !generating && (state.state !== "ready" || state.aside || !hasContent);
 }
 
 // ---- Mensajes ----

@@ -8,3 +8,8 @@ Qt WebEngine, which Hex uses to show HTML pages, contains the Chromium
 project (https://www.chromium.org), copyright The Chromium Authors, under a
 BSD-style license, and the third-party components listed in Chromium's own
 credits (https://doc.qt.io/qt-6/qtwebengine-licensing.html).
+
+Qt Multimedia, which Hex uses to play videos, comes with the FFmpeg libraries
+(https://ffmpeg.org), copyright the FFmpeg developers, under the GNU Lesser
+General Public License version 2.1 or later. They are also separate files next
+to the program and can be replaced. Their source code is at https://ffmpeg.org.

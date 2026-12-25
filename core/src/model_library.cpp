@@ -305,6 +305,11 @@ QString ModelLibrary::kindOf(const QString& path) const {
     return model ? model->kind : QString();
 }
 
+bool ModelLibrary::converses(const QString& path) const {
+    const QString kind = kindOf(path);
+    return kind.isEmpty() || kind == QLatin1String("text");
+}
+
 bool ModelLibrary::imageChatOf(const QString& path) const {
     const CatalogModel* model = modelOf(path);
     return !model || model->imageChat;

@@ -13,15 +13,21 @@ AbstractButton {
     objectName: "engineCard"
     required property ChatSession chat
     required property AppSettings settings
+    // Mientras el Estudio genera, la tarjeta es la de su modelo.
+    property StudioState studio: null
+    readonly property bool generating: studio !== null && studio.service.working
     property string modelName: ""
+    readonly property string shownModel: generating ? studio.workingModel : modelName
     // Lo que se baja mientras falta el motor o el modelo.
     property string pendingSetup: ""
 
-    readonly property bool working: chat.state === ChatSession.Loading || chat.state === ChatSession.Generating
-    readonly property color dotColor: chat.state === ChatSession.Failed ? Theme.danger
+    readonly property bool working: generating || chat.state === ChatSession.Loading || chat.state === ChatSession.Generating
+    readonly property color dotColor: generating ? Theme.accent : chat.state === ChatSession.Failed ? Theme.danger
         : !settings.activeConfigured || chat.asleep ? Theme.textDim : Theme.accent
 
     function stateText() {
+        if (card.generating)
+            return qsTr("Generating in the Studio…")
         if (!card.settings.activeConfigured)
             return card.pendingSetup !== "" ? card.pendingSetup : qsTr("No engine or model")
         switch (card.chat.state) {
@@ -86,12 +92,12 @@ AbstractButton {
                     objectName: "engineModel"
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - dot.width - parent.spacing
-                    text: card.modelName !== "" ? card.modelName : qsTr("No model loaded")
+                    text: card.shownModel !== "" ? card.shownModel : qsTr("No model loaded")
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font.pixelSize: Theme.fontSmall + 1
                     font.weight: Font.Medium
-                    color: card.modelName !== "" ? Theme.text : Theme.textMuted
+                    color: card.shownModel !== "" ? Theme.text : Theme.textMuted
                 }
             }
             Label {
@@ -108,13 +114,13 @@ AbstractButton {
                       : card.stateText()) + where
                 font.pixelSize: Theme.fontSmall
                 font.features: { "tnum": 1 }
-                color: card.chat.state === ChatSession.Failed ? Theme.danger : Theme.textDim
+                color: card.chat.state === ChatSession.Failed && !card.generating ? Theme.danger : Theme.textDim
             }
         }
         ContextRing {
             id: ring
             chat: card.chat
-            visible: card.chat.contextLength > 0 && card.settings.activeConfigured
+            visible: card.chat.contextLength > 0 && card.settings.activeConfigured && !card.generating
             anchors.right: parent.right
             anchors.rightMargin: 14
             anchors.verticalCenter: parent.verticalCenter

@@ -35,16 +35,13 @@
 // herramientas salen entre paréntesis («(tools)», «(tool_call)»). Si el turno no trae «<tool_response>»
 // en `stop_tokens`, la vuelta acaba con un error `missing_stop`. Un texto del guion tras el que
 // la app le recuerda los pasos del plan que quedan cuenta como dicho: sigue con el elemento siguiente.
-// Modelo de imagen: si la ruta del modelo lleva «flux», anuncia `kind: image` y contesta
-// peticiones `image` con progreso y un `image_result` de un solo color (sacado del prompt;
-// con referencias, el rojo a 255) y semilla 42 si no se pide otra. Un prompt con «lento»
-// espera la cancelación; con «sin vram» falla con `insufficient_vram`; con «derrame» avisa
-// de `spilled_mib`; con «enorme» anuncia una imagen de 8 GiB que no manda. Un turno es `not_text_model`. Con «qwen-image» en la ruta, como
-// Qwen-Image: sin referencias y con `native_pixels` de 1280x1280.
+// Modelos de imagen y de video: en fake_media.hpp.
 // Sesión auxiliar (turnos de fondo, la memoria): `session_open` de «aux» vale, salvo con
 // --no-aux, que contesta `insufficient_vram`. Sus turnos no tocan el KV de la sesión 0 y
 // se contestan con «fondo: » y el prompt, o con el texto de --aux-reply tal cual. Uno que
 // acaba en «lento», o cualquiera con --aux-slow, espera la cancelación, como en la sesión 0.
+#include "fake_media.hpp"
+
 #include <QCoreApplication>
 #include <QFile>
 #include <QJsonArray>
@@ -116,12 +113,14 @@ int scriptRound(const QString& prompt) {
 const QString kThinkClose = QStringLiteral("</think>");
 const QString kMarker = QStringLiteral("[img]");
 
+}
+
 void emitEvent(const QJsonObject& event) {
     std::cout << QJsonDocument(event).toJson(QJsonDocument::Compact).constData() << "\n" << std::flush;
 }
 
 int g_position = 0;
-QString g_kv;                          // el prompt preformateado que «tiene procesado»
+static QString g_kv;                          // el prompt preformateado que «tiene procesado»
 QHash<QString, QString> g_attachments;   // id -> descripción de lo recibido
 int g_maxSeqLen = 4096;
 
@@ -138,8 +137,6 @@ bool readRequest(QJsonObject& request) {
     } while (line.empty() || line == "\r");
     request = QJsonDocument::fromJson(QByteArray::fromStdString(line)).object();
     return true;
-}
-
 }
 
 // La vuelta del guion usa herramientas que el prompt declara: un modelo no
@@ -168,11 +165,7 @@ int main(int argc, char* argv[]) {
 #endif
     const QStringList args = app.arguments();
     const int modelAt = args.indexOf("--model");
-    // Un modelo de imagen: FLUX (sin alfa) o alpha-image (con fondo transparente).
-    const bool alphaModel = modelAt >= 0 && args.value(modelAt + 1).contains(QLatin1String("alpha-image"), Qt::CaseInsensitive);
-    const bool qwenModel = modelAt >= 0 && args.value(modelAt + 1).contains(QLatin1String("qwen-image"), Qt::CaseInsensitive);
-    const bool imageModel = alphaModel || qwenModel ||
-        (modelAt >= 0 && args.value(modelAt + 1).contains(QLatin1String("flux"), Qt::CaseInsensitive));
+    const FakeMedia media(modelAt >= 0 ? args.value(modelAt + 1) : QString());
     if (args.contains("--die")) {
         std::cerr << "no puedo cargar el modelo\n";
         return 3;
@@ -236,16 +229,8 @@ int main(int argc, char* argv[]) {
                                                                    {"close", "</tool_response>"}}}});
     else if (args.contains("--tools-null"))
         model.insert("tools", QJsonValue());
-    if (imageModel) {
-        model = {{"kind", "image"}, {"architecture", "flux2"},
-                 {"image", QJsonObject{{"default_width", 1024}, {"default_height", 1024}, {"size_multiple", 16},
-                                       {"max_pixels", 4194304}, {"default_steps", 4}, {"steps_fixed", false},
-                                       {"references", !qwenModel}, {"alpha", alphaModel}}}};
-        if (qwenModel) {
-            QJsonObject image = model.value("image").toObject();
-            image.insert("native_pixels", 1638400);
-            model.insert("image", image);
-        }
+    if (media.loaded()) {
+        model = media.announcement();
 #ifdef _WIN32
         // Los píxeles salen tal cual: sin esto Windows mete un \r delante de cada \n.
         _setmode(_fileno(stdout), _O_BINARY);
@@ -253,7 +238,7 @@ int main(int argc, char* argv[]) {
     } else {
         model.insert("kind", "text");
     }
-    if (bosAt >= 0 && !imageModel) {
+    if (bosAt >= 0 && !media.loaded()) {
         const QString bos = args.value(bosAt + 1);
         model.insert("bos_token", bos == "null" ? QJsonValue() : QJsonValue(bos));
         model.insert("eos_token", "<eos>");
@@ -374,93 +359,14 @@ int main(int argc, char* argv[]) {
                            {"message", "este HNF no trae plantilla de chat"}, {"model_state", state()}});
             continue;
         }
-        if (type == "image") {
-            const QString prompt = request.value("prompt").toString();
-            const int width = request.value("width").toInt(1024), height = request.value("height").toInt(1024);
-            if (!imageModel) {
-                emitEvent({{"type", "error"}, {"request_id", id}, {"code", "unknown_type"},
-                           {"message", "este modelo no hace imágenes"}, {"model_state", state()}});
-                continue;
-            }
-            if (prompt.trimmed().isEmpty() || width < 256 || height < 256 || width % 16 || height % 16) {
-                emitEvent({{"type", "error"}, {"request_id", id}, {"code", prompt.trimmed().isEmpty() ? "bad_request" : "invalid_size"},
-                           {"message", "petición de imagen no válida"}, {"model_state", state()}});
-                continue;
-            }
-            const QJsonArray attachmentIds = request.value("attachment_ids").toArray();
-            bool unknown = false;
-            for (const QJsonValue& a : attachmentIds)
-                unknown = unknown || !g_attachments.contains(a.toString());
-            if (unknown) {
-                emitEvent({{"type", "error"}, {"request_id", id}, {"code", "unknown_attachment"},
-                           {"message", "adjunto inexistente o ya consumido"}, {"model_state", state()}});
-                continue;
-            }
-            // Un motor roto o falso: dice que vienen 8 GiB y no manda nada.
-            if (prompt.contains(QLatin1String("enorme"))) {
-                emitEvent({{"type", "image_result"}, {"request_id", id}, {"width", width}, {"height", height},
-                           {"kind", "rgb8"}, {"stride", width * 3}, {"bytes", qint64(8) << 30}});
-                continue;
-            }
-            // "tarjeta de 8 gigas": como una de 8 GB, no pasa de 2,5 MP.
-            if (prompt.contains(QLatin1String("sin vram")) ||
-                (prompt.contains(QLatin1String("tarjeta de 8 gigas")) && qint64(width) * height > 2500000) ||
-                (prompt.contains(QLatin1String("tarjeta de 2 gigas")) && qint64(width) * height > 600000)) {
-                emitEvent({{"type", "error"}, {"request_id", id}, {"code", "insufficient_vram"},
-                           {"message", "no cabe: faltan 900 MiB de VRAM"}, {"model_state", state()}});
-                continue;
-            }
-            const int steps = request.value("steps").toInt(4) > 0 ? request.value("steps").toInt(4) : 4;
-            emitEvent({{"type", "progress"}, {"request_id", id}, {"phase", "encode"}, {"step", 0}, {"steps", steps}});
-            if (prompt.contains(QLatin1String("lento"))) {
-                QJsonObject next;
-                if (!readRequest(next) || next.value("type").toString() == "shutdown")
-                    return 0;
-                const bool mine = next.value("type").toString() == "cancel" && next.value("target").toString() == id;
-                emitEvent({{"type", "result"}, {"request_id", next.value("request_id")}, {"ok", mine}, {"model_state", state()}});
-                if (mine) {
-                    emitEvent({{"type", "error"}, {"request_id", id}, {"code", "cancelled"},
-                               {"message", "cancelada"}, {"model_state", state()}});
-                    continue;
-                }
-            }
-            for (int step = 1; step <= steps; ++step)
-                emitEvent({{"type", "progress"}, {"request_id", id}, {"phase", "denoise"}, {"step", step}, {"steps", steps}});
-            emitEvent({{"type", "progress"}, {"request_id", id}, {"phase", "decode"}, {"step", steps}, {"steps", steps}});
-            bool alphaReference = false;
-            for (const QJsonValue& a : attachmentIds)
-                alphaReference = alphaReference || g_attachments.take(a.toString()).endsWith(QLatin1String(" alfa"));
-            const uint hash = qHash(prompt);
-            const char r = attachmentIds.isEmpty() ? char(hash & 0xff) : char(0xff);
-            // Con una referencia con alfa, el verde a 0x77 (para verlo en las pruebas).
-            const char g = alphaReference ? char(0x77) : char((hash >> 8) & 0xff), b = char((hash >> 16) & 0xff);
-            // Con `alpha`, RGBA; si el prompt pide "transparent", la mitad izquierda, vacía.
-            const bool alpha = alphaModel && request.value("alpha").toBool();
-            const bool clear = alpha && (prompt.contains(QLatin1String("transparent")) || alphaReference);
-            const int channels = alpha ? 4 : 3;
-            std::string pixels(size_t(width) * height * channels, '\0');
-            for (size_t i = 0; i < pixels.size(); i += channels) {
-                pixels[i] = r;
-                pixels[i + 1] = g;
-                pixels[i + 2] = b;
-                if (alpha)
-                    pixels[i + 3] = clear && (i / channels) % width < size_t(width / 2) ? char(0) : char(0xff);
-            }
-            const QJsonValue seed = request.contains("seed") ? request.value("seed") : QJsonValue(42);
-            emitEvent({{"type", "image_result"}, {"request_id", id}, {"width", width}, {"height", height},
-                       {"kind", alpha ? "rgba8" : "rgb8"}, {"stride", width * channels},
-                       {"bytes", qint64(pixels.size())}, {"transparent", clear},
-                       {"seed", seed}, {"steps", steps}, {"references", int(attachmentIds.size())},
-                       {"timings", QJsonObject{{"encode_ms", 10}, {"reference_ms", 0}, {"denoise_ms", 100},
-                                               {"decode_ms", 20}, {"total_ms", 1500}}},
-                       {"loads", 1}, {"spilled_mib", prompt.contains(QLatin1String("derrame")) ? 512 : 0}});
-            std::cout.write(pixels.data(), std::streamsize(pixels.size()));
-            std::cout << "\n" << std::flush;
+        if (type == "image" || type == "video") {
+            if (!media.answer(request))
+                return 0;
             continue;
         }
-        if (type == "turn" && imageModel) {
+        if (type == "turn" && media.loaded()) {
             emitEvent({{"type", "error"}, {"request_id", id}, {"code", "not_text_model"},
-                       {"message", "este modelo es de imagen"}, {"model_state", state()}});
+                       {"message", "este modelo no conversa"}, {"model_state", state()}});
             continue;
         }
         if (type == "turn") {

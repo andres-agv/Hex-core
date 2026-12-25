@@ -2,6 +2,7 @@
 # cargar las mismas pantallas.
 qt_add_library(hexui STATIC backend.hpp backend.cpp markdown.hpp markdown.cpp markdown_highlight.cpp title_bar.hpp title_bar.cpp
                desktop_entry.hpp desktop_entry.cpp web_guard.hpp web_guard.cpp
+               video_thumbs.hpp video_thumbs.cpp
                panel_tabs.hpp panel_tabs.cpp links.hpp links.cpp
                system_start.hpp system_start.cpp background.hpp background.cpp)
 set_source_files_properties(Theme.qml Helpers.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -15,7 +16,9 @@ qt_add_qml_module(hexui
               Helpers.qml EnginePage.qml EngineGroup.qml EngineHero.qml ModelsPage.qml ModelTile.qml AbilityIcon.qml
               CopyablePath.qml DownloadProgress.qml ConversationSettingsPage.qml AgentProfileGroup.qml WebPage.qml
               InterfacePage.qml DataPage.qml UpdatesPage.qml
-              Sidebar.qml ConversationRow.qml SidebarButton.qml GearIcon.qml UpdateBanner.qml
+              StudioState.qml StudioView.qml StudioForm.qml StudioOption.qml StudioSlot.qml StudioHeader.qml StudioList.qml
+              StudioRow.qml StudioResult.qml StudioStage.qml StudioThumb.qml StudioPlayer.qml
+              Sidebar.qml ConversationList.qml ConversationRow.qml SidebarButton.qml GearIcon.qml UpdateBanner.qml
               ConversationView.qml ConversationHeader.qml MessageItem.qml ThinkingBlock.qml
               UserBubble.qml ImageInProgress.qml GeneratedImage.qml PictureButton.qml SourcesBlock.qml CommandsBlock.qml
               ChatIndex.qml
@@ -33,7 +36,7 @@ qt_add_resources(hexui "hexui_fonts" PREFIX "/fonts" BASE "${CMAKE_SOURCE_DIR}/t
     FILES "${CMAKE_SOURCE_DIR}/third_party/lato/Lato-Regular.ttf" "${CMAKE_SOURCE_DIR}/third_party/lato/Lato-Italic.ttf"
           "${CMAKE_SOURCE_DIR}/third_party/lato/Lato-Bold.ttf" "${CMAKE_SOURCE_DIR}/third_party/lato/Lato-BoldItalic.ttf")
 target_include_directories(hexui PUBLIC .)
-target_link_libraries(hexui PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::WebEngineQuick hexcore PRIVATE Qt6::Network Qt6::Widgets)
+target_link_libraries(hexui PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::WebEngineQuick hexcore PRIVATE Qt6::Network Qt6::Widgets Qt6::Multimedia)
 if(WIN32)
     target_link_libraries(hexui PRIVATE dwmapi)
 endif()

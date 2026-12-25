@@ -25,6 +25,8 @@ Item {
     signal documentRemoved(int index)
     // Se envió el mensaje: hay que vaciar los adjuntos.
     signal sent()
+    // Ver lo que está generando el Estudio.
+    signal studioRequested()
 
     // La columna de lectura: el mismo ancho para mensajes, avisos y escritura.
     // Deja 40 px a cada lado: a la derecha va el índice (`ChatIndex`), que no
@@ -275,6 +277,7 @@ Item {
         onImageRemoved: index => conversation.imageRemoved(index)
         onDocumentRemoved: index => conversation.documentRemoved(index)
         onSent: conversation.sent()
+        onStudioRequested: conversation.studioRequested()
     }
 
     // La imagen en grande, sobre toda la ventana.

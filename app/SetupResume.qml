@@ -32,7 +32,7 @@ QtObject {
         }
         if (settings.modelPath === "") {
             for (const m of models.catalog) {
-                if (m.kind === "image")
+                if (!Helpers.converses(m.kind))
                     continue
                 for (const v of m.variants) {
                     if (v.state !== "paused" || modelsDone[v.key])

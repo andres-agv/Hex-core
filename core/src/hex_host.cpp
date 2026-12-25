@@ -39,6 +39,7 @@ HexHost::HexHost(ChatSession& chat, Settings& settings, memory::MemoryService* m
     wireChat();
     wireRemote();
     wireSharing();
+    wireStudio();
     if (m_remote)
         wirePhoneOptions(*m_remote, m_chat, m_settings, m_models, m_link);
 }
@@ -54,17 +55,17 @@ void HexHost::followWeb(WebClient& web, Settings& settings) {
     QObject::connect(&web, &hexcore::WebClient::tried, &settings, &hexcore::Settings::reportSearchTest);
 }
 
-// Un modelo de imagen no se carga para conversar (la pantalla ya no lo deja,
+// Un modelo de imagen o de video no se carga para conversar (la pantalla ya no lo deja,
 // pero puede llegar por `--model` o por unos ajustes de antes).
-bool HexHost::chatModelIsImage() const {
-    return m_models->kindOf(m_settings.activeModel()) == QLatin1String("image");
+bool HexHost::chatModelConverses() const {
+    return m_models->converses(m_settings.activeModel());
 }
 
 bool HexHost::startChat(bool waitForUse) {
     if (!m_settings.activeConfigured())
         return false;
-    if (chatModelIsImage()) {
-        qWarning().noquote() << "motor: el modelo de chat es un modelo de imagen y no se carga para conversar:"
+    if (!chatModelConverses()) {
+        qWarning().noquote() << "motor: el modelo de chat es un modelo de imagen o de video y no se carga para conversar:"
                              << m_settings.activeModel();
         return false;
     }
@@ -116,7 +117,7 @@ void HexHost::wireModels() {
     // descarga puede acabar con la bienvenida ya cerrada o en otra ejecución).
     QObject::connect(models, &hexcore::ModelLibrary::downloaded, &settings,
                      [models, &settings](const QString&, const QString& path) {
-        if (settings.modelPath().isEmpty() && models->kindOf(path) != QLatin1String("image"))
+        if (settings.modelPath().isEmpty() && models->converses(path))
             settings.setEngine(settings.runtimePath(), path, settings.contextTokens());
     });
 }
@@ -237,7 +238,7 @@ void HexHost::wireChat() {
     QObject::connect(&settings, &hexcore::Settings::thinkingChanged, &chat,
                      [&chat, &settings] { chat.setThinkingLevel(settings.thinking()); });
     QObject::connect(&settings, &hexcore::Settings::engineChanged, &chat, [this, &chat, &settings] {
-        if (chatModelIsImage())
+        if (!chatModelConverses())
             return;
         if (settings.activeConfigured())
             chat.restart(settings.activeRuntime(), settings.activeModel(), settings.engineArguments());
@@ -286,7 +287,7 @@ void HexHost::followExpertsOnCpu() {
         if (!reload || current() == before)
             return;
         if (!m_settings.remoteEngine() && m_chat.runtime().running() && m_settings.activeConfigured() &&
-            !chatModelIsImage())
+            chatModelConverses())
             m_chat.restart(m_settings.activeRuntime(), m_settings.activeModel(), m_settings.engineArguments());
     };
     apply(false);

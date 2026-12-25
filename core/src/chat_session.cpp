@@ -151,6 +151,8 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
             finishTurn(m_error, {}, true);
     });
     connectImages();
+    connect(&m_runtime, &RuntimeClient::stopped, this, &ChatSession::checkCard, Qt::QueuedConnection);
+    connect(&m_images.runtime(), &RuntimeClient::stopped, this, &ChatSession::checkCard, Qt::QueuedConnection);
     connect(&m_background, &BackgroundTurns::finished, this, [this](const QString& id, const QString& answer) {
         emit backgroundFinished(id, answer);
         if (backgroundReady())
@@ -221,6 +223,8 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
 
 void ChatSession::start(const QString& runtimePath, const QString& modelPath,
                         const QStringList& extraArguments) {
+    if (m_aside)
+        return restart(runtimePath, modelPath, extraArguments);
     if (m_state != State::Idle && m_state != State::Failed)
         return;
     m_engine.launch(runtimePath, modelPath, extraArguments);
@@ -235,7 +239,7 @@ void ChatSession::prepare(const QString& runtimePath, const QString& modelPath,
 }
 
 void ChatSession::wake() {
-    if (m_state != State::Ready || busy() || !(m_engine.asleep() || m_engine.unloading()))
+    if (m_aside || m_state != State::Ready || busy() || !(m_engine.asleep() || m_engine.unloading()))
         return;
     setState(State::Loading);
     m_engine.wake();
@@ -259,6 +263,12 @@ void ChatSession::restart(const QString& runtimePath, const QString& modelPath,
     // en pantalla sin respuesta y sin cerrar.
     if (busy())
         return;
+    if (m_aside) {
+        m_nextEngine = NextEngine{runtimePath, modelPath, extraArguments};
+        if (m_cardFree)
+            parkNext();
+        return;
+    }
     m_background.drop(true);
     m_images.close();
     // Con uno en marcha, el nuevo se lanza cuando el anterior haya soltado la memoria.
@@ -333,7 +343,7 @@ void ChatSession::unload() {
 }
 
 bool ChatSession::backgroundReady() const {
-    return m_state == State::Ready && !m_engine.asleep() && !m_engine.unloading() && m_engine.usesTemplate() && m_background.idle() &&
+    return m_state == State::Ready && !m_aside && !m_engine.asleep() && !m_engine.unloading() && m_engine.usesTemplate() && m_background.idle() &&
            !imageBusy() && m_runtime.state() == RuntimeClient::State::Ready &&
            contextLength() > 0;
 }

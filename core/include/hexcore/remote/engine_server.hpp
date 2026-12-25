@@ -90,11 +90,14 @@ public:
     // Los modelos que este equipo tiene elegidos (el de chat y el de imagen),
     // aunque no estén en la carpeta: uno puesto con «Examinar…» también se presta.
     void setChosenModels(const QStringList& paths) { m_chosenModels = paths; }
-    // De qué tipo es un modelo («text» o «image»), por el nombre de su fichero.
+    // De qué tipo es un modelo («text», «image» o «video»), por el nombre de su fichero.
     void setKindOf(std::function<QString(const QString&)> kindOf) { m_kindOf = std::move(kindOf); }
     // Se le pide sitio a este equipo antes de lanzar el primer motor
     // prestado; `done` cuando lo hay.
     void setMakeRoom(std::function<void(std::function<void()> done)> makeRoom) { m_makeRoom = std::move(makeRoom); }
+    // Si este equipo está usando la tarjeta en algo que no se puede cortar (el
+    // Estudio generando): entonces no se presta (`hex_busy`).
+    void setInUse(std::function<bool()> inUse) { m_inUse = std::move(inUse); }
 
     // Para pruebas: otro puerto (0, el que dé el sistema; y sin buscar por
     // UDP), argumentos de más para el motor y atender a cualquiera.
@@ -185,6 +188,7 @@ private:
     QStringList m_extraArguments;
     std::function<QString(const QString&)> m_kindOf;
     std::function<void(std::function<void()>)> m_makeRoom;
+    std::function<bool()> m_inUse;
 };
 
 }

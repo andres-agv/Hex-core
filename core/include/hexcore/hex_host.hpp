@@ -11,15 +11,16 @@
 #include "hexcore/remote/engine_server.hpp"
 #include "hexcore/remote/remote_server.hpp"
 #include "hexcore/settings.hpp"
+#include "hexcore/studio/studio.hpp"
 #include "hexcore/web_client.hpp"
 
 namespace hexcore {
 
 // Lo que hace de Hex una aplicación y no un montón de piezas: es dueño de los
-// modelos, del motor instalado, de las actualizaciones y del motor entre
-// equipos, y lleva las reglas que los atan a los ajustes y a la sesión (qué
+// modelos, del motor instalado, de las actualizaciones, del Estudio y del motor
+// entre equipos, y lleva las reglas que los atan a los ajustes y a la sesión (qué
 // motor usar al instalar uno, el primer modelo bajado como modelo de chat, un
-// modelo de imagen nunca para conversar, reiniciar o soltar el motor cuando
+// modelo de imagen o de video nunca para conversar, reiniciar o soltar el motor cuando
 // cambian los ajustes, lo que se ve y se cambia desde el móvil…).
 //
 // No sabe nada de ventanas: la de escritorio lo crea y solo enseña sus piezas
@@ -40,6 +41,8 @@ public:
     // El motor de este equipo prestado a otro, y el de otro usado aquí.
     EngineServer* lender() const { return m_lender; }
     EngineLink* link() const { return m_link; }
+    // Generar imágenes y videos fuera del chat.
+    studio::Studio* studio() const { return m_studio; }
 
     // Lanza el motor con lo que digan los ajustes. Un modelo de imagen no se
     // carga para conversar: devuelve false sin lanzar nada, igual que sin
@@ -58,7 +61,8 @@ private:
     void wireChat();
     void wireRemote();
     void wireSharing();   // hex_host_sharing.cpp
-    bool chatModelIsImage() const;
+    void wireStudio();    // hex_host_studio.cpp
+    bool chatModelConverses() const;
     void followExpertsOnCpu();
 
     ChatSession& m_chat;
@@ -70,6 +74,7 @@ private:
     AppUpdater* m_updater = nullptr;
     EngineServer* m_lender = nullptr;
     EngineLink* m_link = nullptr;
+    studio::Studio* m_studio = nullptr;
 };
 
 // Los ajustes del día a día que se ven y se cambian desde el móvil: modelo de

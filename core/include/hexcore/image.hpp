@@ -1,7 +1,10 @@
 #pragma once
 
 #include <QByteArray>
+#include <QJsonObject>
 #include <QString>
+
+class QImage;
 
 namespace hexcore {
 
@@ -22,5 +25,10 @@ struct RgbImage {
 // Con `keepAlpha`, una imagen con transparencia queda en RGBA8; sin él, lo
 // transparente se pinta sobre blanco (como hacen los modelos de visión).
 bool loadRgbImage(const QString& path, RgbImage* image, QString* error = nullptr, bool keepAlpha = false);
+
+// La imagen que mandó el motor: la línea `image_result` y sus píxeles (rgb8, o
+// rgba8 si se pidió alfa; con fondo transparente se queda con él). Nula si no
+// están todos.
+QImage imageFromEngine(const QJsonObject& event, const QByteArray& pixels);
 
 }

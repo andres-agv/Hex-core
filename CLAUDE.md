@@ -867,6 +867,10 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   entrada, salvo que otra ya esté bajada o bajándose) y los botones son de la
   elegida; la elección se guarda en `variantChoice` de la vista, porque la lista
   se rehace con cada aviso de progreso.
+  **Modelos de video** (2026-12-25): otra lista hermana, `video_models`, con las
+  mismas reglas y `kind` «video». Solo los usa el Estudio: ni el de video ni el
+  de imagen se cargan para conversar (`ModelLibrary::converses`), y «Usar» en uno
+  de video lo pone como `Settings::studioVideoModel`.
   **Modelos de imagen** (2026-12-06): van en una lista hermana `image_models` del
   mismo `catalog.json` (versión 1, mismos campos y variantes), que los Hex-core
   de antes no leen; nunca en `models`, o un Hex viejo los ofrecería para
@@ -1625,6 +1629,43 @@ completa; «atrás» vuelve al cajón y se repinta solo si cambió. Las fichas
 guardada en el mensaje, nunca de la petición). Quitar ficheros de la mesa,
 solo en el PC.
 
+**Estudio** (HexStudio, 2026-12-25): generar imágenes y videos con un formulario,
+fuera del chat, que conserva su `create_image`. **El motor aún no genera video**:
+Hex habla el contrato propuesto (`requestVideo`, `video_result` con el MP4
+detrás) y está probado con el motor de mentira; las imágenes van con el de
+siempre.
+
+- En el núcleo, `studio::Studio` (`hexcore/studio/`): la cola, con su propio
+  `RuntimeClient` (`studio_engine.cpp`), y lo hecho, en `studio.db` y la carpeta
+  `studio/` de los datos (`StudioStore`). Una petición guarda su formulario
+  entero (JSON) y sus resultados, uno por variante, cada uno con su semilla. Lo
+  que admite un modelo (calidades, duración, fotogramas de partida) lo anuncia
+  el motor al cargarlo y se recuerda: `capabilities` dice `known: false` hasta
+  entonces. Al abrir Hex con cosas en la cola, espera a «Continuar» (`paused`).
+- **La tarjeta es de uno solo** (`HexHost::wireStudio`): mientras el Estudio
+  genera, el chat y el agente están apagados, también en el móvil
+  (`ChatSession::setAside`, `aside`), y no se presta el motor (`setInUse`,
+  `hex_busy`); mientras el chat responde, el Estudio no deja generar
+  (`StudioState::chatBusy`). Lo que se cuele espera en la cola. Vaciada, suelta
+  la tarjeta y el modelo de texto se carga cuando alguien escribe.
+- En la ventana es la tercera posición de `ModeSwitch`, pero **no es un
+  `ChatSession::mode`**: solo cambia lo que se ve (`StudioState.open`), y se
+  puede ir a mirarlo con el chat respondiendo. `StudioState` lleva qué se mira y
+  con qué modelo; `StudioView` une `StudioForm` y `StudioResult` (con
+  `StudioStage`); la barra lateral lleva `StudioList` en el sitio de
+  `ConversationList`, y la de arriba, `StudioHeader`. En una ventana estrecha se
+  ve una mitad cada vez (`editing`).
+- `StudioPlayer` es el único QML con Qt Multimedia y se carga con el primer
+  video. Windows no borra un fichero abierto: antes de quitar un resultado,
+  `StudioStage.release`. Las miniaturas de los videos (`<video>.jpg`) las hace
+  `VideoThumbs`, en `app/`.
+- `MainWindowStudioTest` graba un MP4 de verdad y lo reproduce; el motor de
+  mentira hace de modelo de video si la ruta lleva «wan2» y devuelve el fichero
+  de `HEXCORE_FAKE_VIDEO`. Con `HEXCORE_RUNTIME` y `HEXCORE_IMAGE_MODEL`,
+  `StudioTest::imagenConElMotorDeVerdad` pinta dos imágenes con el motor real.
+- Sin hacer: «Mejorar prompt», recortar, unir y alargar clips, avisar al acabar
+  y el Estudio en el móvil.
+
 ## Pruebas
 
 CTest, siempre con `-j 1` (`ctest --test-dir build-ui`), y sin
@@ -1677,7 +1718,8 @@ añadir un texto, `cmake --build build --target update_translations` y traducirl
 Qt 6.11.3 está en `C:\Qt\6.11.3\msvc2022_64`, puesto a mano desde los archivos
 de `download.qt.io` (sin el instalador de Qt): el kit base más Qt PDF
 (`extensions/qtpdf`) y Qt WebEngine (`extensions/qtwebengine`, con los addons
-`qtwebchannel` y `qtpositioning` del kit), que hacen falta para compilar. Si hace falta otro módulo
+`qtwebchannel` y `qtpositioning` del kit) y Qt Multimedia (`qtmultimedia`, con
+su FFmpeg), que hacen falta para compilar. Si hace falta otro módulo
 (WebSockets, HttpServer…), se baja del mismo sitio. Al repartir la aplicación
 hay que llevar también `Qt6Pdf.dll`.
 
@@ -1756,7 +1798,7 @@ linuxdeploy (`LINUXDEPLOY`, por defecto `/opt/linuxdeploy`). Se monta en Ubuntu
 va con `APPIMAGE_EXTRACT_AND_RUN=1`, que el script ya pone.
 
 En el PC de desarrollo se monta en WSL (Ubuntu-22.04, como root): Qt 6.11.3 con
-aqtinstall en `/opt/Qt`, cmake y aqt en el venv `/opt/tools`, linuxdeploy en
+aqtinstall en `/opt/Qt` (con el módulo `qtmultimedia`; pide `libpulse0` y `libva2` del sistema), cmake y aqt en el venv `/opt/tools`, linuxdeploy en
 `/opt/linuxdeploy`. Mejor copiar el árbol a `/root/hex-src` que compilar sobre
 `/mnt/c`, que es muy lento. Las pruebas pasan también ahí (`ctest` en
 `build-appimage`, con `QT_QPA_PLATFORM=offscreen` y `LANG=es_ES.UTF-8`: varias

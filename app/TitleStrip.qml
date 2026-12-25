@@ -11,6 +11,7 @@ Item {
     id: strip
     required property ChatSession chat
     required property AppSettings settings
+    required property StudioState studio
     property string loadedModelName: ""
     property string imageModelName: ""
     property string pendingSetup: ""
@@ -45,7 +46,7 @@ Item {
         HxButton {
             id: newConversationFolded
             objectName: "newConversationFolded"
-            visible: !strip.sidebarOpen && !strip.showSettings
+            visible: !strip.sidebarOpen && !strip.showSettings && !strip.studio.open
             kind: "quiet"
             padding: 7
             leftPadding: 8
@@ -65,7 +66,7 @@ Item {
             }
         }
         ConversationHeader {
-            visible: !strip.showSettings
+            visible: !strip.showSettings && !strip.studio.open
             chat: strip.chat
             settings: strip.settings
             pendingSetup: strip.pendingSetup
@@ -78,13 +79,21 @@ Item {
             Layout.fillWidth: true
             Layout.leftMargin: 6
         }
+        StudioHeader {
+            visible: !strip.showSettings && strip.studio.open
+            studio: strip.studio
+            onEngineSettingsRequested: strip.engineSettingsRequested()
+            onModelsWanted: strip.modelsWanted()
+            Layout.fillWidth: true
+            Layout.leftMargin: 6
+        }
         Item {
             visible: strip.showSettings
             Layout.fillWidth: true
         }
         SidebarButton {
             objectName: "sidePanelToggle"
-            visible: !strip.showSettings
+            visible: !strip.showSettings && !strip.studio.open
             onRight: true
             marked: strip.sidePanelOpen
             hint: strip.sidePanelOpen ? qsTr("Hide the side panel") : qsTr("Show the side panel")

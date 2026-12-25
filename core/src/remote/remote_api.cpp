@@ -120,6 +120,7 @@ void RemoteServer::watchChat() {
     connect(m_chat, &ChatSession::waitingChanged, this, dirtyState);
     connect(m_chat, &ChatSession::modelChanged, this, dirtyState);
     connect(m_chat, &ChatSession::asleepChanged, this, dirtyState);
+    connect(m_chat, &ChatSession::asideChanged, this, dirtyState);
     connect(m_chat, &ChatSession::imageWorkingChanged, this, dirtyState);
     connect(m_chat, &ChatSession::statsChanged, this, dirtyState);
     connect(m_chat, &ChatSession::modeChanged, this, dirtyState);
@@ -185,6 +186,7 @@ QJsonObject RemoteServer::stateJson() const {
             {QStringLiteral("error"), m_chat->error()},
             {QStringLiteral("asleep"), m_chat->asleep()},
             {QStringLiteral("waiting"), m_chat->waiting()},
+            {QStringLiteral("aside"), m_chat->aside()},
             {QStringLiteral("model"), QFileInfo(m_chat->modelPath()).completeBaseName()},
             {QStringLiteral("vision"), m_chat->vision()},
             {QStringLiteral("imageWorking"), m_chat->imageWorking()},
@@ -339,7 +341,7 @@ void RemoteServer::handlePair(QTcpSocket* socket, const HttpRequest& request) {
 }
 
 void RemoteServer::handleSend(QTcpSocket* socket, const HttpRequest& request) {
-    if (m_chat->state() != ChatSession::State::Ready) {
+    if (m_chat->state() != ChatSession::State::Ready || m_chat->aside()) {
         replyJson(socket, 409, {{QStringLiteral("error"), QStringLiteral("busy")}});
         return;
     }

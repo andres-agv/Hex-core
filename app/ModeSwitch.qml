@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Controls
 
-// Un interruptor de dos posiciones, cada una con su icono: la elegida va sobre
-// una pastilla. `choices` son `{ value, icon, hint, name }`; al pulsar la otra
-// se avisa con `chosen` y quien lo usa decide.
+// Un interruptor de varias posiciones, cada una con su icono: la elegida va
+// sobre una pastilla. `choices` son `{ value, icon, hint, name, blocked }`; al
+// pulsar otra se avisa con `chosen` y quien lo usa decide.
 Rectangle {
     id: control
     property var choices: []
@@ -14,7 +14,6 @@ Rectangle {
     implicitWidth: row.implicitWidth + 4
     radius: height / 2
     color: Theme.surface
-    opacity: enabled ? 1 : 0.5
 
     Row {
         id: row
@@ -29,6 +28,8 @@ Rectangle {
                 implicitWidth: 34
                 implicitHeight: 24
                 checked: current
+                enabled: !modelData.blocked
+                opacity: enabled ? 1 : 0.4
                 Accessible.name: modelData.hint
                 ToolTip.text: modelData.hint
                 ToolTip.visible: hovered

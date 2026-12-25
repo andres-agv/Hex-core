@@ -1,0 +1,373 @@
+// El Estudio: tamaños, lo guardado, la cola con el motor de mentira y el reparto
+// de la tarjeta con el chat.
+#include <QImage>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include "hexcore/chat_session.hpp"
+#include "hexcore/hex_host.hpp"
+#include "hexcore/settings.hpp"
+#include "hexcore/studio/studio.hpp"
+
+using namespace hexcore;
+using namespace hexcore::studio;
+
+namespace {
+
+const QString kVideo = QStringLiteral("wan2.2-prueba.hnf");
+const QString kImage = QStringLiteral("flux2-prueba.hnf");
+
+VideoInfo wan() {
+    VideoInfo caps;
+    caps.resolutions = {{QStringLiteral("480p"), 399360}, {QStringLiteral("720p"), 901120}};
+    caps.defaultResolution = QStringLiteral("720p");
+    return caps;
+}
+
+QVariantMap resultAt(const Studio& studio, int request, int result = 0) {
+    return studio.requests().value(request).toMap().value("results").toList().value(result).toMap();
+}
+
+QString stateAt(const Studio& studio, int request, int result = 0) {
+    return resultAt(studio, request, result).value("state").toString();
+}
+
+QString picture(const QTemporaryDir& dir, const QString& name, const QSize& size) {
+    QImage image(size, QImage::Format_RGB888);
+    image.fill(QColor(0x20, 0x20, 0x20));
+    const QString path = dir.filePath(name);
+    return image.save(path) ? path : QString();
+}
+
+}
+
+class StudioTest : public QObject {
+    Q_OBJECT
+private slots:
+    void losTamanosSalenDeLaFormaYLaCalidad() {
+        Form form;
+        QCOMPARE(videoSizeFor(form, wan(), {}), QSize(1280, 704));
+        form.resolution = QStringLiteral("480p");
+        QCOMPARE(videoSizeFor(form, wan(), {}), QSize(832, 480));
+        form.aspect = QStringLiteral("9:16");
+        QCOMPARE(videoSizeFor(form, wan(), {}), QSize(480, 832));
+        form.aspect = QStringLiteral("1:1");
+        const QSize square = videoSizeFor(form, wan(), {});
+        QCOMPARE(square.width(), square.height());
+        QVERIFY(qint64(square.width()) * square.height() <= 399360);
+        // Sin forma, la de la imagen de partida.
+        form.aspect.clear();
+        const QSize tall = videoSizeFor(form, wan(), QSize(1000, 2000));
+        QVERIFY(tall.height() > tall.width());
+
+        ImageInfo caps;
+        Form still;
+        QCOMPARE(imageSizeFor(still, caps, {}), QSize(1024, 1024));
+        still.resolution = QStringLiteral("max");
+        // De una vez, no más de lo que el modelo pinta bien; con una imagen de partida, sí.
+        QVERIFY(qint64(imageSizeFor(still, caps, {}).width()) * imageSizeFor(still, caps, {}).height() <= 2097152);
+        still.references = {QStringLiteral("inputs/x.png")};
+        QCOMPARE(imageSizeFor(still, caps, QSize(500, 500)), QSize(2048, 2048));
+        for (const QString& bad : {QStringLiteral(""), QStringLiteral("0:1"), QStringLiteral("x"), QStringLiteral("100:1")})
+            QCOMPARE(ratioOf(bad), 0.0);
+    }
+
+    void elFormularioVuelveIgual() {
+        Form form;
+        form.prompt = QStringLiteral("un faro");
+        form.negativePrompt = QStringLiteral("borroso");
+        form.aspect = QStringLiteral("16:9");
+        form.seconds = 2.5;
+        form.guidance = 0;
+        form.seed = (qint64(1) << 62) + 1;   // no cabe en un número de JSON
+        form.references = {QStringLiteral("inputs/a.png")};
+        const Form back = Form::fromJson(form.toJson());
+        QCOMPARE(back.toJson(), form.toJson());
+        QCOMPARE(back.seed, form.seed);
+        QCOMPARE(back.guidance, 0.0);
+        QCOMPARE(Form::fromJson({}).seed, qint64(-1));
+        QCOMPARE(Form::fromJson({}).guidance, -1.0);
+    }
+
+    void seGuardaYLoQueSeHaciaVuelveALaCola() {
+        QTemporaryDir dir;
+        const QString source = picture(dir, "origen.png", QSize(64, 32));
+        qint64 id = 0;
+        QString input;
+        {
+            StudioStore store;
+            QVERIFY(store.open(dir.path()));
+            input = store.importPicture(source);
+            QVERIFY(QFile::exists(store.path(input)));
+            Form form;
+            form.prompt = QStringLiteral("un faro");
+            form.firstFrame = input;
+            form.seed = 7;
+            id = store.add("video", kVideo, form, 2);
+            QVERIFY(id > 0);
+            QCOMPARE(store.pending(), 2);
+            Result first = *store.next();
+            QCOMPARE(first.seed, qint64(7));
+            first.state = Result::State::Running;
+            QVERIFY(store.update(first));
+            QCOMPARE(store.pending(), 1);
+            QCOMPARE(store.next()->seed, qint64(8));
+            store.keepAnnouncement("C:/modelos/" + kVideo, {{"kind", "video"}});
+        }
+        StudioStore store;
+        QVERIFY(store.open(dir.path()));
+        QCOMPARE(store.pending(), 2);
+        QCOMPARE(store.requests().first().form.firstFrame, input);
+        QCOMPARE(store.announcement(kVideo).value("kind").toString(), QStringLiteral("video"));
+        // La imagen de partida se va con la última petición que la usa.
+        Form other;
+        other.prompt = QStringLiteral("otro");
+        other.firstFrame = input;
+        const qint64 second = store.add("video", kVideo, other, 1);
+        QVERIFY(store.removeRequest(id));
+        QVERIFY(QFile::exists(store.path(input)));
+        QVERIFY(store.removeResult(store.request(second)->results.first().id));
+        QVERIFY(store.requests().isEmpty());
+        QVERIFY(!QFile::exists(store.path(input)));
+        // Ningún nombre sale de la carpeta.
+        for (const QString& bad : {QStringLiteral("../x"), QStringLiteral(".."), QStringLiteral("inputs/../../x"),
+                                   QStringLiteral("C:/x"), QString()})
+            QVERIFY2(store.path(bad).isEmpty(), qPrintable(bad));
+        QVERIFY(store.importPicture(dir.filePath("studio.db")).isEmpty());
+    }
+
+    void haceUnVideoYDejaLaTarjeta() {
+        QTemporaryDir dir;
+        Studio studio;
+        QVERIFY(studio.open(dir.path()));
+        studio.setRuntime(QStringLiteral(FAKE_RUNTIME));
+        QSignalSpy released(&studio, &Studio::cardReleased);
+        QVERIFY(!studio.capabilities("video", kVideo).value("known").toBool());
+        const QString first = studio.importPicture(picture(dir, "origen.png", QSize(640, 320)));
+        const qint64 id = studio.generate("video", kVideo, {{"prompt", "un faro"}, {"resolution", "480p"},
+                                                             {"seconds", 2}, {"steps", 3}, {"firstFrame", first}}, 2);
+        QVERIFY(id > 0);
+        QTRY_COMPARE_WITH_TIMEOUT(released.count(), 1, 10000);
+        QCOMPARE(stateAt(studio, 0, 0), QStringLiteral("done"));
+        QCOMPARE(stateAt(studio, 0, 1), QStringLiteral("done"));
+        QVERIFY(!studio.working() && !studio.runtime().running());
+        QVERIFY(studio.current().isEmpty());
+        const QVariantMap done = resultAt(studio, 0);
+        QCOMPARE(done.value("frames").toInt(), 49);
+        QVERIFY(done.value("width").toInt() > done.value("height").toInt());
+        QVERIFY(done.value("seed").toString() != resultAt(studio, 0, 1).value("seed").toString());
+        QFile file(done.value("path").toString());
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray bytes = file.readAll();
+        QVERIFY(bytes.mid(4).startsWith("ftyp"));
+        QVERIFY(bytes.contains("640x320 #202020"));
+        // Lo que admite el modelo ya se sabe sin cargarlo.
+        const QVariantMap caps = studio.capabilities("video", kVideo);
+        QVERIFY(caps.value("known").toBool());
+        QCOMPARE(caps.value("resolutions").toStringList(), (QStringList{"480p", "720p"}));
+        QCOMPARE(studio.outcome("video", kVideo, {{"resolution", "480p"}, {"aspect", "16:9"}}).value("width").toInt(), 832);
+        // Una copia donde diga la persona.
+        const QString copy = dir.filePath("mio.mp4");
+        QCOMPARE(studio.saveCopy(done.value("id").toLongLong(), QUrl::fromLocalFile(copy)), QString());
+        QCOMPARE(QFileInfo(copy).size(), bytes.size());
+    }
+
+    // Una imagen y luego un video: se cambia de modelo sin soltar la tarjeta.
+    // Solo con HEXCORE_RUNTIME y HEXCORE_IMAGE_MODEL: una imagen y otra que parte
+    // de ella, con el motor de verdad. HEXCORE_DOCUMENTS las deja para mirarlas.
+    void imagenConElMotorDeVerdad() {
+        const QString runtime = qEnvironmentVariable("HEXCORE_RUNTIME"), model = qEnvironmentVariable("HEXCORE_IMAGE_MODEL");
+        if (runtime.isEmpty() || model.isEmpty())
+            QSKIP("HEXCORE_RUNTIME y HEXCORE_IMAGE_MODEL sin definir");
+        QTemporaryDir data;
+        Studio studio;
+        studio.open(data.path());
+        studio.setRuntime(runtime);
+        const auto result = [&studio](qint64 id) {
+            for (const QVariant& one : studio.requests())
+                if (one.toMap().value("id").toLongLong() == id)
+                    return one.toMap().value("results").toList().first().toMap();
+            return QVariantMap();
+        };
+        const auto finish = [&](qint64 id, const char* name) {
+            const bool ended = QTest::qWaitFor([&] {
+                const QString state = result(id).value("state").toString();
+                return state == QLatin1String("done") || state == QLatin1String("failed");
+            }, 180000);
+            const QVariantMap made = result(id);
+            qInfo().noquote() << name << made.value("state").toString() << made.value("width").toInt() << "x"
+                              << made.value("height").toInt() << made.value("ms").toLongLong() << "ms"
+                              << made.value("error").toString();
+            if (const QString folder = qEnvironmentVariable("HEXCORE_DOCUMENTS"); !folder.isEmpty())
+                QFile::copy(made.value("path").toString(), QDir(folder).filePath(QLatin1String(name) + ".png"));
+            return ended && made.value("state").toString() == QLatin1String("done");
+        };
+        const qint64 first = studio.generate("image", model, {{"prompt", "a red fox in the snow, photo"},
+                                                              {"aspect", "16:9"}, {"resolution", "low"}, {"seed", "7"}}, 1);
+        QVERIFY(finish(first, "zorro"));
+        const QVariantMap caps = studio.capabilities("image", model);
+        QVERIFY(caps.value("known").toBool());
+        if (caps.value("references").toInt() > 0) {
+            const QString picture = studio.importPicture(result(first).value("path").toString());
+            const qint64 second = studio.generate("image", model, {{"prompt", "the same fox at night, under the moon"},
+                                                                   {"resolution", "low"}, {"references", QVariantList{picture}}}, 1);
+            QVERIFY(finish(second, "zorro_noche"));
+            QCOMPARE(result(second).value("width"), result(first).value("width"));
+        }
+        QTRY_VERIFY_WITH_TIMEOUT(!studio.working(), 20000);
+    }
+
+    void cambiaDeModeloSinSoltarLaTarjeta() {
+        Studio studio;
+        QVERIFY(studio.open({}));
+        studio.setRuntime(QStringLiteral(FAKE_RUNTIME));
+        QSignalSpy released(&studio, &Studio::cardReleased);
+        QVERIFY(studio.generate("image", kImage, {{"prompt", "un zorro"}, {"seed", 5}}) > 0);
+        QVERIFY(studio.generate("video", kVideo, {{"prompt", "un faro"}, {"steps", 2}}) > 0);
+        QTRY_COMPARE_WITH_TIMEOUT(released.count(), 1, 10000);
+        QCOMPARE(stateAt(studio, 1), QStringLiteral("done"));
+        QCOMPARE(stateAt(studio, 0), QStringLiteral("done"));
+        QCOMPARE(resultAt(studio, 1).value("seed").toString(), QStringLiteral("5"));
+        QCOMPARE(QImage(resultAt(studio, 1).value("path").toString()).size(), QSize(1024, 1024));
+    }
+
+    void pararDejaLaColaEsperando() {
+        Studio studio;
+        QVERIFY(studio.open({}));
+        studio.setRuntime(QStringLiteral(FAKE_RUNTIME));
+        QSignalSpy released(&studio, &Studio::cardReleased);
+        studio.generate("video", kVideo, {{"prompt", "un faro lento"}});
+        studio.generate("video", kVideo, {{"prompt", "otro faro"}, {"steps", 2}});
+        QTRY_COMPARE_WITH_TIMEOUT(studio.current().value("phase").toString(), QStringLiteral("denoise"), 5000);
+        const qint64 running = studio.current().value("result").toLongLong();
+        QVERIFY(!studio.removeResult(running));
+        studio.stop();
+        QTRY_COMPARE_WITH_TIMEOUT(released.count(), 1, 5000);
+        QCOMPARE(stateAt(studio, 1), QStringLiteral("stopped"));
+        QCOMPARE(stateAt(studio, 0), QStringLiteral("pending"));
+        QVERIFY(studio.paused());
+        studio.resume();
+        QTRY_COMPARE_WITH_TIMEOUT(released.count(), 2, 5000);
+        QCOMPARE(stateAt(studio, 0), QStringLiteral("done"));
+        QVERIFY(!studio.paused());
+    }
+
+    void pararMientrasCargaTambienVale() {
+        Studio studio;
+        QVERIFY(studio.open({}));
+        studio.setRuntime(QStringLiteral(FAKE_RUNTIME));
+        QSignalSpy released(&studio, &Studio::cardReleased);
+        studio.generate("image", kImage, {{"prompt", "un zorro"}});
+        QCOMPARE(studio.current().value("phase").toString(), QStringLiteral("load"));
+        studio.stop();
+        QTRY_COMPARE_WITH_TIMEOUT(released.count(), 1, 5000);
+        QCOMPARE(stateAt(studio, 0), QStringLiteral("stopped"));
+        studio.retry(resultAt(studio, 0).value("id").toLongLong());
+        QTRY_COMPARE_WITH_TIMEOUT(stateAt(studio, 0), QStringLiteral("done"), 5000);
+    }
+
+    // Lo que falla dice por qué y no se lleva por delante lo demás.
+    void losFallosSeCuentan() {
+        Studio studio;
+        QVERIFY(studio.open({}));
+        studio.setRuntime(QStringLiteral(FAKE_RUNTIME));
+        QSignalSpy released(&studio, &Studio::cardReleased);
+        studio.generate("video", kVideo, {{"prompt", "un faro sin vram"}});
+        studio.generate("video", kImage, {{"prompt", "un zorro"}});   // no es de video
+        studio.generate("video", kVideo, {{"prompt", "un faro"}, {"steps", 2}});
+        QTRY_COMPARE_WITH_TIMEOUT(released.count(), 1, 10000);
+        QVERIFY(resultAt(studio, 2).value("error").toString().contains("does not fit"));
+        QVERIFY(resultAt(studio, 1).value("error").toString().contains("does not create videos"));
+        QCOMPARE(stateAt(studio, 0), QStringLiteral("done"));
+
+        // Si el motor se cae, la cola se queda parada.
+        studio.generate("video", kVideo, {{"prompt", "el motor se muere"}});
+        studio.generate("video", kVideo, {{"prompt", "un faro"}, {"steps", 2}});
+        QTRY_COMPARE_WITH_TIMEOUT(released.count(), 2, 10000);
+        QCOMPARE(stateAt(studio, 1), QStringLiteral("failed"));
+        QCOMPARE(stateAt(studio, 0), QStringLiteral("pending"));
+        QVERIFY(studio.paused());
+
+        // Y un motor que no arranca también se cuenta.
+        Studio broken;
+        QVERIFY(broken.open({}));
+        broken.setRuntime(QStringLiteral("no-existe.exe"));
+        broken.generate("image", kImage, {{"prompt", "un zorro"}});
+        QTRY_COMPARE_WITH_TIMEOUT(stateAt(broken, 0), QStringLiteral("failed"), 5000);
+        QVERIFY(!resultAt(broken, 0).value("error").toString().isEmpty());
+        QVERIFY(!broken.working());
+    }
+
+    void loQueNoValeNoEntra() {
+        Studio studio;
+        QVERIFY(studio.open({}));
+        QSignalSpy refused(&studio, &Studio::refused);
+        QCOMPARE(studio.generate("video", kVideo, {{"prompt", "  "}}), 0);
+        QCOMPARE(studio.generate("video", {}, {{"prompt", "un faro"}}), 0);
+        QCOMPARE(studio.generate("video", kVideo, {{"prompt", "un faro"}, {"firstFrame", "inputs/no.png"}}), 0);
+        QCOMPARE(studio.importPicture("no-esta.png"), QString());
+        QCOMPARE(refused.count(), 4);
+        QCOMPARE(studio.pending(), 0);
+    }
+
+    // Al abrir Hex, lo que quedó en la cola no pone la tarjeta a trabajar.
+    void alAbrirLaColaEsperaALaPersona() {
+        QTemporaryDir dir;
+        {
+            StudioStore store;
+            QVERIFY(store.open(dir.path()));
+            Form form;
+            form.prompt = QStringLiteral("un faro");
+            QVERIFY(store.add("video", kVideo, form, 1) > 0);
+        }
+        Studio studio;
+        QVERIFY(studio.open(dir.path()));
+        studio.setRuntime(QStringLiteral(FAKE_RUNTIME));
+        studio.tryAgain();
+        QVERIFY(studio.paused() && !studio.working());
+        QCOMPARE(studio.pending(), 1);
+        studio.resume();
+        QTRY_COMPARE_WITH_TIMEOUT(stateAt(studio, 0), QStringLiteral("done"), 5000);
+    }
+
+    // La tarjeta es de uno: mientras el chat responde, el Estudio espera; mientras
+    // el Estudio genera, el chat no acepta mensajes; y al acabar, vuelve.
+    void elChatYElEstudioSeTurnan() {
+        ChatSession chat;
+        Settings settings;
+        settings.setEngine(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), 4096);
+        HexHost host(chat, settings);
+        Studio& studio = *host.studio();
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--reply", "una respuesta larga", "--drip", "20"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+
+        chat.send(QStringLiteral("hola"));
+        studio.generate("video", kVideo, {{"prompt", "un faro lento"}});
+        QVERIFY(studio.waitingForCard() && !studio.working());
+        QCOMPARE(chat.state(), ChatSession::State::Generating);
+        // En cuanto acaba la respuesta, entera, le toca.
+        QTRY_VERIFY_WITH_TIMEOUT(studio.working(), 5000);
+        QCOMPARE(chat.messages()->data(chat.messages()->index(1), MessageModel::TextRole).toString(),
+                 QStringLiteral("una respuesta larga"));
+        QVERIFY(chat.aside() && !studio.waitingForCard());
+        QTRY_COMPARE_WITH_TIMEOUT(studio.current().value("phase").toString(), QStringLiteral("denoise"), 5000);
+        QVERIFY(!chat.runtime().running());
+        chat.send(QStringLiteral("¿sigues ahí?"));
+        QCOMPARE(chat.messages()->rowCount(), 2);
+        chat.setMode(QStringLiteral("agent"));
+        chat.send(QStringLiteral("¿y tú?"));
+        QCOMPARE(chat.messages()->rowCount(), 0);
+
+        studio.stop();
+        QTRY_VERIFY_WITH_TIMEOUT(!chat.aside(), 5000);
+        QVERIFY(!studio.runtime().running());
+        chat.send(QStringLiteral("ahora sí"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.messages()->rowCount(), 2, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+    }
+};
+
+QTEST_MAIN(StudioTest)
+#include "test_studio.moc"

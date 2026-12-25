@@ -39,6 +39,8 @@ RowLayout {
         switch (header.chat.state) {
         case ChatSession.Loading: return qsTr("Loading the model…")
         case ChatSession.Ready:
+            if (header.chat.aside)
+                return qsTr("The Studio is generating")
             return header.chat.asleep ? qsTr("Resting to free memory; it loads when you start writing.") : qsTr("Ready")
         case ChatSession.Generating: return qsTr("Answering…")
         case ChatSession.Failed: return qsTr("Error: %1").arg(header.chat.error)

@@ -28,7 +28,7 @@ ColumnLayout {
         }
     }
 
-    readonly property var textModels: link ? link.models.filter(m => m.kind !== "image") : []
+    readonly property var textModels: link ? link.models.filter(m => Helpers.converses(m.kind)) : []
     readonly property var imageModels: link ? link.models.filter(m => m.kind === "image") : []
 
     // Cada vez que se enseña: sin emparejar, busca; emparejado, pregunta otra

@@ -104,12 +104,14 @@ QList<CatalogModel> parseCatalog(const QByteArray& json, const QUrl& base, QStri
     }
     QStringList ids;
     QStringList files;   // un fichero no puede ser de dos variantes
-    // Primero los de texto y luego los de imagen, que los Hex-core viejos no ven.
+    // Primero los de texto y luego los de imagen y los de video, que los Hex-core viejos no ven.
     QList<QPair<QJsonValue, QString>> entries;
     for (const QJsonValue& value : root.value(QLatin1String("models")).toArray())
         entries.append({value, QStringLiteral("text")});
     for (const QJsonValue& value : root.value(QLatin1String("image_models")).toArray())
         entries.append({value, QStringLiteral("image")});
+    for (const QJsonValue& value : root.value(QLatin1String("video_models")).toArray())
+        entries.append({value, QStringLiteral("video")});
     for (const auto& [value, kind] : std::as_const(entries)) {
         const QJsonObject entry = value.toObject();
         CatalogModel model;
@@ -125,10 +127,10 @@ QList<CatalogModel> parseCatalog(const QByteArray& json, const QUrl& base, QStri
         model.imageChat = entry.value(QLatin1String("image_chat")).toBool(true);
         model.agent = AgentProfile::fromJson(entry.value(QLatin1String("agent")));
         // Ver imágenes, usar herramientas o pensar es cosa de los de chat.
-        if (kind == QLatin1String("image"))
+        if (kind != QLatin1String("text")) {
             model.vision = model.tools = model.thinking = false;
-        if (kind == QLatin1String("image"))
             model.agent = {};
+        }
         if (model.id.isEmpty() || model.id.contains(QLatin1Char('/')) || ids.contains(model.id)
             || model.name.isEmpty()) {
             ++bad;

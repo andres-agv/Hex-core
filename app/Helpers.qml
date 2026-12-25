@@ -32,6 +32,23 @@ QtObject {
     function spanish(language) {
         return language === "es" || (language === "" && Qt.locale().name.startsWith("es"))
     }
+    // Un modelo de ese tipo (`kind` del catálogo; "" si no lo conoce) sirve para
+    // conversar: todos menos los de imagen y los de video.
+    function converses(kind) {
+        return kind !== "image" && kind !== "video"
+    }
+    // El nombre de cada grupo por fechas de las listas de la barra lateral
+    // (`ConversationListModel::Period`).
+    function periodName(period) {
+        switch (Number(period)) {
+        case 0: return qsTr("Today")
+        case 1: return qsTr("Yesterday")
+        case 2: return qsTr("Previous 7 days")
+        case 3: return qsTr("Previous 30 days")
+        case 5: return qsTr("Pinned")
+        }
+        return qsTr("Older")
+    }
     // El nombre del fichero de una dirección.
     function fileName(url) {
         return decodeURIComponent(url.split("/").pop())

@@ -35,7 +35,7 @@ const int kMaxCallBlocks = 24;
 
 void ChatSession::send(const QString& text, const QStringList& images, const QStringList& documents, bool web) {
     const QString trimmed = text.trimmed();
-    if (m_state != State::Ready || (trimmed.isEmpty() && images.isEmpty() && documents.isEmpty()))
+    if (m_aside || m_state != State::Ready || (trimmed.isEmpty() && images.isEmpty() && documents.isEmpty()))
         return;
     // Sin haberlo cargado nunca no se sabe su contexto ni si ve imágenes: se
     // carga y el mensaje sale entonces (`engineReady`).

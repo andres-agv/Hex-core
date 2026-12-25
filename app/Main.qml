@@ -37,8 +37,8 @@ ApplicationWindow {
     // modelo desde la píldora de la cabecera.
     // Con el motor de otro equipo, los de aquel (por el nombre del fichero).
     readonly property var textModelChoices: settings.remoteEngine
-        ? (engineLink ? engineLink.models.filter(m => m.kind !== "image").map(m => ({ path: m.file, label: modelName(m.file) })) : [])
-        : models.installed.filter(m => m.kind !== "image").map(m => ({ path: m.path, label: modelName(m.path) }))
+        ? (engineLink ? engineLink.models.filter(m => Helpers.converses(m.kind)).map(m => ({ path: m.file, label: modelName(m.file) })) : [])
+        : models.installed.filter(m => Helpers.converses(m.kind)).map(m => ({ path: m.path, label: modelName(m.path) }))
     readonly property var imageModelChoices: settings.remoteEngine
         ? (engineLink ? engineLink.models.filter(m => m.kind === "image").map(m => ({ path: m.file, label: modelName(m.file) })) : [])
         : models.installed.filter(m => m.kind === "image").map(m => ({ path: m.path, label: modelName(m.path) }))
@@ -51,6 +51,8 @@ ApplicationWindow {
     // El motor entre equipos: el de este prestado y el de otro usado aquí.
     property EngineServer lender: null
     property EngineLink engineLink: null
+    // Generar imágenes y videos fuera del chat.
+    required property Studio studioService
     // Por qué no se guardan las conversaciones, si no se pudo abrir el fichero.
     required property string storageError
     // Las imágenes que acompañarán al mensaje siguiente (URL), en su orden.
@@ -210,7 +212,7 @@ ApplicationWindow {
             return ""
         let stopped = ""
         for (const m of models.catalog) {
-            if (m.kind === "image")
+            if (!Helpers.converses(m.kind))
                 continue
             for (const v of m.variants) {
                 if (v.state === "downloading" || v.state === "verifying")
@@ -281,12 +283,24 @@ ApplicationWindow {
         chat: window.chat
         tabs: panelTabs
     }
+    // El Estudio en esta ventana: si se ve, qué se mira y con qué modelo.
+    StudioState {
+        id: studioState
+        objectName: "studioState"
+        service: window.studioService
+        chat: window.chat
+        settings: window.settings
+        models: window.models
+        engineLink: window.engineLink
+        nameOf: window.modelName
+    }
     // Lo abierto al lado de la conversación (lo pinta `SidePanel`).
     PanelTabs {
         id: panelTabs
         objectName: "openTabs"
         onShown: {
             window.showSettings = false
+            studioState.open = false
             window.sidePanelOpen = true
         }
         // Cerrar lo último cierra el panel.
@@ -376,6 +390,7 @@ ApplicationWindow {
             updater: window.updater
             engines: window.engines
             settings: window.settings
+            studio: studioState
             loadedModelName: window.loadedModelName
             pendingSetup: window.pendingSetup
             engineUpdate: window.engineUpdate
@@ -407,6 +422,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             chat: window.chat
             settings: window.settings
+            studio: studioState
             pendingSetup: window.pendingSetup
             loadedModelName: window.loadedModelName
             imageModelName: window.modelName(window.settings.activeImageModel)
@@ -494,6 +510,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         spacing: 0
+                        // El Estudio va en el sitio de la conversación.
                         UpdateBanner {
                             updater: window.updater
                             engines: window.engines
@@ -503,7 +520,16 @@ ApplicationWindow {
                             onShowRequested: window.openUpdates()
                             onCloseRequested: window.updateBannerClosed = true
                         }
+                        StudioView {
+                            visible: studioState.open
+                            studio: studioState
+                            fileActions: fileActions
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                        }
                         ConversationView {
+                            visible: !studioState.open
+                            onStudioRequested: studioState.open = true
                             chat: window.chat
                             settings: window.settings
                             fileActions: fileActions
@@ -560,7 +586,7 @@ ApplicationWindow {
                         Behavior on reveal {
                             NumberAnimation { duration: Theme.slideMs; easing.type: Easing.OutCubic }
                         }
-                        visible: (window.sidePanelOpen || reveal > 0) && !window.showSettings
+                        visible: (window.sidePanelOpen || reveal > 0) && !window.showSettings && !studioState.open
                         clip: true
                         Layout.fillHeight: true
                         Layout.preferredWidth: sidePanel.width * reveal

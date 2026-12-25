@@ -40,6 +40,7 @@ SettingsPage {
         if (v.quantization !== "") facts.push(v.quantization)
         // Visión, herramientas y pensar van como iconos junto al nombre.
         if (m.kind === "image") facts.push(qsTr("creates images"))
+        else if (m.kind === "video") facts.push(qsTr("creates videos"))
         else if (!m.vision) facts.push(qsTr("text only"))
         facts.push(Helpers.gigabytes(v.size))
         if (v.vramGb > 0) facts.push(qsTr("made for %1 GB of VRAM").arg(Helpers.number(v.vramGb)))
@@ -130,6 +131,13 @@ SettingsPage {
                 checked: page.libraryKind === "image"
                 onClicked: page.libraryKind = "image"
             }
+            Segment {
+                objectName: "libraryVideo"
+                text: qsTr("Video")
+                hint: qsTr("Models that create videos")
+                checked: page.libraryKind === "video"
+                onClicked: page.libraryKind = "video"
+            }
         }
         SettingsField {
             objectName: "catalogSearch"
@@ -159,7 +167,8 @@ SettingsPage {
                 : page.models.catalogState === "ready" && page.libraryCatalog.length === 0 && page.search.trim() !== ""
                   ? qsTr("Nothing in the catalog matches “%1”.").arg(page.search.trim())
                 : page.models.catalogState === "ready" && page.libraryCatalog.length === 0
-                  ? (page.libraryKind === "image" ? qsTr("The catalog has no image models yet.") : qsTr("The catalog is empty."))
+                  ? (page.libraryKind === "image" ? qsTr("The catalog has no image models yet.")
+                     : page.libraryKind === "video" ? qsTr("The catalog has no video models yet.") : qsTr("The catalog is empty."))
                 : ""
         }
         Repeater {
@@ -225,7 +234,7 @@ SettingsPage {
                             spacing: 14
                             ModelTile {
                                 name: card.m.name
-                                image: card.m.kind === "image"
+                                kind: card.m.kind
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true

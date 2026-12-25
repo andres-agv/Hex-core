@@ -254,6 +254,74 @@ private slots:
         QCOMPARE(images.count(), 1);
     }
 
+    // Un modelo de video: lo que admite, el progreso y el fichero tal cual.
+    void haceUnVideo() {
+        RuntimeClient client;
+        QVERIFY(startReady(client, {"--model", "wan2.2-prueba.hnf"}));
+        QCOMPARE(client.model().kind, QStringLiteral("video"));
+        const hexcore::VideoInfo& video = client.model().video;
+        QCOMPARE(video.resolutions.size(), 2);
+        QCOMPARE(video.resolution("480p").pixels, qint64(399360));
+        QCOMPARE(video.resolution("4K").name, QStringLiteral("720p"));   // no la hay: la de entrada
+        QCOMPARE(video.framesFor(5), 121);
+        QCOMPARE(video.framesFor(2), 49);
+        QCOMPARE(video.framesFor(60), 121);
+        QCOMPARE(video.framesFor(0), 17);
+        QVERIFY(video.firstFrame && !video.lastFrame && video.negativePrompt);
+
+        QSignalSpy videos(&client, &RuntimeClient::videoReceived);
+        QSignalSpy images(&client, &RuntimeClient::imageReceived);
+        QSignalSpy progress(&client, &RuntimeClient::generationProgress);
+        const QByteArray rgb(64 * 64 * 3, char(0x20));
+        const QString first = client.sendImage(rgb, 64, 64, 64 * 3);
+        const QString id = client.requestVideo({{"prompt", "un faro"}, {"width", 832}, {"height", 480},
+                                                {"frames", 49}, {"steps", 3}, {"first_frame", first}});
+        QVERIFY(videos.wait(5000));
+        QCOMPARE(videos.first().at(0).toString(), id);
+        const QByteArray file = videos.first().at(2).toByteArray();
+        QCOMPARE(file.size(), videos.first().at(1).toJsonObject().value("bytes").toInteger());
+        QVERIFY(file.mid(4).startsWith("ftyp"));
+        QVERIFY(file.contains("64x64 #202020"));
+        QCOMPARE(progress.count(), 6);   // encode, tres pasos, decode y mux
+        QCOMPARE(images.count(), 0);
+
+        // El protocolo sigue en su sitio tras los bytes: otra petición y un error.
+        QSignalSpy errors(&client, &RuntimeClient::requestFailed);
+        client.requestVideo({{"prompt", "un faro"}, {"frames", 50}});
+        QVERIFY(errors.wait(5000));
+        QCOMPARE(errors.first().at(1).toString(), QStringLiteral("invalid_frames"));
+    }
+
+    void noSeCreeUnVideoDeTamanoImposible() {
+        RuntimeClient client;
+        QVERIFY(startReady(client, {"--model", "wan2.2-prueba.hnf"}));
+        QSignalSpy failed(&client, &RuntimeClient::failed);
+        client.requestVideo({{"prompt", "un faro enorme"}});
+        QVERIFY(failed.wait(5000));
+        QVERIFY2(failed.first().first().toString().contains(QStringLiteral("video of an impossible size")),
+                 qPrintable(failed.first().first().toString()));
+    }
+
+    // Lo que anuncia el motor se acota: el de otro equipo puede decir lo que quiera.
+    void acotaLoQueAnunciaUnModeloDeVideo() {
+        const auto info = hexcore::VideoInfo::fromAnnouncement(
+            {{"size_multiple", 0}, {"fps", -3}, {"default_resolution", "8K"},
+             {"resolutions", QJsonArray{QJsonObject{{"name", "480p"}, {"pixels", 399360}},
+                                        QJsonObject{{"name", ""}, {"pixels", 1000000}},
+                                        QJsonObject{{"name", "enorme"}, {"pixels", qint64(1) << 60}}}},
+             {"frames", QJsonObject{{"min", 200}, {"max", 100}, {"step", 0}, {"default", 5}}},
+             {"guidance", QJsonObject{{"min", 5}, {"max", 1}, {"default", 900}}}});
+        QCOMPARE(info.sizeMultiple, 1);
+        QCOMPARE(info.fps, 1);
+        QCOMPARE(info.resolutions.size(), 1);
+        QCOMPARE(info.defaultResolution, QStringLiteral("480p"));
+        QCOMPARE(info.minFrames, 200);
+        QCOMPARE(info.maxFrames, 200);
+        QCOMPARE(info.framesFor(1), 200);
+        QCOMPARE(info.guidance, 5.0);
+        QVERIFY(hexcore::VideoInfo::fromAnnouncement({}).resolutions.isEmpty());
+    }
+
     void rechazaOtroProtocolo() {
         RuntimeClient client;
         QSignalSpy failed(&client, &RuntimeClient::failed);

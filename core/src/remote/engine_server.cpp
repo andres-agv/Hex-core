@@ -354,6 +354,8 @@ void EngineServer::lend(QTcpSocket* socket, const QString& model, const QString&
         return refuse(socket, QStringLiteral("hex_no_model"), file);
     if (m_runtime.isEmpty() || !QFileInfo(m_runtime).isFile())
         return refuse(socket, QStringLiteral("hex_no_engine"));
+    if (m_inUse && m_inUse())
+        return refuse(socket, QStringLiteral("hex_busy"));
     bool number = false;
     const int tokens = context.toInt(&number);
     const QString ctx = number && tokens > 0 ? QString::number(tokens) : QStringLiteral("auto");

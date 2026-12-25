@@ -32,18 +32,24 @@ struct Choice {
 QList<Choice> choices(hexcore::Settings& settings, hexcore::ModelLibrary* models, hexcore::EngineLink* link,
                       bool image) {
     QList<Choice> out;
+    // Uno que el catálogo no conoce cuenta como de texto; los de video, ni en
+    // una lista ni en la otra.
+    const auto wanted = [image](const QVariantMap& map) {
+        const QString kind = map.value(QStringLiteral("kind")).toString();
+        return image ? kind == QLatin1String("image") : kind.isEmpty() || kind == QLatin1String("text");
+    };
     if (settings.remoteEngine()) {
         if (link)
             for (const QVariant& m : link->models()) {
                 const QVariantMap map = m.toMap();
-                if ((map.value(QStringLiteral("kind")).toString() == QLatin1String("image")) == image)
+                if (wanted(map))
                     out.append({map.value(QStringLiteral("file")).toString(), {}});
             }
         return out;
     }
     for (const QVariant& m : models->installed()) {
         const QVariantMap map = m.toMap();
-        if ((map.value(QStringLiteral("kind")).toString() == QLatin1String("image")) != image)
+        if (!wanted(map))
             continue;
         const QString path = map.value(QStringLiteral("path")).toString();
         out.append({QFileInfo(path).fileName(), path});

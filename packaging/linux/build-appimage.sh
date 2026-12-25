@@ -63,9 +63,11 @@ for piece in "$ROOT"/third_party/*/; do
     [ -n "$text" ] || { echo "A $(basename "$piece") le falta su licencia en third_party." >&2; exit 1; }
     cp "$text" "$LICENSES/$(basename "$piece").txt"
 done
-# Wayland con GPU (wayland-egl): el plugin de Qt de linuxdeploy no lo pone.
-mkdir -p "$APPDIR/usr/plugins"
+# Wayland con GPU (wayland-egl) y los videos del Estudio (FFmpeg): el plugin de
+# Qt de linuxdeploy no los pone.
+mkdir -p "$APPDIR/usr/plugins/multimedia"
 cp -r "$QT/plugins/wayland-graphics-integration-client" "$APPDIR/usr/plugins/"
+cp "$QT/plugins/multimedia/libffmpegmediaplugin.so" "$APPDIR/usr/plugins/multimedia/"
 cat > "$APPDIR/usr/share/applications/hex-core.desktop" <<EOF
 [Desktop Entry]
 Type=Application
@@ -117,6 +119,7 @@ PATH="$LINUXDEPLOY:$PATH" "$LINUXDEPLOY/linuxdeploy-x86_64.AppImage" --appdir "$
     --desktop-file "$APPDIR/usr/share/applications/hex-core.desktop" \
     --icon-file "$APPDIR/usr/share/icons/hicolor/256x256/apps/hex-core.png" \
     --deploy-deps-only "$APPDIR/usr/plugins/wayland-graphics-integration-client" \
+    --deploy-deps-only "$APPDIR/usr/plugins/multimedia" \
     --plugin qt --output appimage
 [ -f "$DIST/$NAME" ] || { echo "linuxdeploy no ha dejado $NAME." >&2; exit 1; }
 chmod +x "$DIST/$NAME"

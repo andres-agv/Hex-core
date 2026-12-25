@@ -471,6 +471,23 @@ private slots:
         QCOMPARE(hexcore::recommendedVariant(flux, 8 * GB), 1);
     }
 
+    // Los de video, igual en `video_models`: ni ven ni piensan, y no conversan.
+    void leeLosModelosDeVideo() {
+        const QByteArray a = QByteArray(64, 'a');
+        const QByteArray json = "{\"format\": \"hex-catalog\", \"version\": 1,\n"
+            "  \"video_models\": [{\"id\": \"wan22-5b\", \"name\": \"Wan 2.2 5B\", \"tools\": true, " + fileFields("wan22.hnf", 10, a) + "},\n"
+            "    {\"id\": \"mini\", \"name\": \"Repite id\", " + fileFields("otra.hnf", 10, a) + "}],\n"
+            "  \"models\": [{\"id\": \"mini\", \"name\": \"Mini\", " + fileFields("mini.hnf", 10, a) + "}]}";
+        QString error;
+        int skipped = -1;
+        const QList<CatalogModel> models = hexcore::parseCatalog(json, QUrl("https://x.org/catalog.json"), &error, &skipped);
+        QVERIFY(error.isEmpty());
+        QCOMPARE(skipped, 1);
+        QCOMPARE(models.size(), 2);
+        QCOMPARE(models[1].kind, QStringLiteral("video"));
+        QVERIFY(!models[1].tools);
+    }
+
     // Un catálogo sin `image_models` (todos los de antes) se lee como siempre.
     void sinModelosDeImagenSigueIgual() {
         QString error;

@@ -18,6 +18,8 @@ Rectangle {
     signal documentRemoved(int index)
     // Se envió el mensaje: quien guarda los adjuntos los vacía.
     signal sent()
+    // Ver lo que está generando el Estudio.
+    signal studioRequested()
 
     // Cuánto se deja pensar al modelo, de nada a todo: el índice es el nivel.
     readonly property var thinkingLevels: [qsTr("Off"), qsTr("Light"), qsTr("Moderate"), qsTr("Extreme")]
@@ -53,7 +55,7 @@ Rectangle {
             sendWhenReady = true
             return
         }
-        if (chat.state !== ChatSession.Ready
+        if (chat.state !== ChatSession.Ready || chat.aside
                 || (input.text.trim() === "" && attachedImages.length === 0 && attachedDocuments.length === 0))
             return
         chat.send(input.text, attachedImages, attachedDocuments, settings.webAllowed && chat.webAvailable)
@@ -103,6 +105,35 @@ Rectangle {
             Layout.rightMargin: 4
             implicitHeight: 1
             color: Theme.hairline
+        }
+
+        // El Estudio está generando: aquí no se escribe hasta que acabe.
+        RowLayout {
+            objectName: "asideNotice"
+            visible: composerBox.chat.aside
+            Layout.fillWidth: true
+            Layout.leftMargin: 6
+            spacing: 8
+            HxIcon {
+                name: "clapperboard"
+                size: 15
+                tone: Theme.accent
+            }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("The Studio is generating: you can write again when it finishes.")
+                font.pixelSize: Theme.fontSmall + 1
+                color: Theme.textSoft
+                wrapMode: Text.Wrap
+            }
+            HxButton {
+                objectName: "asideOpenStudio"
+                kind: "quiet"
+                font.pixelSize: Theme.fontSmall
+                padding: 4
+                text: qsTr("See it")
+                onClicked: composerBox.studioRequested()
+            }
         }
 
         // Las imágenes elegidas para el mensaje siguiente.
@@ -199,8 +230,9 @@ Rectangle {
                 topPadding: 4
                 bottomPadding: 4
                 // También mientras carga: se carga al empezar a escribir y se sigue escribiendo.
-                enabled: composerBox.chat.state === ChatSession.Ready || composerBox.chat.state === ChatSession.Generating
-                         || composerBox.chat.state === ChatSession.Loading
+                enabled: !composerBox.chat.aside
+                         && (composerBox.chat.state === ChatSession.Ready || composerBox.chat.state === ChatSession.Generating
+                             || composerBox.chat.state === ChatSession.Loading)
                 Keys.onReturnPressed: event => {
                     if (event.modifiers & Qt.ShiftModifier) event.accepted = false
                     else composerBox.submit()
@@ -246,7 +278,7 @@ Rectangle {
                 objectName: "attach"
                 implicitWidth: 34
                 implicitHeight: 34
-                enabled: composerBox.chat.state === ChatSession.Ready
+                enabled: composerBox.chat.state === ChatSession.Ready && !composerBox.chat.aside
                 // Documentos siempre; imágenes, solo con un modelo que ve.
                 readonly property string hint: composerBox.chat.vision ? qsTr("Attach images, PDF or text")
                                                            : qsTr("Attach PDF or text")
@@ -432,7 +464,7 @@ Rectangle {
                 visible: !stopButton.visible
                 text: qsTr("Send")
                 glyph: "arrow-up"
-                enabled: composerBox.chat.state === ChatSession.Ready
+                enabled: composerBox.chat.state === ChatSession.Ready && !composerBox.chat.aside
                          && (input.text.trim() !== "" || composerBox.attachedImages.length > 0
                              || composerBox.attachedDocuments.length > 0)
                 onClicked: composerBox.submit()

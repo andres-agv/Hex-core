@@ -247,6 +247,28 @@ private slots:
         RuntimeClient::setRemoteKey(borrower.settings.remoteKey());
     }
 
+    // Lo está usando su dueño (el Estudio generando): no se presta hasta que
+    // acabe.
+    void enUsoNoSePresta() {
+        Lender lender;
+        bool busy = true;
+        lender.server.setInUse([&busy] { return busy; });
+        Borrower borrower;
+        QVERIFY(borrower.pairWith(lender.server));
+        const QString address = RuntimeClient::remoteAddress(borrower.settings.remoteHosts());
+        {
+            RuntimeClient client;
+            QSignalSpy failed(&client, &RuntimeClient::failed);
+            client.start(address, borrower.arguments());
+            QVERIFY(failed.wait(5000));
+            QVERIFY(!client.running());
+            QVERIFY(lender.server.lentTo().isEmpty());
+        }
+        busy = false;
+        RuntimeClient client;
+        QVERIFY(startReady(client, address, borrower.arguments()));
+    }
+
     void soloModelosDeSuCarpeta() {
         Lender lender;
         Borrower borrower;

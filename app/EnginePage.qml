@@ -68,14 +68,14 @@ SettingsPage {
     }
 
     property string modelsNote: ""
-    // La pestaña de los modelos bajados: «text» (modelos de chat) o «image».
+    // La pestaña de los modelos bajados: «text» (modelos de chat), «image» o «video».
     // Uno de la carpeta que el catálogo no conoce es de texto.
     property string installedKind: "text"
-    readonly property var libraryInstalled: models.installed.filter(m => (m.kind === "image" ? "image" : "text") === installedKind)
+    readonly property var libraryInstalled: models.installed.filter(m => (Helpers.converses(m.kind) ? "text" : m.kind) === installedKind)
     // Los modelos de imagen que hay en la carpeta, para elegir uno.
     readonly property var imageModels: models.installed.filter(m => m.kind === "image")
     // Y los de texto, para el modelo de chat.
-    readonly property var textModels: models.installed.filter(m => m.kind !== "image")
+    readonly property var textModels: models.installed.filter(m => Helpers.converses(m.kind))
     readonly property bool spanish: Helpers.spanish(settings.language)
 
     // El nombre de un modelo de la carpeta: el del catálogo, sin la variante
@@ -83,12 +83,21 @@ SettingsPage {
     function installedName(m) {
         return m.catalogName === "" ? m.file : m.catalogName
     }
-    // Carga ese modelo con el motor y el contexto de ahora. Uno de imagen no se
-    // carga: queda elegido como modelo de imagen.
+    // El elegido para lo que hace un modelo de ese tipo.
+    function chosenOf(kind) {
+        return kind === "image" ? settings.imageModelPath
+             : kind === "video" ? settings.studioVideoModel : settings.modelPath
+    }
+    // Carga ese modelo con el motor y el contexto de ahora. Uno de imagen o de
+    // video no se carga: queda elegido para el chat o para el Estudio.
     function useModel(path) {
         modelsNote = ""
         if (models.kindOf(path) === "image") {
             settings.imageModelPath = path
+            return
+        }
+        if (models.kindOf(path) === "video") {
+            settings.studioVideoModel = path
             return
         }
         if (settings.runtimePath === "") {
@@ -385,6 +394,10 @@ SettingsPage {
                 enabled: page.chat.state !== ChatSession.Generating
                 onClicked: {
                     // Un modelo de imagen no se carga para conversar.
+                    if (page.models.kindOf(modelField.text) === "video") {
+                        page.chatModelError = qsTr("That is a video model: it cannot be loaded to chat. Use it in the Studio.")
+                        return
+                    }
                     if (page.models.kindOf(modelField.text) === "image") {
                         page.chatModelError = qsTr("That is an image model: it cannot be loaded to chat. Choose it as the image model.")
                         return
@@ -415,6 +428,13 @@ SettingsPage {
                 checked: page.installedKind === "image"
                 onClicked: page.installedKind = "image"
             }
+            Segment {
+                objectName: "installedVideo"
+                text: qsTr("Video")
+                hint: qsTr("Models that create videos")
+                checked: page.installedKind === "video"
+                onClicked: page.installedKind = "video"
+            }
         }
         SettingRow {
             title: qsTr("Folder")
@@ -433,6 +453,8 @@ SettingsPage {
             descriptionName: "installedEmpty"
             description: page.installedKind === "image"
                 ? qsTr("There are no image models in this folder yet. Download one in Models › Image.")
+                : page.installedKind === "video"
+                ? qsTr("There are no video models in this folder yet. Download one in Models › Video.")
                 : qsTr("There are no models in this folder yet. Download one in Models.")
             SettingsButton {
                 objectName: "openCatalog"
@@ -449,8 +471,7 @@ SettingsPage {
             Item {
                 id: installedRow
                 required property var modelData
-                readonly property bool inUse: Helpers.samePath(modelData.path, modelData.kind === "image"
-                                                            ? page.settings.imageModelPath : page.settings.modelPath)
+                readonly property bool inUse: Helpers.samePath(modelData.path, page.chosenOf(modelData.kind))
                 // Para las pruebas, como en las demás filas.
                 readonly property string title: page.installedName(modelData)
                 readonly property string description: modelData.file + " · " + Helpers.gigabytes(modelData.size)
@@ -484,7 +505,7 @@ SettingsPage {
                     spacing: 14
                     ModelTile {
                         name: installedRow.title
-                        image: installedRow.modelData.kind === "image"
+                        kind: installedRow.modelData.kind
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -517,7 +538,7 @@ SettingsPage {
                         visible: !installedRow.inUse
                         kind: "accent"
                         text: installedRow.inUse ? qsTr("In use") : qsTr("Use")
-                        enabled: !installedRow.inUse && (installedRow.modelData.kind === "image"
+                        enabled: !installedRow.inUse && (!Helpers.converses(installedRow.modelData.kind)
                                                          || page.chat.state !== ChatSession.Generating)
                         onClicked: page.useModel(installedRow.modelData.path)
                     }

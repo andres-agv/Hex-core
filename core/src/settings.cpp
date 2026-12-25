@@ -154,11 +154,13 @@ void Settings::open(const QString& file) {
     m_setupDone = m_file->value(kSetupDone, false).toBool();
     m_setupStep = qBound(0, m_file->value(kSetupStep, 0).toInt(), 3);
     openRemote();
+    openStudio();
     // Quien ya usaba Hex antes de que hubiera bienvenida no la ve: ya tiene motor y modelo.
     if (!m_setupDone && configured())
         store(kSetupDone, m_setupDone = true);
     emit engineChanged();
     emit imageModelChanged();
+    emit studioChanged();
     emit temperatureChanged();
     emit thinkingChanged();
     emit acceptSafeChanged();

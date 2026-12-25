@@ -66,6 +66,10 @@ class Settings : public QObject {
     Q_PROPERTY(QString activeRuntime READ activeRuntime NOTIFY engineChanged)
     Q_PROPERTY(bool activeConfigured READ activeConfigured NOTIFY engineChanged)
     Q_PROPERTY(QString activeImageModel READ activeImageModel NOTIFY imageModelChanged)
+    // Los últimos modelos con que se generó en el Estudio (settings_studio.cpp):
+    // la ruta, o el nombre del fichero si es de otro equipo; vacío, sin elegir.
+    Q_PROPERTY(QString studioImageModel READ studioImageModel WRITE setStudioImageModel NOTIFY studioChanged)
+    Q_PROPERTY(QString studioVideoModel READ studioVideoModel WRITE setStudioVideoModel NOTIFY studioChanged)
     Q_PROPERTY(bool lendEngine READ lendEngine WRITE setLendEngine NOTIFY lendEngineChanged)
     Q_PROPERTY(bool setupDone READ setupDone WRITE setSetupDone NOTIFY setupChanged)
     Q_PROPERTY(int setupStep READ setupStep WRITE setSetupStep NOTIFY setupChanged)
@@ -281,6 +285,10 @@ public:
     QString activeModel() const { return m_remote.use ? m_remote.model : m_model; }
     QString activeImageModel() const { return m_remote.use ? m_remote.imageModel : m_imageModel; }
     bool activeConfigured() const;
+    QString studioImageModel() const { return m_studioImageModel; }
+    void setStudioImageModel(const QString& model);
+    QString studioVideoModel() const { return m_studioVideoModel; }
+    void setStudioVideoModel(const QString& model);
     // Prestar el motor de este equipo a otro (`remote/lend_engine`).
     bool lendEngine() const { return m_lendEngine; }
     void setLendEngine(bool lend);
@@ -317,9 +325,11 @@ signals:
     void setupChanged();
     void remoteServerChanged();
     void lendEngineChanged();
+    void studioChanged();
 
 private:
     void openRemote();
+    void openStudio();
     void storeRemote();
     void store(const QString& key, const QVariant& value);
 
@@ -366,6 +376,7 @@ private:
         int port = 0;
     } m_remote;
     bool m_lendEngine = false;
+    QString m_studioImageModel, m_studioVideoModel;
 };
 
 }
