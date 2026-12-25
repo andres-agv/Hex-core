@@ -17,10 +17,14 @@ bool isFillerWord(const QString& folded);
 // Si sale en cualquier mensaje y en cualquier recuerdo («gusta», «tengo»).
 bool isCommonWord(const QString& folded);
 
-// Con cómo empiezan las palabras que dicen de qué va: «las recetas de pan» da
-// «recet» y «pan». Sin las de relleno ni los «ayer» y «qué dijimos». Vacía si
-// no queda ninguna.
+// Las palabras que dicen de qué va, sin acentos: «las recetas de pan» da
+// «recetas» y «pan». Sin las de relleno ni los «ayer» y «qué dijimos», ni las que
+// salen en cualquier charla si hay otras. Vacía si no queda ninguna.
 QStringList recallWords(const QString& query);
+
+// Cómo empieza cada una, que es lo que sabe buscar el índice: en plural y
+// conjugadas, y también otras que solo empiezan igual; esas las quita `bestTalks`.
+QStringList beginnings(const QStringList& words);
 
 // Las palabras que tiene que llevar un mensaje para decir lo mismo que un
 // recuerdo: todas, menos las muy cortas y los artículos. Si ninguna dice de qué
@@ -28,13 +32,15 @@ QStringList recallWords(const QString& query);
 // «gusta el te»; con «gusta» a secas se escondería medio historial.
 QStringList statementWords(const QString& sentence);
 
-// Cuántas de `words` empiezan alguna palabra de `text`.
+// Cuántas de `words` salen en `text`, en plural o conjugadas también.
 int wordsIn(const QString& text, const QStringList& words);
 
-// Los `most` mejores: los que llevan más palabras y, a igualdad, en el orden en
-// que vienen. Fuera los que llevan menos de la mitad que el mejor, y no más de
-// dos de la misma conversación.
-QList<PastTalk> bestTalks(const QList<PastTalk>& found, const QStringList& words, int most);
+// Los `most` mejores: los que llevan las palabras que más pesan, también en el
+// título, y, a igualdad, en el orden en que vienen. Fuera los que suman menos de
+// la mitad que el mejor, y no más de dos de la misma conversación. `weights`: lo
+// que pesa cada una; las que falten, 1.
+QList<PastTalk> bestTalks(const QList<PastTalk>& found, const QStringList& words, int most,
+                          const QList<double>& weights = {});
 
 // El trozo de `text`, de unos `length` caracteres, donde salen más palabras.
 QString passage(const QString& text, const QStringList& words, int length);

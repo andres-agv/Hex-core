@@ -75,7 +75,7 @@ struct Rig {
     }
     QString answer() const { return last(MessageModel::TextRole).toString(); }
     QString recall(const QString& query, const QString& from = {}, const QString& to = {}) {
-        return service.recall({query, from, to, 0, 20000}).text;
+        return service.recall({query, {}, from, to, 0, 20000}).text;
     }
 };
 
@@ -89,16 +89,50 @@ private slots:
     void quedanLasPalabrasQueDicenDeQueVa_data() {
         QTest::addColumn<QString>("query");
         QTest::addColumn<QStringList>("words");
-        QTest::newRow("pregunta") << "¿Qué dijimos ayer de las recetas de pan?" << QStringList{"recet", "pan"};
+        QTest::newRow("pregunta") << "¿Qué dijimos ayer de las recetas de pan?" << QStringList{"recetas", "pan"};
         QTest::newRow("inglés") << "what did I tell you about the car?" << QStringList{"car"};
-        QTest::newRow("acentos") << "Íñigo celíaco" << QStringList{"inigo", "celia"};
+        QTest::newRow("acentos") << "Íñigo celíaco" << QStringList{"inigo", "celiaco"};
         QTest::newRow("números") << "GTX 1080 v2" << QStringList{"gtx", "1080", "v2"};
+        QTest::newRow("corriente con otra") << "el nombre del gato" << QStringList{"gato"};
+        QTest::newRow("solo corriente") << "¿qué nombre dijimos?" << QStringList{"nombre"};
         QTest::newRow("solo relleno") << "¿de qué hablamos la semana pasada?" << QStringList{};
         QTest::newRow("vacía") << "" << QStringList{};
     }
     void quedanLasPalabrasQueDicenDeQueVa() {
         QFETCH(QString, query);
         QTEST(recallWords(query), "words");
+    }
+
+    // «consumo» encontraba «consulta», y el modelo contestaba con esa charla.
+    void noBastaConQueEmpiecenIgual_data() {
+        QTest::addColumn<QString>("query");
+        QTest::addColumn<QString>("said");
+        QTest::addColumn<bool>("same");
+        QTest::newRow("consumo/consulta") << "consumo" << "consulta con DuckDB" << false;
+        QTest::newRow("capital/capítulos") << "capital" << "tiene capítulos cortos" << false;
+        QTest::newRow("casa/casado") << "casa" << "está casado" << false;
+        QTest::newRow("pan/pantalla") << "pan" << "sube la pantalla" << false;
+        QTest::newRow("ram/rama") << "RAM" << "una rama de git" << false;
+        QTest::newRow("hermana/hermano") << "hermana" << "mi hermano" << false;
+        QTest::newRow("plural") << "recetas" << "una receta" << true;
+        QTest::newRow("plural con e") << "canción" << "las canciones" << true;
+        QTest::newRow("verbo y nombre") << "consumo" << "para consumir menos" << true;
+        QTest::newRow("multa/multado") << "multa" << "me han multado" << true;
+        QTest::newRow("dos formas") << "arreglaba" << "hay que arreglar" << true;
+        QTest::newRow("compra/comprar") << "compra" << "quiero comprar" << true;
+        QTest::newRow("inglés") << "printer" << "my printers" << true;
+        QTest::newRow("acentos") << "calefacción" << "la CALEFACCION" << true;
+    }
+    void noBastaConQueEmpiecenIgual() {
+        QFETCH(QString, query);
+        QFETCH(QString, said);
+        QFETCH(bool, same);
+        QCOMPARE(wordsIn(said, recallWords(query)) > 0, same);
+        // Y llega hasta el índice.
+        Rig rig;
+        QVERIFY(rig.open());
+        past(rig.conversations, said, QStringLiteral("vale"));
+        QCOMPARE(rig.recall(query).contains(QStringLiteral("You: \"vale\"")), same);
     }
 
     void primeroLoQueLlevaMasPalabras() {
@@ -111,6 +145,16 @@ private slots:
         QCOMPARE(best.size(), 2);
         QCOMPARE(best.at(0).conversation, 2);
         QCOMPARE(best.at(1).conversation, 3);
+    }
+
+    // «RAM proyecto»: la que habla de la RAM, y no las mil de proyectos.
+    void pesaMasLaPalabraRara() {
+        const QStringList words{QStringLiteral("ram"), QStringLiteral("proyecto")};
+        const QList<PastTalk> found{talk(1, QStringLiteral("el proyecto uno")), talk(2, QStringLiteral("la ram"))};
+        QCOMPARE(bestTalks(found, words, 4).size(), 2);
+        const QList<PastTalk> best = bestTalks(found, words, 4, {5.0, 0.5});
+        QCOMPARE(best.size(), 1);
+        QCOMPARE(best.first().conversation, 2);
     }
 
     void noMasDeDosDeLaMismaConversacion() {
@@ -157,6 +201,51 @@ private slots:
         QVERIFY(store.talksAbout({QStringLiteral("horno"), QStringLiteral("centeno")}, true).isEmpty());
         // Nada de lo que se escriba rompe la búsqueda.
         QVERIFY(store.talksAbout({QStringLiteral("\"*"), QStringLiteral("AND"), QStringLiteral("a:b(")}, false).isEmpty());
+    }
+
+    void loRaroPesaMas() {
+        ConversationStore store;
+        QVERIFY(store.open(QStringLiteral(":memory:")));
+        for (int i = 0; i < 20; ++i)
+            past(store, QStringLiteral("mi proyecto"), i == 3 ? QStringLiteral("la caldera") : QStringLiteral("vale"));
+        const QList<double> weights =
+            store.rarity({QStringLiteral("proyecto"), QStringLiteral("calder"), QStringLiteral("nunca"), QStringLiteral("*")});
+        QCOMPARE(weights.size(), 4);
+        QVERIFY(weights.at(0) > 0 && weights.at(1) > weights.at(0) * 2 && weights.at(2) > weights.at(1));
+    }
+
+    // Renombrada: esa palabra no se dijo dentro.
+    void encuentraPorElTitulo() {
+        Rig rig;
+        QVERIFY(rig.open());
+        qint64 conversation = 0;
+        past(rig.conversations, QStringLiteral("Quiero ver Saturno"), QStringLiteral("Un reflector de 130 mm"),
+             QStringLiteral("chat"), &conversation);
+        QVERIFY(rig.conversations.renameConversation(conversation, QStringLiteral("Primer Telescópio (casa)")));
+        const QString text = rig.recall(QStringLiteral("telescopios"));
+        QVERIFY2(text.contains(QStringLiteral("reflector de 130")), qPrintable(text));
+        TalkFilter filter;
+        filter.except = conversation;
+        QVERIFY(rig.conversations.talksAbout({QStringLiteral("telescop")}, false, filter).isEmpty());
+        QVERIFY(rig.conversations.talksAbout({QStringLiteral("scopio")}, false).isEmpty());
+    }
+
+    void loOlvidadoTampocoVuelvePorElTitulo() {
+        Rig rig;
+        QVERIFY(rig.open());
+        qint64 conversation = 0;
+        past(rig.conversations, QStringLiteral("¿Qué vacunas tocan?"), QStringLiteral("La rabia"), QStringLiteral("chat"),
+             &conversation);
+        past(rig.conversations, QStringLiteral("¿Qué moto me compro?"), QStringLiteral("Una de 125"));
+        QVERIFY(rig.conversations.renameConversation(conversation, QStringLiteral("Mi perro Toby")));
+        QVERIFY(rig.recall(QStringLiteral("Toby")).contains(QStringLiteral("rabia")));
+        QVERIFY(rig.service.add(QStringLiteral("Mi perro se llama Toby")));
+        // El título no dice «llama»: con eso no basta para saber que es lo mismo.
+        QCOMPARE(rig.conversations.messagesSaying({QStringLiteral("perro"), QStringLiteral("toby")}).size(), 1);
+        QVERIFY(rig.conversations.renameConversation(conversation, QStringLiteral("Mi perro se llama Toby")));
+        QVERIFY(rig.service.forget(rig.memory.facts(FactState::Confirmed).first().id));
+        QCOMPARE(rig.memory.hiddenMessages().size(), 1);
+        QVERIFY(!rig.recall(QStringLiteral("Toby")).contains(QStringLiteral("Mi perro")));
     }
 
     void elIndiceSigueALosMensajes() {
@@ -283,6 +372,50 @@ private slots:
         QVERIFY(prompt.contains(QStringLiteral("You: \"cuatro\"")));
         QVERIFY(!prompt.contains(QStringLiteral("You: \"nueve\"")));
         QVERIFY(prompt.contains(QStringLiteral("2 searches per message is the most")));
+    }
+
+    // «gato nombre» sacaba el nombre de otra cosa, y el modelo lo daba por el del gato.
+    void unaPalabraCorrienteNoBasta() {
+        Rig rig;
+        QVERIFY(rig.open());
+        past(rig.conversations, QStringLiteral("¿Qué nombre le pongo al motor?"), QStringLiteral("FARO es buen nombre"));
+        QVERIFY(rig.recall(QStringLiteral("gato nombre")).startsWith(QStringLiteral("Nothing was found")));
+        QVERIFY(rig.recall(QStringLiteral("nombre")).contains(QStringLiteral("FARO")));
+    }
+
+    // Si no sale a la primera, el modelo da otras palabras: también en una lista.
+    void conOtrasPalabrasLoEncuentra_data() {
+        QTest::addColumn<QString>("others");
+        QTest::newRow("texto") << "\"moto furgoneta motor\"";
+        QTest::newRow("lista") << "[\"moto\",\"furgoneta\",\"motor\"]";
+    }
+    void conOtrasPalabrasLoEncuentra() {
+        QFETCH(QString, others);
+        Rig rig;
+        QVERIFY(rig.open());
+        past(rig.conversations, QStringLiteral("La furgoneta no arranca"), QStringLiteral("Mira los calentadores"));
+        QVERIFY(rig.start({recallCall(QStringLiteral("coche")),
+                           QStringLiteral("{\"name\":\"recall\",\"arguments\":{\"query\":\"coche\",\"other_words\":%1}}")
+                               .arg(others)}));
+        QVERIFY(rig.say(QStringLiteral("¿Qué me dijiste del coche?")));
+        const QString prompt = rig.answer();
+        QVERIFY2(prompt.contains(QStringLiteral("with other_words filled in")), qPrintable(prompt));
+        QVERIFY2(prompt.contains(QStringLiteral("You: \"Mira los calentadores\"")), qPrintable(prompt));
+        // Ya no puede buscar más: no se le vuelve a pedir.
+        QVERIFY(prompt.contains(QStringLiteral("tell the person that you do not find it")));
+    }
+
+    // Repetir las mismas no gasta la segunda búsqueda; insistir, sí.
+    void lasMismasPalabrasNoCuentan() {
+        Rig rig;
+        QVERIFY(rig.open());
+        past(rig.conversations, QStringLiteral("La furgoneta no arranca"), QStringLiteral("Mira los calentadores"));
+        QVERIFY(rig.start({recallCall(QStringLiteral("coche rojo")), recallCall(QStringLiteral("coche")),
+                           recallCall(QStringLiteral("furgoneta"))}));
+        QVERIFY(rig.say(QStringLiteral("¿Qué me dijiste del coche?")));
+        const QString prompt = rig.answer();
+        QVERIFY2(prompt.contains(QStringLiteral("those are the words you already used")), qPrintable(prompt));
+        QVERIFY2(prompt.contains(QStringLiteral("You: \"Mira los calentadores\"")), qPrintable(prompt));
     }
 
     void conPocoContextoNoEsta() {

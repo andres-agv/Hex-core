@@ -85,10 +85,12 @@ struct PersonMessage {
 // Lo que el modelo busca en las conversaciones anteriores.
 struct RecallRequest {
     QString query;
+    QString others; // otras palabras para lo mismo, si con las primeras no salió
     QString from;   // «2026-12-24», o vacío
     QString to;     // ese día entra
     qint64 conversation = 0;  // la de ahora: esa ya la tiene delante
     int room = 0;   // los caracteres que caben
+    bool last = false;  // si ya no puede buscar otra vez con este mensaje
 };
 
 // Lo que se le contesta al modelo.

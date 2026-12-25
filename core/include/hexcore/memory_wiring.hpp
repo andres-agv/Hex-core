@@ -26,6 +26,7 @@ inline void attachMemory(ChatSession& chat, memory::MemoryService& memory, Conve
                               return store->talksAbout(words, false, filter);
                           },
                           [store](const TalkFilter& filter) { return store->talksOn(filter); },
+                          [store](const QStringList& words) { return store->rarity(words); },
                           [store](const QStringList& words) { return store->messagesSaying(words); });
     QObject::connect(&chat, &ChatSession::backgroundFinished, &memory, &memory::MemoryService::backgroundFinished,
                      Qt::QueuedConnection);

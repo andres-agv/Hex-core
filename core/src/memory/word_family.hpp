@@ -10,6 +10,10 @@ namespace hexcore::memory {
 // que empiecen igual: «hermano» no es «hermana», ni «correo», «correr».
 bool sameWord(const QString& one, const QString& other);
 
+// La misma conjugada («multa» y «multado», «programando» y «programación»), sin
+// mirar de qué tema es: «consumo» no es «consulta».
+bool sameRoot(const QString& one, const QString& other);
+
 // De la misma familia («programado», «programando», «programación») o del mismo
 // tema («arduino» y «cuda», «chucho» y «perro»). Es una pista más floja.
 bool sameFamily(const QString& one, const QString& other);

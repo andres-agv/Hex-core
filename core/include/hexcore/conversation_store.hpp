@@ -96,11 +96,15 @@ public:
     // Lo que escribió la persona en ese mensaje; vacío si no existe o no es suyo.
     QString messageText(qint64 conversation, qint64 message) const;
     // Lo que se dijo en las conversaciones del chat con palabras que empiezan
-    // así, por parecido: con `all`, todas en un mismo mensaje; si no, alguna.
+    // así, por parecido: con `all`, todas en un mismo mensaje; si no, alguna. De
+    // las que las llevan en el título y no en lo que se dijo, cómo empezaron.
     QList<PastTalk> talksAbout(const QStringList& beginnings, bool all, const TalkFilter& filter = {}) const;
+    // Lo que dice cada una de qué va algo: más cuantos menos mensajes la llevan.
+    // Siempre más de cero.
+    QList<double> rarity(const QStringList& beginnings) const;
     // Todos los que llevan todas esas palabras (`statementWords`: con espacios, es
     // una frase seguida), sin tope ni texto: lo que escribió la persona o, si lo
-    // dice la respuesta, a qué contesta.
+    // dice la respuesta, a qué contesta. Si lo dice el título, el primero.
     QList<MessagePlace> messagesSaying(const QStringList& words) const;
     // Las conversaciones del chat en las que la persona escribió esos días, de
     // la última a la primera; sin `question` ni lo que se dijo.
@@ -153,6 +157,7 @@ public:
 
 private:
     void prepareIndex();
+    void addTitled(QList<PastTalk>& talks, const QStringList& beginnings, const TalkFilter& filter) const;
     bool wrote(bool ok, const QString& why);
     bool insertDocuments(qint64 message, const QList<StoredDocument>& documents, QString* why);
 

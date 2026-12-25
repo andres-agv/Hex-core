@@ -49,10 +49,11 @@ public:
     using MessageReader = std::function<QString(qint64 conversation, qint64 message)>;
 
     // Lo que se dijo en otras conversaciones, con alguna palabra que empiece
-    // así, las conversaciones de unos días y todos los mensajes que llevan todas
-    // las palabras (para olvidarlos).
+    // así, las conversaciones de unos días, lo que pesa cada palabra y todos los
+    // mensajes que llevan todas las palabras (para olvidarlos).
     using FindTalks = std::function<QList<PastTalk>(const QStringList& words, const TalkFilter& filter)>;
     using ListTalks = std::function<QList<PastTalk>(const TalkFilter& filter)>;
+    using WeighWords = std::function<QList<double>(const QStringList& words)>;
     using FindMessages = std::function<QList<MessagePlace>(const QStringList& words)>;
 
     // El almacén es de quien llama y debe vivir más que el servicio.
@@ -60,7 +61,7 @@ public:
 
     void setRunner(Runner run, ReadyCheck ready);
     void setMessageReader(MessageReader read);
-    void setArchive(FindTalks find, ListTalks list, FindMessages saying);
+    void setArchive(FindTalks find, ListTalks list, WeighWords weigh, FindMessages saying);
 
     bool enabled() const { return m_enabled; }
     void setEnabled(bool enabled);
@@ -137,6 +138,7 @@ private:
     MessageReader m_read;
     FindTalks m_find;
     ListTalks m_list;
+    WeighWords m_weigh;
     FindMessages m_saying;
     bool m_enabled = true;
     qint64 m_job = 0;     // el trabajo en marcha

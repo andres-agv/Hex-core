@@ -7,6 +7,8 @@
 
 #include "hexcore/chat_tool.hpp"
 
+#include <QSet>
+
 namespace hexcore::detail {
 
 class RecallTool : public ChatTool {
@@ -24,11 +26,17 @@ public:
     ToolActivity afterwards() const override;
     QString unavailable() const override;
 
-    void beginMessage() override { m_searches = 0; }
+    void beginMessage() override {
+        m_searches = 0;
+        m_looked.clear();
+        m_repeated = false;
+    }
     void run(const ToolCall& call, const ToolContext& context) override;
 
 private:
     int m_searches = 0;
+    QSet<QString> m_looked;  // las palabras y las fechas con que se ha buscado
+    bool m_repeated = false; // ya se le dijo que eran las mismas palabras
 };
 
 }

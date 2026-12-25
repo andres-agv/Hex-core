@@ -452,13 +452,25 @@ que portar.
   sin copia del texto, al día con disparadores dentro del fichero, y se crea al
   abrir si falta, sin subir `user_version`; sin él, todo va igual menos buscar.
   Con 20 000 mensajes tarda unos milisegundos. `recall.hpp` tiene lo puro: con
-  qué palabras (el principio de cada una, sin relleno), qué trozos (pregunta y
+  qué palabras (sin relleno; al índice, el principio de cada una, y luego solo
+  vale la misma en otra forma, `sameRoot`: con «consumo» salía «consulta», y el
+  modelo contestaba con esa charla), qué trozos (pregunta y
   respuesta juntas, los que llevan más palabras, dos por conversación) y el
-  texto. No mira el agente ni la conversación en curso. Solo con fechas, la
-  lista de lo que se habló esos días. Si no sale nada, los títulos de las
-  últimas (o de esos días): el índice busca palabras, y que «el coche» era «la
-  furgoneta» lo ve el modelo. Pedirle sinónimos de entrada salió peor: rellenaba
-  la búsqueda y dejaba de encontrar «¿de qué hablamos ayer?». Con el Qwen 3.5 9B
+  texto. Cada palabra pesa según lo rara que sea (`rarity`), y las que salen en
+  todas partes no cuentan si hay otras: «gato nombre» traía el nombre del motor y
+  el modelo lo daba por el del gato. También mira los títulos: valen los que puso
+  la persona, porque los otros son su primer mensaje; por eso olvidar algo mira
+  también los títulos. No mira el agente ni la conversación en curso. Solo con
+  fechas, la lista de lo que se habló esos días.
+  El índice busca palabras, y que «el coche» era «la furgoneta» lo ve el modelo:
+  con lo que devuelve la primera búsqueda se le pide que, si no es eso, busque otra
+  vez con `other_words`, seis palabras nuevas para lo mismo. En la segunda ya no se
+  le pide, y repetir las mismas no la gasta. No de entrada: rellenaba la búsqueda y
+  dejaba de encontrar «¿de qué hablamos ayer?». Tampoco sirve decirle qué palabras
+  no salen: con la respuesta delante, decía que no la encontraba. Con 1087 charlas
+  inventadas y el 9B, preguntando con otras palabras acierta 12 de 24 (antes, 4);
+  de 20 cosas que no se hablaron, en una contestó con otra charla parecida (la
+  piscina por la pecera). Las que necesitan la segunda búsqueda tardan 1 o 2 s más. Con el Qwen 3.5 9B
   (`HEXCORE_RECALL=3`, `test_runtime_real buscaEnLoHablado`): busca 33 de 33
   veces que debe, 3 de 24 sin motivo, y 43 de 45 respuestas buenas. Lo olvidado no vuelve por ahí: al olvidar
   un recuerdo se apuntan en `memory.db` (`hidden_messages`, solo los ids) los

@@ -14,6 +14,17 @@ bool fromVerb(const QString& verb, const QString& word) {
            word.startsWith(QStringView(verb).chopped(2));
 }
 
+// «multa» y «multado», «compra» y «comprar»: `word` es `base` y un final de
+// verbo. Con las de cuatro letras no, que «casado» no es de «casa».
+bool conjugates(const QString& base, const QString& word) {
+    static const QStringList kEndings = {
+        QStringLiteral("r"),  QStringLiteral("n"),  QStringLiteral("do"),  QStringLiteral("da"),  QStringLiteral("ba"),
+        QStringLiteral("ban"), QStringLiteral("ndo"), QStringLiteral("mo"), QStringLiteral("ron"), QStringLiteral("me"),
+        QStringLiteral("te"), QStringLiteral("se"), QStringLiteral("rme"), QStringLiteral("rse"), QStringLiteral("rte"),
+        QStringLiteral("ing"), QStringLiteral("ed")};
+    return base.size() >= 5 && word.startsWith(base) && kEndings.contains(word.mid(base.size()));
+}
+
 struct Stem {
     QString text;
     bool english = false;
@@ -105,13 +116,15 @@ bool sameWord(const QString& one, const QString& other) {
            fromVerb(one, other) || fromVerb(other, one);
 }
 
-bool sameFamily(const QString& one, const QString& other) {
-    if (sameWord(one, other))
+bool sameRoot(const QString& one, const QString& other) {
+    if (sameWord(one, other) || conjugates(one, other) || conjugates(other, one))
         return true;
     const Stem mine = verbStem(one), theirs = verbStem(other);
-    if ((!mine.text.isEmpty() && mine.text == theirs.text) || endsStem(mine, other) || endsStem(theirs, one))
-        return true;
-    return (themesOf(one) & themesOf(other)) != 0;
+    return (!mine.text.isEmpty() && mine.text == theirs.text) || endsStem(mine, other) || endsStem(theirs, one);
+}
+
+bool sameFamily(const QString& one, const QString& other) {
+    return sameRoot(one, other) || (themesOf(one) & themesOf(other)) != 0;
 }
 
 }

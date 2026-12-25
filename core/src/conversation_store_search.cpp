@@ -10,6 +10,9 @@
 #include <QSqlQuery>
 #include <QVariant>
 
+#include <algorithm>
+#include <cmath>
+
 #include "text_fold.hpp"
 
 namespace hexcore {
@@ -61,6 +64,16 @@ QString sayingText(const QStringList& words) {
                                                           ? QStringLiteral("\"*") : QStringLiteral("\"")));
     }
     return terms.join(QStringLiteral(" AND "));
+}
+
+// Un título sin acentos y con las palabras separadas por un espacio, también al
+// principio y al final: así se mira si alguna empieza o es de una manera.
+QString spacedTitle(const QString& title) {
+    QString out = QLatin1Char(' ') + detail::fold(title) + QLatin1Char(' ');
+    for (QChar& c : out)
+        if (!c.isLetterOrNumber())
+            c = QLatin1Char(' ');
+    return out.simplified().prepend(QLatin1Char(' ')).append(QLatin1Char(' '));
 }
 
 // El mensaje de la persona al que pertenece `m`: él mismo o el que contesta.
@@ -143,6 +156,8 @@ QList<PastTalk> ConversationStore::talksAbout(const QStringList& beginnings, boo
         seen.insert(talk.question);
         talks.append(talk);
     }
+    if (!all)
+        addTitled(talks, beginnings, filter);
     QSqlQuery text(QSqlDatabase::database(m_connection, false));
     text.prepare(QStringLiteral("SELECT id, role, text, created_at FROM messages"
                                 " WHERE conversation_id = ? AND id >= ? ORDER BY id LIMIT 2"));
@@ -164,6 +179,60 @@ QList<PastTalk> ConversationStore::talksAbout(const QStringList& beginnings, boo
     return talks;
 }
 
+// El título sale del primer mensaje, pero la persona lo puede cambiar: lo que
+// puso ahí es como llama ella a esa charla, aunque no se dijera dentro.
+void ConversationStore::addTitled(QList<PastTalk>& talks, const QStringList& beginnings,
+                                  const TalkFilter& filter) const {
+    QStringList starts;
+    for (const QString& word : beginnings)
+        starts.append(QLatin1Char(' ') + detail::fold(word));
+    QSet<qint64> found;
+    for (const PastTalk& talk : std::as_const(talks))
+        found.insert(talk.question);
+    QSqlQuery query(QSqlDatabase::database(m_connection, false));
+    query.setForwardOnly(true);
+    query.prepare(QStringLiteral(
+        "SELECT c.id, c.title, c.created_at, m.id FROM conversations c JOIN messages m ON m.id = %1"
+        " WHERE c.mode = 'chat' AND c.id <> ? AND m.role = 'user' AND m.created_at >= ? AND m.created_at < ?"
+        " ORDER BY c.id DESC").arg(QLatin1String(kOpening)));
+    query.addBindValue(filter.except);
+    query.addBindValue(stamp(filter.from, QStringLiteral("0")));
+    query.addBindValue(stamp(filter.to, QStringLiteral("9999")));
+    int added = 0;
+    for (bool more = query.exec() && query.next(); more && added < filter.limit; more = query.next()) {
+        const QString title = spacedTitle(query.value(1).toString());
+        const auto says = [&](const QString& start) { return title.contains(start); };
+        if (found.contains(query.value(3).toLongLong()) || !std::any_of(starts.cbegin(), starts.cend(), says))
+            continue;
+        PastTalk talk;
+        talk.conversation = query.value(0).toLongLong();
+        talk.title = query.value(1).toString();
+        talk.opened = parse(query.value(2));
+        talk.opening = talk.question = query.value(3).toLongLong();
+        talks.append(talk);
+        ++added;
+    }
+}
+
+QList<double> ConversationStore::rarity(const QStringList& beginnings) const {
+    QList<double> out(beginnings.size(), 1.0);
+    if (!isOpen() || !m_indexed)
+        return out;
+    QSqlQuery query(QSqlDatabase::database(m_connection, false));
+    const double all = query.exec(QStringLiteral("SELECT COUNT(*) FROM messages")) && query.next()
+                           ? query.value(0).toDouble() : 0;
+    query.prepare(QStringLiteral("SELECT COUNT(*) FROM messages_fts WHERE messages_fts MATCH ?"));
+    for (qsizetype i = 0; i < beginnings.size(); ++i) {
+        const QString match = matchText({beginnings.at(i)}, false);
+        query.addBindValue(match);
+        if (!match.isEmpty() && query.exec() && query.next()) {
+            const double with = query.value(0).toDouble();
+            out[i] = std::log(1.0 + (std::max(all, with) - with + 0.5) / (with + 0.5));
+        }
+    }
+    return out;
+}
+
 QList<MessagePlace> ConversationStore::messagesSaying(const QStringList& words) const {
     QList<MessagePlace> places;
     const QString match = sayingText(words);
@@ -176,11 +245,26 @@ QList<MessagePlace> ConversationStore::messagesSaying(const QStringList& words) 
         " JOIN conversations c ON c.id = m.conversation_id WHERE messages_fts MATCH ? AND c.mode = 'chat'")
                       .arg(QLatin1String(kQuestion)));
     query.addBindValue(match);
-    if (!query.exec())
-        return places;
-    while (query.next())
-        if (const qint64 message = query.value(0).toLongLong(); message > 0)
+    QSet<qint64> found;
+    for (bool more = query.exec() && query.next(); more; more = query.next())
+        if (const qint64 message = query.value(0).toLongLong(); message > 0) {
+            found.insert(message);
             places.append({message, query.value(1).toLongLong()});
+        }
+    // Y las que lo llevan en el título que les puso la persona: con su primer
+    // mensaje se esconde también el título.
+    QStringList parts;
+    for (const QString& word : words)
+        parts.append(QLatin1Char(' ') + detail::fold(word) +
+                     (word.size() > 4 && !word.contains(QLatin1Char(' ')) ? QString() : QStringLiteral(" ")));
+    for (bool more = query.exec(QStringLiteral("SELECT c.id, c.title, %1 FROM conversations c WHERE c.mode = 'chat'")
+                                    .arg(QLatin1String(kOpening))) && query.next(); more; more = query.next()) {
+        const QString title = spacedTitle(query.value(1).toString());
+        const auto says = [&](const QString& part) { return title.contains(part); };
+        if (const qint64 opening = query.value(2).toLongLong();
+            opening > 0 && !found.contains(opening) && std::all_of(parts.cbegin(), parts.cend(), says))
+            places.append({opening, query.value(0).toLongLong()});
+    }
     return places;
 }
 

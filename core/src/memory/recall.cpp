@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "../text_fold.hpp"
+#include "word_family.hpp"
 
 namespace hexcore::memory {
 
@@ -41,24 +42,29 @@ QSet<QString> wordSet(const char* list) {
     return QSet<QString>(all.cbegin(), all.cend());
 }
 
-// Cómo empieza, para que valga en plural y conjugada: «recetas» encuentra
-// «receta» y «recetario», y «cocinar», «cocina» y «cocinamos».
-QString beginning(const QString& word) {
-    if (word.front().isDigit())
-        return word;
-    if (word.size() >= 7)
-        return word.chopped(2);
+QString singular(const QString& word) {
     return word.size() >= 4 && word.endsWith(QLatin1Char('s')) ? word.chopped(1) : word;
 }
 
-// Dónde sale cada palabra: posición en `folded` y cuál es.
+// Dónde sale cada palabra, también en plural o conjugada: posición en `folded` y
+// cuál es. Que empiecen igual no basta: con «consumo» salía «consulta», y el
+// modelo contestaba con una charla que no tenía que ver.
 QList<std::pair<qsizetype, int>> places(const QString& folded, const QStringList& words) {
+    QStringList wanted;
+    for (const QString& word : words)
+        wanted.append(singular(word));
     QList<std::pair<qsizetype, int>> out;
-    for (int i = 0; i < words.size(); ++i)
-        for (qsizetype at = folded.indexOf(words.at(i)); at >= 0; at = folded.indexOf(words.at(i), at + 1))
-            if (at == 0 || !folded.at(at - 1).isLetterOrNumber())
-                out.append({at, i});
-    std::sort(out.begin(), out.end());
+    for (qsizetype at = 0; at < folded.size(); ++at) {
+        const qsizetype from = at;
+        while (at < folded.size() && folded.at(at).isLetterOrNumber())
+            ++at;
+        if (at == from)
+            continue;
+        const QString said = singular(folded.mid(from, at - from));
+        for (int i = 0; i < wanted.size(); ++i)
+            if (said == wanted.at(i) || (said.startsWith(QStringView(wanted.at(i)).left(3)) && sameRoot(said, wanted.at(i))))
+                out.append({from, i});
+    }
     return out;
 }
 
@@ -110,13 +116,24 @@ bool isCommonWord(const QString& folded) {
 
 QStringList recallWords(const QString& query) {
     QStringList out;
-    for (const QString& word : foldedWords(query)) {
-        if (isFillerWord(word))
+    const QStringList all = foldedWords(query);
+    // Con «gato nombre» no vale una charla que solo diga «nombre».
+    const bool tells = std::any_of(all.cbegin(), all.cend(),
+                                   [](const QString& word) { return !isFillerWord(word) && !isCommonWord(word); });
+    for (const QString& word : all) {
+        if (isFillerWord(word) || (tells && isCommonWord(word)))
             continue;
-        const QString start = beginning(word);
-        if (!out.contains(start) && out.size() < kMostWords)
-            out.append(start);
+        const auto same = [&](const QString& other) { return singular(other) == singular(word); };
+        if (out.size() < kMostWords && std::none_of(out.cbegin(), out.cend(), same))
+            out.append(word);
     }
+    return out;
+}
+
+QStringList beginnings(const QStringList& words) {
+    QStringList out;
+    for (const QString& word : words)
+        out.append(word.size() >= 7 && !word.front().isDigit() ? word.chopped(2) : singular(word));
     return out;
 }
 
@@ -146,10 +163,20 @@ int wordsIn(const QString& text, const QStringList& words) {
     return int(found.size());
 }
 
-QList<PastTalk> bestTalks(const QList<PastTalk>& found, const QStringList& words, int most) {
-    QList<std::pair<int, PastTalk>> scored;
-    for (const PastTalk& talk : found)
-        scored.append({wordsIn(talk.asked + QLatin1Char('\n') + talk.answered, words), talk});
+QList<PastTalk> bestTalks(const QList<PastTalk>& found, const QStringList& words, int most,
+                          const QList<double>& weights) {
+    QList<std::pair<double, PastTalk>> scored;
+    for (const PastTalk& talk : found) {
+        const QString said = detail::fold(QStringList{talk.title, talk.asked, talk.answered}.join(QLatin1Char('\n')));
+        QSet<int> inside;
+        double score = 0;
+        for (const auto& [at, word] : places(said, words)) {
+            if (!inside.contains(word))
+                score += weights.value(word, 1.0);
+            inside.insert(word);
+        }
+        scored.append({score, talk});
+    }
     std::stable_sort(scored.begin(), scored.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
     QList<PastTalk> out;
     QHash<qint64, int> taken;

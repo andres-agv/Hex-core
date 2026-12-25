@@ -27,12 +27,17 @@ const int kTitlesChars = 2400;
 const int kMostChars = 3200;
 // Con menos no cabe ni un trozo.
 const int kLeastChars = 700;
+// Buscando por palabras, «el coche» no encuentra «la furgoneta»: otras palabras
+// las sabe el modelo. Se le piden después y no de entrada, que rellenaba.
+const char* kOtherWords =
+    "call recall once more, with other_words filled in: six words that could have been written instead";
 
 }
 
-void MemoryService::setArchive(FindTalks find, ListTalks list, FindMessages saying) {
+void MemoryService::setArchive(FindTalks find, ListTalks list, WeighWords weigh, FindMessages saying) {
     m_find = std::move(find);
     m_list = std::move(list);
+    m_weigh = std::move(weigh);
     m_saying = std::move(saying);
 }
 
@@ -52,7 +57,7 @@ NoteAnswer MemoryService::recall(const RecallRequest& request) {
     if (filter.to.isValid())
         filter.to = filter.to.addDays(1);
     const bool dated = filter.from.isValid() || filter.to.isValid();
-    const QStringList words = recallWords(request.query);
+    const QStringList words = recallWords(request.query + QLatin1Char(' ') + request.others);
     if (words.isEmpty() && !dated)
         return {Outcome::Failed, QStringLiteral("Error: not searched. Give in query the names or things that were talked "
                                                 "about, or the dates in from and to.")};
@@ -64,6 +69,7 @@ NoteAnswer MemoryService::recall(const RecallRequest& request) {
                                                : QStringLiteral("There are no earlier conversations on those days. Say "
                                                                 "so; do not guess.")};
     }
+    const QStringList starts = beginnings(words);
     // Lo que sabe de la persona y no le cabe delante.
     QString notes;
     int count = 0;
@@ -76,21 +82,30 @@ NoteAnswer MemoryService::recall(const RecallRequest& request) {
         }
     if (!notes.isEmpty())
         notes = QStringLiteral("Also in their profile:") + notes;
-    const QList<PastTalk> talks = bestTalks(withoutForgotten(m_find(words, filter)), words, kMostTalks);
+    const QList<PastTalk> talks = bestTalks(withoutForgotten(m_find(starts, filter)), words, kMostTalks,
+                                            m_weigh ? m_weigh(starts) : QList<double>());
+    const QString after =
+        request.last ? QStringLiteral("If none of these is about what they ask, tell the person that you do not find it; "
+                                      "do not guess what was said.")
+                     : QStringLiteral("If none of these is about what they ask, do not give up yet: %1.")
+                           .arg(QLatin1String(kOtherWords));
     QStringList text;
-    if (const QString found = talksText(talks, words, room - int(notes.size())); !found.isEmpty())
+    if (const QString found = talksText(talks, words, room - int(notes.size() + after.size())); !found.isEmpty())
         text.append(found);
+    if (!text.isEmpty())
+        text.append(after);
     if (!notes.isEmpty())
         text.append(notes);
     if (text.isEmpty()) {
         const QString missed = QStringLiteral("Nothing was found in earlier conversations%1 with \"%2\".")
                                    .arg(dated ? QStringLiteral(" on those days") : QString(),
                                         request.query.simplified().left(200));
-        const QString titles = titlesText(
+        const QString titles = request.last ? QString() : titlesText(
             missed + QStringLiteral(" These are the titles of the %1. If one is about the same thing under another "
-                                    "name, search once more with the words of that title. If none is, tell the person "
-                                    "that you do not find it; do not guess what was said.")
-                         .arg(dated ? QStringLiteral("conversations on those days") : QStringLiteral("latest ones")),
+                                    "name, call recall once more with the words of that title. If none is, do not give "
+                                    "up yet: %2.")
+                         .arg(dated ? QStringLiteral("conversations on those days") : QStringLiteral("latest ones"),
+                              QLatin1String(kOtherWords)),
             withoutForgotten(m_list(filter)).mid(0, kLastTitles), std::min(kTitlesChars, room));
         return {Outcome::Done, !titles.isEmpty() ? titles
                                                  : missed + QStringLiteral(" Tell the person that you do not find it; "
