@@ -3,17 +3,19 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import HexCore.Backend
 
-// Configuración › Modelos: el catálogo, con una pestaña para los de texto y
-// otra para los de imagen; cada modelo con sus versiones y su descarga.
+// Configuración › Modelos: el catálogo, con una pestaña para los de texto, otra
+// para los de imagen y otra para los de video; cada modelo con sus versiones y su
+// descarga.
 SettingsPage {
     id: page
     objectName: "modelsPage"
     required property AppSettings settings
     required property ModelLibrary models
+    required property EngineManager engineManager
     // Pide elegir los bajados de ese tipo en Motor y modelo.
     signal chooseRequested(string kind)
 
-    // La pestaña de la biblioteca: «text» (modelos de chat) o «image».
+    // La pestaña de la biblioteca: «text» (modelos de chat), «image» o «video».
     property string libraryKind: "text"
     // El modelo del catálogo que está abierto (su id), o ninguno.
     property string openModel: ""
@@ -115,7 +117,7 @@ SettingsPage {
         Layout.fillWidth: true
         Layout.topMargin: 16
         spacing: 12
-        // Texto o imagen: cada pestaña con sus modelos, descargas y variantes.
+        // Texto, imagen o video: cada pestaña con sus modelos, descargas y variantes.
         SegmentBar {
             Segment {
                 objectName: "libraryText"
@@ -330,6 +332,16 @@ SettingsPage {
                             visible: text !== ""
                             color: card.m.fits ? Theme.textDim : Theme.danger
                             text: page.fitNote(card.m)
+                        }
+                        // Lo pide un motor más nuevo que el que hay: antes de bajarlo.
+                        SettingsNote {
+                            objectName: "catalogEngine"
+                            Layout.fillWidth: true
+                            visible: { page.engineManager.installedVersion; return card.v.minEngine !== "" && Helpers.samePath(page.settings.runtimePath, page.engineManager.installedRuntime)
+                                              && page.engineManager.olderThan(card.v.minEngine) }
+                            color: Theme.danger
+                            text: qsTr("It needs engine %1 or later and yours is %2: update it in Settings › Updates.")
+                                .arg(card.v.minEngine).arg(page.engineManager.installedVersion)
                         }
                         SettingsNote {
                             Layout.fillWidth: true

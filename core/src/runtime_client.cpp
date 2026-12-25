@@ -370,7 +370,8 @@ void RuntimeClient::handle(const QJsonObject& event) {
     } else if (type == QLatin1String("progress")) {
         emit generationProgress(id, event.value(QStringLiteral("phase")).toString(),
                                 event.value(QStringLiteral("step")).toInt(),
-                                event.value(QStringLiteral("steps")).toInt());
+                                event.value(QStringLiteral("steps")).toInt(),
+                                qBound(-1.0, event.value(QStringLiteral("fraction")).toDouble(-1), 1.0));
     } else if (type == QLatin1String("prefill_progress")) {
         emit prefillProgress(id, event.value(QStringLiteral("processed_tokens")).toInt(),
                              event.value(QStringLiteral("total_tokens")).toInt());

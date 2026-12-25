@@ -14,6 +14,8 @@ namespace {
 
 constexpr int kMaxPrompt = 20000;
 constexpr int kMaxVariants = 8;
+// Qué parte del trabajo es pintar; el resto, pasar lo pintado a imagen o a video.
+constexpr double kDenoiseShare = 0.85;
 
 QString localFile(const QString& source) {
     const QUrl url(source);
@@ -35,6 +37,7 @@ Studio::Studio(QObject* parent) : QObject(parent) {
     m_patience.setSingleShot(true);
     m_patience.setInterval(20000);
     connectEngine();
+    connectScout();
 }
 
 bool Studio::open(const QString& dataFolder) {
@@ -84,6 +87,12 @@ qint64 Studio::generate(const QString& kind, const QString& model, const QVarian
             emit refused(tr("One of the pictures is no longer there: choose it again."));
             return 0;
         }
+    for (const Lora& lora : form.loras)
+        for (const QString& file : {lora.high, lora.low})
+            if (!file.isEmpty() && file != QLatin1String("-") && !QFileInfo(file).isFile()) {
+                emit refused(tr("This LoRA is no longer there: %1").arg(QFileInfo(file).fileName()));
+                return 0;
+            }
     QString why;
     const qint64 id = m_store.add(kind, model, form, qBound(1, variants, kMaxVariants), &why);
     if (id == 0) {
@@ -182,6 +191,13 @@ QString Studio::saveCopy(qint64 id, const QUrl& target) const {
     return file.copy(to) ? QString() : file.errorString();
 }
 
+QVariantList Studio::lorasOf(const QStringList& files) const {
+    QStringList paths;
+    for (const QString& file : files)
+        paths.append(localFile(file));
+    return lorasToJson(lorasIn(paths)).toVariantList();
+}
+
 QVariantMap Studio::capabilities(const QString& kind, const QString& model) const {
     const QJsonObject announced = m_store.announcement(model);
     const bool known = announced.value(QStringLiteral("kind")).toString() == kind;
@@ -203,10 +219,11 @@ QVariantMap Studio::capabilities(const QString& kind, const QString& model) cons
                     {QStringLiteral("minGuidance"), caps.minGuidance},
                     {QStringLiteral("maxGuidance"), caps.maxGuidance},
                     {QStringLiteral("negative"), caps.negativePrompt},
-                    // Sin conocerlo aún se deja probar: casi todos la admiten.
-                    {QStringLiteral("firstFrame"), !known || caps.firstFrame},
+                    {QStringLiteral("firstFrame"), caps.firstFrame},
                     {QStringLiteral("lastFrame"), caps.lastFrame},
                     {QStringLiteral("references"), caps.references},
+                    // Sus ficheros son de este equipo: el motor de otro no los ve.
+                    {QStringLiteral("loras"), remote() ? 0 : caps.maxLoras},
                     {QStringLiteral("transparent"), false}});
         return out;
     }
@@ -262,19 +279,36 @@ void Studio::setPaused(bool paused) {
     emit workingChanged();
 }
 
-void Studio::report(const QString& phase, int step, int steps) {
-    // Lo que falta, por lo que ha tardado cada paso; antes del segundo no se sabe.
-    int left = -1;
-    if (phase == QLatin1String("denoise") && step > 0) {
-        if (step == 1 || !m_clock.isValid())
-            m_clock.start();
-        else
-            left = int(m_clock.elapsed() / (step - 1) * (steps - step) / 1000);
+void Studio::report(const QString& phase, int step, int steps, double fraction) {
+    if (phase.isEmpty()) {
+        m_done = 0;
+        m_current.clear();
+        emit currentChanged();
+        return;
     }
-    m_current = phase.isEmpty() ? QVariantMap()
-                                : QVariantMap{{QStringLiteral("request"), m_job.id}, {QStringLiteral("result"), m_result.id},
-                                              {QStringLiteral("phase"), phase}, {QStringLiteral("step"), step},
-                                              {QStringLiteral("steps"), steps}, {QStringLiteral("left"), left}};
+    const bool denoise = phase == QLatin1String("denoise");
+    const double part = fraction >= 0 ? fraction : denoise && steps > 0 ? double(step) / steps : 0;
+    if (denoise)
+        m_done = qMax(m_done, kDenoiseShare * part);
+    else if (phase == QLatin1String("decode"))
+        m_done = qMax(m_done, kDenoiseShare + (1 - kDenoiseShare) * part);
+    // Lo que falta, por lo que lleva; al principio no se sabe.
+    int left = -1;
+    if (denoise && !m_clock.isValid()) {
+        m_clock.start();
+        m_clockFrom = part;
+    } else if (denoise && part - m_clockFrom > 0.015) {
+        // A un video le queda además hacer el fichero.
+        const double after = m_job.kind == QLatin1String("video") ? (1 - kDenoiseShare) / kDenoiseShare : 0;
+        left = int(m_clock.elapsed() * (1 - part + after) / (part - m_clockFrom) / 1000);
+    }
+    // El motor cuenta los pasos acabados; con la fracción se sabe que va por el siguiente.
+    const int at = denoise && fraction >= 0 && fraction < 1 ? qMin(step + 1, steps) : step;
+    m_current = {{QStringLiteral("request"), m_job.id}, {QStringLiteral("result"), m_result.id},
+                 {QStringLiteral("kind"), m_job.kind},  {QStringLiteral("phase"), phase},
+                 {QStringLiteral("step"), at},          {QStringLiteral("steps"), steps},
+                 {QStringLiteral("fraction"), fraction}, {QStringLiteral("done"), m_done},
+                 {QStringLiteral("left"), left}};
     emit currentChanged();
 }
 

@@ -38,9 +38,18 @@ FakeMedia::FakeMedia(const QString& path) {
     m_qwen = has("qwen-image");
     m_image = m_alpha || m_qwen || has("flux");
     m_video = !m_image && has("wan2");
+    m_textToVideo = m_video && has("t2v");
 }
 
 QJsonObject FakeMedia::announcement() const {
+    // Tal cual lo anuncia el motor con Wan 2.2 T2V-A14B (tools/RUNTIME_PROTOCOL.md).
+    if (m_textToVideo)
+        return {{"kind", "video"}, {"architecture", "wan22"}, {"max_seq_len", 0},
+                {"video", QJsonObject{{"default_width", 832}, {"default_height", 480}, {"default_frames", 81},
+                                      {"fps", 16}, {"size_multiple", 16}, {"min_size", 192}, {"max_pixels", 921600},
+                                      {"frames_multiple", 4}, {"max_frames", 81}, {"default_steps", 4},
+                                      {"steps_fixed", true}, {"references", false}, {"loras", true}, {"max_loras", 8}}}};
+    // Uno que además sabe partir de una imagen y al que se le ajusta más.
     if (m_video)
         return {{"kind", "video"}, {"architecture", "wan22"}, {"max_seq_len", 0},
                 {"video", QJsonObject{{"size_multiple", 32},
@@ -61,7 +70,9 @@ QJsonObject FakeMedia::announcement() const {
 }
 
 bool FakeMedia::answer(const QJsonObject& request) const {
-    return request.value("type").toString() == QLatin1String("video") ? video(request) : image(request);
+    if (request.value("type").toString() != QLatin1String("video"))
+        return image(request);
+    return m_textToVideo ? textToVideo(request) : video(request);
 }
 
 bool FakeMedia::image(const QJsonObject& request) const {
@@ -202,6 +213,61 @@ bool FakeMedia::video(const QJsonObject& request) const {
     result.insert("timings", QJsonObject{{"encode_ms", 10}, {"denoise_ms", 100}, {"decode_ms", 20}, {"total_ms", 1500}});
     result.insert("spilled_mib", 0);
     emitEvent(result);
+    std::cout.write(bytes.constData(), std::streamsize(bytes.size()));
+    std::cout << "\n" << std::flush;
+    return true;
+}
+
+bool FakeMedia::textToVideo(const QJsonObject& request) const {
+    const QString id = request.value("request_id").toString();
+    const QString prompt = request.value("prompt").toString();
+    const int width = request.value("width").toInt(832), height = request.value("height").toInt(480);
+    const int frames = request.value("frames").toInt(81);
+    if (prompt.trimmed().isEmpty())
+        return refuse(id, "invalid_request", "falta `prompt`");
+    if (!request.value("attachment_ids").toArray().isEmpty() || request.contains("first_frame"))
+        return refuse(id, "references_unsupported", "este modelo solo genera desde texto: no admite fotos");
+    if (width % 16 || height % 16 || width < 192 || height < 192 || width * height > 921600 || (frames - 1) % 4 ||
+        frames < 5 || frames > 81)
+        return refuse(id, "invalid_size", "tamaño no válido");
+    if (request.value("seed").toDouble(0) > 9007199254740991.0)
+        return refuse(id, "invalid_request", "`seed` no es un entero válido");
+    if (prompt.contains(QLatin1String("sin ram")))
+        return refuse(id, "insufficient_ram", "no hay RAM");
+    const QJsonArray loras = request.value("loras").toArray();
+    for (const QJsonValue& lora : loras)
+        if (lora["high"].toString().isEmpty() || lora["high"].toString().contains(QLatin1String("mala")))
+            return refuse(id, "invalid_lora", "es de otro modelo");
+    const auto progress = [&](const char* phase, int step, double fraction) {
+        emitEvent({{"type", "progress"}, {"request_id", id}, {"phase", phase}, {"step", step}, {"steps", 4},
+                   {"fraction", fraction}});
+    };
+    progress("encode", 1, 1);
+    progress("load", 0, 0.5);
+    for (int block = 1; block <= 160; ++block) {
+        // El segundo modelo se lee a mitad, y los pasos se cuentan al acabarlos.
+        if (block == 81)
+            progress("load", 0, 0.5);
+        progress("denoise", block / 40, block / 160.0);
+        if (block == 100 && prompt.contains(QLatin1String("lento"))) {
+            const Wait wait = waitForCancel(id);
+            if (wait != Wait::GoOn)
+                return wait == Wait::Cancelled;
+        }
+    }
+    progress("decode", 0, 0.5);
+    progress("decode", 0, 1);
+    QByteArray bytes("\0\0\0\x18" "ftypmp42", 12);
+    bytes += QJsonDocument(request).toJson(QJsonDocument::Compact);
+    QFile real(qEnvironmentVariable("HEXCORE_FAKE_VIDEO"));
+    if (!real.fileName().isEmpty() && real.open(QIODevice::ReadOnly))
+        bytes = real.readAll();
+    emitEvent({{"type", "video_result"}, {"request_id", id}, {"kind", "mp4"}, {"width", width}, {"height", height},
+               {"frames", frames}, {"fps", 16}, {"bytes", qint64(bytes.size())}, {"seed", request.value("seed")},
+               {"steps", 4}, {"loras", int(loras.size())},
+               {"timings", QJsonObject{{"encode_ms", 10}, {"load_ms", 10}, {"denoise_ms", 100}, {"decode_ms", 20},
+                                       {"total_ms", 140}}},
+               {"spilled_mib", 0}});
     std::cout.write(bytes.constData(), std::streamsize(bytes.size()));
     std::cout << "\n" << std::flush;
     return true;

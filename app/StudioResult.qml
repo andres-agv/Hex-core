@@ -168,7 +168,13 @@ ColumnLayout {
             SettingsButton {
                 id: animate
                 objectName: "studioAnimate"
-                visible: view.done && !view.video
+                // Solo si el modelo de video sabe partir de una imagen.
+                visible: view.done && !view.video && canAnimate
+                readonly property bool canAnimate: {
+                    view.studio.service.learning
+                    view.studio.service.pending
+                    return view.studio.service.capabilities("video", view.studio.modelFor("video")).firstFrame === true
+                }
                 text: qsTr("Animate")
                 hint: qsTr("Use this image as the first frame of a video")
                 onClicked: view.startFrom("video", "firstFrame")

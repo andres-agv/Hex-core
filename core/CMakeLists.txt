@@ -203,6 +203,7 @@ qt_add_library(hexcore STATIC
     src/studio/studio_store.cpp
     src/studio/studio.cpp
     src/studio/studio_engine.cpp
+    src/studio/studio_learn.cpp
     src/hex_host_studio.cpp
     src/hex_host_sharing.cpp
     src/hex_host_phone.cpp

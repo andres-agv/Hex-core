@@ -250,6 +250,10 @@ QVariantMap EngineManager::available() const {
             {QStringLiteral("minDriver"), m_release.minDriver}};
 }
 
+bool EngineManager::olderThan(const QString& version) const {
+    return !m_installedVersion.isEmpty() && newer(version, m_installedVersion);
+}
+
 bool EngineManager::updateAvailable() const {
     return !m_release.version.isEmpty() && m_release.version != m_installedVersion
            && (m_installedVersion.isEmpty() || newer(m_release.version, m_installedVersion));

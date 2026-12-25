@@ -45,12 +45,14 @@ struct ImageInfo {
 // motor se queda en lo de entrada; lo que diga se acota, que puede venir del
 // motor de otro equipo.
 struct VideoInfo {
-    // Una calidad que el modelo hace bien («480p», «720p»), por sus píxeles.
+    // Una calidad que el modelo hace bien («480p», «720p»), por sus píxeles. Si
+    // el motor no las lista, salen de su tamaño de entrada y de su máximo.
     struct Resolution {
         QString name;
         qint64 pixels = 0;
     };
     int sizeMultiple = 32;       // ancho y alto, múltiplos de esto
+    int minSize = 128;           // el lado más corto que admite
     QList<Resolution> resolutions;
     QString defaultResolution;
     int fps = 24;
@@ -69,6 +71,7 @@ struct VideoInfo {
     bool firstFrame = false;     // puede empezar en una imagen
     bool lastFrame = false;      // puede acabar en otra
     int references = 0;          // cuántas imágenes de referencia más admite
+    int maxLoras = 0;            // cuántas LoRA por video; 0, no las admite
 
     static VideoInfo fromAnnouncement(const QJsonObject& video);
     // Los fotogramas admitidos más cercanos a `seconds` segundos.
@@ -140,9 +143,9 @@ public:
     bool running() const;
     // El motor es de otro equipo (o lo será, con este `program`).
     bool remote() const { return m_remote; }
-    static bool isRemote(const QString& program);
     // «hex-engine:» y las direcciones (host:puerto) a probar en su orden.
     static QString remoteAddress(const QStringList& hostPorts);
+    static bool isRemote(const QString& program);
     // La clave con que este equipo se presenta al que le presta el motor.
     static void setRemoteKey(const QString& key);
     static QString remoteKey();
@@ -199,8 +202,10 @@ signals:
     void imageReceived(const QString& id, const QJsonObject& event, const QByteArray& rgb);
     // Un video terminado: la línea `video_result` y el fichero (MP4) tal cual.
     void videoReceived(const QString& id, const QJsonObject& event, const QByteArray& file);
-    // Cómo va una imagen o un video: `phase` es encode, denoise, decode o mux.
-    void generationProgress(const QString& id, const QString& phase, int step, int steps);
+    // Cómo va una imagen o un video: `phase` es encode, load, denoise, decode o
+    // mux; `step`, los pasos acabados, y `fraction`, lo hecho de la fase (0 a 1; -1 si
+    // el motor no lo dice).
+    void generationProgress(const QString& id, const QString& phase, int step, int steps, double fraction);
 
     // Todo evento tal como llegó, también los que tienen señal propia.
     void eventReceived(const QJsonObject& event);

@@ -104,7 +104,9 @@ private slots:
         QVERIFY(!shown(window->contentItem(), QStringLiteral("composerBox")));
         QVERIFY(!shown(window->contentItem(), QStringLiteral("conversations")));
         QCOMPARE(textOf(window, "studioModelName"), QStringLiteral("wan2.2-ti2v-5b"));
-        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("studioUnknown")));
+        // Lo que admite el modelo sale solo, sin haber generado nada con él.
+        QTRY_VERIFY_WITH_TIMEOUT(paintedWith(window->contentItem(), QStringLiteral("studioQualityChoice"), QStringLiteral("720p")), 5000);
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("studioUnknown")));
         QVERIFY(!shown(window->contentItem(), QStringLiteral("studioGenerate"))->isEnabled());
         shoot(window, QStringLiteral("vacio"));
 
@@ -135,9 +137,6 @@ private slots:
         QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("studioRetry")));
         QVERIFY(window->findChild<QQuickItem*>("input")->isEnabled());
 
-        // Ya se sabe lo que admite el modelo: las calidades, en el formulario.
-        QTRY_VERIFY(!shown(window->contentItem(), QStringLiteral("studioUnknown")));
-        QVERIFY(paintedWith(window->contentItem(), QStringLiteral("studioQualityChoice"), QStringLiteral("720p")));
         window->findChild<QObject*>("studioPrompt")->setProperty("text", QStringLiteral("Una bola que cruza el cielo"));
         QVERIFY(QMetaObject::invokeMethod(
             paintedWith(window->contentItem(), QStringLiteral("studioCountChoice"), QStringLiteral("2")), "clicked"));
@@ -209,6 +208,58 @@ private slots:
         QVERIFY(press(window, "modeChat"));
         QVERIFY(shown(window->contentItem(), QStringLiteral("composerBox")));
         QCOMPARE(session.messages()->rowCount(), 2);
+    }
+
+    // Con un modelo que solo parte de texto: sin huecos para imágenes ni «Animar», con sus
+    // calidades y sus LoRA.
+    void unModeloSoloDeTexto() {
+        QVERIFY(hexui::installTranslation(QLocale(QLocale::Spanish)));
+        for (const char* name : {"acuarela_high_noise.safetensors", "acuarela_low_noise.safetensors", "zoom.safetensors"}) {
+            QFile file(m_folder.filePath(QLatin1String(name)));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+        }
+        ChatSession session;
+        m_settings.setEngine(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), 0);
+        m_settings.setStudioVideoModel(absolute(QStringLiteral("m/wan2.2-t2v-a14b-4steps.v10.hnf")));
+        m_settings.setStudioImageModel(absolute(QStringLiteral("m/flux2-klein.hnf")));
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, session, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        window->resize(1280, 860);
+        Studio& studio = *engine.findChild<hexcore::HexHost*>()->studio();
+        QVERIFY(press(window, "modeStudio"));
+        QTRY_VERIFY_WITH_TIMEOUT(shown(window->contentItem(), QStringLiteral("studioLoraAdd")), 5000);
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("studioFirstFrame")));
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("studioReferencePicture")));
+        QObject* loras = window->findChild<QObject*>("studioLoras");
+        QVERIFY(QMetaObject::invokeMethod(loras, "add", Q_ARG(QVariant, QVariant(QStringList{
+            QUrl::fromLocalFile(m_folder.filePath("acuarela_low_noise.safetensors")).toString(),
+            QUrl::fromLocalFile(m_folder.filePath("zoom.safetensors")).toString()}))));
+        QTRY_VERIFY(paintedWith(window->contentItem(), QStringLiteral("studioLoraName"), QStringLiteral("zoom")));
+        QVERIFY(paintedWith(window->contentItem(), QStringLiteral("studioLoraName"), QStringLiteral("acuarela")));
+        window->findChild<QObject*>("studioPrompt")->setProperty("text", QStringLiteral("Un perro corre por la playa, lento"));
+        QVERIFY(textOf(window, "studioOutcome").contains(QStringLiteral("81 fotogramas · 832 × 480")));
+        QVERIFY(press(window, "studioGenerate"));
+        QTRY_VERIFY_WITH_TIMEOUT(textOf(window, "studioStateText").contains(QStringLiteral("Paso 3 de 4")), 5000);
+        shoot(window, QStringLiteral("lora"));
+        const QVariantMap form = studio.requests().first().toMap().value("form").toMap();
+        QCOMPARE(form.value("loras").toList().size(), 2);
+        QVERIFY(press(window, "studioStop"));
+        QTRY_VERIFY_WITH_TIMEOUT(!session.aside(), 5000);
+
+        // «Petición» las devuelve al formulario, y se quitan con su equis.
+        QVERIFY(press(window, "studioLoraRemove"));
+        QTRY_VERIFY(!paintedWith(window->contentItem(), QStringLiteral("studioLoraName"), QStringLiteral("acuarela")));
+        QVERIFY(press(window, "studioReuse"));
+        QTRY_VERIFY(paintedWith(window->contentItem(), QStringLiteral("studioLoraName"), QStringLiteral("acuarela")));
+
+        QVERIFY(QMetaObject::invokeMethod(
+            paintedWith(window->contentItem(), QStringLiteral("studioKindChoice"), QStringLiteral("Imagen")), "clicked"));
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("studioLoraAdd")));
+        window->findChild<QObject*>("studioPrompt")->setProperty("text", QStringLiteral("Un zorro"));
+        QVERIFY(press(window, "studioGenerate"));
+        QTRY_VERIFY_WITH_TIMEOUT(shown(window->contentItem(), QStringLiteral("studioReference")), 10000);
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("studioAnimate")));
     }
 };
 

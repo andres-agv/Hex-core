@@ -1630,24 +1630,36 @@ guardada en el mensaje, nunca de la petición). Quitar ficheros de la mesa,
 solo en el PC.
 
 **Estudio** (HexStudio, 2026-12-25): generar imágenes y videos con un formulario,
-fuera del chat, que conserva su `create_image`. **El motor aún no genera video**:
-Hex habla el contrato propuesto (`requestVideo`, `video_result` con el MP4
-detrás) y está probado con el motor de mentira; las imágenes van con el de
-siempre.
+fuera del chat, que conserva su `create_image`. El video lo hace el motor con Wan
+2.2 T2V-A14B (rama `wan22`; el contrato, en `tools/RUNTIME_PROTOCOL.md` del
+motor): petición `video`, progreso con `fraction` y `video_result` con el MP4
+detrás. Un motor anterior no abre ese HNF: el catálogo lo avisa con `min_engine`
+(`EngineManager::olderThan`).
 
 - En el núcleo, `studio::Studio` (`hexcore/studio/`): la cola, con su propio
   `RuntimeClient` (`studio_engine.cpp`), y lo hecho, en `studio.db` y la carpeta
   `studio/` de los datos (`StudioStore`). Una petición guarda su formulario
   entero (JSON) y sus resultados, uno por variante, cada uno con su semilla. Lo
   que admite un modelo (calidades, duración, fotogramas de partida) lo anuncia
-  el motor al cargarlo y se recuerda: `capabilities` dice `known: false` hasta
-  entonces. Al abrir Hex con cosas en la cola, espera a «Continuar» (`paused`).
+  el motor al abrirlo y se recuerda: `capabilities` dice `known: false` hasta
+  entonces. Para saberlo antes de generar, `learn` (`studio_learn.cpp`) lanza el
+  runtime un momento al elegir modelo, coge su `ready` y lo cierra: una vez por
+  modelo y runtime, nunca con el motor de otro equipo ni con el chat usando la
+  tarjeta (`setMayLook`). Si el motor no anuncia calidades, salen de `max_pixels`
+  (`standardResolutions` en `media_info.cpp`). Al abrir Hex con cosas en la cola, espera a «Continuar» (`paused`).
 - **La tarjeta es de uno solo** (`HexHost::wireStudio`): mientras el Estudio
   genera, el chat y el agente están apagados, también en el móvil
   (`ChatSession::setAside`, `aside`), y no se presta el motor (`setInUse`,
   `hex_busy`); mientras el chat responde, el Estudio no deja generar
   (`StudioState::chatBusy`). Lo que se cuele espera en la cola. Vaciada, suelta
   la tarjeta y el modelo de texto se carga cuando alguien escribe.
+- **LoRA** (`Form::loras`, `StudioLoras.qml`): ficheros `.safetensors` del
+  equipo, con su fuerza; el motor los lee por su ruta, así que no van con el
+  prestado. Wan 2.2 son dos modelos y muchas LoRA vienen por parejas high/low:
+  `lorasIn` las junta por el nombre y busca la otra mitad en la carpeta; la que
+  falta va como «-» (un `high` solo, para el motor, lleva las dos).
+- El progreso que se enseña es `current.done` (`Studio::report`), que nunca
+  vuelve atrás: el motor manda `load` también entre pasos.
 - En la ventana es la tercera posición de `ModeSwitch`, pero **no es un
   `ChatSession::mode`**: solo cambia lo que se ve (`StudioState.open`), y se
   puede ir a mirarlo con el chat respondiendo. `StudioState` lleva qué se mira y
@@ -1662,7 +1674,10 @@ siempre.
 - `MainWindowStudioTest` graba un MP4 de verdad y lo reproduce; el motor de
   mentira hace de modelo de video si la ruta lleva «wan2» y devuelve el fichero
   de `HEXCORE_FAKE_VIDEO`. Con `HEXCORE_RUNTIME` y `HEXCORE_IMAGE_MODEL`,
-  `StudioTest::imagenConElMotorDeVerdad` pinta dos imágenes con el motor real.
+  `StudioTest::imagenConElMotorDeVerdad` pinta dos imágenes con el motor real; con
+  `HEXCORE_VIDEO_MODEL`, `videoConElMotorDeVerdad` hace un video corto. Con «t2v»
+  en la ruta, el de mentira anuncia y exige lo mismo que el motor con Wan 2.2; sin
+  él, un modelo más capaz (primer fotograma, guía, negativo).
 - Sin hacer: «Mejorar prompt», recortar, unir y alargar clips, avisar al acabar
   y el Estudio en el móvil.
 

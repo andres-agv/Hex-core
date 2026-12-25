@@ -153,6 +153,7 @@ Item {
             onLoaded: if (view.openModel !== "") item.openModel = view.openModel
             sourceComponent: ModelsPage {
                 settings: view.settings
+                engineManager: view.engineManager
                 models: view.models
                 onOpenModelChanged: view.openModel = openModel
                 onChooseRequested: kind => {

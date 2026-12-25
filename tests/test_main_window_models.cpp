@@ -373,6 +373,70 @@ private slots:
         QTRY_VERIFY(!paintsIn(root, QStringLiteral("imageModelNote"), QStringLiteral("desactivadas con")));
     }
 
+    // La biblioteca de video: su pestaña, lo que dice de cada uno y el motor que pide.
+    // Con HEXCORE_CATALOG, el catálogo de ese fichero, para mirar uno antes de publicarlo.
+    void bibliotecaDeVideo() {
+        hexui::installTranslation(QLocale("es"));
+        QTemporaryDir dir;
+        ModelSite site;
+        QByteArray json = "{\"format\": \"hex-catalog\", \"version\": 1, \"models\": [{\"id\": \"mini\", \"name\": \"Mini 1B\", "
+                          "\"file\": \"mini.hnf\", \"size\": 4, \"sha256\": \"" + QByteArray(64, 'a') + "\"}], "
+                          "\"video_models\": [{\"id\": \"wan2.2-t2v-a14b\", \"name\": \"Wan 2.2 T2V 14B\", "
+                          "\"about\": {\"en\": \"Videos.\", \"es\": \"Crea videos.\"}, \"quantization\": \"hq8/hq5/hq4\", "
+                          "\"min_engine\": \"2026.12.25\", \"vram_gb\": 8, \"file\": \"wan2.2-t2v.hnf\", \"size\": 27165000881, "
+                          "\"sha256\": \"" + QByteArray(64, 'b') + "\"}]}";
+        if (QFile real(qEnvironmentVariable("HEXCORE_CATALOG")); !real.fileName().isEmpty()) {
+            QVERIFY(real.open(QIODevice::ReadOnly));
+            json = real.readAll();
+        }
+        site.files.insert("/c/catalog.json", json);
+        // Un motor instalado de antes de los videos, y es el que se usa.
+        hexcore::Settings settings;
+        settings.open(dir.filePath(QStringLiteral("settings.ini")));
+        const QString version = QStringLiteral("2026.12.23.1");
+        const QString engineDir = QDir(settings.engineFolder()).filePath(version);
+        QVERIFY(QDir().mkpath(engineDir));
+        const auto write = [](const QString& path, const QByteArray& bytes) {
+            QFile file(path);
+            return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size();
+        };
+        const QString runtime = QDir(engineDir).filePath(QStringLiteral("helios_runtime.exe"));
+        QVERIFY(write(runtime, "x"));
+        QVERIFY(write(QDir(engineDir).filePath(QStringLiteral("engine.json")),
+                      "{\"version\": \"" + version.toUtf8() + "\", \"runtime\": \"helios_runtime.exe\"}"));
+        settings.setEngine(runtime, QStringLiteral("modelo.hnf"), 0);
+        settings.setCatalogUrl(site.url(QStringLiteral("/c/catalog.json")));
+        qputenv("HEXCORE_VRAM_GB", "7.7");
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, settings);
+        qunsetenv("HEXCORE_VRAM_GB");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QQuickItem* root = window->contentItem();
+        window->resize(1280, 800);
+        window->setProperty("showSettings", true);
+        window->setProperty("settingsSection", 1);
+        const QString wan = QStringLiteral("Wan 2.2 T2V 14B");
+        QTRY_VERIFY(painted(root, QStringLiteral("libraryVideo")));
+        QVERIFY(!painted(root, QStringLiteral("catalogModel"), wan));
+        QVERIFY(QMetaObject::invokeMethod(painted(root, QStringLiteral("libraryVideo")), "clicked"));
+        QTRY_VERIFY_WITH_TIMEOUT(painted(root, QStringLiteral("catalogModel"), wan), 5000);
+        QVERIFY(!painted(root, QStringLiteral("catalogModel"), QStringLiteral("Mini 1B")));
+        QQuickItem* card = painted(root, QStringLiteral("catalogModel"), wan);
+        const QString facts = card->property("description").toString();
+        for (const char* one : {"crea videos", "25,3 GB", "motor 2026.12.25 o posterior"})
+            QVERIFY2(facts.contains(QLatin1String(one)), qPrintable(facts));
+        painted(root, QStringLiteral("settingsView"))->setProperty("openModel", QStringLiteral("wan2.2-t2v-a14b"));
+        QTRY_VERIFY(painted(card, QStringLiteral("catalogEngine"))->isVisible());
+        QVERIFY(painted(card, QStringLiteral("catalogEngine"))->property("text").toString().contains(version));
+        if (const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT"); !folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(400);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath(QStringLiteral("hex-core_biblioteca_video.png"))));
+        }
+    }
+
     // Al abrir Hex, un modelo de imagen puesto como modelo de chat (con
     // `--model`, o en unos ajustes de antes) no se carga para conversar.
     void unModeloDeImagenNoSeCargaAlAbrir() {

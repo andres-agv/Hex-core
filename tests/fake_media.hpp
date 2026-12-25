@@ -20,6 +20,9 @@
 // detrás la petición en JSON, para ver en las pruebas qué llegó; con HEXCORE_FAKE_VIDEO, el
 // fichero que diga, para verlo en la ventana. «lento», «sin vram» y «enorme», como en
 // imagen; con «se rompe» falla con `video_failed`, y con «se muere» el motor se cierra.
+//
+// Con «t2v» además, como Wan 2.2 T2V-A14B en el motor de verdad: su anuncio, sus límites, el
+// progreso con `fraction` y las LoRA; sin fotos de partida. «sin ram» y una LoRA «mala» fallan.
 class FakeMedia {
 public:
     explicit FakeMedia(const QString& modelPath);
@@ -33,11 +36,13 @@ public:
 private:
     bool image(const QJsonObject& request) const;
     bool video(const QJsonObject& request) const;
+    bool textToVideo(const QJsonObject& request) const;
 
     bool m_alpha = false;
     bool m_qwen = false;
     bool m_image = false;
     bool m_video = false;
+    bool m_textToVideo = false;
 };
 
 // Lo que comparten las dos partes del runtime de mentira (en fake_runtime.cpp).

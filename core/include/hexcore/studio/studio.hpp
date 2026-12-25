@@ -34,14 +34,19 @@ class Studio : public QObject {
     // `height`, `frames`, `fps`, `steps`, `bytes`, `ms` y `error`.
     Q_PROPERTY(QVariantList requests READ requests NOTIFY requestsChanged)
     // Lo que se está haciendo: `request`, `result`, `phase` (card, load, encode,
-    // denoise, decode, mux o stop), `step`, `steps` y `left` (segundos que
-    // faltan, -1 si no se sabe). Vacío si no se hace nada.
+    // denoise, decode, mux o stop), `step` (el paso en el que va), `steps`,
+    // `fraction` (lo hecho de la fase, -1 si no se sabe), `done` (lo hecho de todo,
+    // de 0 a 1) y `left` (segundos que faltan, -1 si no se sabe). Vacío si no se
+    // hace nada.
     Q_PROPERTY(QVariantMap current READ current NOTIFY currentChanged)
     Q_PROPERTY(int pending READ pending NOTIFY requestsChanged)
     // Tiene la tarjeta (o la ha pedido y se la están dejando).
     Q_PROPERTY(bool working READ working NOTIFY workingChanged)
     Q_PROPERTY(bool waitingForCard READ waitingForCard NOTIFY workingChanged)
     Q_PROPERTY(bool paused READ paused NOTIFY workingChanged)
+    // Mirando qué admite un modelo (`learn`), y por qué no se pudo con el último.
+    Q_PROPERTY(bool learning READ learning NOTIFY learned)
+    Q_PROPERTY(QString learnError READ learnError NOTIFY learned)
     Q_PROPERTY(QString folder READ folder NOTIFY requestsChanged)
     // Por qué no se pudo abrir lo guardado; vacío si está bien.
     Q_PROPERTY(QString storageError READ storageError NOTIFY requestsChanged)
@@ -51,9 +56,12 @@ public:
     // Lo guardado en esa carpeta de datos; vacía, solo en memoria.
     bool open(const QString& dataFolder);
     // Con qué motor se generará lo siguiente.
-    void setRuntime(const QString& path) { m_runtimePath = path; }
+    void setRuntime(const QString& path);
     // Pide la tarjeta: false si ahora no puede ser.
     void setTakeCard(std::function<bool()> take) { m_takeCard = std::move(take); }
+
+    // Si se puede mirar un modelo ahora (`learn`): no mientras otro usa la tarjeta.
+    void setMayLook(std::function<bool()> may) { m_mayLook = std::move(may); }
 
     QVariantList requests() const { return m_requests; }
     QVariantMap current() const { return m_current; }
@@ -63,6 +71,8 @@ public:
     bool paused() const { return m_paused; }
     QString folder() const { return m_store.folder(); }
     QString storageError() const { return m_storageError; }
+    bool learning() const { return m_scout.running(); }
+    QString learnError() const { return m_learnError; }
     RuntimeClient& runtime() { return m_runtime; }
 
     // Pone una petición en la cola, con `variants` resultados, y devuelve su id;
@@ -87,6 +97,13 @@ public:
     // Guarda una copia de un resultado donde diga la persona. Devuelve por qué
     // no se pudo; vacío si está.
     Q_INVOKABLE QString saveCopy(qint64 result, const QUrl& target) const;
+    // Las LoRA de esos ficheros (rutas o `file:`), ya emparejadas, como en el
+    // formulario: `high`, `low` y `strength`.
+    Q_INVOKABLE QVariantList lorasOf(const QStringList& files) const;
+    // Abre un momento el modelo para saber qué admite, si no se sabe ya: un modelo
+    // de imagen o de video lo dice al arrancar, sin leer sus pesos. Una vez por
+    // modelo y motor, y nunca con el motor de otro equipo (echaría a quien lo usa).
+    Q_INVOKABLE void learn(const QString& kind, const QString& model);
     // Lo que admite un modelo, para pintar el formulario: lo que anunció la
     // última vez que se cargó. `known` es false si no se ha cargado nunca.
     Q_INVOKABLE QVariantMap capabilities(const QString& kind, const QString& model) const;
@@ -99,6 +116,8 @@ public:
     void tryAgain();
 
 signals:
+    // Se ha empezado o acabado de mirar qué admite un modelo.
+    void learned();
     void requestsChanged();
     void currentChanged();
     void workingChanged();
@@ -119,8 +138,11 @@ private:
     void setWaiting(bool waiting);
     void setPaused(bool paused);
     void reload();
-    void report(const QString& phase, int step = 0, int steps = 0);
+    void report(const QString& phase, int step = 0, int steps = 0, double fraction = -1);
     void settle(Result::State state, const QString& error = {});
+    bool remote() const;
+    // studio_learn.cpp: qué admite un modelo.
+    void connectScout();
     // studio_engine.cpp: el motor.
     void connectEngine();
     void launch();
@@ -136,6 +158,7 @@ private:
     QString m_runtimePath;
     QString m_loadedRuntime, m_loadedModel;   // con qué se lanzó el motor en marcha
     std::function<bool()> m_takeCard;
+    std::function<bool()> m_mayLook;
     Phase m_phase = Phase::None;
     bool m_waiting = false;
     bool m_paused = false;
@@ -148,7 +171,14 @@ private:
     QElapsedTimer m_clock;         // desde que empezó a pintar
     QElapsedTimer m_took;          // desde que se le pidió
     QVariantList m_requests;
+    double m_done = 0;             // lo hecho de todo; nunca va hacia atrás
+    double m_clockFrom = 0;        // por dónde iba al poner `m_clock`
     QVariantMap m_current;
+    RuntimeClient m_scout;         // el que mira qué admite un modelo
+    QTimer m_scoutLimit;
+    QString m_scouted;             // el modelo que mira
+    QString m_learnError;
+    QStringList m_asked;           // los ya mirados con este motor
     int m_pending = 0;
 };
 

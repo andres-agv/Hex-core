@@ -10,10 +10,11 @@ ColumnLayout {
     required property StudioState studio
     readonly property string kind: studio.kind
     readonly property bool video: kind === "video"
-    // Lo que admite el modelo. Se aprende al cargarlo la primera vez: por eso
-    // se vuelve a mirar cuando cambia la lista (`pending` avisa con ella).
+    // Lo que admite el modelo. Se aprende al elegirlo (`learn`) y al cargarlo: por
+    // eso se vuelve a mirar cuando acaba y cuando cambia la lista (`pending`).
     readonly property var caps: {
         studio.service.pending
+        studio.service.learning
         return studio.service.capabilities(kind, studio.model)
     }
 
@@ -26,6 +27,7 @@ ColumnLayout {
     property string firstFrame: ""
     property string lastFrame: ""
     property string reference: ""
+    property var loras: []
     readonly property bool hasPicture: video ? firstFrame !== "" : reference !== ""
     readonly property string shownAspect: aspect !== "" ? aspect : hasPicture ? "" : video ? "16:9" : "1:1"
     readonly property string shownResolution: video
@@ -65,6 +67,8 @@ ColumnLayout {
                 out.lastFrame = lastFrame
             if (caps.references > 0 && reference !== "")
                 out.references = [reference]
+            if (caps.loras > 0 && loras.length > 0)
+                out.loras = loras
         } else {
             if (caps.references > 0 && reference !== "")
                 out.references = [reference]
@@ -80,6 +84,8 @@ ColumnLayout {
         firstFrame = values.firstFrame || ""
         lastFrame = values.lastFrame || ""
         reference = (values.references || [])[0] || ""
+        if (values.prompt !== undefined)
+            loras = values.loras || []
         aspect = values.aspect || ""
         if (values.prompt === undefined) {
             prompt.forceActiveFocus()
@@ -319,10 +325,24 @@ ColumnLayout {
                     visible: form.studio.model !== "" && form.caps.known === false
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    text: qsTr("Hex learns what this model can do (qualities, durations, settings) the first time it generates with it.")
+                    text: form.studio.service.learning ? qsTr("Seeing what this model can do…")
+                        : form.studio.service.learnError !== ""
+                          ? qsTr("The engine could not open this model. It may need a newer engine: Settings › Updates. (%1)").arg(form.studio.service.learnError)
+                          : qsTr("Hex learns what this model can do (qualities, durations, settings) the first time it generates with it.")
                     font.pixelSize: Theme.fontSmall
-                    color: Theme.textDim
+                    color: form.studio.service.learnError !== "" ? Theme.danger : Theme.textDim
                 }
+            }
+            StudioLoras {
+                objectName: "studioLoras"
+                visible: form.video && form.caps.loras > 0
+                Layout.fillWidth: true
+                Layout.leftMargin: 18
+                Layout.rightMargin: 18
+                service: form.studio.service
+                chosen: form.loras
+                most: form.caps.loras || 0
+                onChanged: chosen => form.loras = chosen
             }
 
             Rectangle {
@@ -389,7 +409,7 @@ ColumnLayout {
                     inputName: "studioSeed"
                     title: qsTr("Seed")
                     placeholder: qsTr("Random")
-                    validator: RegularExpressionValidator { regularExpression: /\d{0,18}/ }
+                    validator: RegularExpressionValidator { regularExpression: /\d{0,15}/ }
                 }
                 NumberField {
                     id: negative

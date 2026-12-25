@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QDateTime>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
 #include <QSize>
@@ -11,6 +12,16 @@
 // El Estudio: generar imágenes y videos con un formulario, fuera del chat. Aquí,
 // lo que se pide y lo que sale, tal como se guarda (studio_store.hpp).
 namespace hexcore::studio {
+
+// Una LoRA de estilo, movimiento o personaje para un video: sus ficheros, donde
+// los tenga la persona. Un modelo con dos mitades (Wan 2.2) las lleva por parejas:
+// `high`, la del mucho ruido, y `low`, la del poco. Un fichero que trae las dos va
+// solo, en `high`; «-» en una deja esa mitad sin LoRA. Como las pide el motor.
+struct Lora {
+    QString high;
+    QString low;
+    double strength = 1;
+};
 
 // Lo que la persona rellena. Va entero a disco: con ello se repite o se cambia
 // un dato. Lo que no se toca (0, -1 o vacío) lo decide el modelo.
@@ -28,6 +39,7 @@ struct Form {
     QString firstFrame;
     QString lastFrame;
     QStringList references;
+    QList<Lora> loras;      // solo video, si el modelo las admite
 
     QJsonObject toJson() const;
     static Form fromJson(const QJsonObject& json);
@@ -62,6 +74,11 @@ struct Request {
 
 QString stateName(Result::State state);
 Result::State stateOf(const QString& name);
+
+// Las LoRA que hay en esos ficheros: los que van por parejas se juntan por el
+// nombre («…high_noise…» y «…low_noise…»), buscando el que falte en su carpeta.
+QList<Lora> lorasIn(const QStringList& files);
+QJsonArray lorasToJson(const QList<Lora>& loras);
 
 // Ancho entre alto de «16:9»; 0 si no se entiende.
 double ratioOf(const QString& aspect);

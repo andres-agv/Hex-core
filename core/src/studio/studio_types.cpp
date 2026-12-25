@@ -1,6 +1,9 @@
 #include "hexcore/studio/studio_types.hpp"
 
+#include <QDir>
+#include <QFileInfo>
 #include <QJsonArray>
+#include <QRegularExpression>
 
 #include <algorithm>
 #include <cmath>
@@ -11,6 +14,8 @@ namespace hexcore::studio {
 
 namespace {
 const char* const kStates[] = {"pending", "running", "done", "failed", "stopped"};
+constexpr double kMaxStrength = 10;
+constexpr int kMaxLoras = 16;
 // Lo que pinta un modelo de imagen en cada calidad, antes de sus límites.
 constexpr qint64 kStandard = 1048576;
 }
@@ -50,6 +55,8 @@ QJsonObject Form::toJson() const {
         json.insert(QStringLiteral("transparent"), true);
     if (!references.isEmpty())
         json.insert(QStringLiteral("references"), QJsonArray::fromStringList(references));
+    if (!loras.isEmpty())
+        json.insert(QStringLiteral("loras"), lorasToJson(loras));
     return json;
 }
 
@@ -72,6 +79,12 @@ Form Form::fromJson(const QJsonObject& json) {
     for (const QJsonValue& one : json.value(QStringLiteral("references")).toArray())
         if (!one.toString().isEmpty())
             form.references.append(one.toString());
+    for (const QJsonValue& one : json.value(QStringLiteral("loras")).toArray()) {
+        const Lora lora{one[QLatin1String("high")].toString(), one[QLatin1String("low")].toString(),
+                        qBound(-kMaxStrength, one[QLatin1String("strength")].toDouble(1), kMaxStrength)};
+        if (!lora.high.isEmpty() && form.loras.size() < kMaxLoras)
+            form.loras.append(lora);
+    }
     return form;
 }
 
@@ -80,6 +93,55 @@ QStringList Form::inputs() const {
     for (const QString& one : {firstFrame, lastFrame})
         if (!one.isEmpty())
             out.append(one);
+    return out;
+}
+
+QJsonArray lorasToJson(const QList<Lora>& loras) {
+    QJsonArray out;
+    for (const Lora& lora : loras) {
+        QJsonObject one{{QStringLiteral("high"), lora.high}, {QStringLiteral("strength"), lora.strength}};
+        if (!lora.low.isEmpty())
+            one.insert(QStringLiteral("low"), lora.low);
+        out.append(one);
+    }
+    return out;
+}
+
+QList<Lora> lorasIn(const QStringList& files) {
+    // «high» o «low» como palabra suelta: ni «highway» ni «flower».
+    static const QRegularExpression kHalf(QStringLiteral("(high|low)(?=[ _-]?noise)|(?<![a-z])(high|low)(?![a-z])"),
+                                          QRegularExpression::CaseInsensitiveOption);
+    QList<Lora> out;
+    QStringList used;
+    for (const QString& file : files) {
+        const QFileInfo info(file);
+        const QString path = info.absoluteFilePath();
+        if (used.contains(path, Qt::CaseInsensitive))
+            continue;
+        used.append(path);
+        const QRegularExpressionMatch half = kHalf.match(info.fileName());
+        if (!half.hasMatch()) {
+            out.append({path, {}, 1});
+            continue;
+        }
+        const bool high = half.captured().compare(QLatin1String("high"), Qt::CaseInsensitive) == 0;
+        // La otra mitad se llama igual, salvo esa palabra (y sus mayúsculas).
+        const QString wanted = info.fileName().replace(half.capturedStart(), half.capturedLength(),
+                                                       high ? QStringLiteral("low") : QStringLiteral("high"));
+        QString other;
+        for (const QString& one : files)
+            if (QFileInfo(one).fileName().compare(wanted, Qt::CaseInsensitive) == 0)
+                other = QFileInfo(one).absoluteFilePath();
+        if (other.isEmpty())
+            for (const QFileInfo& near : info.absoluteDir().entryInfoList(QDir::Files))
+                if (near.fileName().compare(wanted, Qt::CaseInsensitive) == 0)
+                    other = near.absoluteFilePath();
+        if (other.isEmpty())
+            other = QStringLiteral("-");
+        else
+            used.append(other);
+        out.append(high ? Lora{path, other, 1} : Lora{other, path, 1});
+    }
     return out;
 }
 
@@ -139,7 +201,7 @@ QSize imageSizeFor(const Form& form, const ImageInfo& caps, const QSize& picture
 
 QSize videoSizeFor(const Form& form, const VideoInfo& caps, const QSize& picture) {
     const qint64 pixels = caps.resolution(form.resolution).pixels;
-    return sizeFor(wantedRatio(form, picture, 16.0 / 9.0), pixels > 0 ? pixels : 399360, caps.sizeMultiple, 128);
+    return sizeFor(wantedRatio(form, picture, 16.0 / 9.0), pixels > 0 ? pixels : 399360, caps.sizeMultiple, caps.minSize);
 }
 
 }

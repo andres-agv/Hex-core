@@ -19,6 +19,12 @@ void HexHost::wireStudio() {
             return false;
         return m_chat.setAside(true);
     });
+    // Mirar qué admite un modelo ocupa poco y un momento, pero no a la vez que otro
+    // carga o responde.
+    studio->setMayLook([this] {
+        return m_chat.state() != ChatSession::State::Loading && m_chat.state() != ChatSession::State::Generating
+            && !m_chat.waiting() && !m_chat.imageWorking() && m_lender->lentTo().isEmpty();
+    });
     QObject::connect(&m_chat, &ChatSession::cardFreed, studio, &studio::Studio::cardGranted);
     QObject::connect(studio, &studio::Studio::cardReleased, &m_chat, [this] { m_chat.setAside(false); });
     // En la vuelta siguiente: el chat aún está cerrando el turno cuando lo dice.

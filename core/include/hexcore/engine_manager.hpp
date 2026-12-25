@@ -100,6 +100,9 @@ public:
     QString error() const { return m_error; }
     bool updateAvailable() const;
 
+    // El motor instalado es anterior a esa versión; false sin ninguno instalado.
+    Q_INVOKABLE bool olderThan(const QString& version) const;
+
     // Vuelve a pedir el manifiesto.
     Q_INVOKABLE void check();
     // Baja e instala la versión publicada (o sigue con ella).

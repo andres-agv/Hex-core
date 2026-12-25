@@ -2544,237 +2544,242 @@
 <context>
     <name>ModelsPage</name>
     <message>
-        <location filename="../ModelsPage.qml" line="42"/>
+        <location filename="../ModelsPage.qml" line="44"/>
         <source>creates images</source>
         <translation>crea imágenes</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="44"/>
+        <location filename="../ModelsPage.qml" line="46"/>
         <source>text only</source>
         <translation>solo texto</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="46"/>
+        <location filename="../ModelsPage.qml" line="48"/>
         <source>made for %1 GB of VRAM</source>
         <translation>hecho para %1 GB de VRAM</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="47"/>
+        <location filename="../ModelsPage.qml" line="49"/>
         <source>needs about %1 GB of memory</source>
         <translation>pide unos %1 GB de memoria</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="48"/>
+        <location filename="../ModelsPage.qml" line="50"/>
         <source>engine %1 or later</source>
         <translation>motor %1 o posterior</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="76"/>
+        <location filename="../ModelsPage.qml" line="78"/>
         <source>None of its versions fits in your graphics card (%1 GB): the smallest may run slowly or not load.</source>
         <translation>Ninguna de sus versiones cabe en tu tarjeta gráfica (%1 GB): la más pequeña puede ir lenta o no cargar.</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="77"/>
+        <location filename="../ModelsPage.qml" line="79"/>
         <source>It does not fit in your graphics card (%1 GB): it may run slowly or not load.</source>
         <translation>No cabe en tu tarjeta gráfica (%1 GB): puede ir lento o no cargar.</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="81"/>
+        <location filename="../ModelsPage.qml" line="83"/>
         <source>Recommended for your graphics card (%1 GB): %2.</source>
         <translation>Recomendada para tu tarjeta (%1 GB): %2.</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="122"/>
+        <location filename="../ModelsPage.qml" line="124"/>
         <source>Text</source>
         <translation>Texto</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="123"/>
+        <location filename="../ModelsPage.qml" line="125"/>
         <source>Models to chat with</source>
         <translation>Modelos para conversar</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="129"/>
+        <location filename="../ModelsPage.qml" line="131"/>
         <source>Image</source>
         <translation>Imagen</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="130"/>
+        <location filename="../ModelsPage.qml" line="132"/>
         <source>Models that create images</source>
         <translation>Modelos que crean imágenes</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="151"/>
+        <location filename="../ModelsPage.qml" line="153"/>
         <source>Refresh</source>
         <translation>Actualizar</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="104"/>
+        <location filename="../ModelsPage.qml" line="106"/>
         <source>Your graphics card: %1, %2 GB of VRAM. The catalog recommends the version of each model that fits.</source>
         <translation>Tu tarjeta gráfica: %1, %2 GB de VRAM. El catálogo recomienda la versión de cada modelo que cabe.</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="43"/>
+        <location filename="../ModelsPage.qml" line="45"/>
         <source>creates videos</source>
         <translation>crea videos</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="106"/>
+        <location filename="../ModelsPage.qml" line="108"/>
         <source>The VRAM of your graphics card is not known: choose the version of each model yourself.</source>
         <translation>No se sabe la VRAM de tu tarjeta gráfica: elige tú la versión de cada modelo.</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="136"/>
+        <location filename="../ModelsPage.qml" line="138"/>
         <source>Video</source>
         <translation>Video</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="137"/>
+        <location filename="../ModelsPage.qml" line="139"/>
         <source>Models that create videos</source>
         <translation>Modelos que crean videos</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="145"/>
+        <location filename="../ModelsPage.qml" line="147"/>
         <source>Search the catalog</source>
         <translation>Buscar en el catálogo</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="164"/>
+        <location filename="../ModelsPage.qml" line="166"/>
         <source>There is no published catalog yet.</source>
         <translation>Todavía no hay un catálogo publicado.</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="165"/>
+        <location filename="../ModelsPage.qml" line="167"/>
         <source>Getting the catalog…</source>
         <translation>Leyendo el catálogo…</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="168"/>
+        <location filename="../ModelsPage.qml" line="170"/>
         <source>Nothing in the catalog matches “%1”.</source>
         <translation>Nada del catálogo coincide con «%1».</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="170"/>
+        <location filename="../ModelsPage.qml" line="172"/>
         <source>The catalog has no image models yet.</source>
         <translation>El catálogo aún no tiene modelos de imagen.</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="171"/>
+        <location filename="../ModelsPage.qml" line="173"/>
         <source>The catalog is empty.</source>
         <translation>El catálogo está vacío.</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="171"/>
+        <location filename="../ModelsPage.qml" line="173"/>
         <source>The catalog has no video models yet.</source>
         <translation>El catálogo aún no tiene modelos de video.</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="256"/>
+        <location filename="../ModelsPage.qml" line="258"/>
         <source>Sees images</source>
         <translation>Ve imágenes</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="257"/>
+        <location filename="../ModelsPage.qml" line="259"/>
         <source>Uses tools</source>
         <translation>Usa herramientas</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="258"/>
+        <location filename="../ModelsPage.qml" line="260"/>
         <source>Thinks before answering</source>
         <translation>Piensa antes de responder</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="277"/>
+        <location filename="../ModelsPage.qml" line="279"/>
         <source>Paused</source>
         <translation>En pausa</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="278"/>
+        <location filename="../ModelsPage.qml" line="280"/>
         <source>Downloaded</source>
         <translation>Descargado</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="318"/>
+        <location filename="../ModelsPage.qml" line="320"/>
         <source>recommended</source>
         <translation>recomendada</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="319"/>
+        <location filename="../ModelsPage.qml" line="321"/>
         <source>downloaded</source>
         <translation>descargada</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="337"/>
+        <location filename="../ModelsPage.qml" line="343"/>
+        <source>It needs engine %1 or later and yours is %2: update it in Settings › Updates.</source>
+        <translation>Necesita el motor %1 o posterior y el tuyo es el %2: actualízalo en Configuración › Actualizaciones.</translation>
+    </message>
+    <message>
+        <location filename="../ModelsPage.qml" line="349"/>
         <source>Converted with: %1</source>
         <translation>Convertido con: %1</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="350"/>
+        <location filename="../ModelsPage.qml" line="362"/>
         <source>Checking what was already downloaded… %1 of %2</source>
         <translation>Comprobando lo ya bajado… %1 de %2</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="352"/>
+        <location filename="../ModelsPage.qml" line="364"/>
         <source>Downloading… %1 of %2</source>
         <translation>Descargando… %1 de %2</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="355"/>
+        <location filename="../ModelsPage.qml" line="367"/>
         <source>Paused at %1 of %2.</source>
         <translation>En pausa en %1 de %2.</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="356"/>
+        <location filename="../ModelsPage.qml" line="368"/>
         <source>Downloaded.</source>
         <translation>Descargado.</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="365"/>
+        <location filename="../ModelsPage.qml" line="377"/>
         <source>Pause</source>
         <translation>Pausa</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="366"/>
+        <location filename="../ModelsPage.qml" line="378"/>
         <source>Resume</source>
         <translation>Reanudar</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="367"/>
+        <location filename="../ModelsPage.qml" line="379"/>
         <source>Try again</source>
         <translation>Reintentar</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="368"/>
+        <location filename="../ModelsPage.qml" line="380"/>
         <source>Download</source>
         <translation>Descargar</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="374"/>
+        <location filename="../ModelsPage.qml" line="386"/>
         <source>Discard</source>
         <translation>Descartar</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="381"/>
+        <location filename="../ModelsPage.qml" line="393"/>
         <source>Choose in Engine and model</source>
         <translation>Elegir en Motor y modelo</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="399"/>
+        <location filename="../ModelsPage.qml" line="411"/>
         <source>Advanced: catalog address</source>
         <translation>Avanzado: dirección del catálogo</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="407"/>
+        <location filename="../ModelsPage.qml" line="419"/>
         <source>Catalog address</source>
         <translation>Dirección del catálogo</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="408"/>
+        <location filename="../ModelsPage.qml" line="420"/>
         <source>A catalog.json with the models that can be downloaded.</source>
         <translation>Un catalog.json con los modelos que se pueden bajar.</translation>
     </message>
     <message>
-        <location filename="../ModelsPage.qml" line="410"/>
+        <location filename="../ModelsPage.qml" line="422"/>
         <source>Save</source>
         <translation>Guardar</translation>
     </message>
@@ -3791,193 +3796,203 @@
 <context>
     <name>StudioForm</name>
     <message>
-        <location filename="../StudioForm.qml" line="169"/>
+        <location filename="../StudioForm.qml" line="176"/>
         <source>Image</source>
         <translation>Imagen</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="170"/>
+        <location filename="../StudioForm.qml" line="177"/>
         <source>Video</source>
         <translation>Video</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="181"/>
+        <location filename="../StudioForm.qml" line="188"/>
         <source>What you want to see</source>
         <translation>Qué quieres ver</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="199"/>
+        <location filename="../StudioForm.qml" line="206"/>
         <source>The scene, what moves and how the camera moves</source>
         <translation>La escena, qué se mueve y cómo se mueve la cámara</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="200"/>
+        <location filename="../StudioForm.qml" line="207"/>
         <source>The subject, the style and the light</source>
         <translation>El motivo, el estilo y la luz</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="226"/>
+        <location filename="../StudioForm.qml" line="233"/>
         <source>Pictures to start from</source>
         <translation>Imágenes de partida</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="231"/>
+        <location filename="../StudioForm.qml" line="238"/>
         <source>Optional</source>
         <translation>Opcional</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="245"/>
+        <location filename="../StudioForm.qml" line="252"/>
         <source>First frame</source>
         <translation>Primer fotograma</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="254"/>
+        <location filename="../StudioForm.qml" line="261"/>
         <source>Last frame</source>
         <translation>Último fotograma</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="263"/>
+        <location filename="../StudioForm.qml" line="270"/>
         <source>Reference</source>
         <translation>Referencia</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="263"/>
+        <location filename="../StudioForm.qml" line="270"/>
         <source>Picture</source>
         <translation>Imagen</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="280"/>
+        <location filename="../StudioForm.qml" line="287"/>
         <source>Duration</source>
         <translation>Duración</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="281"/>
+        <location filename="../StudioForm.qml" line="288"/>
         <source>%1 s</source>
         <translation>%1 s</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="288"/>
+        <location filename="../StudioForm.qml" line="295"/>
         <source>Shape</source>
         <translation>Forma</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="290"/>
+        <location filename="../StudioForm.qml" line="297"/>
         <source>Its own</source>
         <translation>La suya</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="290"/>
+        <location filename="../StudioForm.qml" line="297"/>
         <source>The shape of the starting picture</source>
         <translation>La forma de la imagen de partida</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="301"/>
+        <location filename="../StudioForm.qml" line="308"/>
         <source>Quality</source>
         <translation>Calidad</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="303"/>
+        <location filename="../StudioForm.qml" line="310"/>
         <source>Low</source>
         <translation>Baja</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="303"/>
+        <location filename="../StudioForm.qml" line="310"/>
         <source>Normal</source>
         <translation>Normal</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="304"/>
+        <location filename="../StudioForm.qml" line="311"/>
         <source>High</source>
         <translation>Alta</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="304"/>
+        <location filename="../StudioForm.qml" line="311"/>
         <source>Max.</source>
         <translation>Máx.</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="311"/>
+        <location filename="../StudioForm.qml" line="318"/>
         <source>Variants</source>
         <translation>Variantes</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="321"/>
+        <location filename="../StudioForm.qml" line="328"/>
+        <source>Seeing what this model can do…</source>
+        <translation>Mirando qué sabe hacer este modelo…</translation>
+    </message>
+    <message>
+        <location filename="../StudioForm.qml" line="330"/>
+        <source>The engine could not open this model. It may need a newer engine: Settings › Updates. (%1)</source>
+        <translation>El motor no ha podido abrir este modelo. Puede que necesite un motor más nuevo: Configuración › Actualizaciones. (%1)</translation>
+    </message>
+    <message>
+        <location filename="../StudioForm.qml" line="331"/>
         <source>Hex learns what this model can do (qualities, durations, settings) the first time it generates with it.</source>
         <translation>Hex aprende lo que admite este modelo (calidades, duraciones, ajustes) la primera vez que genera con él.</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="339"/>
+        <location filename="../StudioForm.qml" line="360"/>
         <source>Advanced</source>
         <translation>Avanzado</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="373"/>
+        <location filename="../StudioForm.qml" line="394"/>
         <source>Steps</source>
         <translation>Pasos</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="374"/>
+        <location filename="../StudioForm.qml" line="395"/>
         <source>The model&apos;s</source>
         <translation>Los del modelo</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="381"/>
+        <location filename="../StudioForm.qml" line="402"/>
         <source>Guidance</source>
         <translation>Guía</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="389"/>
+        <location filename="../StudioForm.qml" line="410"/>
         <source>Seed</source>
         <translation>Semilla</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="390"/>
+        <location filename="../StudioForm.qml" line="411"/>
         <source>Random</source>
         <translation>Al azar</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="397"/>
+        <location filename="../StudioForm.qml" line="418"/>
         <source>What you do not want to see</source>
         <translation>Lo que no quieres ver</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="398"/>
+        <location filename="../StudioForm.qml" line="419"/>
         <source>text, watermarks, blur…</source>
         <translation>texto, marcas de agua, borroso…</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="405"/>
-        <location filename="../StudioForm.qml" line="411"/>
+        <location filename="../StudioForm.qml" line="426"/>
+        <location filename="../StudioForm.qml" line="432"/>
         <source>Transparent background</source>
         <translation>Fondo transparente</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="456"/>
+        <location filename="../StudioForm.qml" line="477"/>
         <source>There is no video model. Download one in Settings › Models, or choose its file above.</source>
         <translation>No hay modelo de video. Descarga uno en Configuración › Modelos o elige su fichero arriba.</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="457"/>
+        <location filename="../StudioForm.qml" line="478"/>
         <source>There is no image model. Download one in Settings › Models, or choose its file above.</source>
         <translation>No hay modelo de imagen. Descarga uno en Configuración › Modelos o elige su fichero arriba.</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="459"/>
+        <location filename="../StudioForm.qml" line="480"/>
         <source>The chat is answering: you can generate when it finishes.</source>
         <translation>El chat está respondiendo: podrás generar cuando acabe.</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="464"/>
+        <location filename="../StudioForm.qml" line="485"/>
         <source>%1 frames · %2</source>
         <translation>%1 fotogramas · %2</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="477"/>
+        <location filename="../StudioForm.qml" line="498"/>
         <source>Add to the queue</source>
         <translation>A la cola</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="477"/>
+        <location filename="../StudioForm.qml" line="498"/>
         <source>Generate</source>
         <translation>Generar</translation>
     </message>
@@ -4079,6 +4094,49 @@
     </message>
 </context>
 <context>
+    <name>StudioLoras</name>
+    <message>
+        <location filename="../StudioLoras.qml" line="37"/>
+        <source>Choose LoRA files</source>
+        <translation>Elegir ficheros LoRA</translation>
+    </message>
+    <message>
+        <location filename="../StudioLoras.qml" line="39"/>
+        <source>LoRA files</source>
+        <translation>Ficheros LoRA</translation>
+    </message>
+    <message>
+        <location filename="../StudioLoras.qml" line="47"/>
+        <source>Styles and characters (LoRA)</source>
+        <translation>Estilos y personajes (LoRA)</translation>
+    </message>
+    <message>
+        <location filename="../StudioLoras.qml" line="53"/>
+        <source>Optional</source>
+        <translation>Opcional</translation>
+    </message>
+    <message>
+        <location filename="../StudioLoras.qml" line="100"/>
+        <source>Strength</source>
+        <translation>Fuerza</translation>
+    </message>
+    <message>
+        <location filename="../StudioLoras.qml" line="101"/>
+        <source>Strength: 1 is what it was made for; less, softer</source>
+        <translation>Fuerza: 1 es para lo que se hizo; menos, más suave</translation>
+    </message>
+    <message>
+        <location filename="../StudioLoras.qml" line="122"/>
+        <source>Remove</source>
+        <translation>Quitar</translation>
+    </message>
+    <message>
+        <location filename="../StudioLoras.qml" line="131"/>
+        <source>Add LoRA…</source>
+        <translation>Añadir LoRA…</translation>
+    </message>
+</context>
+<context>
     <name>StudioPlayer</name>
     <message>
         <location filename="../StudioPlayer.qml" line="60"/>
@@ -4099,118 +4157,118 @@
 <context>
     <name>StudioResult</name>
     <message>
-        <location filename="../StudioResult.qml" line="33"/>
+        <location filename="../StudioResult.qml" line="36"/>
         <source>Save the video</source>
         <translation>Guardar el video</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="33"/>
+        <location filename="../StudioResult.qml" line="36"/>
         <source>Save the image</source>
         <translation>Guardar la imagen</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="38"/>
+        <location filename="../StudioResult.qml" line="41"/>
         <source>Saved to %1</source>
         <translation>Guardado en %1</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="39"/>
+        <location filename="../StudioResult.qml" line="42"/>
         <source>Could not save: %1</source>
         <translation>No se pudo guardar: %1</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="58"/>
+        <location filename="../StudioResult.qml" line="61"/>
         <source>Delete this result</source>
         <translation>Borrar este resultado</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="58"/>
+        <location filename="../StudioResult.qml" line="61"/>
         <source>Delete this request</source>
         <translation>Borrar esta petición</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="63"/>
+        <location filename="../StudioResult.qml" line="66"/>
         <source>Its file is deleted from this computer. This cannot be undone.</source>
         <translation>Su fichero se borra de este equipo. No se puede deshacer.</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="64"/>
+        <location filename="../StudioResult.qml" line="67"/>
         <source>The request and everything made with it are deleted from this computer. This cannot be undone.</source>
         <translation>La petición y todo lo que salió de ella se borran de este equipo. No se puede deshacer.</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="70"/>
-        <location filename="../StudioResult.qml" line="181"/>
+        <location filename="../StudioResult.qml" line="73"/>
+        <location filename="../StudioResult.qml" line="201"/>
         <source>Delete</source>
         <translation>Borrar</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="81"/>
+        <location filename="../StudioResult.qml" line="84"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="125"/>
+        <location filename="../StudioResult.qml" line="129"/>
         <source>seed %1</source>
         <translation>semilla %1</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="132"/>
+        <location filename="../StudioResult.qml" line="136"/>
         <source>Request</source>
         <translation>Petición</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="133"/>
+        <location filename="../StudioResult.qml" line="137"/>
         <source>Put this request in the form, to change something and repeat it</source>
         <translation>Pone esta petición en el formulario, para cambiar algo y repetirla</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="161"/>
+        <location filename="../StudioResult.qml" line="178"/>
         <source>Animate</source>
         <translation>Animar</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="162"/>
+        <location filename="../StudioResult.qml" line="179"/>
         <source>Use this image as the first frame of a video</source>
         <translation>Usa esta imagen como primer fotograma de un video</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="168"/>
+        <location filename="../StudioResult.qml" line="186"/>
         <source>Start from it</source>
         <translation>Partir de ella</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="169"/>
+        <location filename="../StudioResult.qml" line="187"/>
         <source>Use this image as the starting picture of another one</source>
         <translation>Usa esta imagen como punto de partida de otra</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="175"/>
+        <location filename="../StudioResult.qml" line="194"/>
         <source>Save…</source>
         <translation>Guardar…</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="202"/>
+        <location filename="../StudioResult.qml" line="223"/>
         <source>Variants</source>
         <translation>Variantes</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="223"/>
+        <location filename="../StudioResult.qml" line="244"/>
         <source>Variant %1</source>
         <translation>Variante %1</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="224"/>
+        <location filename="../StudioResult.qml" line="245"/>
         <source>Seed %1</source>
         <translation>Semilla %1</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="269"/>
+        <location filename="../StudioResult.qml" line="290"/>
         <source>Another variant</source>
         <translation>Otra variante</translation>
     </message>
     <message>
-        <location filename="../StudioResult.qml" line="270"/>
+        <location filename="../StudioResult.qml" line="291"/>
         <source>Another variant: the same request with another seed</source>
         <translation>Otra variante: la misma petición con otra semilla</translation>
     </message>
@@ -4297,82 +4355,92 @@
 <context>
     <name>StudioState</name>
     <message>
-        <location filename="../StudioState.qml" line="94"/>
+        <location filename="../StudioState.qml" line="116"/>
         <source>Freeing the graphics card…</source>
         <translation>Liberando la tarjeta gráfica…</translation>
     </message>
     <message>
-        <location filename="../StudioState.qml" line="95"/>
+        <location filename="../StudioState.qml" line="118"/>
         <source>Loading the model…</source>
         <translation>Cargando el modelo…</translation>
     </message>
     <message>
-        <location filename="../StudioState.qml" line="96"/>
+        <location filename="../StudioState.qml" line="118"/>
+        <source>Loading the model… %1 %</source>
+        <translation>Cargando el modelo… %1 %</translation>
+    </message>
+    <message>
+        <location filename="../StudioState.qml" line="119"/>
         <source>Reading the description…</source>
         <translation>Leyendo la descripción…</translation>
     </message>
     <message>
-        <location filename="../StudioState.qml" line="98"/>
+        <location filename="../StudioState.qml" line="121"/>
         <source>Step %1 of %2</source>
         <translation>Paso %1 de %2</translation>
     </message>
     <message>
-        <location filename="../StudioState.qml" line="99"/>
+        <location filename="../StudioState.qml" line="122"/>
         <source>about %1 min left</source>
         <translation>quedan unos %1 min</translation>
     </message>
     <message>
-        <location filename="../StudioState.qml" line="100"/>
+        <location filename="../StudioState.qml" line="123"/>
         <source>about %1 s left</source>
         <translation>quedan unos %1 s</translation>
     </message>
     <message>
-        <location filename="../StudioState.qml" line="101"/>
+        <location filename="../StudioState.qml" line="124"/>
         <source>Finishing the picture…</source>
         <translation>Terminando la imagen…</translation>
     </message>
     <message>
-        <location filename="../StudioState.qml" line="102"/>
+        <location filename="../StudioState.qml" line="124"/>
+        <source>Finishing the video…</source>
+        <translation>Terminando el video…</translation>
+    </message>
+    <message>
+        <location filename="../StudioState.qml" line="125"/>
         <source>Writing the video…</source>
         <translation>Escribiendo el video…</translation>
     </message>
     <message>
-        <location filename="../StudioState.qml" line="103"/>
+        <location filename="../StudioState.qml" line="126"/>
         <source>Stopping…</source>
         <translation>Parando…</translation>
     </message>
     <message>
-        <location filename="../StudioState.qml" line="105"/>
+        <location filename="../StudioState.qml" line="128"/>
         <source>Working…</source>
         <translation>Trabajando…</translation>
     </message>
     <message>
-        <location filename="../StudioState.qml" line="116"/>
+        <location filename="../StudioState.qml" line="137"/>
         <source>Paused</source>
         <translation>En pausa</translation>
     </message>
     <message>
-        <location filename="../StudioState.qml" line="116"/>
+        <location filename="../StudioState.qml" line="137"/>
         <source>Waiting for the graphics card</source>
         <translation>Esperando a la tarjeta gráfica</translation>
     </message>
     <message>
-        <location filename="../StudioState.qml" line="116"/>
+        <location filename="../StudioState.qml" line="137"/>
         <source>In the queue</source>
         <translation>En cola</translation>
     </message>
     <message>
-        <location filename="../StudioState.qml" line="117"/>
+        <location filename="../StudioState.qml" line="138"/>
         <source>Failed</source>
         <translation>Falló</translation>
     </message>
     <message>
-        <location filename="../StudioState.qml" line="118"/>
+        <location filename="../StudioState.qml" line="139"/>
         <source>Stopped</source>
         <translation>Parado</translation>
     </message>
     <message>
-        <location filename="../StudioState.qml" line="124"/>
+        <location filename="../StudioState.qml" line="145"/>
         <source>%1 s</source>
         <translation>%1 s</translation>
     </message>
@@ -5706,32 +5774,32 @@
 <context>
     <name>hexcore::EngineManager</name>
     <message>
-        <location filename="../../core/src/engine_manager.cpp" line="284"/>
+        <location filename="../../core/src/engine_manager.cpp" line="288"/>
         <source>There is no engine published for this computer yet.</source>
         <translation>Todavía no hay ningún motor publicado para este equipo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/engine_manager.cpp" line="285"/>
+        <location filename="../../core/src/engine_manager.cpp" line="289"/>
         <source>Could not get the engine list: %1</source>
         <translation>No se pudo obtener la lista de motores: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/engine_manager.cpp" line="286"/>
+        <location filename="../../core/src/engine_manager.cpp" line="290"/>
         <source>the server answered %1</source>
         <translation>el servidor contestó %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/engine_manager.cpp" line="324"/>
+        <location filename="../../core/src/engine_manager.cpp" line="328"/>
         <source>The engine folder cannot be used.</source>
         <translation>No se puede usar la carpeta del motor.</translation>
     </message>
     <message>
-        <location filename="../../core/src/engine_manager.cpp" line="336"/>
+        <location filename="../../core/src/engine_manager.cpp" line="340"/>
         <source>There is not enough free space: it needs %1 GB and there are %2 GB free.</source>
         <translation>No hay sitio suficiente: hacen falta %1 GB y hay %2 GB libres.</translation>
     </message>
     <message>
-        <location filename="../../core/src/engine_manager.cpp" line="362"/>
+        <location filename="../../core/src/engine_manager.cpp" line="366"/>
         <source>Could not finish installing the engine: %1</source>
         <translation>No se pudo terminar de instalar el motor: %1</translation>
     </message>
@@ -7057,42 +7125,47 @@
 <context>
     <name>hexcore::studio::Studio</name>
     <message>
-        <location filename="../../core/src/studio/studio.cpp" line="78"/>
+        <location filename="../../core/src/studio/studio.cpp" line="81"/>
         <source>Choose a model first.</source>
         <translation>Elige antes un modelo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/studio/studio.cpp" line="79"/>
+        <location filename="../../core/src/studio/studio.cpp" line="82"/>
         <source>Write what you want to see.</source>
         <translation>Escribe lo que quieres ver.</translation>
     </message>
     <message>
-        <location filename="../../core/src/studio/studio.cpp" line="79"/>
+        <location filename="../../core/src/studio/studio.cpp" line="82"/>
         <source>The description is too long.</source>
         <translation>La descripción es demasiado larga.</translation>
     </message>
     <message>
-        <location filename="../../core/src/studio/studio.cpp" line="84"/>
+        <location filename="../../core/src/studio/studio.cpp" line="87"/>
         <source>One of the pictures is no longer there: choose it again.</source>
         <translation>Una de las imágenes ya no está: elígela otra vez.</translation>
     </message>
     <message>
-        <location filename="../../core/src/studio/studio.cpp" line="91"/>
+        <location filename="../../core/src/studio/studio.cpp" line="93"/>
+        <source>This LoRA is no longer there: %1</source>
+        <translation>Esta LoRA ya no está: %1</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/studio/studio.cpp" line="100"/>
         <source>The request could not be saved to disk.</source>
         <translation>No se pudo guardar la petición en el disco.</translation>
     </message>
     <message>
-        <location filename="../../core/src/studio/studio.cpp" line="166"/>
+        <location filename="../../core/src/studio/studio.cpp" line="175"/>
         <source>That picture cannot be read.</source>
         <translation>Esa imagen no se puede leer.</translation>
     </message>
     <message>
-        <location filename="../../core/src/studio/studio.cpp" line="175"/>
+        <location filename="../../core/src/studio/studio.cpp" line="184"/>
         <source>The file is no longer there.</source>
         <translation>El fichero ya no está.</translation>
     </message>
     <message>
-        <location filename="../../core/src/studio/studio.cpp" line="180"/>
+        <location filename="../../core/src/studio/studio.cpp" line="189"/>
         <source>The file could not be replaced.</source>
         <translation>No se pudo sustituir el fichero.</translation>
     </message>
@@ -7107,32 +7180,52 @@
         <translation>No cabe en la tarjeta gráfica. Prueba con menos calidad.</translation>
     </message>
     <message>
-        <location filename="../../core/src/studio/studio_engine.cpp" line="116"/>
+        <location filename="../../core/src/studio/studio_engine.cpp" line="47"/>
+        <source>There is not enough free memory (RAM) in this computer. Close what you are not using and try again.</source>
+        <translation>No hay bastante memoria (RAM) libre en este equipo. Cierra lo que no uses e inténtalo otra vez.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/studio/studio_engine.cpp" line="49"/>
+        <source>One of the LoRA files cannot be used with this model: %1</source>
+        <translation>Una de las LoRA no vale para este modelo: %1</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/studio/studio_engine.cpp" line="124"/>
         <source>The engine stopped.</source>
         <translation>El motor se ha detenido.</translation>
     </message>
     <message>
-        <location filename="../../core/src/studio/studio_engine.cpp" line="147"/>
+        <location filename="../../core/src/studio/studio_engine.cpp" line="155"/>
         <source>That model does not create videos.</source>
         <translation>Ese modelo no crea videos.</translation>
     </message>
     <message>
-        <location filename="../../core/src/studio/studio_engine.cpp" line="147"/>
+        <location filename="../../core/src/studio/studio_engine.cpp" line="155"/>
         <source>That model does not create images.</source>
         <translation>Ese modelo no crea imágenes.</translation>
     </message>
     <message>
-        <location filename="../../core/src/studio/studio_engine.cpp" line="173"/>
+        <location filename="../../core/src/studio/studio_engine.cpp" line="181"/>
         <source>That model cannot start or end on a picture.</source>
         <translation>Ese modelo no puede empezar ni acabar en una imagen.</translation>
     </message>
     <message>
-        <location filename="../../core/src/studio/studio_engine.cpp" line="183"/>
+        <location filename="../../core/src/studio/studio_engine.cpp" line="191"/>
+        <source>LoRA files only work with the engine of this computer.</source>
+        <translation>Las LoRA solo valen con el motor de este equipo.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/studio/studio_engine.cpp" line="192"/>
+        <source>That model does not take LoRA files.</source>
+        <translation>Ese modelo no admite LoRA.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/studio/studio_engine.cpp" line="201"/>
         <source>That model cannot start from a picture.</source>
         <translation>Ese modelo no puede partir de una imagen.</translation>
     </message>
     <message>
-        <location filename="../../core/src/studio/studio_engine.cpp" line="222"/>
+        <location filename="../../core/src/studio/studio_engine.cpp" line="240"/>
         <source>The result could not be saved to disk.</source>
         <translation>No se pudo guardar el resultado en el disco.</translation>
     </message>

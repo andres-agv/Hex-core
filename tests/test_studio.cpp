@@ -1,6 +1,9 @@
 // El Estudio: tamaños, lo guardado, la cola con el motor de mentira y el reparto
 // de la tarjeta con el chat.
+#include <QElapsedTimer>
 #include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -16,6 +19,8 @@ using namespace hexcore::studio;
 namespace {
 
 const QString kVideo = QStringLiteral("wan2.2-prueba.hnf");
+// Como el Wan 2.2 T2V-A14B que hay publicado: solo desde texto.
+const QString kTextVideo = QStringLiteral("wan2.2-t2v-prueba.hnf");
 const QString kImage = QStringLiteral("flux2-prueba.hnf");
 
 VideoInfo wan() {
@@ -173,7 +178,154 @@ private slots:
         QCOMPARE(QFileInfo(copy).size(), bytes.size());
     }
 
-    // Una imagen y luego un video: se cambia de modelo sin soltar la tarjeta.
+    // Lo que admite un modelo se sabe sin generar: se abre, lo dice y se cierra.
+    void miraQueAdmiteElModeloAntesDeGenerar() {
+        Studio studio;
+        QVERIFY(studio.open({}));
+        bool free = false;
+        studio.setMayLook([&free] { return free; });
+        studio.setRuntime(QStringLiteral(FAKE_RUNTIME));
+        studio.learn("video", kTextVideo);
+        QVERIFY(!studio.learning());   // otro tiene la tarjeta
+        free = true;
+        studio.learn("video", kTextVideo);
+        QVERIFY(studio.learning() && !studio.working());
+        QTRY_VERIFY_WITH_TIMEOUT(!studio.learning(), 5000);
+        const QVariantMap caps = studio.capabilities("video", kTextVideo);
+        QVERIFY(caps.value("known").toBool());
+        QCOMPARE(caps.value("resolutions").toStringList(), (QStringList{"480p", "720p"}));
+        QCOMPARE(caps.value("resolution").toString(), QStringLiteral("480p"));
+        QCOMPARE(caps.value("loras").toInt(), 8);
+        QVERIFY(caps.value("stepsFixed").toBool() && !caps.value("firstFrame").toBool());
+        QCOMPARE(caps.value("references").toInt(), 0);
+        for (const auto& [quality, aspect, size] : {std::tuple{"480p", "16:9", QSize(832, 480)}, {"720p", "16:9", QSize(1280, 720)},
+                                                    {"720p", "9:16", QSize(720, 1280)}, {"720p", "1:1", QSize(960, 960)}}) {
+            const QVariantMap out = studio.outcome("video", kTextVideo, {{"resolution", quality}, {"aspect", aspect}, {"seconds", 5}});
+            QCOMPARE(QSize(out.value("width").toInt(), out.value("height").toInt()), size);
+            QCOMPARE(out.value("frames").toInt(), 81);
+        }
+        // Un modelo que no se puede abrir dice por qué, y no se insiste.
+        QSignalSpy learned(&studio, &Studio::learned);
+        studio.setRuntime(QStringLiteral("no-existe.exe"));
+        studio.learn("video", kVideo);
+        QTRY_VERIFY_WITH_TIMEOUT(!studio.learning() && !studio.learnError().isEmpty(), 5000);
+        const int before = learned.count();
+        studio.learn("video", kVideo);
+        QCOMPARE(learned.count(), before);
+    }
+
+    // El contrato de video del motor de verdad: tamaños, LoRA y progreso por fracción.
+    void hablaElVideoDelMotor() {
+        QTemporaryDir dir;
+        const auto lora = [&dir](const char* name) {
+            QFile file(dir.filePath(QLatin1String(name)));
+            return file.open(QIODevice::WriteOnly) ? QUrl::fromLocalFile(file.fileName()).toString() : QString();
+        };
+        const QString high = lora("Estilo_HIGH_noise.safetensors"), low = lora("estilo_low_noise.safetensors");
+        const QString lone = lora("flower_highway.safetensors"), half = lora("humo-low.safetensors");
+        Studio studio;
+        QVERIFY(studio.open({}));
+        studio.setRuntime(QStringLiteral(FAKE_RUNTIME));
+        // La otra mitad se busca al lado; «flower» y «highway» no son mitades.
+        const QVariantList loras = studio.lorasOf({low, lone, half});
+        QCOMPARE(loras.size(), 3);
+        QVERIFY(loras[0].toMap().value("high").toString().endsWith("Estilo_HIGH_noise.safetensors"));
+        QVERIFY(loras[0].toMap().value("low").toString().endsWith("estilo_low_noise.safetensors"));
+        QVERIFY(!loras[1].toMap().contains("low"));
+        QCOMPARE(loras[2].toMap().value("high").toString(), QStringLiteral("-"));
+        QCOMPARE(studio.lorasOf({high, low}).size(), 1);
+
+        QList<double> done;
+        QStringList steps;
+        connect(&studio, &Studio::currentChanged, &studio, [&] {
+            const QVariantMap now = studio.current();
+            if (now.isEmpty())
+                return;
+            done.append(now.value("done").toDouble());
+            const QString step = now.value("step").toString();
+            if (now.value("phase").toString() == QLatin1String("denoise") && !steps.contains(step))
+                steps.append(step);
+        });
+        QSignalSpy released(&studio, &Studio::cardReleased);
+        studio.generate("video", kTextVideo, {{"prompt", "un faro"}, {"resolution", "720p"}, {"aspect", "16:9"},
+                                              {"seconds", 3}, {"loras", loras}, {"steps", 30}, {"guidance", 4}});
+        QTRY_COMPARE_WITH_TIMEOUT(released.count(), 1, 10000);
+        QCOMPARE(resultAt(studio, 0).value("error").toString(), QString());
+        QCOMPARE(stateAt(studio, 0), QStringLiteral("done"));
+        QCOMPARE(resultAt(studio, 0).value("fps").toInt(), 16);
+        QCOMPARE(resultAt(studio, 0).value("frames").toInt(), 49);
+        QVERIFY(std::is_sorted(done.begin(), done.end()));
+        QCOMPARE(done.last(), 1.0);
+        QCOMPARE(steps, (QStringList{"1", "2", "3", "4"}));
+        QFile file(resultAt(studio, 0).value("path").toString());
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QJsonObject sent = QJsonDocument::fromJson(file.readAll().mid(12)).object();
+        QCOMPARE(sent.value("width").toInt(), 1280);
+        QCOMPARE(sent.value("height").toInt(), 720);
+        QCOMPARE(sent.value("loras").toArray().size(), 3);
+        QCOMPARE(sent.value("loras")[0]["strength"].toDouble(), 1.0);
+        QVERIFY(!sent.contains("steps") && !sent.contains("guidance") && !sent.contains("first_frame"));
+
+        // Con dos variantes, el avance de la segunda empieza de cero.
+        done.clear();
+        studio.generate("video", kTextVideo, {{"prompt", "un faro"}}, 2);
+        QTRY_COMPARE_WITH_TIMEOUT(released.count(), 2, 10000);
+        QCOMPARE(done.count(1.0), 2);
+        QVERIFY(done.lastIndexOf(0.0) > done.indexOf(1.0));
+
+        // Lo que falla, en palabras; y una LoRA que ya no está no entra.
+        studio.generate("video", kTextVideo, {{"prompt", "un faro sin ram"}});
+        QTRY_COMPARE_WITH_TIMEOUT(released.count(), 3, 10000);
+        QVERIFY(resultAt(studio, 0).value("error").toString().contains("memory"));
+        studio.generate("video", kTextVideo, {{"prompt", "un faro"}, {"loras", studio.lorasOf({lora("mala.safetensors")})}});
+        QTRY_COMPARE_WITH_TIMEOUT(released.count(), 4, 10000);
+        QVERIFY(resultAt(studio, 0).value("error").toString().contains("es de otro modelo"));
+        studio.generate("video", kVideo, {{"prompt", "un faro"}, {"loras", loras}});
+        QTRY_COMPARE_WITH_TIMEOUT(released.count(), 5, 10000);
+        QVERIFY(resultAt(studio, 0).value("error").toString().contains("LoRA"));
+        QFile::remove(dir.filePath("humo-low.safetensors"));
+        QCOMPARE(studio.generate("video", kTextVideo, {{"prompt", "un faro"}, {"loras", loras}}), 0);
+    }
+
+    // Solo con HEXCORE_RUNTIME y HEXCORE_VIDEO_MODEL: un video corto con el motor de verdad.
+    // HEXCORE_DOCUMENTS lo deja para mirarlo.
+    void videoConElMotorDeVerdad() {
+        const QString runtime = qEnvironmentVariable("HEXCORE_RUNTIME"), model = qEnvironmentVariable("HEXCORE_VIDEO_MODEL");
+        if (runtime.isEmpty() || model.isEmpty())
+            QSKIP("HEXCORE_RUNTIME y HEXCORE_VIDEO_MODEL sin definir");
+        QTemporaryDir data;
+        Studio studio;
+        studio.open(data.path());
+        studio.setRuntime(runtime);
+        QElapsedTimer clock;
+        clock.start();
+        studio.learn("video", model);
+        QTRY_VERIFY_WITH_TIMEOUT(!studio.learning(), 40000);
+        const QVariantMap caps = studio.capabilities("video", model);
+        qInfo() << "qué admite, en" << clock.elapsed() << "ms:" << caps << studio.learnError();
+        QVERIFY(caps.value("known").toBool());
+        QStringList said;
+        connect(&studio, &Studio::currentChanged, &studio, [&] {
+            const QVariantMap now = studio.current();
+            const QString line = QStringLiteral("%1 %2/%3").arg(now.value("phase").toString(), now.value("step").toString(),
+                                                               now.value("steps").toString());
+            if (said.isEmpty() || !said.last().startsWith(line))
+                said.append(line + QStringLiteral(" (%1 %, faltan %2 s)").arg(int(100 * now.value("done").toDouble()))
+                                       .arg(now.value("left").toInt()));
+        });
+        const qint64 id = studio.generate("video", model, {{"prompt", "a golden retriever runs along the beach at sunset"},
+                                                           {"resolution", "480p"}, {"aspect", "16:9"}, {"seconds", 1}, {"seed", "7"}});
+        QVERIFY(id > 0);
+        QTRY_VERIFY_WITH_TIMEOUT(!studio.working(), 600000);
+        const QVariantMap made = resultAt(studio, 0);
+        qInfo().noquote() << said.join(QLatin1Char('\n')) << "\n" << made.value("state").toString() << made.value("width").toInt()
+                          << "x" << made.value("height").toInt() << made.value("frames").toInt() << "fotogramas"
+                          << made.value("ms").toLongLong() << "ms" << made.value("error").toString();
+        QCOMPARE(made.value("state").toString(), QStringLiteral("done"));
+        if (const QString folder = qEnvironmentVariable("HEXCORE_DOCUMENTS"); !folder.isEmpty())
+            QFile::copy(made.value("path").toString(), QDir(folder).filePath(QStringLiteral("perro.mp4")));
+    }
+
     // Solo con HEXCORE_RUNTIME y HEXCORE_IMAGE_MODEL: una imagen y otra que parte
     // de ella, con el motor de verdad. HEXCORE_DOCUMENTS las deja para mirarlas.
     void imagenConElMotorDeVerdad() {
@@ -218,6 +370,7 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(!studio.working(), 20000);
     }
 
+    // Una imagen y luego un video: se cambia de modelo sin soltar la tarjeta.
     void cambiaDeModeloSinSoltarLaTarjeta() {
         Studio studio;
         QVERIFY(studio.open({}));

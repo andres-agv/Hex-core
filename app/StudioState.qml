@@ -85,6 +85,24 @@ QtObject {
             settings.studioImageModel = path
     }
     readonly property string model: modelFor(kind)
+    // Lo que admite el elegido se mira en cuanto se ve el formulario, para ofrecerlo
+    // antes de generar. Si el chat tiene la tarjeta, cuando acabe.
+    function learn() {
+        if (open)
+            service.learn(kind, model)
+    }
+    onOpenChanged: learn()
+    onModelChanged: learn()
+    readonly property Connections _learning: Connections {
+        target: state.service
+        function onLearned() { state.learn() }
+        function onWorkingChanged() { state.learn() }
+    }
+    readonly property Connections _chatFree: Connections {
+        target: state.chat
+        function onStateChanged() { state.learn() }
+        function onWaitingChanged() { state.learn() }
+    }
     // El nombre del modelo que está trabajando.
     readonly property string workingModel: {
         const request = service.requests.find(r => r.id === service.current.request)
@@ -96,21 +114,20 @@ QtObject {
         const now = service.current
         switch (now.phase) {
         case "card": return qsTr("Freeing the graphics card…")
-        case "load": return qsTr("Loading the model…")
+        case "load":
+            return now.fraction > 0 ? qsTr("Loading the model… %1 %").arg(Math.floor(100 * now.fraction)) : qsTr("Loading the model…")
         case "encode": return qsTr("Reading the description…")
         case "denoise":
             return qsTr("Step %1 of %2").arg(now.step).arg(now.steps)
                 + (now.left >= 90 ? " · " + qsTr("about %1 min left").arg(Math.round(now.left / 60))
                  : now.left >= 0 ? " · " + qsTr("about %1 s left").arg(Math.max(1, now.left)) : "")
-        case "decode": return qsTr("Finishing the picture…")
+        case "decode": return now.kind === "video" ? qsTr("Finishing the video…") : qsTr("Finishing the picture…")
         case "mux": return qsTr("Writing the video…")
         case "stop": return qsTr("Stopping…")
         }
         return now.phase ? qsTr("Working…") : ""
     }
-    readonly property real progress: service.current.phase === "denoise" && service.current.steps > 0
-        ? service.current.step / service.current.steps
-        : service.current.phase === "decode" || service.current.phase === "mux" ? 1 : -1
+    readonly property real progress: service.current.phase ? service.current.done : -1
 
     // Un resultado que aún no está, en palabras.
     function stateText(result) {
@@ -123,8 +140,8 @@ QtObject {
         }
         return ""
     }
-    // Lo que dura un video: «5 s», «2,5 s».
+    // Lo que dura un video: «5 s», «2,5 s». Lleva un fotograma de más, el del final.
     function duration(result) {
-        return result.fps > 0 ? qsTr("%1 s").arg(Helpers.number(Math.round(10 * result.frames / result.fps) / 10)) : ""
+        return result.fps > 0 ? qsTr("%1 s").arg(Helpers.number(Math.round(10 * (result.frames - 1) / result.fps) / 10)) : ""
     }
 }

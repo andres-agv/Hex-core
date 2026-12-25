@@ -25,9 +25,9 @@ void Studio::connectEngine() {
             send();
     });
     connect(&m_runtime, &RuntimeClient::generationProgress, this,
-            [this](const QString& id, const QString& phase, int step, int steps) {
+            [this](const QString& id, const QString& phase, int step, int steps, double fraction) {
         if (!id.isEmpty() && id == m_requestId && !m_stopping)
-            report(phase, step, steps);
+            report(phase, step, steps, fraction);
     });
     connect(&m_runtime, &RuntimeClient::imageReceived, this, &Studio::received);
     connect(&m_runtime, &RuntimeClient::videoReceived, this, &Studio::received);
@@ -42,6 +42,11 @@ void Studio::connectEngine() {
                    m_job.kind == QLatin1String("video")
                        ? tr("It does not fit in the graphics card. Try a lower quality or a shorter video.")
                        : tr("It does not fit in the graphics card. Try a lower quality."));
+        else if (code == QLatin1String("insufficient_ram"))
+            settle(Result::State::Failed,
+                   tr("There is not enough free memory (RAM) in this computer. Close what you are not using and try again."));
+        else if (code == QLatin1String("invalid_lora"))
+            settle(Result::State::Failed, tr("One of the LoRA files cannot be used with this model: %1").arg(message));
         else
             settle(Result::State::Failed, message.isEmpty() ? code : message);
     });
@@ -59,6 +64,9 @@ void Studio::connectEngine() {
 
 // Carga el modelo de lo que toca; si ya es el que hay, a generar.
 void Studio::launch() {
+    // Mirar un modelo no es motivo para hacer esperar.
+    if (m_scout.running())
+        m_scout.abort();
     if (m_runtime.running()) {
         if (m_loadedModel == m_job.model && m_loadedRuntime == m_runtimePath) {
             send();
@@ -174,6 +182,16 @@ void Studio::send() {
             ok = false;
         }
         ok = ok && attach(form.firstFrame, "first_frame", &params, &why) && attach(form.lastFrame, "last_frame", &params, &why);
+        if (ok && !form.loras.isEmpty()) {
+            // Con el motor de otro equipo las rutas serían de allí.
+            ok = model.video.maxLoras > 0 && !remote();
+            if (ok) {
+                params.insert(QStringLiteral("loras"), lorasToJson(form.loras.mid(0, model.video.maxLoras)));
+            } else {
+                why = remote() ? tr("LoRA files only work with the engine of this computer.")
+                               : tr("That model does not take LoRA files.");
+            }
+        }
         for (int i = 0; ok && i < qMin<int>(form.references.size(), model.video.references); ++i)
             ok = attach(form.references.at(i), nullptr, &params, &why);
     } else {
