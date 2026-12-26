@@ -141,6 +141,7 @@ private:
     void report(const QString& phase, int step = 0, int steps = 0, double fraction = -1);
     void settle(Result::State state, const QString& error = {});
     bool remote() const;
+    static QString needsPhoto();
     // studio_learn.cpp: qué admite un modelo.
     void connectScout();
     // studio_engine.cpp: el motor.

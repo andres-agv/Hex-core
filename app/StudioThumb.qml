@@ -33,6 +33,7 @@ Rectangle {
         visible: false
         source: thumb.shown === "" ? "" : Helpers.localFile(thumb.shown)
         asynchronous: true
+        autoTransform: true
         fillMode: Image.PreserveAspectCrop
         sourceSize.width: 320
         layer.enabled: true

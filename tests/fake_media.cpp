@@ -38,17 +38,19 @@ FakeMedia::FakeMedia(const QString& path) {
     m_qwen = has("qwen-image");
     m_image = m_alpha || m_qwen || has("flux");
     m_video = !m_image && has("wan2");
-    m_textToVideo = m_video && has("t2v");
+    m_photoToVideo = m_video && has("-i2v");
+    m_textToVideo = m_photoToVideo || (m_video && has("t2v"));
 }
 
 QJsonObject FakeMedia::announcement() const {
-    // Tal cual lo anuncia el motor con Wan 2.2 T2V-A14B (tools/RUNTIME_PROTOCOL.md).
+    // Tal cual lo anuncia el motor con Wan 2.2 T2V-A14B o I2V-A14B (tools/RUNTIME_PROTOCOL.md).
     if (m_textToVideo)
         return {{"kind", "video"}, {"architecture", "wan22"}, {"max_seq_len", 0},
                 {"video", QJsonObject{{"default_width", 832}, {"default_height", 480}, {"default_frames", 81},
                                       {"fps", 16}, {"size_multiple", 16}, {"min_size", 192}, {"max_pixels", 921600},
                                       {"frames_multiple", 4}, {"max_frames", 81}, {"default_steps", 4},
-                                      {"steps_fixed", true}, {"references", false}, {"loras", true}, {"max_loras", 8}}}};
+                                      {"steps_fixed", true}, {"references", m_photoToVideo}, {"photo_required", m_photoToVideo},
+                                      {"loras", true}, {"max_loras", 8}}}};
     // Uno que además sabe partir de una imagen y al que se le ajusta más.
     if (m_video)
         return {{"kind", "video"}, {"architecture", "wan22"}, {"max_seq_len", 0},
@@ -225,7 +227,12 @@ bool FakeMedia::textToVideo(const QJsonObject& request) const {
     const int frames = request.value("frames").toInt(81);
     if (prompt.trimmed().isEmpty())
         return refuse(id, "invalid_request", "falta `prompt`");
-    if (!request.value("attachment_ids").toArray().isEmpty() || request.contains("first_frame"))
+    const QJsonArray photos = request.value("attachment_ids").toArray();
+    if (m_photoToVideo && photos.size() != 1)
+        return refuse(id, "photo_required", "este modelo parte de una foto");
+    if (m_photoToVideo && !g_attachments.contains(photos[0].toString()))
+        return refuse(id, "unknown_attachment", "adjunto inexistente o ya consumido");
+    if (!m_photoToVideo && !photos.isEmpty())
         return refuse(id, "references_unsupported", "este modelo solo genera desde texto: no admite fotos");
     if (width % 16 || height % 16 || width < 192 || height < 192 || width * height > 921600 || (frames - 1) % 4 ||
         frames < 5 || frames > 81)
@@ -242,6 +249,8 @@ bool FakeMedia::textToVideo(const QJsonObject& request) const {
         emitEvent({{"type", "progress"}, {"request_id", id}, {"phase", phase}, {"step", step}, {"steps", 4},
                    {"fraction", fraction}});
     };
+    if (m_photoToVideo)
+        progress("photo", 0, 1);
     progress("encode", 1, 1);
     progress("load", 0, 0.5);
     for (int block = 1; block <= 160; ++block) {
@@ -258,7 +267,10 @@ bool FakeMedia::textToVideo(const QJsonObject& request) const {
     progress("decode", 0, 0.5);
     progress("decode", 0, 1);
     QByteArray bytes("\0\0\0\x18" "ftypmp42", 12);
-    bytes += QJsonDocument(request).toJson(QJsonDocument::Compact);
+    QJsonObject received = request;
+    if (m_photoToVideo)
+        received.insert("photo", g_attachments.take(photos[0].toString()));
+    bytes += QJsonDocument(received).toJson(QJsonDocument::Compact);
     QFile real(qEnvironmentVariable("HEXCORE_FAKE_VIDEO"));
     if (!real.fileName().isEmpty() && real.open(QIODevice::ReadOnly))
         bytes = real.readAll();

@@ -28,6 +28,7 @@ ColumnLayout {
     property string lastFrame: ""
     property string reference: ""
     property var loras: []
+    readonly property bool photoMissing: video && caps.photoRequired === true && firstFrame === ""
     readonly property bool hasPicture: video ? firstFrame !== "" : reference !== ""
     readonly property string shownAspect: aspect !== "" ? aspect : hasPicture ? "" : video ? "16:9" : "1:1"
     readonly property string shownResolution: video
@@ -82,6 +83,8 @@ ColumnLayout {
     function fill(kind, values) {
         studio.pickedKind = kind
         firstFrame = values.firstFrame || ""
+        if (kind === "video" && firstFrame !== "")
+            studio.usePhotoModel()
         lastFrame = values.lastFrame || ""
         reference = (values.references || [])[0] || ""
         if (values.prompt !== undefined)
@@ -124,8 +127,20 @@ ColumnLayout {
     function pick(slot, source) {
         problem.text = ""
         const name = studio.service.importPicture(source)
-        if (name !== "")
-            form[slot] = name
+        if (name === "")
+            return
+        form[slot] = name
+        if (slot === "firstFrame")
+            studio.usePhotoModel()
+    }
+    // Se elige uno que solo lee texto: la foto no se usaría, así que no se enseña puesta.
+    Connections {
+        target: form.studio
+        function onModelChanged() {
+            const now = form.studio.service.capabilities(form.kind, form.studio.model)
+            if (form.video && now.known && !now.firstFrame)
+                form.firstFrame = ""
+        }
     }
 
     spacing: 0
@@ -203,7 +218,9 @@ ColumnLayout {
                             id: prompt
                             objectName: "studioPrompt"
                             wrapMode: TextEdit.Wrap
-                            placeholderText: form.video ? qsTr("The scene, what moves and how the camera moves")
+                            placeholderText: form.hasPicture && form.video || form.caps.photoRequired === true
+                                                ? qsTr("What happens next: what moves and how the camera moves")
+                                            : form.video ? qsTr("The scene, what moves and how the camera moves")
                                                         : qsTr("The subject, the style and the light")
                             placeholderTextColor: Theme.textDim
                             font.pixelSize: Theme.fontSize
@@ -221,7 +238,7 @@ ColumnLayout {
             }
 
             ColumnLayout {
-                visible: slots.children.length > 0 && (form.video ? form.caps.firstFrame || form.caps.references > 0 : form.caps.references > 0)
+                visible: slots.children.length > 0 && ((form.video && form.studio.photoModel !== "") || form.caps.references > 0)
                 Layout.fillWidth: true
                 Layout.leftMargin: 18
                 Layout.rightMargin: 18
@@ -235,7 +252,8 @@ ColumnLayout {
                         color: Theme.textMuted
                     }
                     Label {
-                        text: qsTr("Optional")
+                        objectName: "studioPictureNeed"
+                        text: form.caps.photoRequired === true ? qsTr("Required") : qsTr("Optional")
                         font.pixelSize: Theme.fontSmall
                         color: Theme.textDim
                     }
@@ -247,7 +265,7 @@ ColumnLayout {
                     readonly property real slotWidth: Math.floor((width - 16) / 3)
                     StudioSlot {
                         objectName: "studioFirstFrame"
-                        visible: form.video && form.caps.firstFrame === true
+                        visible: form.video && form.studio.photoModel !== ""
                         width: slots.slotWidth
                         title: qsTr("First frame")
                         path: form.studio.service.pathOf(form.firstFrame)
@@ -478,6 +496,8 @@ ColumnLayout {
                                           : qsTr("There is no image model. Download one in Settings › Models, or choose its file above.")
                     if (form.studio.chatBusy)
                         return qsTr("The chat is answering: you can generate when it finishes.")
+                    if (form.photoMissing)
+                        return qsTr("This model starts from a photo: add one.")
                     const out = form.caps.known ? form.studio.service.outcome(form.kind, form.studio.model, form.values()) : {}
                     if (!out.width)
                         return ""
@@ -496,7 +516,7 @@ ColumnLayout {
             rightPadding: 20
             font.weight: Font.Bold
             text: form.studio.service.working || form.studio.service.waitingForCard ? qsTr("Add to the queue") : qsTr("Generate")
-            enabled: prompt.text.trim() !== "" && form.studio.model !== "" && !form.studio.chatBusy
+            enabled: prompt.text.trim() !== "" && form.studio.model !== "" && !form.photoMissing && !form.studio.chatBusy
             onClicked: form.submit()
         }
     }

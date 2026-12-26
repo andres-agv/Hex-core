@@ -1631,8 +1631,8 @@ solo en el PC.
 
 **Estudio** (HexStudio, 2026-12-25): generar imágenes y videos con un formulario,
 fuera del chat, que conserva su `create_image`. El video lo hace el motor con Wan
-2.2 T2V-A14B (rama `wan22`; el contrato, en `tools/RUNTIME_PROTOCOL.md` del
-motor): petición `video`, progreso con `fraction` y `video_result` con el MP4
+2.2 A14B, el T2V (solo texto) o el I2V (texto y una foto; motor 2026.12.26); el
+contrato, en `tools/RUNTIME_PROTOCOL.md` del motor: petición `video`, progreso con `fraction` y `video_result` con el MP4
 detrás. Un motor anterior no abre ese HNF: el catálogo lo avisa con `min_engine`
 (`EngineManager::olderThan`).
 
@@ -1647,6 +1647,12 @@ detrás. Un motor anterior no abre ese HNF: el catálogo lo avisa con `min_engin
   modelo y runtime, nunca con el motor de otro equipo ni con el chat usando la
   tarjeta (`setMayLook`). Si el motor no anuncia calidades, salen de `max_pixels`
   (`standardResolutions` en `media_info.cpp`). Al abrir Hex con cosas en la cola, espera a «Continuar» (`paused`).
+- **Texto y foto a la vez** (2026-12-27): un modelo que anuncia `photo_required` (el
+  I2V) recibe la foto como único `attachment_ids`; uno con `first_frame`, en ese
+  campo. Sin foto no se genera, y el formulario lo dice. Si el elegido solo lee
+  texto y hay otro que parte de una foto (`StudioState.photoModel`), el hueco sale
+  igual y ponerla cambia a ese; para saberlo, `learn` mira todos los de video. La
+  forma sale de `pictureSize`, que endereza las fotos de móvil.
 - **La tarjeta es de uno solo** (`HexHost::wireStudio`): mientras el Estudio
   genera, el chat y el agente están apagados, también en el móvil
   (`ChatSession::setAside`, `aside`), y no se presta el motor (`setInUse`,
@@ -1675,9 +1681,10 @@ detrás. Un motor anterior no abre ese HNF: el catálogo lo avisa con `min_engin
   mentira hace de modelo de video si la ruta lleva «wan2» y devuelve el fichero
   de `HEXCORE_FAKE_VIDEO`. Con `HEXCORE_RUNTIME` y `HEXCORE_IMAGE_MODEL`,
   `StudioTest::imagenConElMotorDeVerdad` pinta dos imágenes con el motor real; con
-  `HEXCORE_VIDEO_MODEL`, `videoConElMotorDeVerdad` hace un video corto. Con «t2v»
+  `HEXCORE_VIDEO_MODEL`, `videoConElMotorDeVerdad` hace un video corto. Con
+  `HEXCORE_PHOTO` y `HEXCORE_PROMPT`, desde una foto. Con «t2v» o «-i2v»
   en la ruta, el de mentira anuncia y exige lo mismo que el motor con Wan 2.2; sin
-  él, un modelo más capaz (primer fotograma, guía, negativo).
+  ellos, un modelo más capaz (primer fotograma, guía, negativo).
 - Sin hacer: «Mejorar prompt», recortar, unir y alargar clips, avisar al acabar
   y el Estudio en el móvil.
 

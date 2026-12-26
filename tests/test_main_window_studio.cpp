@@ -210,6 +210,92 @@ private slots:
         QCOMPARE(session.messages()->rowCount(), 2);
     }
 
+    // Con un modelo que siempre parte de una foto: texto y foto a la vez, y sin ella no se
+    // genera.
+    void textoYFotoALaVez() {
+        QVERIFY(hexui::installTranslation(QLocale(QLocale::Spanish)));
+        const QString photo = m_folder.filePath(QStringLiteral("zorro.png"));
+        QImage image(360, 640, QImage::Format_RGB888);
+        image.fill(QColor(0xc0, 0x60, 0x20));
+        QVERIFY(image.save(photo));
+        ChatSession session;
+        m_settings.setEngine(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), 0);
+        m_settings.setStudioVideoModel(absolute(QStringLiteral("m/wan2.2-i2v-a14b-4steps.v10.hnf")));
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, session, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        window->resize(1280, 860);
+        Studio& studio = *engine.findChild<hexcore::HexHost*>()->studio();
+        QVERIFY(press(window, "modeStudio"));
+        QTRY_VERIFY_WITH_TIMEOUT(shown(window->contentItem(), QStringLiteral("studioFirstFrame")), 5000);
+        QCOMPARE(textOf(window, "studioPictureNeed"), QStringLiteral("Obligatoria"));
+        window->findChild<QObject*>("studioPrompt")->setProperty("text", QStringLiteral("El zorro echa a correr"));
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("studioGenerate"))->isEnabled());
+        QVERIFY(textOf(window, "studioOutcome").contains(QStringLiteral("foto")));
+        shoot(window, QStringLiteral("falta_foto"));
+        QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("studioFirstFrame")), "picked",
+                                          Q_ARG(QString, QUrl::fromLocalFile(photo).toString())));
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("studioGenerate"))->isEnabled());
+        QVERIFY(textOf(window, "studioOutcome").contains(QStringLiteral("81 fotogramas · 480 × 832")));
+        shoot(window, QStringLiteral("texto_y_foto"));
+        QVERIFY(press(window, "studioGenerate"));
+        QTRY_VERIFY_WITH_TIMEOUT(!session.aside() && studio.pending() == 0 && !studio.working(), 15000);
+        const QVariantMap request = studio.requests().first().toMap();
+        QCOMPARE(request.value("results").toList().first().toMap().value("state").toString(), QStringLiteral("done"));
+        QCOMPARE(request.value("form").toMap().value("prompt").toString(), QStringLiteral("El zorro echa a correr"));
+        QVERIFY(!request.value("form").toMap().value("firstFrame").toString().isEmpty());
+
+        // Uno que solo lee texto: la foto no se queda puesta haciendo creer que se usa.
+        m_settings.setStudioVideoModel(absolute(QStringLiteral("m/wan2.2-t2v-a14b-4steps.v10.hnf")));
+        QTRY_VERIFY_WITH_TIMEOUT(studio.capabilities("video", QStringLiteral("wan2.2-t2v-a14b-4steps.v10.hnf")).value("known").toBool(), 5000);
+        QTRY_VERIFY(!shown(window->contentItem(), QStringLiteral("studioFirstFrame")));
+    }
+
+    // Con los dos en el equipo y elegido el que solo lee texto: el hueco está, y al poner
+    // una foto pasa al que sabe partir de ella. Al volver al de texto, la foto se quita.
+    void unaFotoEligeElModeloQueLaUsa() {
+        QTemporaryDir models;
+        const QString text = QStringLiteral("wan2.2-t2v-a.hnf"), fromPhoto = QStringLiteral("wan2.2-i2v-a.hnf");
+        QByteArray list;
+        for (const QString& name : {text, fromPhoto}) {
+            QFile file(models.filePath(name));
+            QVERIFY(file.open(QIODevice::WriteOnly) && file.write("x") == 1);
+            list += QByteArray(list.isEmpty() ? "" : ", ") + "{\"id\": \"" + name.toUtf8() + "\", \"name\": \"" + name.toUtf8() +
+                    "\", \"file\": \"" + name.toUtf8() + "\", \"size\": 1, \"sha256\": \"" +
+                    QByteArray(64, list.isEmpty() ? 'a' : 'b') + "\"}";
+        }
+        const QString catalog = models.filePath(QStringLiteral("catalog.json"));
+        QFile file(catalog);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("{\"format\": \"hex-catalog\", \"version\": 1, \"models\": [], \"video_models\": [" + list + "]}");
+        file.close();
+        const QString photo = m_folder.filePath(QStringLiteral("gato.png"));
+        QImage image(64, 64, QImage::Format_RGB888);
+        image.fill(Qt::gray);
+        QVERIFY(image.save(photo));
+        const QString before = m_settings.catalogUrl();
+        m_settings.setCatalogUrl(QUrl::fromLocalFile(catalog).toString());
+        m_settings.setModelsFolder(models.path());
+        const auto restore = qScopeGuard([&] { m_settings.setCatalogUrl(before); });
+        m_settings.setStudioVideoModel(models.filePath(text));
+        ChatSession session;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, session, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        window->resize(1280, 860);
+        QVERIFY(press(window, "modeStudio"));
+        QTRY_VERIFY_WITH_TIMEOUT(shown(window->contentItem(), QStringLiteral("studioFirstFrame")), 8000);
+        QCOMPARE(textOf(window, "studioModelName"), text);
+        QCOMPARE(QFileInfo(m_settings.studioVideoModel()).fileName(), text);
+        QVERIFY(QMetaObject::invokeMethod(shown(window->contentItem(), QStringLiteral("studioFirstFrame")), "picked",
+                                          Q_ARG(QString, QUrl::fromLocalFile(photo).toString())));
+        QTRY_COMPARE(textOf(window, "studioModelName"), fromPhoto);
+        QVERIFY(shown(window->contentItem(), QStringLiteral("studioFirstFrame"))->property("full").toBool());
+        m_settings.setStudioVideoModel(models.filePath(text));
+        QTRY_VERIFY(!shown(window->contentItem(), QStringLiteral("studioFirstFrame"))->property("full").toBool());
+        QCOMPARE(textOf(window, "studioModelName"), text);
+    }
+
     // Con un modelo que solo parte de texto: sin huecos para imágenes ni «Animar», con sus
     // calidades y sus LoRA.
     void unModeloSoloDeTexto() {

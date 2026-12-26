@@ -6,7 +6,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
-#include <QImageReader>
 #include <QJsonArray>
 #include <QRandomGenerator>
 #include <QSaveFile>
@@ -156,7 +155,7 @@ void Studio::send() {
         return;
     }
     const QString first = video ? form.firstFrame : form.references.value(0);
-    const QSize picture = first.isEmpty() ? QSize() : QImageReader(m_store.path(first)).size();
+    const QSize picture = first.isEmpty() ? QSize() : pictureSize(m_store.path(first));
     const QSize size = video ? videoSizeFor(form, model.video, picture) : imageSizeFor(form, model.image, picture);
     // La semilla la elige Hex si no la pone la persona: así se sabe aunque falle.
     if (m_result.seed < 0)
@@ -180,8 +179,14 @@ void Studio::send() {
         if ((!form.firstFrame.isEmpty() && !model.video.firstFrame) || (!form.lastFrame.isEmpty() && !model.video.lastFrame)) {
             why = tr("That model cannot start or end on a picture.");
             ok = false;
+        } else if (model.video.photoRequired && form.firstFrame.isEmpty()) {
+            // Al pedirlo aún no se sabía qué admite.
+            why = needsPhoto();
+            ok = false;
         }
-        ok = ok && attach(form.firstFrame, "first_frame", &params, &why) && attach(form.lastFrame, "last_frame", &params, &why);
+        // El que siempre parte de una foto la espera como único adjunto.
+        ok = ok && attach(form.firstFrame, model.video.photoRequired ? nullptr : "first_frame", &params, &why) &&
+             attach(form.lastFrame, "last_frame", &params, &why);
         if (ok && !form.loras.isEmpty()) {
             // Con el motor de otro equipo las rutas serían de allí.
             ok = model.video.maxLoras > 0 && !remote();

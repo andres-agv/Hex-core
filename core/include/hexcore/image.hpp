@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QJsonObject>
+#include <QSize>
 #include <QString>
 
 class QImage;
@@ -25,6 +26,11 @@ struct RgbImage {
 // Con `keepAlpha`, una imagen con transparencia queda en RGBA8; sin él, lo
 // transparente se pinta sobre blanco (como hacen los modelos de visión).
 bool loadRgbImage(const QString& path, RgbImage* image, QString* error = nullptr, bool keepAlpha = false);
+
+// Lo que mide una imagen sin leerla entera, ya enderezada como la deja
+// `loadRgbImage`: una foto de móvil en vertical suele venir tumbada y con el giro
+// apuntado. Vacío si no se puede leer.
+QSize pictureSize(const QString& path);
 
 // La imagen que mandó el motor: la línea `image_result` y sus píxeles (rgb8, o
 // rgba8 si se pidió alfa; con fondo transparente se queda con él). Nula si no

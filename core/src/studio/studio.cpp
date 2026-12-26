@@ -1,12 +1,13 @@
 // Studio: la cola y lo que pide la ventana. El motor, en studio_engine.cpp.
 #include "hexcore/studio/studio.hpp"
 
+#include "hexcore/image.hpp"
+
 #include "hexcore/message_model.hpp"
 
 #include <QDateTime>
 #include <QFile>
 #include <QFileInfo>
-#include <QImageReader>
 
 namespace hexcore::studio {
 
@@ -87,6 +88,11 @@ qint64 Studio::generate(const QString& kind, const QString& model, const QVarian
             emit refused(tr("One of the pictures is no longer there: choose it again."));
             return 0;
         }
+    if (kind == QLatin1String("video") && form.firstFrame.isEmpty() &&
+        capabilities(kind, model).value(QStringLiteral("photoRequired")).toBool()) {
+        emit refused(needsPhoto());
+        return 0;
+    }
     for (const Lora& lora : form.loras)
         for (const QString& file : {lora.high, lora.low})
             if (!file.isEmpty() && file != QLatin1String("-") && !QFileInfo(file).isFile()) {
@@ -104,6 +110,10 @@ qint64 Studio::generate(const QString& kind, const QString& model, const QVarian
     // Pedir algo nuevo sigue la cola si estaba parada.
     resume();
     return id;
+}
+
+QString Studio::needsPhoto() {
+    return tr("This model starts from a photo: add one.");
 }
 
 void Studio::addVariant(qint64 request) {
@@ -220,6 +230,7 @@ QVariantMap Studio::capabilities(const QString& kind, const QString& model) cons
                     {QStringLiteral("maxGuidance"), caps.maxGuidance},
                     {QStringLiteral("negative"), caps.negativePrompt},
                     {QStringLiteral("firstFrame"), caps.firstFrame},
+                    {QStringLiteral("photoRequired"), caps.photoRequired},
                     {QStringLiteral("lastFrame"), caps.lastFrame},
                     {QStringLiteral("references"), caps.references},
                     // Sus ficheros son de este equipo: el motor de otro no los ve.
@@ -241,7 +252,7 @@ QVariantMap Studio::outcome(const QString& kind, const QString& model, const QVa
     if (announced.value(QStringLiteral("kind")).toString() != kind)
         return {};
     const QString first = kind == QLatin1String("video") ? form.firstFrame : form.references.value(0);
-    const QSize picture = first.isEmpty() ? QSize() : QImageReader(m_store.path(first)).size();
+    const QSize picture = first.isEmpty() ? QSize() : pictureSize(m_store.path(first));
     if (kind == QLatin1String("video")) {
         const VideoInfo caps = VideoInfo::fromAnnouncement(announced.value(QStringLiteral("video")).toObject());
         const QSize size = videoSizeFor(form, caps, picture);

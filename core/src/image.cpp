@@ -39,6 +39,11 @@ bool loadRgbImage(const QString& path, RgbImage* image, QString* error, bool kee
     return true;
 }
 
+QSize pictureSize(const QString& path) {
+    const QImageReader reader(path);
+    return reader.transformation() & QImageIOHandler::TransformationRotate90 ? reader.size().transposed() : reader.size();
+}
+
 QImage imageFromEngine(const QJsonObject& event, const QByteArray& pixels) {
     const int width = event.value(QStringLiteral("width")).toInt();
     const int height = event.value(QStringLiteral("height")).toInt();

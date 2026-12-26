@@ -85,11 +85,31 @@ QtObject {
             settings.studioImageModel = path
     }
     readonly property string model: modelFor(kind)
+    // El de video con el que se puede partir de una foto: el elegido o, si solo
+    // lee texto, otro de los que hay. Vacío si ninguno (o no se sabe aún).
+    readonly property string photoModel: {
+        service.learning
+        service.pending
+        const able = path => path !== "" && service.capabilities("video", path).firstFrame === true
+        const chosen = modelFor("video")
+        const other = able(chosen) ? undefined : choicesOf("video").find(m => able(m.path))
+        return able(chosen) ? chosen : other ? other.path : ""
+    }
+    // Hay una foto puesta: si el elegido no sabe partir de ella, el que sí.
+    function usePhotoModel() {
+        if (photoModel !== "" && photoModel !== modelFor("video"))
+            settings.studioVideoModel = photoModel
+    }
     // Lo que admite el elegido se mira en cuanto se ve el formulario, para ofrecerlo
     // antes de generar. Si el chat tiene la tarjeta, cuando acabe.
     function learn() {
-        if (open)
-            service.learn(kind, model)
+        if (!open)
+            return
+        service.learn(kind, model)
+        // Y los de video, de uno en uno: para saber si alguno parte de una foto. Si
+        // el elegido no se pudo abrir, no: se perdería el porqué.
+        if (service.learnError === "")
+            [modelFor("video"), ...choicesOf("video").map(m => m.path)].forEach(path => service.learn("video", path))
     }
     onOpenChanged: learn()
     onModelChanged: learn()
@@ -116,6 +136,7 @@ QtObject {
         case "card": return qsTr("Freeing the graphics card…")
         case "load":
             return now.fraction > 0 ? qsTr("Loading the model… %1 %").arg(Math.floor(100 * now.fraction)) : qsTr("Loading the model…")
+        case "photo": return qsTr("Preparing the photo…")
         case "encode": return qsTr("Reading the description…")
         case "denoise":
             return qsTr("Step %1 of %2").arg(now.step).arg(now.steps)

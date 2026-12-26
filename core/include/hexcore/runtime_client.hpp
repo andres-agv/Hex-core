@@ -69,6 +69,7 @@ struct VideoInfo {
     double maxGuidance = 0;
     bool negativePrompt = false;
     bool firstFrame = false;     // puede empezar en una imagen
+    bool photoRequired = false;  // solo sabe empezar en una: sin ella no hay video
     bool lastFrame = false;      // puede acabar en otra
     int references = 0;          // cuántas imágenes de referencia más admite
     int maxLoras = 0;            // cuántas LoRA por video; 0, no las admite

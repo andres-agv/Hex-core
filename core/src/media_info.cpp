@@ -90,7 +90,8 @@ VideoInfo VideoInfo::fromAnnouncement(const QJsonObject& video) {
                                info.maxGuidance);
     }
     info.negativePrompt = video.value(QStringLiteral("negative_prompt")).toBool();
-    info.firstFrame = video.value(QStringLiteral("first_frame")).toBool();
+    info.photoRequired = video.value(QStringLiteral("photo_required")).toBool();
+    info.firstFrame = info.photoRequired || video.value(QStringLiteral("first_frame")).toBool();
     info.lastFrame = video.value(QStringLiteral("last_frame")).toBool();
     info.references = qBound(0, video.value(QStringLiteral("references")).toInt(), 16);
     if (video.value(QStringLiteral("loras")).toBool())

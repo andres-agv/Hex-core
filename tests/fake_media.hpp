@@ -23,6 +23,8 @@
 //
 // Con «t2v» además, como Wan 2.2 T2V-A14B en el motor de verdad: su anuncio, sus límites, el
 // progreso con `fraction` y las LoRA; sin fotos de partida. «sin ram» y una LoRA «mala» fallan.
+// Con «-i2v», como el I2V-A14B: lo mismo, pero siempre desde una foto, la única de
+// `attachment_ids`.
 class FakeMedia {
 public:
     explicit FakeMedia(const QString& modelPath);
@@ -42,6 +44,7 @@ private:
     bool m_qwen = false;
     bool m_image = false;
     bool m_video = false;
+    bool m_photoToVideo = false;   // como Wan 2.2 I2V-A14B: siempre desde una foto
     bool m_textToVideo = false;
 };
 

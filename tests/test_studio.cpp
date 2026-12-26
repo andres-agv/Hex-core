@@ -2,6 +2,7 @@
 // de la tarjeta con el chat.
 #include <QElapsedTimer>
 #include <QImage>
+#include <QImageWriter>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QSignalSpy>
@@ -21,6 +22,8 @@ namespace {
 const QString kVideo = QStringLiteral("wan2.2-prueba.hnf");
 // Como el Wan 2.2 T2V-A14B que hay publicado: solo desde texto.
 const QString kTextVideo = QStringLiteral("wan2.2-t2v-prueba.hnf");
+// Y como el I2V-A14B: siempre desde una foto.
+const QString kPhotoVideo = QStringLiteral("wan2.2-i2v-prueba.hnf");
 const QString kImage = QStringLiteral("flux2-prueba.hnf");
 
 VideoInfo wan() {
@@ -287,8 +290,56 @@ private slots:
         QCOMPARE(studio.generate("video", kTextVideo, {{"prompt", "un faro"}, {"loras", loras}}), 0);
     }
 
+    // Un modelo que siempre parte de una foto: va con el texto en la misma petición,
+    // como único adjunto, y el video toma su forma.
+    void deUnaFotoYUnTexto() {
+        QTemporaryDir dir;
+        Studio studio;
+        QVERIFY(studio.open({}));
+        studio.setRuntime(QStringLiteral(FAKE_RUNTIME));
+        QSignalSpy refused(&studio, &Studio::refused);
+        QSignalSpy released(&studio, &Studio::cardReleased);
+        // Sin saber aún qué admite, lo dice al ir a hacerlo; ya sabido, no entra.
+        QVERIFY(studio.generate("video", kPhotoVideo, {{"prompt", "el zorro corre"}}) > 0);
+        QTRY_COMPARE_WITH_TIMEOUT(released.count(), 1, 10000);
+        QVERIFY(resultAt(studio, 0).value("error").toString().contains("photo"));
+        const QVariantMap caps = studio.capabilities("video", kPhotoVideo);
+        QVERIFY(caps.value("firstFrame").toBool() && caps.value("photoRequired").toBool());
+        QCOMPARE(caps.value("references").toInt(), 0);
+        QCOMPARE(studio.generate("video", kPhotoVideo, {{"prompt", "el zorro corre"}}), 0);
+        QCOMPARE(refused.count(), 1);
+
+        // Una foto de móvil en vertical: guardada tumbada, con el giro apuntado.
+        const QString lying = dir.filePath(QStringLiteral("movil.jpg"));
+        QImageWriter writer(lying);
+        writer.setTransformation(QImageIOHandler::TransformationRotate90);
+        QImage image(640, 360, QImage::Format_RGB888);
+        image.fill(Qt::gray);
+        QVERIFY(writer.write(image));
+        const QVariantMap form{{"prompt", "el zorro corre"}, {"resolution", "480p"}, {"seconds", 5},
+                               {"firstFrame", studio.importPicture(lying)}};
+        QCOMPARE(studio.outcome("video", kPhotoVideo, form).value("height").toInt(), 832);
+        QStringList phases;
+        connect(&studio, &Studio::currentChanged, &studio, [&] { phases.append(studio.current().value("phase").toString()); });
+        QVERIFY(studio.generate("video", kPhotoVideo, form, 2) > 0);
+        QTRY_COMPARE_WITH_TIMEOUT(released.count(), 2, 10000);
+        QVERIFY(phases.contains("photo"));
+        for (int i = 0; i < 2; ++i) {
+            QCOMPARE(resultAt(studio, 0, i).value("error").toString(), QString());
+            QFile file(resultAt(studio, 0, i).value("path").toString());
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            const QJsonObject sent = QJsonDocument::fromJson(file.readAll().mid(12)).object();
+            QCOMPARE(sent.value("prompt").toString(), QStringLiteral("el zorro corre"));
+            QCOMPARE(QSize(sent.value("width").toInt(), sent.value("height").toInt()), QSize(480, 832));
+            QCOMPARE(sent.value("attachment_ids").toArray().size(), 1);
+            QVERIFY(!sent.contains("first_frame"));
+            QVERIFY(sent.value("photo").toString().startsWith("360x640"));
+        }
+    }
+
     // Solo con HEXCORE_RUNTIME y HEXCORE_VIDEO_MODEL: un video corto con el motor de verdad.
-    // HEXCORE_DOCUMENTS lo deja para mirarlo.
+    // Con un modelo que parte de una foto, la de HEXCORE_PHOTO. HEXCORE_PROMPT cambia el
+    // texto y HEXCORE_DOCUMENTS lo deja para mirarlo.
     void videoConElMotorDeVerdad() {
         const QString runtime = qEnvironmentVariable("HEXCORE_RUNTIME"), model = qEnvironmentVariable("HEXCORE_VIDEO_MODEL");
         if (runtime.isEmpty() || model.isEmpty())
@@ -313,8 +364,13 @@ private slots:
                 said.append(line + QStringLiteral(" (%1 %, faltan %2 s)").arg(int(100 * now.value("done").toDouble()))
                                        .arg(now.value("left").toInt()));
         });
-        const qint64 id = studio.generate("video", model, {{"prompt", "a golden retriever runs along the beach at sunset"},
-                                                           {"resolution", "480p"}, {"aspect", "16:9"}, {"seconds", 1}, {"seed", "7"}});
+        QVariantMap form{{"prompt", qEnvironmentVariable("HEXCORE_PROMPT", "a golden retriever runs along the beach at sunset")},
+                         {"resolution", "480p"}, {"aspect", "16:9"}, {"seconds", 1}, {"seed", "7"}};
+        if (caps.value("photoRequired").toBool()) {
+            form.insert("firstFrame", studio.importPicture(qEnvironmentVariable("HEXCORE_PHOTO")));
+            form.remove("aspect");
+        }
+        const qint64 id = studio.generate("video", model, form);
         QVERIFY(id > 0);
         QTRY_VERIFY_WITH_TIMEOUT(!studio.working(), 600000);
         const QVariantMap made = resultAt(studio, 0);
@@ -323,7 +379,7 @@ private slots:
                           << made.value("ms").toLongLong() << "ms" << made.value("error").toString();
         QCOMPARE(made.value("state").toString(), QStringLiteral("done"));
         if (const QString folder = qEnvironmentVariable("HEXCORE_DOCUMENTS"); !folder.isEmpty())
-            QFile::copy(made.value("path").toString(), QDir(folder).filePath(QStringLiteral("perro.mp4")));
+            QFile::copy(made.value("path").toString(), QDir(folder).filePath(QStringLiteral("video.mp4")));
     }
 
     // Solo con HEXCORE_RUNTIME y HEXCORE_IMAGE_MODEL: una imagen y otra que parte
