@@ -93,6 +93,10 @@ qint64 Studio::generate(const QString& kind, const QString& model, const QVarian
         emit refused(needsPhoto());
         return 0;
     }
+    if (form.scene && (kind != QLatin1String("image") || form.references.isEmpty())) {
+        emit refused(tr("Add the photo with what you want to take to another scene."));
+        return 0;
+    }
     for (const Lora& lora : form.loras)
         for (const QString& file : {lora.high, lora.low})
             if (!file.isEmpty() && file != QLatin1String("-") && !QFileInfo(file).isFile()) {
@@ -116,11 +120,13 @@ QString Studio::needsPhoto() {
     return tr("This model starts from a photo: add one.");
 }
 
-void Studio::addVariant(qint64 request) {
-    if (m_store.addVariant(request) == 0)
-        return;
+qint64 Studio::addVariant(qint64 request) {
+    const qint64 id = m_store.addVariant(request);
+    if (id == 0)
+        return 0;
     reload();
     resume();
+    return id;
 }
 
 void Studio::retry(qint64 id) {
@@ -242,6 +248,8 @@ QVariantMap Studio::capabilities(const QString& kind, const QString& model) cons
     out.insert({{QStringLiteral("steps"), caps.defaultSteps},
                 {QStringLiteral("stepsFixed"), caps.stepsFixed},
                 {QStringLiteral("references"), !known || caps.references ? 1 : 0},
+                // Seguro, no por si acaso: para ofrecer llevar una foto a otra escena.
+                {QStringLiteral("scenes"), known && caps.references},
                 {QStringLiteral("transparent"), known && caps.alpha}});
     return out;
 }

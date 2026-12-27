@@ -53,6 +53,13 @@ Item {
     }
     onSectionChanged: lookAround()
 
+    // El catálogo, en la pestaña de ese tipo («text», «image» o «video»).
+    function openCatalog(kind) {
+        modelsSlot.active = true
+        modelsSlot.item.libraryKind = kind
+        sectionRequested(1)
+    }
+
     // Al abrir una página se mira lo que enseña: Modelos y Motor y modelo (donde
     // se eligen los bajados) miran la carpeta y, la primera vez, el catálogo, que
     // da sus nombres y su tipo; Motor y modelo y Actualizaciones, qué motor hay
@@ -140,11 +147,7 @@ Item {
                 loadedModelName: view.loadedModelName
                 imageModelName: view.imageModelName
                 dialogParent: view
-                onCatalogRequested: kind => {
-                    modelsSlot.active = true
-                    modelsSlot.item.libraryKind = kind
-                    view.sectionRequested(1)
-                }
+                onCatalogRequested: kind => view.openCatalog(kind)
             }
         }
         Slot {

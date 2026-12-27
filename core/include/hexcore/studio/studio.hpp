@@ -78,8 +78,8 @@ public:
     // Pone una petición en la cola, con `variants` resultados, y devuelve su id;
     // 0 si no vale (`refused` dice por qué). `form`, como `Form::toJson`.
     Q_INVOKABLE qint64 generate(const QString& kind, const QString& model, const QVariantMap& form, int variants = 1);
-    // Otra variante de una petición, con otra semilla.
-    Q_INVOKABLE void addVariant(qint64 request);
+    // Otra variante de una petición, con otra semilla. Devuelve su id; 0 si no pudo ser.
+    Q_INVOKABLE qint64 addVariant(qint64 request);
     // Un resultado que falló o se paró, otra vez a la cola.
     Q_INVOKABLE void retry(qint64 result);
     // Para lo que se está haciendo. Si queda cola, se queda parada: así la

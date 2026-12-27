@@ -426,6 +426,57 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(!studio.working(), 20000);
     }
 
+    // Lo que sale en una foto, llevado a otra escena: la imagen de la que partirá un video.
+    void unaFotoAOtraEscena() {
+        QTemporaryDir dir;
+        Studio studio;
+        QVERIFY(studio.open(dir.path()));
+        studio.setRuntime(QStringLiteral(FAKE_RUNTIME));
+        QSignalSpy refused(&studio, &Studio::refused);
+        const QString words = QStringLiteral("caminando por un río");
+        QVariantMap form{{"prompt", words}, {"scene", true}, {"aspect", "16:9"}, {"resolution", "720p"},
+                         {"seconds", 3}, {"steps", 2}, {"seed", 5}};
+        QCOMPARE(studio.generate("image", kImage, form), qint64(0));   // sin foto
+        QCOMPARE(refused.count(), 1);
+        const QString photo = studio.importPicture(picture(dir, "alta.png", QSize(300, 600)));
+        form.insert("references", QVariantList{photo});
+        QCOMPARE(studio.generate("video", kVideo, form), qint64(0));
+        QCOMPARE(refused.count(), 2);
+
+        // El motor recibe además que lo de la foto no cambie; lo guardado es lo que se escribió.
+        const Form scene = Form::fromJson(QJsonObject::fromVariantMap(form));
+        QVERIFY(scene.enginePrompt().endsWith(words) && scene.enginePrompt().size() > words.size());
+        QCOMPARE(Form::fromJson(scene.toJson()).toJson(), scene.toJson());
+        const qint64 id = studio.generate("image", kImage, form);
+        QVERIFY(id > 0);
+        form.insert("scene", false);
+        QVERIFY(studio.generate("image", kImage, form) > 0);
+        form.insert("prompt", scene.enginePrompt());
+        QVERIFY(studio.generate("image", kImage, form) > 0);
+        QTRY_VERIFY_WITH_TIMEOUT(!studio.working() && studio.pending() == 0, 15000);
+        const auto colour = [&](int request) {
+            return QImage(resultAt(studio, request).value("path").toString()).pixelColor(3, 3);
+        };
+        // El motor de mentira saca el color del texto que le llega: 2 es la escena.
+        QCOMPARE(colour(2), colour(0));
+        QVERIFY(colour(2) != colour(1));
+        const QVariantMap kept = studio.requests().at(2).toMap().value("form").toMap();
+        QCOMPARE(kept.value("prompt").toString(), words);
+        QCOMPARE(kept.value("resolution").toString(), QStringLiteral("720p"));
+        // Apaisada aunque la foto sea alta, y con los pasos del modelo de imagen.
+        QVERIFY(resultAt(studio, 2).value("width").toInt() > resultAt(studio, 2).value("height").toInt());
+        QVERIFY(resultAt(studio, 2).value("steps").toInt() != 2);
+        QCOMPARE(resultAt(studio, 1).value("steps").toInt(), 2);
+
+        const qint64 another = studio.addVariant(id);
+        QVERIFY(another > 0);
+        QTRY_COMPARE_WITH_TIMEOUT(resultAt(studio, 2, 1).value("state").toString(), QStringLiteral("done"), 10000);
+        QCOMPARE(resultAt(studio, 2, 1).value("id").toLongLong(), another);
+        QCOMPARE(studio.addVariant(999), qint64(0));
+        QVERIFY(studio.capabilities("image", kImage).value("scenes").toBool());
+        QVERIFY(!studio.capabilities("image", QStringLiteral("nunca-visto.hnf")).value("scenes").toBool());
+    }
+
     // Una imagen y luego un video: se cambia de modelo sin soltar la tarjeta.
     void cambiaDeModeloSinSoltarLaTarjeta() {
         Studio studio;

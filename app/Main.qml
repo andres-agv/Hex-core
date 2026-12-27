@@ -293,6 +293,10 @@ ApplicationWindow {
         models: window.models
         engineLink: window.engineLink
         nameOf: window.modelName
+        onCatalogRequested: kind => {
+            settingsView.openCatalog(kind)
+            window.showSettings = true
+        }
     }
     // Lo abierto al lado de la conversación (lo pinta `SidePanel`).
     PanelTabs {
@@ -480,6 +484,7 @@ ApplicationWindow {
                             onCloseRequested: window.updateBannerClosed = true
                         }
                         SettingsView {
+                            id: settingsView
                             objectName: "settingsView"
                             visible: window.showSettings
                             chat: window.chat

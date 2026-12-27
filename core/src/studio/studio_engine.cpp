@@ -160,11 +160,12 @@ void Studio::send() {
     // La semilla la elige Hex si no la pone la persona: así se sabe aunque falle.
     if (m_result.seed < 0)
         m_result.seed = QRandomGenerator::global()->bounded(qint64(0), qint64(1) << 31);
-    QJsonObject params{{QStringLiteral("prompt"), form.prompt},
+    QJsonObject params{{QStringLiteral("prompt"), form.enginePrompt()},
                        {QStringLiteral("width"), size.width()},
                        {QStringLiteral("height"), size.height()},
                        {QStringLiteral("seed"), m_result.seed}};
-    if (form.steps > 0 && !(video ? model.video.stepsFixed : model.image.stepsFixed))
+    // Los pasos de una escena son los del video que vendrá.
+    if (form.steps > 0 && !form.scene && !(video ? model.video.stepsFixed : model.image.stepsFixed))
         params.insert(QStringLiteral("steps"), form.steps);
     QString why;
     bool ok = true;

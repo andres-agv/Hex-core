@@ -7,6 +7,7 @@ import QtQuick.Layouts
 // toca lo decide él. Lo que se escribe sigue aquí al cambiar de vista.
 ColumnLayout {
     id: form
+    objectName: "studioForm"
     required property StudioState studio
     readonly property string kind: studio.kind
     readonly property bool video: kind === "video"
@@ -29,7 +30,12 @@ ColumnLayout {
     property string reference: ""
     property var loras: []
     readonly property bool photoMissing: video && caps.photoRequired === true && firstFrame === ""
-    readonly property bool hasPicture: video ? firstFrame !== "" : reference !== ""
+    // Lo que sale en la foto se lleva a otra escena: antes del video se hace la imagen
+    // de la que partirá, y se genera el video al animarla (`StudioResult`).
+    property bool toScene: false
+    readonly property bool scene: video && toScene && firstFrame !== ""
+    // La imagen de partida es lo que se verá: da su forma y ya cuenta lo que hay.
+    readonly property bool hasPicture: video ? firstFrame !== "" && !scene : reference !== ""
     readonly property string shownAspect: aspect !== "" ? aspect : hasPicture ? "" : video ? "16:9" : "1:1"
     readonly property string shownResolution: video
         ? ((caps.resolutions || []).indexOf(resolution) >= 0 ? resolution : caps.resolution || "")
@@ -70,6 +76,12 @@ ColumnLayout {
                 out.references = [reference]
             if (caps.loras > 0 && loras.length > 0)
                 out.loras = loras
+            if (scene) {
+                delete out.firstFrame
+                delete out.lastFrame
+                out.references = [firstFrame]
+                out.scene = true
+            }
         } else {
             if (caps.references > 0 && reference !== "")
                 out.references = [reference]
@@ -81,12 +93,16 @@ ColumnLayout {
     // Llena el formulario con lo de una petición. Con solo una imagen
     // («Animar»), el resto se queda como estaba.
     function fill(kind, values) {
+        // Una escena es de un video, aunque lo pedido fuera una imagen.
+        toScene = values.scene === true
+        if (toScene)
+            kind = "video"
         studio.pickedKind = kind
-        firstFrame = values.firstFrame || ""
+        firstFrame = (toScene ? values.references[0] : values.firstFrame) || ""
         if (kind === "video" && firstFrame !== "")
             studio.usePhotoModel()
         lastFrame = values.lastFrame || ""
-        reference = (values.references || [])[0] || ""
+        reference = toScene ? "" : (values.references || [])[0] || ""
         if (values.prompt !== undefined)
             loras = values.loras || []
         aspect = values.aspect || ""
@@ -106,13 +122,20 @@ ColumnLayout {
     }
     function submit() {
         problem.text = ""
-        const id = studio.service.generate(kind, studio.model, values(), variants)
+        const id = scene ? studio.service.generate("image", studio.sceneModel, values(), variants)
+                         : studio.service.generate(kind, studio.model, values(), variants)
         if (id !== 0)
             studio.show(id, 0)
     }
     Connections {
         target: form.studio
         function onFillRequested(kind, values) { form.fill(kind, values) }
+        function onAnimateRequested(values) {
+            form.fill("video", values)
+            // Las variantes eran de la escena: de un video son minutos cada una.
+            form.variants = 1
+            form.submit()
+        }
         function onClearRequested() {
             form.fill(form.kind, { prompt: "" })
             form.variants = 1
@@ -218,7 +241,8 @@ ColumnLayout {
                             id: prompt
                             objectName: "studioPrompt"
                             wrapMode: TextEdit.Wrap
-                            placeholderText: form.hasPicture && form.video || form.caps.photoRequired === true
+                            placeholderText: form.scene ? qsTr("Where it is and what it does: walking by a river, next to a forest")
+                                            : form.hasPicture && form.video || form.caps.photoRequired === true
                                                 ? qsTr("What happens next: what moves and how the camera moves")
                                             : form.video ? qsTr("The scene, what moves and how the camera moves")
                                                         : qsTr("The subject, the style and the light")
@@ -267,7 +291,7 @@ ColumnLayout {
                         objectName: "studioFirstFrame"
                         visible: form.video && form.studio.photoModel !== ""
                         width: slots.slotWidth
-                        title: qsTr("First frame")
+                        title: form.scene ? qsTr("Photo") : qsTr("First frame")
                         path: form.studio.service.pathOf(form.firstFrame)
                         onPicked: source => form.pick("firstFrame", source)
                         onCleared: form.firstFrame = ""
@@ -290,6 +314,16 @@ ColumnLayout {
                         onPicked: source => form.pick("reference", source)
                         onCleared: form.reference = ""
                     }
+                }
+                StudioStart {
+                    objectName: "studioStart"
+                    visible: form.video && form.firstFrame !== ""
+                    Layout.fillWidth: true
+                    scene: form.toScene
+                    missing: form.studio.sceneModel === "" && !form.studio.service.learning
+                    canDownload: !form.studio.settings.remoteEngine
+                    onChosen: scene => form.toScene = scene
+                    onModelsRequested: form.studio.catalogRequested("image")
                 }
             }
 
@@ -498,6 +532,9 @@ ColumnLayout {
                         return qsTr("The chat is answering: you can generate when it finishes.")
                     if (form.photoMissing)
                         return qsTr("This model starts from a photo: add one.")
+                    if (form.scene)
+                        return form.studio.sceneModel !== "" ? qsTr("First you see the scene. If you like it, you animate it.")
+                             : form.studio.service.learning ? qsTr("Seeing what this model can do…") : ""
                     const out = form.caps.known ? form.studio.service.outcome(form.kind, form.studio.model, form.values()) : {}
                     if (!out.width)
                         return ""
@@ -515,8 +552,10 @@ ColumnLayout {
             leftPadding: 20
             rightPadding: 20
             font.weight: Font.Bold
-            text: form.studio.service.working || form.studio.service.waitingForCard ? qsTr("Add to the queue") : qsTr("Generate")
+            text: form.studio.service.working || form.studio.service.waitingForCard ? qsTr("Add to the queue")
+                : form.scene ? qsTr("Create the scene") : qsTr("Generate")
             enabled: prompt.text.trim() !== "" && form.studio.model !== "" && !form.photoMissing && !form.studio.chatBusy
+                     && (!form.scene || form.studio.sceneModel !== "")
             onClicked: form.submit()
         }
     }

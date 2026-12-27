@@ -28,7 +28,7 @@ ItemDelegate {
             return studio.progressText
         if (waiting > 0)
             return studio.stateText(results.find(r => r.state === "pending"))
-        const parts = [request.kind === "video" ? qsTr("Video") : qsTr("Image")]
+        const parts = [request.kind === "video" ? qsTr("Video") : request.form.scene === true ? qsTr("Scene") : qsTr("Image")]
         if (best === null)
             parts.push(studio.stateText(results[0]))
         else if (request.kind === "video")

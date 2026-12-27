@@ -16,7 +16,7 @@ qt_add_qml_module(hexui
               Helpers.qml EnginePage.qml EngineGroup.qml EngineHero.qml ModelsPage.qml ModelTile.qml AbilityIcon.qml
               CopyablePath.qml DownloadProgress.qml ConversationSettingsPage.qml AgentProfileGroup.qml WebPage.qml
               InterfacePage.qml DataPage.qml UpdatesPage.qml
-              StudioState.qml StudioView.qml StudioForm.qml StudioOption.qml StudioSlot.qml StudioHeader.qml StudioList.qml
+              StudioState.qml StudioView.qml StudioForm.qml StudioOption.qml StudioSlot.qml StudioStart.qml StudioHeader.qml StudioList.qml
               StudioRow.qml StudioResult.qml StudioStage.qml StudioLoras.qml StudioThumb.qml StudioPlayer.qml
               Sidebar.qml ConversationList.qml ConversationRow.qml SidebarButton.qml GearIcon.qml UpdateBanner.qml
               ConversationView.qml ConversationHeader.qml MessageItem.qml ThinkingBlock.qml

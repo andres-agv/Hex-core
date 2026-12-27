@@ -40,9 +40,16 @@ struct Form {
     QString lastFrame;
     QStringList references;
     QList<Lora> loras;      // solo video, si el modelo las admite
+    // Solo imagen: la escena de la que partirá un video. Lo que sale en la foto
+    // (`references`) se lleva a donde dice `prompt`, sin cambiarlo. El resto del
+    // formulario es el del video, para seguir con él al animarla.
+    bool scene = false;
 
     QJsonObject toJson() const;
     static Form fromJson(const QJsonObject& json);
+    // Lo que se le pide al motor: lo que escribió la persona y, en una escena, que
+    // lo de la foto siga igual.
+    QString enginePrompt() const;
     // Los ficheros de partida que usa.
     QStringList inputs() const;
 };

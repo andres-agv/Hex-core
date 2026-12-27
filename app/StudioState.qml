@@ -42,6 +42,10 @@ QtObject {
     // Llenar el formulario con una petición (`values`, como `form`), y vaciarlo.
     signal fillRequested(string kind, var values)
     signal clearRequested()
+    // Animar una escena: el formulario del video, ya con ella, y a generar.
+    signal animateRequested(var values)
+    // Quieren ver qué modelos de ese tipo hay para bajar.
+    signal catalogRequested(string kind)
     onFillRequested: editing = true
     // Quieren borrar una petición entera (`resultId` 0) o un resultado.
     signal deleteRequested(double requestId, double resultId)
@@ -95,6 +99,20 @@ QtObject {
         const other = able(chosen) ? undefined : choicesOf("video").find(m => able(m.path))
         return able(chosen) ? chosen : other ? other.path : ""
     }
+    // El de imagen con el que se lleva una foto a otra escena: el elegido o, si solo
+    // lee texto, otro de los que hay. Vacío si ninguno (o no se sabe aún).
+    readonly property string sceneModel: {
+        service.learning
+        service.pending
+        const able = path => {
+            const caps = path !== "" ? service.capabilities("image", path) : {}
+            // Con el motor de otro equipo no se mira antes: se prueba.
+            return caps.known ? caps.scenes === true : path !== "" && settings.remoteEngine
+        }
+        const chosen = modelFor("image")
+        const other = able(chosen) ? undefined : choicesOf("image").find(m => able(m.path))
+        return able(chosen) ? chosen : other ? other.path : ""
+    }
     // Hay una foto puesta: si el elegido no sabe partir de ella, el que sí.
     function usePhotoModel() {
         if (photoModel !== "" && photoModel !== modelFor("video"))
@@ -110,8 +128,15 @@ QtObject {
         // el elegido no se pudo abrir, no: se perdería el porqué.
         if (service.learnError === "")
             [modelFor("video"), ...choicesOf("video").map(m => m.path)].forEach(path => service.learn("video", path))
+        // Para un video, además, los de imagen: con cuál se hace una escena.
+        if (service.learnError === "" && kind === "video" && photoModel !== "")
+            [modelFor("image"), ...choicesOf("image").map(m => m.path)].forEach(path => service.learn("image", path))
     }
     onOpenChanged: learn()
+    // También al elegir o bajar otro de cualquiera de los dos tipos.
+    readonly property string lookable: ["image", "video"]
+        .map(kind => [modelFor(kind), ...choicesOf(kind).map(m => m.path)].join("\n")).join("\n")
+    onLookableChanged: learn()
     onModelChanged: learn()
     readonly property Connections _learning: Connections {
         target: state.service

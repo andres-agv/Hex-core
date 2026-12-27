@@ -75,7 +75,8 @@ Item {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 text: !stage.result ? ""
-                    : stage.result.state === "running" ? (stage.video ? qsTr("Creating the video") : qsTr("Creating the image"))
+                    : stage.result.state === "running" ? (stage.video ? qsTr("Creating the video")
+                                                                : stage.request.form.scene === true ? qsTr("Creating the scene") : qsTr("Creating the image"))
                     : stage.studio.stateText(stage.result)
                 font.pixelSize: Theme.fontChat
                 color: Theme.text

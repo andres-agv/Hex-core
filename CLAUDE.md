@@ -1653,6 +1653,14 @@ detrás. Un motor anterior no abre ese HNF: el catálogo lo avisa con `min_engin
   texto y hay otro que parte de una foto (`StudioState.photoModel`), el hueco sale
   igual y ponerla cambia a ese; para saberlo, `learn` mira todos los de video. La
   forma sale de `pictureSize`, que endereza las fotos de móvil.
+- **La foto, a otra escena** (2026-12-27, `StudioStart.qml`): el I2V toma la foto como
+  primer fotograma, así que pedirle otro sitio no cambia el fondo. Con «Llevarlo a otra
+  escena» se hace antes una imagen (`Form::scene`, petición de imagen con la foto en
+  `references` y el resto del formulario del video) y, si gusta, «Animar» genera el video
+  desde ella; «Otra» es otra variante. `Form::enginePrompt` pone delante de lo escrito, solo
+  al enviarlo, que lo de la foto no cambie: en inglés, y la escena en cualquier idioma
+  (probado en español y alemán). La hace `StudioState.sceneModel`, un modelo de imagen que
+  anuncie `references`; si no hay, se dice y se va al catálogo.
 - **La tarjeta es de uno solo** (`HexHost::wireStudio`): mientras el Estudio
   genera, el chat y el agente están apagados, también en el móvil
   (`ChatSession::setAside`, `aside`), y no se presta el motor (`setInUse`,
@@ -1682,7 +1690,8 @@ detrás. Un motor anterior no abre ese HNF: el catálogo lo avisa con `min_engin
   de `HEXCORE_FAKE_VIDEO`. Con `HEXCORE_RUNTIME` y `HEXCORE_IMAGE_MODEL`,
   `StudioTest::imagenConElMotorDeVerdad` pinta dos imágenes con el motor real; con
   `HEXCORE_VIDEO_MODEL`, `videoConElMotorDeVerdad` hace un video corto. Con
-  `HEXCORE_PHOTO` y `HEXCORE_PROMPT`, desde una foto. Con «t2v» o «-i2v»
+  `HEXCORE_PHOTO` y `HEXCORE_PROMPT`, desde una foto; con todas,
+  `MainWindowStudioTest::otraEscenaConLosModelosDeVerdad` hace la escena y la anima. Con «t2v» o «-i2v»
   en la ruta, el de mentira anuncia y exige lo mismo que el motor con Wan 2.2; sin
   ellos, un modelo más capaz (primer fotograma, guía, negativo).
 - Sin hacer: «Mejorar prompt», recortar, unir y alargar clips, avisar al acabar

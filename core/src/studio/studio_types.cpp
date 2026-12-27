@@ -18,6 +18,11 @@ constexpr double kMaxStrength = 10;
 constexpr int kMaxLoras = 16;
 // Lo que pinta un modelo de imagen en cada calidad, antes de sus límites.
 constexpr qint64 kStandard = 1048576;
+// Sirve para una persona, un animal o un objeto. En inglés para todos: con la
+// escena escrita en otro idioma, los modelos la entienden igual (medido con FLUX.2).
+const char* const kScene =
+    "Exactly what is in the photo, with the same shape, colours, materials and details and everything it wears or "
+    "holds, unchanged. The background of the photo is gone: it is now in another scene. The scene: ";
 }
 
 QString stateName(Result::State state) {
@@ -57,7 +62,13 @@ QJsonObject Form::toJson() const {
         json.insert(QStringLiteral("references"), QJsonArray::fromStringList(references));
     if (!loras.isEmpty())
         json.insert(QStringLiteral("loras"), lorasToJson(loras));
+    if (scene)
+        json.insert(QStringLiteral("scene"), true);
     return json;
+}
+
+QString Form::enginePrompt() const {
+    return scene ? QLatin1String(kScene) + prompt : prompt;
 }
 
 Form Form::fromJson(const QJsonObject& json) {
@@ -76,6 +87,7 @@ Form Form::fromJson(const QJsonObject& json) {
     const qint64 value = seed.isDouble() ? seed.toInteger(-1) : seed.toString().toLongLong(&number);
     form.seed = seed.isDouble() || number ? qMax<qint64>(-1, value) : -1;
     form.transparent = json.value(QStringLiteral("transparent")).toBool();
+    form.scene = json.value(QStringLiteral("scene")).toBool();
     for (const QJsonValue& one : json.value(QStringLiteral("references")).toArray())
         if (!one.toString().isEmpty())
             form.references.append(one.toString());

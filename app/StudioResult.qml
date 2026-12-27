@@ -17,6 +17,8 @@ ColumnLayout {
     readonly property var request: studio.request
     readonly property var result: studio.result
     readonly property bool video: request !== null && request.kind === "video"
+    // La imagen de la que partirá un video, hecha con lo que salía en una foto.
+    readonly property bool scene: request !== null && request.form.scene === true
     readonly property bool done: result !== null && result.state === "done"
     // Cómo acabó lo último que se guardó.
     property string note: ""
@@ -29,6 +31,14 @@ ColumnLayout {
         const name = studio.service.importPicture(result.path)
         if (name !== "")
             studio.fillRequested(kind, slot === "firstFrame" ? { firstFrame: name } : { references: [name] })
+    }
+
+    // Una escena ya tiene el video pedido: sus palabras, su duración y su calidad.
+    function animateScene() {
+        const name = studio.service.importPicture(result.path)
+        if (name !== "")
+            studio.animateRequested(Object.assign({}, request.form,
+                                                  { firstFrame: name, references: [], scene: false, aspect: "" }))
     }
 
     FileDialog {
@@ -162,7 +172,7 @@ ColumnLayout {
             id: actions
             anchors.horizontalCenter: parent.horizontalCenter
             // En una fila si caben; si no, en las que hagan falta.
-            width: Math.min(parent.width, 1 + [animate, reference, save, remove]
+            width: Math.min(parent.width, 1 + [animate, another, reference, save, remove]
                 .reduce((sum, button) => button.visible ? sum + button.implicitWidth + spacing : sum, -spacing))
             spacing: 8
             SettingsButton {
@@ -171,8 +181,22 @@ ColumnLayout {
                 // Solo si algún modelo de video sabe partir de una imagen.
                 visible: view.done && !view.video && view.studio.photoModel !== ""
                 text: qsTr("Animate")
-                hint: qsTr("Use this image as the first frame of a video")
-                onClicked: view.startFrom("video", "firstFrame")
+                hint: view.scene ? qsTr("Generate the video, starting from this scene") : qsTr("Use this image as the first frame of a video")
+                enabled: !view.scene || !view.studio.chatBusy
+                onClicked: view.scene ? view.animateScene() : view.startFrom("video", "firstFrame")
+            }
+            SettingsButton {
+                id: another
+                objectName: "studioAnotherScene"
+                visible: view.done && view.scene
+                text: qsTr("Another one")
+                hint: qsTr("The same scene again, with another result")
+                enabled: !view.studio.chatBusy
+                onClicked: {
+                    const id = view.studio.service.addVariant(view.request.id)
+                    if (id !== 0)
+                        view.studio.resultId = id
+                }
             }
             SettingsButton {
                 id: reference
