@@ -308,7 +308,7 @@ void WatcherTool::create(const ToolContext& context) {
 
 void WatcherTool::resume(const Watcher& found) {
     // Sin preguntar por algo que aún no se puede.
-    if (found.stopping) {
+    if (found.stopping()) {
         answer(QStringLiteral("Error: watcher #%1 is still being stopped; try again in a few seconds.").arg(found.id),
                true);
         return;

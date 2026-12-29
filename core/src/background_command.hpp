@@ -21,15 +21,23 @@ struct BackgroundTask {
     QString command;   // lo que escribió el modelo
     QString log;       // adónde va su salida
     QDateTime started;
-    qint64 group = 0;  // el suyo, en Linux; lo pone `trackBackground`
+    // Lo que sigue lo pone `trackBackground` si falta. Cuándo empezó: su número
+    // puede pasar a otro en cuanto muera.
+    qint64 begun = 0;
+    qint64 group = 0;  // el suyo, en Linux
+    // Un identificador único que lleva en su entorno (`kMarkName`) y heredan todos
+    // los que abra: así se sabe que son suyos aunque cambien de grupo o Hex se caiga.
+    QString mark;
 };
+inline constexpr char kMarkName[] = "HEX_WATCHER";
+QString newMark();
 
 // Lo lanza en `folder` (vacío: la carpeta personal), con lo que escriba por
 // la salida normal al final de `log` (quien llama junta ahí los errores).
-// `command` es cómo se enseña. Devuelve su número de proceso, o 0 con el
+// `command` es cómo se enseña y `mark`, su marca (vacía: una nueva). Devuelve su número de proceso, o 0 con el
 // porqué en `error`.
 qint64 startInBackground(const QString& program, const QStringList& arguments, const QString& folder,
-                         const QString& log, const QString& command, QString* error);
+                         const QString& log, const QString& command, QString* error, const QString& mark = {});
 // El intérprete del sistema y sus argumentos para correr `command`. Con
 // `exitFile`, al acabar deja ahí su código (lo que corre suelto no lo devuelve).
 QString shellProgram();
@@ -47,10 +55,8 @@ bool sameProcess(qint64 pid, qint64 started);
 QString logTail(const QString& path, int chars);
 // Si sigue en marcha.
 bool backgroundAlive(qint64 pid);
-// El grupo con el que se lanzó, en Linux; 0 si no se sabe.
-qint64 backgroundGroup(qint64 pid);
-// Murió él, pero no todo lo que tenía abierto (en Linux).
-bool leftBehind(qint64 pid);
+// Lo que se sabe de uno que lanzó este Hex; vacío (pid 0) si no es suyo.
+BackgroundTask backgroundTask(qint64 pid);
 // Ya no queda nada suyo: deja de ser cosa de Hex.
 void forgetBackground(qint64 pid);
 // Lo para con todo lo que haya abierto y espera a que acabe (ver

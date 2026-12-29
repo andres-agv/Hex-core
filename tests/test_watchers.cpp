@@ -127,7 +127,7 @@ private slots:
             QVERIFY(watchers.stop(stopped, QStringLiteral("person")));
             QVERIFY(watchers.remove(deleted));
             QVERIFY2(clock.elapsed() < 1000, qPrintable(QString::number(clock.elapsed())));
-            QVERIFY(watchers.find(stopped)->active() && watchers.find(stopped)->stopping);
+            QVERIFY(watchers.find(stopped)->active() && watchers.find(stopped)->stopping());
             QString why;
             QVERIFY(!watchers.resume(stopped, 0, &why));
             QVERIFY2(why.contains(QStringLiteral("still being stopped")), qPrintable(why));
@@ -168,6 +168,56 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(stateOf(watchers, id), QStringLiteral("stopped/outside"), 10000);
         QVERIFY(!alive(child));
 #endif
+    }
+
+    // Lo que abrió en otro grupo (`setsid`) también se para. Si acabó él solo y
+    // dejó un programa abierto, no: es a propósito.
+    void loQueCambiaDeGrupo() {
+#ifdef Q_OS_WIN
+        QSKIP("setsid es de Linux");
+#else
+        qint64 kept = 0;
+        {
+            Watchers watchers;
+            QVERIFY(watchers.open({}));
+            const qint64 id = watchers.create(wanted("la web", escaping()), nullptr);
+            const qint64 alone = watchers.create(wanted("la copia", escaping(true)), nullptr);
+            QTRY_VERIFY_WITH_TIMEOUT(childIn(watchers.output(id)) && childIn(watchers.output(alone)), 20000);
+            const qint64 child = childIn(watchers.output(id));
+            kept = childIn(watchers.output(alone));
+            QTRY_COMPARE_WITH_TIMEOUT(stateOf(watchers, alone), QStringLiteral("done"), 20000);
+            QVERIFY(alive(child) && ::getpgid(pid_t(child)) == pid_t(child));
+            QVERIFY(watchers.stop(id, QStringLiteral("person")));
+            QTRY_COMPARE_WITH_TIMEOUT(stateOf(watchers, id), QStringLiteral("stopped/person"), 10000);
+            QVERIFY(!alive(child));
+            QVERIFY(alive(kept) && watchers.remove(alone));
+        }
+        QVERIFY(alive(kept));
+        ::kill(pid_t(kept), SIGKILL);
+#endif
+    }
+
+    // Un watchers.db de antes de las marcas se abre igual.
+    void unRegistroDeAntes() {
+        QTemporaryDir data;
+        {
+            Watchers watchers;
+            QVERIFY(watchers.open(data.path()));
+            QVERIFY(watchers.create(wanted("la web", watching("web"), "always"), nullptr));
+        }
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "antes");
+            db.setDatabaseName(data.filePath("watchers.db"));
+            QVERIFY(db.open());
+            QSqlQuery q(db);
+            for (const char* column : {"mark", "end_state", "end_reason", "end_forget"})
+                QVERIFY(q.exec(QStringLiteral("ALTER TABLE watchers DROP COLUMN %1").arg(QLatin1String(column))));
+        }
+        QSqlDatabase::removeDatabase("antes");
+        Watchers watchers;
+        QVERIFY(watchers.open(data.path()));
+        QCOMPARE(watchers.activeCount(), 1);
+        QVERIFY(!watchers.all().first().mark.isEmpty());
     }
 
     // Al cerrar Hex se paran todos. Al abrirlo arrancan los de siempre y los que
@@ -233,7 +283,7 @@ private slots:
         QVERIFY(watchers.open(data.path()));
         QCOMPARE(stateOf(watchers, id), QStringLiteral("active"));
         QCOMPARE(watchers.find(id)->pid, pid);
-        QCOMPARE(stateOf(watchers, stolen), QStringLiteral("stopped/lost"));
+        QTRY_COMPARE_WITH_TIMEOUT(stateOf(watchers, stolen), QStringLiteral("stopped/lost"), 10000);
         QVERIFY(watchers.stop(id, QStringLiteral("model")));
         QTRY_VERIFY_WITH_TIMEOUT(!alive(pid), 10000);
     }

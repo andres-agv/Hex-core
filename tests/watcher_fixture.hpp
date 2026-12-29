@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QFile>
+#include <QRegularExpression>
 #include <QString>
 
 #include "hexcore/watchers.hpp"
@@ -11,6 +12,7 @@
 #include <qt_windows.h>
 #else
 #include <csignal>
+#include <unistd.h>
 #endif
 
 inline bool alive(qint64 pid) {
@@ -50,6 +52,21 @@ inline QString stubborn() {
 #else
     return QStringLiteral("trap '' TERM; sh -c 'trap \"\" TERM; echo \"hijo $$.\"; while :; do sleep 1; done'");
 #endif
+}
+
+#ifndef Q_OS_WIN
+// Deja abierto otro proceso en un grupo suyo («hijo N.»). Con `ends`, acaba y lo
+// deja ahí; si no, se queda vigilando.
+inline QString escaping(bool ends = false) {
+    return QStringLiteral("setsid sleep 300 & echo \"hijo $!.\"; ") +
+           (ends ? QStringLiteral("sleep 1") : QStringLiteral("while :; do sleep 1; done"));
+}
+#endif
+
+// El número que dijo su hijo; 0 si aún no lo ha dicho.
+inline qint64 childIn(const QString& output) {
+    static const QRegularExpression said(QStringLiteral("hijo (\\d+)\\."));
+    return said.match(output).captured(1).toLongLong();
 }
 
 // Dice `text` y acaba con ese código.

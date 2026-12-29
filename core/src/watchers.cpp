@@ -59,31 +59,6 @@ bool Watchers::open(const QString& dataFolder, QString* error) {
     return kept || dataFolder.isEmpty();
 }
 
-// Al abrir Hex. Los de siempre arrancan, salvo los que alguien paró; los que
-// aún tienen tiempo siguen; y los que iban a acabar solos se quedan parados y a
-// la vista. Si Hex se cayó y el proceso sigue vivo, vuelve a ser suyo.
-void Watchers::restore() {
-    for (Watcher& w : m_all) {
-        const bool cut = w.state == QLatin1String("stopped") && w.reason == QLatin1String("closed");
-        if (w.active() && detail::sameProcess(w.pid, w.pidStarted)) {
-            detail::trackBackground({w.pid, w.command, w.log, w.started});
-            continue;
-        }
-        const bool over = w.state == QLatin1String("done") ||
-                          (w.state == QLatin1String("failed") && w.reason != QLatin1String("output"));
-        if (w.mode == QLatin1String("always") && (w.active() || cut || over)) {
-            launch(w, nullptr);
-        } else if (w.mode == QLatin1String("for") && (w.active() || cut)) {
-            if (w.expires > QDateTime::currentDateTime())
-                launch(w, nullptr);
-            else
-                finish(w, QStringLiteral("expired"), {});
-        } else if (w.active()) {
-            settle(w, QStringLiteral("lost"));
-        }
-    }
-}
-
 Watcher* Watchers::at(qint64 id) {
     for (Watcher& w : m_all)
         if (w.id == id)
@@ -138,18 +113,23 @@ bool Watchers::launch(Watcher& w, QString* error) {
     w.exitCode = -1;
     w.ended = {};
     w.started = QDateTime::currentDateTime();
+    // Apuntado con su marca antes de lanzarlo: si Hex se cayera justo ahora, se
+    // sabría que es suyo.
+    w.state = QStringLiteral("active");
+    w.reason.clear();
+    w.pid = w.pidStarted = 0;
+    w.mark = detail::newMark();
+    save(w);
     QString why;
     w.pid = detail::startInBackground(detail::shellProgram(), detail::shellArguments(w.command, exitFileOf(w)),
-                                      w.folder, w.log, w.command, &why);
+                                      w.folder, w.log, w.command, &why, w.mark);
     if (!w.pid) {
         finish(w, QStringLiteral("failed"), QStringLiteral("start"));
         if (error)
             *error = QStringLiteral("it could not start: %1").arg(why);
         return false;
     }
-    w.pidStarted = detail::processStarted(w.pid);
-    w.state = QStringLiteral("active");
-    w.reason.clear();
+    w.pidStarted = detail::backgroundTask(w.pid).begun;
     save(w);
     return true;
 }
@@ -157,7 +137,9 @@ bool Watchers::launch(Watcher& w, QString* error) {
 void Watchers::finish(Watcher& w, const QString& state, const QString& reason) {
     w.state = state;
     w.reason = reason;
-    w.stopping = false;
+    w.endState.clear();
+    w.endReason.clear();
+    w.endForget = false;
     w.ended = QDateTime::currentDateTime();
     w.pid = 0;
     w.pidStarted = 0;
@@ -182,7 +164,7 @@ void Watchers::refresh() {
     bool any = false;
     const QDateTime now = QDateTime::currentDateTime();
     for (Watcher& w : m_all) {
-        if (!w.active() || w.stopping)
+        if (!w.active() || w.stopping())
             continue;
         if (!stillRunning(w)) {
             settle(w, QStringLiteral("outside"));
@@ -205,7 +187,7 @@ void Watchers::refresh() {
 bool Watchers::fits(const Watcher& wanted, QString* why) const {
     for (const Watcher& other : m_all)
         if (other.active() && other.command == wanted.command && other.folder == wanted.folder) {
-            *why = (other.stopping ? QStringLiteral("watcher #%1, with that same command, is still being stopped")
+            *why = (other.stopping() ? QStringLiteral("watcher #%1, with that same command, is still being stopped")
                                    : QStringLiteral("watcher #%1 is already running that same command"))
                        .arg(other.id);
             return false;
@@ -256,7 +238,7 @@ qint64 Watchers::create(const Watcher& wanted, QString* error) {
 
 QString Watchers::line(const Watcher& w, const QString& last) {
     QString line = QStringLiteral("#%1 %2: ").arg(w.id).arg(quoted(w.name));
-    if (w.stopping)
+    if (w.stopping())
         line += QStringLiteral("being stopped, not over yet");
     else if (w.active())
         line += w.mode == QLatin1String("for")      ? QStringLiteral("active until %1").arg(clock(w.expires))
@@ -306,7 +288,7 @@ bool Watchers::resume(qint64 id, int minutes, QString* error) {
     if (!w)
         return fail(QStringLiteral("there is no watcher #%1").arg(id));
     // Volver a lanzarlo ahora dejaría dos.
-    if (w->stopping)
+    if (w->stopping())
         return fail(QStringLiteral("watcher #%1 is still being stopped; try again in a few seconds").arg(id));
     const bool timed = w->mode == QLatin1String("for");
     if (w->active()) {
@@ -337,7 +319,9 @@ qint64 Watchers::adopt(const Watcher& running) {
     Watcher w = running;
     w.mode = QStringLiteral("until_done");
     w.state = QStringLiteral("active");
-    w.pidStarted = detail::processStarted(w.pid);
+    const detail::BackgroundTask task = detail::backgroundTask(w.pid);
+    w.pidStarted = task.pid ? task.begun : detail::processStarted(w.pid);
+    w.mark = task.mark;
     w.created = w.started = QDateTime::currentDateTime();
     w.id = m_store->add(w);
     if (w.id == 0)
@@ -418,7 +402,7 @@ QVariantMap Watchers::describe(const Watcher& w) {
             {QStringLiteral("expires"), w.expires},
             {QStringLiteral("state"), w.state},
             {QStringLiteral("reason"), w.reason},
-            {QStringLiteral("stopping"), w.stopping},
+            {QStringLiteral("stopping"), w.stopping()},
             {QStringLiteral("exitCode"), w.exitCode},
             {QStringLiteral("started"), w.started},
             {QStringLiteral("ended"), w.ended},

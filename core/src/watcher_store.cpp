@@ -3,6 +3,7 @@
 #include <QSqlDatabase>
 #include <QSqlError>
 #include <QSqlQuery>
+#include <QStringList>
 #include <QUuid>
 #include <QVariant>
 
@@ -18,7 +19,18 @@ const char* const kCreate =
     " pid INTEGER NOT NULL, pid_started INTEGER NOT NULL, log TEXT NOT NULL, exit_code INTEGER NOT NULL,"
     " created TEXT NOT NULL, started TEXT NOT NULL, ended TEXT NOT NULL, told INTEGER NOT NULL)";
 const QLatin1String kColumns("name, purpose, command, folder, conversation, mode, minutes, expires, state, reason, pid,"
-                             " pid_started, log, exit_code, created, started, ended, told");
+                             " pid_started, log, exit_code, created, started, ended, told, mark, end_state,"
+                             " end_reason, end_forget");
+constexpr int kColumnCount = 22;
+// Las que llegaron después: se añaden al abrir, sin subir la versión.
+const char* const kLater[][2] = {{"mark", "TEXT NOT NULL DEFAULT ''"},
+                                 {"end_state", "TEXT NOT NULL DEFAULT ''"},
+                                 {"end_reason", "TEXT NOT NULL DEFAULT ''"},
+                                 {"end_forget", "INTEGER NOT NULL DEFAULT 0"}};
+
+QString places() {
+    return QStringList(kColumnCount, QStringLiteral("?")).join(QStringLiteral(", "));
+}
 
 // Una cadena nula iría como NULL, y las columnas no lo admiten.
 QString text(const QString& value) {
@@ -48,6 +60,9 @@ void bind(QSqlQuery& q, const Watcher& w) {
     for (const QDateTime& value : {w.created, w.started, w.ended})
         q.addBindValue(text(value));
     q.addBindValue(w.told);
+    for (const QString& value : {w.mark, w.endState, w.endReason})
+        q.addBindValue(text(value));
+    q.addBindValue(w.endForget);
 }
 
 }
@@ -91,6 +106,15 @@ bool WatcherStore::open(const QString& file, QString* error) {
         db.rollback();
         return fail(why);
     }
+    QStringList there;
+    for (query.exec(QStringLiteral("PRAGMA table_info(watchers)")); query.next();)
+        there.append(query.value(1).toString());
+    query.finish();
+    for (const auto& column : kLater)
+        if (!there.contains(QLatin1String(column[0])) &&
+            !query.exec(QStringLiteral("ALTER TABLE watchers ADD COLUMN %1 %2")
+                            .arg(QLatin1String(column[0]), QLatin1String(column[1]))))
+            return fail(query.lastError().text());
     return true;
 }
 
@@ -120,6 +144,10 @@ QList<Watcher> WatcherStore::all() const {
         w.started = when(q.value(i++));
         w.ended = when(q.value(i++));
         w.told = q.value(i++).toBool();
+        w.mark = q.value(i++).toString();
+        w.endState = q.value(i++).toString();
+        w.endReason = q.value(i++).toString();
+        w.endForget = q.value(i++).toBool();
         out.append(w);
     }
     return out;
@@ -127,17 +155,14 @@ QList<Watcher> WatcherStore::all() const {
 
 qint64 WatcherStore::add(const Watcher& watcher) {
     QSqlQuery q(QSqlDatabase::database(m_connection, false));
-    q.prepare(QStringLiteral("INSERT INTO watchers (%1) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-                  .arg(kColumns));
+    q.prepare(QStringLiteral("INSERT INTO watchers (%1) VALUES (%2)").arg(kColumns, places()));
     bind(q, watcher);
     return q.exec() ? q.lastInsertId().toLongLong() : 0;
 }
 
 bool WatcherStore::update(const Watcher& watcher) {
     QSqlQuery q(QSqlDatabase::database(m_connection, false));
-    q.prepare(QStringLiteral("UPDATE watchers SET (%1) = (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-                             " WHERE id = ?")
-                  .arg(kColumns));
+    q.prepare(QStringLiteral("UPDATE watchers SET (%1) = (%2) WHERE id = ?").arg(kColumns, places()));
     bind(q, watcher);
     q.addBindValue(watcher.id);
     return q.exec() && q.numRowsAffected() == 1;

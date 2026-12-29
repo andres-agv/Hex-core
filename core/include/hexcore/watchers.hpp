@@ -56,10 +56,17 @@ struct Watcher {
     QDateTime ended;
     // El modelo ya sabe cómo está (se lo dijo una llamada o un mensaje).
     bool told = false;
-    // Se le ha pedido que acabe y aún queda algo suyo vivo: sigue `active` hasta
-    // que no quede nada. No se guarda.
-    bool stopping = false;
+    // La marca que llevan en el entorno sus procesos: con ella se encuentran
+    // aunque Hex se cayera. Una por cada vez que se lanza.
+    QString mark;
+    // Se le ha pedido que acabe y puede quedar algo suyo vivo: sigue `active` hasta
+    // que no quede nada, y entonces pasa a `endState` y `endReason` o se borra. Se
+    // guarda antes de tocarlo: si Hex se cae a medias, lo termina al abrirse.
+    QString endState;
+    QString endReason;
+    bool endForget = false;
 
+    bool stopping() const { return !endState.isEmpty(); }
     bool active() const { return state == QLatin1String("active"); }
 };
 
@@ -104,7 +111,7 @@ public:
     // aún corre no se reinicia: se le da ese tiempo desde ahora.
     bool resume(qint64 id, int minutes, QString* error);
     // Empiezan a pararlo y vuelven al momento: sigue activo, con `stopping`,
-    // hasta que no quede nada suyo. Entonces se apunta (o se borra) y sale `changed`.
+    // hasta que no quede nada suyo, tampoco lo que cambió de grupo (`setsid`). Entonces se apunta (o se borra) y sale `changed`.
     bool stop(qint64 id, const QString& reason);
     bool remove(qint64 id);
     // Un comando que ya está en marcha (`run_command`).
@@ -145,9 +152,14 @@ private:
     bool stillRunning(const Watcher& watcher) const;
     // Lo para; cuando no quede nada, queda en ese estado o, con `forget`, se borra.
     void beginStop(Watcher& watcher, const QString& state, const QString& reason, bool forget = false);
+    // Lo que `beginStop` dejó apuntado. Con `reopening`, después se mira si tiene
+    // que volver a arrancar (`comeBack`).
+    void endProcess(const Watcher& watcher, bool reopening);
     // Apunta los que ya han acabado de pararse. True si hubo alguno.
     bool checkEndings();
     void complete(const Ending& ending);
+    // Al abrir Hex, con uno del que ya no queda nada vivo: arranca o se queda parado.
+    void comeBack(Watcher& watcher);
     // Lanza su comando desde cero; false, con el porqué, si no arrancó.
     bool launch(Watcher& watcher, QString* error);
     void finish(Watcher& watcher, const QString& state, const QString& reason);
@@ -165,6 +177,7 @@ private:
     QTimer m_timer;
     std::vector<std::unique_ptr<Ending>> m_endings;   // los que se están parando
     QTimer m_endTimer;
+    bool m_closing = false;
     int m_minuteMs = 60000;
 };
 

@@ -271,6 +271,17 @@ que portar.
     espera antes de decirle al modelo que está parado. Vale también al caducar,
     al borrarlo, al cerrar Hex (ahí sí se espera, a todos a la vez) y si lo cortan
     desde fuera y queda a medias. Lo mismo para los comandos (`stopAndWait`).
+    Cada proceso que se lanza lleva una marca única en el entorno
+    (`HEX_WATCHER`, `BackgroundTask::mark`) que heredan los que abra: en Linux,
+    `aliveOf` los encuentra en `/proc` aunque cambien de grupo (`setsid`) o Hex se
+    cayera, y no se manda ninguna señal a quien no la lleve o no sea de un grupo
+    suyo (los números se reutilizan). Se escapa el que se limpie el entorno y
+    además cambie de grupo. La marca, y a qué estado va el que se está parando
+    (`end_state`, `end_reason`, `end_forget`), se guardan antes de tocarlo: si Hex
+    se cae a medias, `restore` lo termina antes de darlo por parado o de volver a
+    lanzarlo (`comeBack`). Si uno acabó solo (tiene su `.exit`), lo que dejara
+    abierto se respeta. Las columnas se añaden sin subir `user_version`. En
+    Windows no hay marca que leer: `taskkill /T` desde el proceso de fuera.
     En Linux, `quitOnStopSignals`: con `SIGTERM`, `SIGINT` o `SIGHUP` Hex sale
     como al cerrarlo y para los observadores. Con `exit` y no `quit`, que
     pregunta a la ventana y en segundo plano dice que no.

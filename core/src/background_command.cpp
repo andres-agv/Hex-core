@@ -6,6 +6,7 @@
 #include <QMutex>
 #include <QProcess>
 #include <QHash>
+#include <QUuid>
 
 #include "powershell_script.hpp"
 #include "process_stopper.hpp"
@@ -24,15 +25,22 @@ QHash<qint64, BackgroundTask>& started() {
 }
 }
 
+QString newMark() {
+    return QUuid::createUuid().toString(QUuid::WithoutBraces);
+}
+
 qint64 startInBackground(const QString& program, const QStringList& arguments, const QString& folder,
-                         const QString& log, const QString& command, QString* error) {
+                         const QString& log, const QString& command, QString* error, const QString& mark) {
     QProcess process;
     process.setStandardOutputFile(log, QIODevice::Append);
     process.setProgram(program);
     process.setArguments(arguments);
     process.setWorkingDirectory(folder.isEmpty() ? QDir::homePath() : folder);
     process.setStandardInputFile(QProcess::nullDevice());
-    process.setProcessEnvironment(quietEnvironment());
+    const QString own = mark.isEmpty() ? newMark() : mark;
+    QProcessEnvironment environment = quietEnvironment();
+    environment.insert(QLatin1String(kMarkName), own);
+    process.setProcessEnvironment(environment);
 #ifdef Q_OS_WIN
     // Sin ventana de consola; lo que abra una ventana propia la abre igual.
     process.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* arguments) {
@@ -44,7 +52,7 @@ qint64 startInBackground(const QString& program, const QStringList& arguments, c
         *error = process.errorString();
         return 0;
     }
-    trackBackground({pid, command, log, QDateTime::currentDateTime()});
+    trackBackground({pid, command, log, QDateTime::currentDateTime(), 0, 0, own});
     return pid;
 }
 
@@ -88,7 +96,10 @@ void letGo(qint64 pid) {
 void trackBackground(const BackgroundTask& task) {
     QMutexLocker lock(&g_lock);
     BackgroundTask kept = task;
-    kept.group = processGroup(task.pid);
+    if (kept.begun == 0)
+        kept.begun = processStarted(task.pid);
+    if (kept.group == 0)
+        kept.group = processGroup(task.pid);
     started().insert(task.pid, kept);
 #ifdef Q_OS_WIN
     letGo(task.pid);
@@ -97,13 +108,9 @@ void trackBackground(const BackgroundTask& task) {
 #endif
 }
 
-qint64 backgroundGroup(qint64 pid) {
+BackgroundTask backgroundTask(qint64 pid) {
     QMutexLocker lock(&g_lock);
-    return started().value(pid).group;
-}
-
-bool leftBehind(qint64 pid) {
-    return groupAlive(backgroundGroup(pid));
+    return started().value(pid);
 }
 
 void forgetBackground(qint64 pid) {
@@ -194,16 +201,17 @@ bool backgroundAlive(qint64 pid) {
 }
 
 bool stopInBackground(qint64 pid) {
-    return stopAndWait({pid});
+    const BackgroundTask task = backgroundTask(pid);
+    return task.pid == 0 || stopAndWait({task});
 }
 
 void stopAllInBackground() {
-    QList<qint64> pids;
+    QList<BackgroundTask> tasks;
     {
         QMutexLocker lock(&g_lock);
-        pids = started().keys();
+        tasks = started().values();
     }
-    if (!stopAndWait(pids))
+    if (!stopAndWait(tasks))
         qWarning("comandos: alguno de los que seguían en marcha no se ha podido parar");
 }
 
