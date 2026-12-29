@@ -33,7 +33,6 @@ class Settings : public QObject {
     // Modo agente: hacer sin preguntar lo que no tiene nada que perder.
     Q_PROPERTY(bool acceptSafe READ acceptSafe WRITE setAcceptSafe NOTIFY acceptSafeChanged)
     Q_PROPERTY(int unloadMinutes READ unloadMinutes WRITE setUnloadMinutes NOTIFY unloadMinutesChanged)
-    Q_PROPERTY(bool expertsOnCpu READ expertsOnCpu WRITE setExpertsOnCpu NOTIFY expertsOnCpuChanged)
     // El ancho del panel lateral de la ventana, en píxeles.
     Q_PROPERTY(int sidePanelWidth READ sidePanelWidth WRITE setSidePanelWidth NOTIFY sidePanelWidthChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
@@ -117,11 +116,6 @@ public:
     // libera la memoria): 5, 10, 30 o 60; 0, nunca. De entrada, 10.
     int unloadMinutes() const { return m_unloadMinutes; }
     void setUnloadMinutes(int minutes);
-    // Experimental: en un modelo con expertos que no caben todos en la
-    // gráfica, que el motor decida al cargar si calcula en la CPU los que no
-    // caben (`HELIOS_EXPERTOS_CPU=auto`). Apagado de entrada.
-    bool expertsOnCpu() const { return m_expertsOnCpu; }
-    void setExpertsOnCpu(bool on);
     int sidePanelWidth() const { return m_sidePanelWidth; }
     void setSidePanelWidth(int width);
     static const int kDefaultUnloadMinutes = 10;
@@ -303,7 +297,6 @@ signals:
     void thinkingChanged();
     void acceptSafeChanged();
     void unloadMinutesChanged();
-    void expertsOnCpuChanged();
     void sidePanelWidthChanged();
     void languageChanged();
     void themeChanged();
@@ -342,7 +335,6 @@ private:
     int m_thinking = 0;
     bool m_acceptSafe = false;
     int m_unloadMinutes = kDefaultUnloadMinutes;
-    bool m_expertsOnCpu = false;
     int m_sidePanelWidth = 520;
     QString m_language;
     QString m_theme = QStringLiteral("graphite");

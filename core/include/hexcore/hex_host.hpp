@@ -68,7 +68,6 @@ private:
     void wireSharing();   // hex_host_sharing.cpp
     void wireStudio();    // hex_host_studio.cpp
     bool chatModelConverses() const;
-    void followExpertsOnCpu();
 
     ChatSession& m_chat;
     Settings& m_settings;

@@ -1397,17 +1397,6 @@
         <translation>Borrar…</translation>
     </message>
     <message>
-        <location filename="../EnginePage.qml" line="590"/>
-        <location filename="../EnginePage.qml" line="594"/>
-        <source>Compute on the CPU the experts that don&apos;t fit on the card (experimental)</source>
-        <translation>Calcular en la CPU los expertos que no caben en la gráfica (experimental)</translation>
-    </message>
-    <message>
-        <location filename="../EnginePage.qml" line="591"/>
-        <source>For models with experts. When they don&apos;t all fit in the graphics card memory, the engine decides on loading whether computing them on the processor is faster than bringing them to the card. Changing it reloads the model.</source>
-        <translation>Para modelos con expertos. Si no caben todos en la memoria de la gráfica, el motor decide al cargar si es más rápido calcularlos en el procesador que llevarlos a la tarjeta. Cambiarlo recarga el modelo.</translation>
-    </message>
-    <message>
         <location filename="../EnginePage.qml" line="569"/>
         <source>Release the model when unused</source>
         <translation>Soltar el modelo sin uso</translation>
