@@ -261,8 +261,21 @@ que portar.
     número. Un comando con su propio `exit` se saltaba el fichero con el código
     de salida y parecía cortado desde fuera: ahora se le pregunta al proceso
     (`exitCodeOf`).
+    **Parar no es dar por parado** (2026-12-29, `watchers_stop.cpp`,
+    `ProcessStopper`). En Linux un script puede no hacer caso de `SIGTERM`: moría
+    el `sh` de fuera, lo de dentro seguía y, al reactivarlo, había dos. Ahora se
+    coge su grupo antes, se le pide, a los 3 s se obliga a todo el grupo
+    (`SIGKILL`) y sigue `active`, con `stopping` («Parándose…»), hasta que no
+    queda nadie (un zombi no cuenta). Nada espera en el hilo de la ventana: se
+    mira cada 50 ms, y `stop` y `remove` vuelven al momento; la herramienta sí
+    espera antes de decirle al modelo que está parado. Vale también al caducar,
+    al borrarlo, al cerrar Hex (ahí sí se espera, a todos a la vez) y si lo cortan
+    desde fuera y queda a medias. Lo mismo para los comandos (`stopAndWait`).
+    En Linux, `quitOnStopSignals`: con `SIGTERM`, `SIGINT` o `SIGHUP` Hex sale
+    como al cerrarlo y para los observadores. Con `exit` y no `quit`, que
+    pregunta a la ventana y en segundo plano dice que no.
     Sin hacer: que un observador avise o despierte al modelo cuando pasa algo.
-    Sin probar en Linux. Con el Qwen 3.5 9B (`test_chat_session_watchers
+    Con el Qwen 3.5 9B (`test_chat_session_watchers
     conUnModeloDeVerdad`, con `HEXCORE_RUNTIME`, `HEXCORE_MODEL` y
     `QTEST_FUNCTION_TIMEOUT=900000`; una pasada): la primera vez escribió un
     script mudo y se quedó esperando. Por eso la descripción lleva un ejemplo

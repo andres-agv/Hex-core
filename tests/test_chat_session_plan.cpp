@@ -391,7 +391,7 @@ private slots:
             QVERIFY(tasks.output(w.id).startsWith(QStringLiteral("sirviendo")));
             QVERIFY(tasks.stopByPerson(double(w.id)));
             QVERIFY(QTest::qWaitFor([&] { return !alive(pid); }, 10000));
-            QCOMPARE(tasks.activeCount(), 0);
+            QTRY_COMPARE(tasks.activeCount(), 0);
         }
         QVERIFY(QTest::qWaitFor([&] { return !alive(pid); }, 10000));
     }

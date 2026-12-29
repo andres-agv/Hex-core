@@ -106,6 +106,11 @@ qt_add_library(hexcore STATIC
     src/background_command.cpp
     include/hexcore/watchers.hpp
     src/watchers.cpp
+    src/watchers_stop.cpp
+    src/process_stopper.hpp
+    src/process_stopper.cpp
+    include/hexcore/stop_signals.hpp
+    src/stop_signals.cpp
     src/watcher_store.hpp
     src/watcher_store.cpp
     src/watcher_tool.hpp

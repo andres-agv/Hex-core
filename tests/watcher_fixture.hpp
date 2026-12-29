@@ -2,6 +2,7 @@
 // y saber si un proceso sigue vivo.
 #pragma once
 
+#include <QFile>
 #include <QString>
 
 #include "hexcore/watchers.hpp"
@@ -22,7 +23,12 @@ inline bool alive(qint64 pid) {
     CloseHandle(handle);
     return running;
 #else
-    return ::kill(pid_t(pid), 0) == 0;
+    // Un zombi, que nadie ha recogido, ya no cuenta.
+    QFile stat(QStringLiteral("/proc/%1/stat").arg(pid));
+    if (!stat.open(QIODevice::ReadOnly))
+        return false;
+    const QByteArray line = stat.readAll();
+    return !line.isEmpty() && line.mid(line.lastIndexOf(')') + 2, 1) != "Z";
 #endif
 }
 
@@ -32,6 +38,17 @@ inline QString watching(const QString& text) {
     return QStringLiteral("Write-Output '%1'; Start-Sleep -Seconds 120").arg(text);
 #else
     return QStringLiteral("echo '%1'; sleep 120").arg(text);
+#endif
+}
+
+// Abre otro proceso, dice su número («hijo N.») y ninguno acaba. En Linux,
+// además, el de dentro no hace caso de SIGTERM.
+inline QString stubborn() {
+#ifdef Q_OS_WIN
+    return QStringLiteral("$p = Start-Process ping -ArgumentList '-n','120','127.0.0.1' -PassThru -WindowStyle Hidden; "
+                          "Write-Output \"hijo $($p.Id).\"; Start-Sleep -Seconds 120");
+#else
+    return QStringLiteral("trap '' TERM; sh -c 'trap \"\" TERM; echo \"hijo $$.\"; while :; do sleep 1; done'");
 #endif
 }
 

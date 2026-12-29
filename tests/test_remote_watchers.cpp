@@ -51,7 +51,7 @@ private slots:
                                              "{\"id\":" + which + ",\"action\":\"" + action + "\"}"))->status();
         };
         QCOMPARE(act("stop", number), 200);
-        QCOMPARE(watchers.find(id)->reason, QStringLiteral("person"));
+        QTRY_COMPARE_WITH_TIMEOUT(watchers.find(id)->reason, QStringLiteral("person"), 10000);
         // Ya parado, y lo que no existe.
         QCOMPARE(act("stop", number), 409);
         QCOMPARE(act("stop", "99"), 409);
@@ -59,7 +59,7 @@ private slots:
         QCOMPARE(act("resume", number), 200);
         QCOMPARE(watchers.activeCount(), 1);
         QCOMPARE(act("delete", number), 200);
-        QVERIFY(watchers.all().isEmpty());
+        QTRY_VERIFY_WITH_TIMEOUT(watchers.all().isEmpty(), 10000);
     }
 };
 

@@ -153,6 +153,13 @@ qt_add_executable(test_watchers test_watchers.cpp)
 target_link_libraries(test_watchers PRIVATE Qt6::Test Qt6::Sql hexcore)
 add_test(NAME WatchersTest COMMAND test_watchers)
 
+# Que Hex, al recibir SIGTERM, salga parando lo suyo (Linux).
+if(UNIX)
+    qt_add_executable(test_stop_signals test_stop_signals.cpp)
+    target_link_libraries(test_stop_signals PRIVATE Qt6::Test Qt6::Sql hexcore)
+    add_test(NAME StopSignalsTest COMMAND test_stop_signals)
+endif()
+
 # Con Qt Widgets: QApplication, como Hex, para que haya icono junto al reloj.
 qt_add_executable(test_background test_background.cpp)
 target_link_libraries(test_background PRIVATE Qt6::Test Qt6::Widgets hexui)

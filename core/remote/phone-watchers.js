@@ -23,6 +23,7 @@ function watcherTime(iso) {
 
 // Cómo está, en pocas palabras, como en la ventana.
 function watcherState(w) {
+  if (w.stopping) return t("watchStopping");
   if (w.state === "active")
     return w.mode === "always" ? t("watchAlways")
       : w.mode === "for" ? t("watchUntil").replace("%1", watcherTime(w.expires))
@@ -64,7 +65,7 @@ function watcherRow(parent, w) {
     };
     buttons.appendChild(b);
   };
-  if (w.state === "active") act("stop", t("watchStop"));
+  if (w.state === "active") { if (!w.stopping) act("stop", t("watchStop")); }
   else { act("resume", t("watchResume")); act("delete", t("watchDelete")); }
   parent.appendChild(row(w.name, [w.purpose !== w.name ? w.purpose : "", watcherState(w)].filter(Boolean).join("\n"),
                          buttons, "watch"));

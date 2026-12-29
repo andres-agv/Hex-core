@@ -8,12 +8,10 @@
 #include <QHash>
 
 #include "powershell_script.hpp"
+#include "process_stopper.hpp"
 
 #ifdef Q_OS_WIN
 #include <qt_windows.h>
-#else
-#include <csignal>
-#include <unistd.h>
 #endif
 
 namespace hexcore::detail {
@@ -89,11 +87,30 @@ void letGo(qint64 pid) {
 
 void trackBackground(const BackgroundTask& task) {
     QMutexLocker lock(&g_lock);
-    started().insert(task.pid, task);
+    BackgroundTask kept = task;
+    kept.group = processGroup(task.pid);
+    started().insert(task.pid, kept);
 #ifdef Q_OS_WIN
     letGo(task.pid);
     if (HANDLE handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, DWORD(task.pid)))
         held().insert(task.pid, handle);
+#endif
+}
+
+qint64 backgroundGroup(qint64 pid) {
+    QMutexLocker lock(&g_lock);
+    return started().value(pid).group;
+}
+
+bool leftBehind(qint64 pid) {
+    return groupAlive(backgroundGroup(pid));
+}
+
+void forgetBackground(qint64 pid) {
+    QMutexLocker lock(&g_lock);
+    started().remove(pid);
+#ifdef Q_OS_WIN
+    letGo(pid);
 #endif
 }
 
@@ -113,13 +130,21 @@ std::optional<int> exitCodeOf(qint64 pid, const QString& exitFile) {
             code = int(value);
 #endif
     }
-    QMutexLocker lock(&g_lock);
-    started().remove(pid);
-#ifdef Q_OS_WIN
-    letGo(pid);
-#endif
+    forgetBackground(pid);
     return code;
 }
+
+#ifndef Q_OS_WIN
+// Los campos de /proc/<pid>/stat desde el 3 (el estado); vacío si no está. El
+// nombre (el 2) puede llevar espacios y paréntesis: se cuenta desde el último.
+static QList<QByteArray> statFrom3(qint64 pid) {
+    QFile stat(QStringLiteral("/proc/%1/stat").arg(pid));
+    if (!stat.open(QIODevice::ReadOnly))
+        return {};
+    const QByteArray line = stat.readAll();
+    return line.mid(line.lastIndexOf(')') + 2).split(' ');
+}
+#endif
 
 qint64 processStarted(qint64 pid) {
     if (pid <= 0)
@@ -133,13 +158,7 @@ qint64 processStarted(qint64 pid) {
     CloseHandle(handle);
     return known ? (qint64(created.dwHighDateTime) << 32) | created.dwLowDateTime : 0;
 #else
-    // El campo 22 de /proc/<pid>/stat; el nombre (el 2) puede llevar espacios y
-    // paréntesis, así que se cuenta desde el último.
-    QFile stat(QStringLiteral("/proc/%1/stat").arg(pid));
-    if (!stat.open(QIODevice::ReadOnly))
-        return 0;
-    const QByteArray line = stat.readAll();
-    return line.mid(line.lastIndexOf(')') + 2).split(' ').value(19).toLongLong();
+    return statFrom3(pid).value(19).toLongLong();
 #endif
 }
 
@@ -168,30 +187,14 @@ bool backgroundAlive(qint64 pid) {
     CloseHandle(handle);
     return alive;
 #else
-    return ::kill(pid_t(pid), 0) == 0;
+    // Un zombi ya acabó, aunque nadie lo haya recogido.
+    const QByteArray state = statFrom3(pid).value(0);
+    return !state.isEmpty() && state != "Z" && state != "X";
 #endif
 }
 
-void stopInBackground(qint64 pid) {
-    {
-        QMutexLocker lock(&g_lock);
-        started().remove(pid);
-    }
-    if (!backgroundAlive(pid))
-        return;
-#ifdef Q_OS_WIN
-    // Con /T, también lo que haya abierto (el comando corre dentro de PowerShell).
-    QProcess::execute(QStringLiteral("taskkill"), {QStringLiteral("/PID"), QString::number(pid), QStringLiteral("/T"),
-                                                   QStringLiteral("/F")});
-    QMutexLocker lock(&g_lock);
-    letGo(pid);
-#else
-    // Suelto, va en un grupo propio con lo que abra: se para el grupo entero.
-    const pid_t group = ::getpgid(pid_t(pid));
-    if (group > 1 && group != ::getpgrp())
-        ::kill(-group, SIGTERM);
-    ::kill(pid_t(pid), SIGTERM);
-#endif
+bool stopInBackground(qint64 pid) {
+    return stopAndWait({pid});
 }
 
 void stopAllInBackground() {
@@ -200,8 +203,8 @@ void stopAllInBackground() {
         QMutexLocker lock(&g_lock);
         pids = started().keys();
     }
-    for (qint64 pid : std::as_const(pids))
-        stopInBackground(pid);
+    if (!stopAndWait(pids))
+        qWarning("comandos: alguno de los que seguían en marcha no se ha podido parar");
 }
 
 QString stopHint(qint64 pid) {

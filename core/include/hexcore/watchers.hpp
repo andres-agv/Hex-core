@@ -15,6 +15,7 @@
 
 #include <memory>
 #include <optional>
+#include <vector>
 
 class QTemporaryDir;
 
@@ -55,6 +56,9 @@ struct Watcher {
     QDateTime ended;
     // El modelo ya sabe cómo está (se lo dijo una llamada o un mensaje).
     bool told = false;
+    // Se le ha pedido que acabe y aún queda algo suyo vivo: sigue `active` hasta
+    // que no quede nada. No se guarda.
+    bool stopping = false;
 
     bool active() const { return state == QLatin1String("active"); }
 };
@@ -75,7 +79,8 @@ public:
     static constexpr int kMaxInactive = 20;
 
     explicit Watchers(QObject* parent = nullptr);
-    // Al cerrar Hex los para todos; al volver a abrirlo, `open` sigue con los que toca.
+    // Al cerrar Hex los para todos y espera a que acaben (unos segundos si
+    // alguno no hace caso); al volver a abrirlo, `open` sigue con los que toca.
     ~Watchers() override;
 
     // `watchers.db` y `watchers/` (las salidas) en esa carpeta; vacía, en
@@ -98,6 +103,8 @@ public:
     // El mismo comando otra vez, con `minutes` nuevos si los hay. Uno `for` que
     // aún corre no se reinicia: se le da ese tiempo desde ahora.
     bool resume(qint64 id, int minutes, QString* error);
+    // Empiezan a pararlo y vuelven al momento: sigue activo, con `stopping`,
+    // hasta que no quede nada suyo. Entonces se apunta (o se borra) y sale `changed`.
     bool stop(qint64 id, const QString& reason);
     bool remove(qint64 id);
     // Un comando que ya está en marcha (`run_command`).
@@ -132,7 +139,15 @@ signals:
     void changed();
 
 private:
+    struct Ending;
     Watcher* at(qint64 id);
+    // Si queda algo suyo: él, o lo que abrió si a él lo cortaron.
+    bool stillRunning(const Watcher& watcher) const;
+    // Lo para; cuando no quede nada, queda en ese estado o, con `forget`, se borra.
+    void beginStop(Watcher& watcher, const QString& state, const QString& reason, bool forget = false);
+    // Apunta los que ya han acabado de pararse. True si hubo alguno.
+    bool checkEndings();
+    void complete(const Ending& ending);
     // Lanza su comando desde cero; false, con el porqué, si no arrancó.
     bool launch(Watcher& watcher, QString* error);
     void finish(Watcher& watcher, const QString& state, const QString& reason);
@@ -148,6 +163,8 @@ private:
     QString m_folder;
     QList<Watcher> m_all;   // del más viejo al más nuevo
     QTimer m_timer;
+    std::vector<std::unique_ptr<Ending>> m_endings;   // los que se están parando
+    QTimer m_endTimer;
     int m_minuteMs = 60000;
 };
 

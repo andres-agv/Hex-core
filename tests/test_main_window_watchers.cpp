@@ -59,11 +59,19 @@ private slots:
         QVERIFY(press(window, "deleteStoppedTask"));
         QTRY_VERIFY(!watchers.find(failed));
         QVERIFY(press(window, "stopRunningTask"));
-        QTRY_COMPARE(watchers.activeCount(), 1);
+        QTRY_COMPARE_WITH_TIMEOUT(watchers.activeCount(), 1, 10000);
         QTRY_COMPARE(textOf(window, "inactiveWatchersToggle"), QStringLiteral("Desactivados (1)"));
         QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("resumeStoppedTask")));
         QVERIFY(press(window, "resumeStoppedTask"));
         QTRY_COMPARE(watchers.activeCount(), 2);
+#ifndef Q_OS_WIN
+        // El que tarda en acabar lo dice, y sin botón de parar.
+        const qint64 slow = watchers.create(wanted("Terco", stubborn()), nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(watchers.output(slow).contains(QStringLiteral("hijo")), 20000);
+        QVERIFY(press(window, "stopRunningTask"));
+        QTRY_VERIFY(paintedWith(window->contentItem(), QStringLiteral("watcherState"), QStringLiteral("Parándose…")));
+        QTRY_COMPARE_WITH_TIMEOUT(watchers.find(slow)->state, QStringLiteral("stopped"), 10000);
+#endif
     }
 };
 

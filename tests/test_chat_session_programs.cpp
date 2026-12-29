@@ -221,10 +221,12 @@ private slots:
         QVERIFY(QFile::copy(QDir(qEnvironmentVariable("SystemRoot")).filePath("System32/PING.EXE"), exe));
         const QStringList arguments{"-n", "120", "127.0.0.1"};
 #else
+        // `sh` y no `sleep`: en Ubuntu 26.04 `sleep` es un programa que mira con
+        // qué nombre lo llaman, y con otro no hace nada. Se queda leyendo.
         const QString exe = dir.filePath("HexPrueba");
-        QVERIFY(QFile::copy(QStringLiteral("/bin/sleep"), exe));
+        QVERIFY(QFile::copy(QStringLiteral("/bin/sh"), exe));
         QFile(exe).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
-        const QStringList arguments{"120"};
+        const QStringList arguments{"-c", "read nada"};
 #endif
         QProcess child;
         child.start(exe, arguments);

@@ -512,11 +512,13 @@ QString CommandRunner::performDetached(const Work& work, bool* failed, int waitM
     while (clock.elapsed() < waitMs && detail::backgroundAlive(pid) && !(work.stop && *work.stop))
         QThread::msleep(200);
     if (work.stop && *work.stop) {
-        detail::stopInBackground(pid);
+        const bool over = detail::stopInBackground(pid);
         m_ended = QStringLiteral("stopped");
         *failed = true;
         m_output = commandOutput(m_log);
-        return QStringLiteral("The person stopped it before it finished.");
+        return over ? QStringLiteral("The person stopped it before it finished.")
+                    : QStringLiteral("The person stopped it, but part of it does not want to end: process %1 or "
+                                     "something it opened is still running.").arg(pid);
     }
     const bool alive = detail::backgroundAlive(pid);
     m_output = commandOutput(m_log);

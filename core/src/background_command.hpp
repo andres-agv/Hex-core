@@ -21,6 +21,7 @@ struct BackgroundTask {
     QString command;   // lo que escribió el modelo
     QString log;       // adónde va su salida
     QDateTime started;
+    qint64 group = 0;  // el suyo, en Linux; lo pone `trackBackground`
 };
 
 // Lo lanza en `folder` (vacío: la carpeta personal), con lo que escriba por
@@ -46,8 +47,15 @@ bool sameProcess(qint64 pid, qint64 started);
 QString logTail(const QString& path, int chars);
 // Si sigue en marcha.
 bool backgroundAlive(qint64 pid);
-// Lo para con todo lo que haya abierto.
-void stopInBackground(qint64 pid);
+// El grupo con el que se lanzó, en Linux; 0 si no se sabe.
+qint64 backgroundGroup(qint64 pid);
+// Murió él, pero no todo lo que tenía abierto (en Linux).
+bool leftBehind(qint64 pid);
+// Ya no queda nada suyo: deja de ser cosa de Hex.
+void forgetBackground(qint64 pid);
+// Lo para con todo lo que haya abierto y espera a que acabe (ver
+// `ProcessStopper`). False si no hubo manera. No en el hilo de la ventana.
+bool stopInBackground(qint64 pid);
 // Para todos los que se lanzaron y siguen en marcha (al cerrar Hex).
 void stopAllInBackground();
 // Cómo se para a mano, para decírselo al modelo.

@@ -127,6 +127,7 @@ ApplicationWindow {
     color: frameless ? "transparent" : Theme.sidebar
     Rectangle {
         id: frameBackdrop
+        objectName: "frameBackdrop"
         visible: window.frameless
         anchors.fill: parent
         z: -1

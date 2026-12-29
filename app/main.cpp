@@ -20,6 +20,7 @@
 #include "hexcore/memory_wiring.hpp"
 #include "hexcore/remote/remote_server.hpp"
 #include "hexcore/settings.hpp"
+#include "hexcore/stop_signals.hpp"
 #include "hexcore/version.hpp"
 
 int main(int argc, char* argv[]) {
@@ -172,5 +173,7 @@ int main(int argc, char* argv[]) {
     // El modelo no se carga al abrir: abrir Hex (o arrancar con el equipo) no
     // ocupa la tarjeta. Se carga al empezar a escribir.
     hexui::startChat(engine, chat, settings, true);
+    // En Linux, al apagar el equipo o con `kill`: salir como al cerrarlo.
+    hexcore::quitOnStopSignals();
     return app.exec();
 }

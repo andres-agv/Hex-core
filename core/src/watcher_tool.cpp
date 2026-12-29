@@ -16,6 +16,9 @@ namespace {
 const int kSettleSeconds = 3;
 // Lo más que se espera de una vez: más, y la persona no sabe qué pasa.
 const int kMaxWaitSeconds = 600;
+// Lo que se espera a que uno acabe de pararse: al que no hace caso se le obliga a
+// los tres segundos.
+constexpr int kEndSeconds = 10;
 // A partir de cuándo es raro que un observador no haya escrito nada.
 constexpr int kSilentSeconds = 15;
 const int kOutputChars = 6000;
@@ -55,8 +58,17 @@ int waitOf(const ToolCall& call) {
 
 WatcherTool::WatcherTool(Watchers* watchers, QObject* parent) : ChatTool(parent), m_watchers(watchers) {
     m_wait.setSingleShot(true);
-    connect(&m_wait, &QTimer::timeout, this, &WatcherTool::report);
+    // Precisa: las normales se adelantan hasta un 5 %, y a los 15 segundos se decide.
+    m_wait.setTimerType(Qt::PreciseTimer);
+    connect(&m_wait, &QTimer::timeout, this, [this] {
+        if (m_ending != 0)
+            ended(true);
+        else
+            report();
+    });
     connect(watchers, &Watchers::changed, this, [this] {
+        if (m_ending != 0)
+            ended(false);
         if (m_watching == 0)
             return;
         const auto w = m_watchers->find(m_watching);
@@ -213,19 +225,41 @@ void WatcherTool::run(const ToolCall& call, const ToolContext& context) {
         watch(id, waitOf(call), false);
     } else if (action == QLatin1String("resume")) {
         resume(*found);
-    } else if (action == QLatin1String("delete")) {
-        m_watchers->remove(id);
+    } else {
+        m_wasActive = found->active();
+        if (action == QLatin1String("delete"))
+            m_watchers->remove(id);
+        else
+            m_watchers->stop(id, QStringLiteral("model"));
+        m_ending = id;
+        m_wait.start(kEndSeconds * 1000);
+        ended(false);
+    }
+}
+
+void WatcherTool::ended(bool giveUp) {
+    const qint64 id = m_ending;
+    const auto w = m_watchers ? m_watchers->find(id) : std::optional<Watcher>();
+    const bool left = w && w->active();
+    if (left && !giveUp)
+        return;
+    m_ending = 0;
+    m_wait.stop();
+    if (left) {
+        answer(QStringLiteral("Error: watcher #%1 has not ended yet. Hex keeps forcing it; it stays in the list until "
+                              "nothing of it is running. Do not start it again meanwhile.").arg(id),
+               true, true);
+    } else if (!w) {
         answer(QStringLiteral("Watcher #%1 was %2deleted: it is no longer in the list and its output is gone.")
                    .arg(id)
-                   .arg(found->active() ? QStringLiteral("stopped and ") : QString()),
+                   .arg(m_wasActive ? QStringLiteral("stopped and ") : QString()),
                false, true);
     } else {
-        const bool stopped = m_watchers->stop(id, QStringLiteral("model"));
         m_watchers->markTold(id);
-        answer(stopped ? QStringLiteral("Stopped. It stays in the list: resume runs it again, delete forgets it.\n") +
-                             m_watchers->report(id, 0)
-                       : QStringLiteral("It was not running.\n") + m_watchers->report(id, 0),
-               false, stopped);
+        answer((m_wasActive ? QStringLiteral("Stopped. It stays in the list: resume runs it again, delete forgets it.\n")
+                            : QStringLiteral("It was not running.\n")) +
+                   m_watchers->report(id, 0),
+               false, m_wasActive);
     }
 }
 
@@ -273,6 +307,12 @@ void WatcherTool::create(const ToolContext& context) {
 }
 
 void WatcherTool::resume(const Watcher& found) {
+    // Sin preguntar por algo que aún no se puede.
+    if (found.stopping) {
+        answer(QStringLiteral("Error: watcher #%1 is still being stopped; try again in a few seconds.").arg(found.id),
+               true);
+        return;
+    }
     m_wanted = found;
     const double minutes = number(m_call.arguments.value(QLatin1String("minutes")));
     m_wanted.minutes = minutes > 0 ? int(qBound(1.0, minutes, double(Watchers::kMaxMinutes))) : 0;
@@ -391,10 +431,13 @@ void WatcherTool::cancel() {
     m_asking = false;
     m_watching = 0;
     m_changed = false;
+    m_ending = 0;
 }
 
 void WatcherTool::wrapUp() {
-    if (performing())
+    if (m_ending != 0)
+        ended(true);
+    else if (performing())
         report();
     else
         cancel();

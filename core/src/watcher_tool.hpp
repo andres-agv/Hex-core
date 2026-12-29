@@ -32,7 +32,7 @@ public:
     void cancel() override;
     // Lo lanzado se queda en marcha aunque se pare el turno: se deja de esperar
     // y el resultado dice cómo está.
-    bool performing() const override { return m_watching != 0 && m_changed; }
+    bool performing() const override { return m_ending != 0 || (m_watching != 0 && m_changed); }
     void wrapUp() override;
 
 private:
@@ -45,6 +45,8 @@ private:
     // Espera `seconds`, o menos si antes acaba, y cuenta cómo está.
     void watch(qint64 id, int seconds, bool changed);
     void report();
+    // Contesta a stop o delete cuando ya no queda nada suyo, o si se cansa de esperar.
+    void ended(bool giveUp);
     void answer(const QString& text, bool failed = false, bool made = false);
 
     QPointer<Watchers> m_watchers;
@@ -56,6 +58,9 @@ private:
     // El que se está mirando; 0, ninguno.
     qint64 m_watching = 0;
     bool m_changed = false;
+    // El que se está parando o borrando; 0, ninguno.
+    qint64 m_ending = 0;
+    bool m_wasActive = false;
     QTimer m_wait;
 };
 

@@ -4,6 +4,7 @@
 #include "chat_session_fixture.hpp"
 
 #include <QJsonDocument>
+#include <QRegularExpression>
 
 #include "hexcore/hex_host.hpp"
 #include "hexcore/settings.hpp"
@@ -143,6 +144,25 @@ private slots:
         QCOMPARE(hex.list().find(id)->reason, QStringLiteral("model"));
     }
 
+    // Al modelo no se le dice que está parado o borrado hasta que lo está.
+    void pararloEsperaAQueAcabe() {
+        Hex hex;
+        const qint64 id = hex.list().create(wanted("x", stubborn(), "always"), nullptr);
+        QVERIFY(id);
+        QTRY_VERIFY_WITH_TIMEOUT(hex.list().output(id).contains(QStringLiteral("hijo")), 20000);
+        const qint64 child = QRegularExpression("hijo (\\d+)\\.").match(hex.list().output(id)).captured(1).toLongLong();
+        QVERIFY(child && alive(child));
+        QVERIFY(startReady(hex.chat, script({watchers({{"action", "stop"}, {"id", id}}),
+                                             watchers({{"action", "delete"}, {"id", id}})})));
+        hex.chat.send(QStringLiteral("páralo"));
+        QCOMPARE(hex.finish(), 0);
+        QVERIFY(!alive(child));
+        const QString answer = textAt(hex.chat, 1);
+        QVERIFY2(answer.contains(QStringLiteral("Stopped. It stays in the list")), qPrintable(answer));
+        QVERIFY2(answer.contains(QStringLiteral("was deleted")), qPrintable(answer));
+        QVERIFY(hex.list().all().isEmpty());
+    }
+
     // Uno que no escribe nada: se le dice que mire su script, con él delante, en
     // vez de dejarle esperando.
     void elCalladoSeRevisa() {
@@ -179,6 +199,7 @@ private slots:
         Hex hex;
         const qint64 id = hex.list().create(wanted("x", watching("x")), nullptr);
         QVERIFY(hex.list().stopByPerson(double(id)));
+        QTRY_VERIFY_WITH_TIMEOUT(!hex.list().find(id)->active(), 10000);
         QVERIFY(startReady(hex.chat, script({watchers({{"action", "resume"}, {"id", id}})})));
         hex.chat.send(QStringLiteral("síguelo"));
         QCOMPARE(hex.finish(false), 1);

@@ -66,7 +66,7 @@ const TEXT = {
     permAdminPc: "The permission window appears on the computer, not here.",
     watchers: "Watchers", watchHow: "What the agent left watching on the computer, and the commands still running. You can stop them from here.",
     watchNone: "Nothing is running now.", watchActive: "Active", watchInactive: "Deactivated",
-    watchAlways: "always on", watchUntil: "until %1", watchSince: "since %1", watchDone: "Finished", watchFailed: "Failed", watchExpired: "Time ran out", watchStopped: "Stopped",
+    watchAlways: "always on", watchUntil: "until %1", watchSince: "since %1", watchDone: "Finished", watchFailed: "Failed", watchExpired: "Time ran out", watchStopped: "Stopped", watchStopping: "stopping…",
     watchStop: "Stop", watchResume: "Reactivate", watchDelete: "Delete", watchOutput: "What it wrote", watchNot: "It could not be done.", tool_watchers: "Watchers",
     toolFailed: "failed", unsecured: ""
   },
@@ -133,7 +133,7 @@ const TEXT = {
     permAdminPc: "La ventana de permiso sale en el ordenador, no aquí.",
     watchers: "Observadores", watchHow: "Lo que el agente dejó vigilando en el ordenador y los comandos que siguen en marcha. Desde aquí puedes pararlos.",
     watchNone: "Ahora no hay nada en marcha.", watchActive: "Activos", watchInactive: "Desactivados",
-    watchAlways: "siempre", watchUntil: "hasta %1", watchSince: "desde %1", watchDone: "Terminó", watchFailed: "Falló", watchExpired: "Se acabó su tiempo", watchStopped: "Parado",
+    watchAlways: "siempre", watchUntil: "hasta %1", watchSince: "desde %1", watchDone: "Terminó", watchFailed: "Falló", watchExpired: "Se acabó su tiempo", watchStopped: "Parado", watchStopping: "parándose…",
     watchStop: "Parar", watchResume: "Reactivar", watchDelete: "Borrar", watchOutput: "Lo que escribió", watchNot: "No se ha podido hacer.", tool_watchers: "Observadores",
     toolFailed: "falló", unsecured: ""
   }

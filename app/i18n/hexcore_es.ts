@@ -2018,22 +2018,22 @@
         <translation>Usa Hex desde el móvil. Nada se puede alcanzar desde fuera hasta que lo enciendes.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="212"/>
+        <location filename="../Main.qml" line="213"/>
         <source>Downloading the Héctor engine… %1 %</source>
         <translation>Bajando el motor Héctor… %1 %</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="221"/>
+        <location filename="../Main.qml" line="222"/>
         <source>Downloading %1… %2 %</source>
         <translation>Bajando %1… %2 %</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="224"/>
+        <location filename="../Main.qml" line="225"/>
         <source>%1 could not be downloaded: %2</source>
         <translation>No se pudo bajar %1: %2</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="226"/>
+        <location filename="../Main.qml" line="227"/>
         <source>%1 is paused at %2 %. It continues in Settings › Models.</source>
         <translation>%1 está en pausa al %2 %. Se sigue en Configuración › Modelos.</translation>
     </message>
@@ -3599,7 +3599,12 @@
         <translation>%1 h %2 min</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="44"/>
+        <location filename="../RunningTasks.qml" line="43"/>
+        <source>Stopping…</source>
+        <translation>Parándose…</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="46"/>
         <source>Always on</source>
         <translation>Siempre</translation>
     </message>
@@ -3608,72 +3613,72 @@
         <translation type="vanished">Quedan %1</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="46"/>
+        <location filename="../RunningTasks.qml" line="48"/>
         <source>Ends in %1</source>
         <translation>Acaba en %1</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="47"/>
+        <location filename="../RunningTasks.qml" line="49"/>
         <source>Started now</source>
         <translation>Recién empezado</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="47"/>
+        <location filename="../RunningTasks.qml" line="49"/>
         <source>Running for %1</source>
         <translation>En marcha desde hace %1</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="50"/>
+        <location filename="../RunningTasks.qml" line="52"/>
         <source>Finished</source>
         <translation>Terminó</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="52"/>
+        <location filename="../RunningTasks.qml" line="54"/>
         <source>Its time ran out</source>
         <translation>Se acabó su tiempo</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="54"/>
+        <location filename="../RunningTasks.qml" line="56"/>
         <source>Failed</source>
         <translation>Falló</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="55"/>
+        <location filename="../RunningTasks.qml" line="57"/>
         <source>Stopped when Hex closed</source>
         <translation>Parado al cerrar Hex</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="55"/>
+        <location filename="../RunningTasks.qml" line="57"/>
         <source>Stopped</source>
         <translation>Parado</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="89"/>
+        <location filename="../RunningTasks.qml" line="91"/>
         <source>%1. %2. Show its output</source>
         <translation>%1. %2. Ver su salida</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="136"/>
+        <location filename="../RunningTasks.qml" line="138"/>
         <source>Stop it</source>
         <translation>Pararlo</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="143"/>
+        <location filename="../RunningTasks.qml" line="145"/>
         <source>Reactivate</source>
         <translation>Reactivar</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="150"/>
+        <location filename="../RunningTasks.qml" line="152"/>
         <source>Delete</source>
         <translation>Borrar</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="160"/>
+        <location filename="../RunningTasks.qml" line="162"/>
         <source>Watchers</source>
         <translation>Observadores</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="183"/>
+        <location filename="../RunningTasks.qml" line="185"/>
         <source>Deactivated (%1)</source>
         <translation>Desactivados (%1)</translation>
     </message>
@@ -7302,57 +7307,57 @@
 <context>
     <name>hexcore::detail::WatcherTool</name>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="67"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="79"/>
         <source>Watchers</source>
         <translation>Observadores</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="68"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="80"/>
         <source>Leaves a script watching something, for a while or always, and keeps track of it. It asks before creating each one.</source>
         <translation>Deja un script vigilando algo, un rato o siempre, y lleva la cuenta. Pregunta antes de crear cada uno.</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="138"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="158"/>
         <source>Preparing a watcher…</source>
         <translation>Preparando un observador…</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="148"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="168"/>
         <source>Looking at the watchers…</source>
         <translation>Mirando los observadores…</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="150"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="170"/>
         <source>Stopping “%1”…</source>
         <translation>Parando «%1»…</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="151"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="171"/>
         <source>Watching “%1”…</source>
         <translation>Mirando «%1»…</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="155"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="175"/>
         <source>Reading what the watcher saw…</source>
         <translation>Leyendo lo que vio el observador…</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="286"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="335"/>
         <source>Start “%1” again?</source>
         <translation>¿Volver a arrancar «%1»?</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="286"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="335"/>
         <source>Leave “%1” watching?</source>
         <translation>¿Dejar «%1» vigilando?</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="291"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="340"/>
         <source>With no time limit: it starts every time Hex opens, until you stop it.</source>
         <translation>Sin límite de tiempo: arranca cada vez que se abre Hex, hasta que lo pares.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../../core/src/watcher_tool.cpp" line="293"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="342"/>
         <source>For %n hour(s): then Hex stops it.</source>
         <translation>
             <numerusform>Durante %n hora: luego lo para Hex.</numerusform>
@@ -7360,7 +7365,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../core/src/watcher_tool.cpp" line="294"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="343"/>
         <source>For %n minute(s): then Hex stops it.</source>
         <translation>
             <numerusform>Durante %n minuto: luego lo para Hex.</numerusform>
@@ -7368,27 +7373,27 @@
         </translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="295"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="344"/>
         <source>The agent can repeat it with more time without asking again.</source>
         <translation>El agente puede repetirlo con más tiempo sin volver a preguntar.</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="297"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="346"/>
         <source>Until it ends by itself. The agent can start it again without asking.</source>
         <translation>Hasta que acabe solo. El agente puede volver a arrancarlo sin preguntar.</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="299"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="348"/>
         <source>In %1</source>
         <translation>En %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="303"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="352"/>
         <source>▶ Leave it watching</source>
         <translation>▶ Dejarlo vigilando</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="304"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="353"/>
         <source>Do not run it</source>
         <translation>No ejecutarlo</translation>
     </message>

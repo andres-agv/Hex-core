@@ -39,6 +39,8 @@ ColumnLayout {
     }
     // Cómo está, en pocas palabras. Con `now` para que avance.
     function stateOf(watcher, now) {
+        if (watcher.stopping)
+            return qsTr("Stopping…")
         if (watcher.state === "active") {
             if (watcher.mode === "always")
                 return qsTr("Always on")
@@ -131,7 +133,7 @@ ColumnLayout {
                 }
                 RowButton {
                     objectName: "stopRunningTask"
-                    visible: task.active
+                    visible: task.active && !task.modelData.stopping
                     glyph: "x"
                     text: qsTr("Stop it")
                     onClicked: running.watchers.stopByPerson(task.modelData.id)

@@ -2,6 +2,7 @@
 // corte a su hora, apunte cómo acabaron y sepa qué hacer con ellos al volver a
 // abrirse. Con procesos de verdad.
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QRegularExpression>
 #include <QSqlDatabase>
@@ -60,9 +61,7 @@ private slots:
     // procesos que abrió él.
     void cortaASuHoraConSusHijos() {
 #ifdef Q_OS_WIN
-        const QString command = QStringLiteral(
-            "$p = Start-Process ping -ArgumentList '-n','120','127.0.0.1' -PassThru -WindowStyle Hidden; "
-            "Write-Output \"hijo $($p.Id).\"; Start-Sleep -Seconds 120");
+        const QString command = stubborn();
 #else
         const QString command = QStringLiteral("sleep 120 & echo \"hijo $!.\"; wait");
 #endif
@@ -89,9 +88,86 @@ private slots:
         const QString log = watchers.find(id)->log;
         QVERIFY(QFile::exists(log));
         QVERIFY(watchers.remove(id));
-        QTRY_VERIFY_WITH_TIMEOUT(!alive(again), 10000);
-        QVERIFY(watchers.all().isEmpty());
+        QTRY_VERIFY_WITH_TIMEOUT(watchers.all().isEmpty(), 10000);
+        QVERIFY(!alive(again));
         QTRY_VERIFY(!QFile::exists(log) || QFile::remove(log));
+    }
+
+    // Uno que no hace caso de SIGTERM: en Linux moría el `sh` de fuera, lo de
+    // dentro seguía y Hex lo daba por parado. Sigue activo hasta que no queda
+    // nada; así, reactivarlo no deja dos. Igual al caducar, al borrarlo y al
+    // cerrar Hex, y pedirlo vuelve al momento.
+    void elQueNoQuiereAcabar() {
+        QList<qint64> pids;
+        qint64 again = 0;
+        {
+            Watchers watchers;
+            QVERIFY(watchers.open({}));
+            const auto start = [&](const QString& name, const QString& mode, int minutes = 0) {
+                return watchers.create(wanted(name, stubborn() + QStringLiteral(" # ") + name, mode, minutes), nullptr);
+            };
+            const auto childOf = [&](qint64 id) {
+                return QRegularExpression("hijo (\\d+)\\.").match(watchers.output(id)).captured(1).toLongLong();
+            };
+            const qint64 stopped = start("parado", "always");
+            const qint64 deleted = start("borrado", "until_done");
+            const qint64 closed = start("cerrado", "until_done");
+            watchers.setMinuteForTests(6000);
+            const qint64 expired = start("caducado", "for", 1);
+            for (const qint64 id : {stopped, deleted, closed, expired}) {
+                QVERIFY(id && says(watchers, id, QStringLiteral("hijo")));
+                pids.append(childOf(id));
+                pids.append(watchers.find(id)->pid);
+            }
+            for (const qint64 pid : std::as_const(pids))
+                QVERIFY(pid && alive(pid));
+
+            QElapsedTimer clock;
+            clock.start();
+            QVERIFY(watchers.stop(stopped, QStringLiteral("person")));
+            QVERIFY(watchers.remove(deleted));
+            QVERIFY2(clock.elapsed() < 1000, qPrintable(QString::number(clock.elapsed())));
+            QVERIFY(watchers.find(stopped)->active() && watchers.find(stopped)->stopping);
+            QString why;
+            QVERIFY(!watchers.resume(stopped, 0, &why));
+            QVERIFY2(why.contains(QStringLiteral("still being stopped")), qPrintable(why));
+            // Muere el de fuera; mientras viva el de dentro, no se da por parado.
+            QTRY_VERIFY_WITH_TIMEOUT(!alive(pids.at(1)), 10000);
+            const bool inside = alive(pids.at(0));
+            QVERIFY(!inside || watchers.find(stopped)->active());
+            QTRY_COMPARE_WITH_TIMEOUT(stateOf(watchers, stopped), QStringLiteral("stopped/person"), 10000);
+            QVERIFY(!alive(pids.at(0)) && !alive(pids.at(1)));
+            QTRY_VERIFY_WITH_TIMEOUT(!watchers.find(deleted), 10000);
+            QVERIFY(!alive(pids.at(2)) && !alive(pids.at(3)));
+            QTRY_COMPARE_WITH_TIMEOUT(stateOf(watchers, expired), QStringLiteral("expired"), 20000);
+            QVERIFY(!alive(pids.at(6)) && !alive(pids.at(7)));
+            // Y uno al que Hex ya estaba parando cuando se cierra.
+            QVERIFY(watchers.resumeByPerson(double(stopped)));
+            QVERIFY(says(watchers, stopped, QStringLiteral("hijo")));
+            again = childOf(stopped);
+            QVERIFY(again && alive(again) && watchers.stopByPerson(double(stopped)));
+        }
+        for (const qint64 pid : std::as_const(pids))
+            QVERIFY(!alive(pid));
+        QVERIFY(!alive(again));
+    }
+
+    // Lo cortan desde fuera y queda a medias: Hex acaba con el resto antes de
+    // darlo por parado.
+    void elQueQuedaAMedias() {
+#ifdef Q_OS_WIN
+        QSKIP("en Windows no se sabe qué abrió el que ya murió");
+#else
+        Watchers watchers;
+        QVERIFY(watchers.open({}));
+        const qint64 id = watchers.create(wanted("la web", stubborn(), "always"), nullptr);
+        QVERIFY(id && says(watchers, id, QStringLiteral("hijo")));
+        const qint64 child = QRegularExpression("hijo (\\d+)\\.").match(watchers.output(id)).captured(1).toLongLong();
+        QVERIFY(child && alive(child));
+        ::kill(pid_t(watchers.find(id)->pid), SIGTERM);
+        QTRY_COMPARE_WITH_TIMEOUT(stateOf(watchers, id), QStringLiteral("stopped/outside"), 10000);
+        QVERIFY(!alive(child));
+#endif
     }
 
     // Al cerrar Hex se paran todos. Al abrirlo arrancan los de siempre y los que
@@ -110,6 +186,7 @@ private slots:
             watchers.setMinuteForTests(1500);
             late = watchers.create(wanted("ya caducado", watching("caducado"), "for", 1), nullptr);
             QVERIFY(watchers.stopByPerson(double(off)));
+            QTRY_VERIFY_WITH_TIMEOUT(!watchers.find(off)->active(), 10000);
             for (const Watcher& w : watchers.all())
                 if (w.active())
                     pids.append(w.pid);

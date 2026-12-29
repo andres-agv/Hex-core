@@ -548,7 +548,12 @@ private slots:
         QObject* input = window->findChild<QObject*>("input");
         QVERIFY(input);
         QCOMPARE(QFontInfo(input->property("font").value<QFont>()).family(), QStringLiteral("Lato"));
-        QCOMPARE(window->color(), QColor("#191a1e"));
+        // En Linux la ventana es transparente (sus esquinas redondas las pone Hex)
+        // y ese fondo lo pinta un rectángulo.
+        QObject* backdrop = window->findChild<QObject*>("frameBackdrop");
+        QVERIFY(backdrop);
+        QCOMPARE(window->property("frameless").toBool() ? backdrop->property("color").value<QColor>() : window->color(),
+                 QColor("#191a1e"));
         QVERIFY(code->property("text").toString().contains(QStringLiteral("#c3a6e0")));
         const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
         auto shot = [&](const QString& name) {
