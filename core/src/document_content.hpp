@@ -1,13 +1,16 @@
 #pragma once
 
 // Por dentro de document_writer: lo que lleva un documento, leído del Markdown
-// de Qt, y las piezas que comparten las salidas (texto, Word y PDF).
+// de Qt, y las piezas que comparten las salidas (Word y PDF). El texto plano sale
+// de las líneas del Markdown, sin pasar por Qt (document_text).
 
 #include <QFont>
 #include <QList>
 #include <QString>
 #include <QStringList>
 #include <QTextBlockFormat>
+
+class QTextDocument;
 
 namespace hexcore::detail {
 
@@ -32,6 +35,7 @@ struct Para {
     int list = -1;          // qué lista es, para numerar cada una desde su principio
     int listStart = 1;
     int check = 0;          // casilla: 0 ninguna, 1 sin marcar, 2 marcada
+    Qt::Alignment align = Qt::AlignLeft;   // la de su columna, en una tabla
     QList<Run> runs;
 
     QString plain() const {
@@ -56,8 +60,21 @@ QFont documentFont(qreal points);
 QStringList monospaceFamilies();
 bool isCodeBlock(const QTextBlockFormat& format);
 
+// Una tabla en las líneas del Markdown.
+struct SourceTable {
+    qsizetype first = 0;              // la cabecera
+    qsizetype last = 0;               // su última línea
+    QString prefix;                   // la sangría o la cita que lleva delante
+    QList<QStringList> rows;          // sin la línea de rayas
+    QList<Qt::AlignmentFlag> columns;
+};
+QList<SourceTable> findTables(const QStringList& lines);
+
+// Lee el Markdown en `document` conservando los saltos de línea de cada párrafo.
+void loadMarkdown(QTextDocument* document, const QString& markdown);
 QList<Item> readDocument(const QString& markdown);
-QString toPlainText(const QList<Item>& items);
+// Sin marcas de Markdown, línea a línea: los saltos y los espacios, como estaban.
+QString plainText(const QString& markdown);
 QByteArray toDocx(const QList<Item>& items, const QString& title);
 QString writePdf(const QString& title, const QString& markdown, const QString& path);
 

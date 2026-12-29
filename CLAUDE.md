@@ -1316,6 +1316,15 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   maquetan texto con fuentes: necesitan una `QGuiApplication` (la app la
   tiene; por eso las `test_chat_session_*` no son `QTEST_GUILESS_MAIN`). La
   llamada en sí no la necesita: el núcleo sigue corriendo sin pantalla.
+  **Los saltos de línea se respetan** (2026-12-29, `document_text.cpp`): Markdown
+  junta las líneas seguidas, y un .txt ya maquetado salía en un párrafo. El texto
+  ya no pasa por Qt: `plainText` va línea a línea, quita solo las marcas claras
+  («5*3*2» o una ruta se quedan) y alinea las tablas en columnas. Word y PDF leen
+  con `loadMarkdown`, que deja cada salto como salto dentro del mismo párrafo (la
+  opción de md4c para eso abre otro párrafo u otra viñeta) y separa la tabla
+  pegada al texto, que Qt no vería. En Word, cada columna lleva su alineación y un
+  ancho según lo que lleva (`columnWidths`). Qué es una tabla lo dice `findTables`,
+  también para contarlas: una raya «---» suelta no lo es.
 
 - **Ficheros de código y de datos** (2026-12-23): `create_document` y el
   `create_file` del agente solo hacían pdf, docx, txt y md, y un programa salía

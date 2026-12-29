@@ -58,7 +58,7 @@ DeskIntake putOnDesk(Desk* desk, const QJsonArray& works, const QString& project
         if (format == QLatin1String("pdf") || format == QLatin1String("docx"))
             name = QFileInfo(name).completeBaseName() + QStringLiteral(".md");
         else if (format == QLatin1String("txt"))
-            text = toPlainText(readDocument(text));
+            text = plainText(text);
         if (!text.endsWith(QLatin1Char('\n')))
             text += QLatin1Char('\n');
         QString path, why;

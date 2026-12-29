@@ -11,7 +11,8 @@ namespace hexcore {
 // - pdf: el Markdown maquetado en A4, con títulos, listas, tablas y código.
 // - docx: un documento de Word de verdad (párrafos con estilo, listas
 //   numeradas, tablas, enlaces), escrito a mano: es XML dentro de un zip.
-// - txt: texto plano, sin marcas de Markdown.
+// - txt: texto plano, sin marcas de Markdown: sus saltos de línea y sus espacios
+//   como estaban, y las tablas alineadas en columnas.
 // - md: el Markdown tal cual.
 //
 // - code: un fichero de texto con su propia extensión (main.cpp, datos.csv,

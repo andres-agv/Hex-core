@@ -75,6 +75,7 @@ qt_add_library(hexcore STATIC
     src/document_content.hpp
     src/document_content.cpp
     src/document_docx.cpp
+    src/document_text.cpp
     src/document_pdf.cpp
     src/text_fold.hpp
     src/text_fold.cpp

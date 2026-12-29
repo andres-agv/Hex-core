@@ -357,7 +357,7 @@ private slots:
         newer["content"] = "int main() { return 1; }";
         QCOMPARE(chat.toDesk({newer}).value("error").toString(), QString());
         QCOMPARE(chat.desk()->count(), 3);
-        QCOMPARE(chat.desk()->versions(main).size(), before + 1);
+        QCOMPARE(chat.desk()->versions(main).size(), qMin<qsizetype>(before + 1, 50));   // no guarda más
         // La mesa de otra conversación, en otra carpeta.
         ChatSession other;
         const QVariantMap second = other.toDesk(filesAt(chat, 1));

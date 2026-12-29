@@ -11,9 +11,9 @@
 
 namespace hexcore {
 
+using detail::plainText;
 using detail::readDocument;
 using detail::toDocx;
-using detail::toPlainText;
 using detail::writePdf;
 
 QStringList documentFormats() {
@@ -103,14 +103,15 @@ QString codeText(const QString& content) {
 
 QString describeDocument(const QString& markdown) {
     static const QRegularExpression heading(QStringLiteral("^\\s{0,3}(#{1,6})\\s+(.+?)\\s*#*\\s*$"));
-    static const QRegularExpression separator(QStringLiteral("^\\s*\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?\\s*$"));
     static const QRegularExpression item(QStringLiteral("^\\s*([-*+]|\\d+[.)])\\s+\\S"));
     static const QRegularExpression fence(QStringLiteral("^\\s*(```|~~~)"));
     QStringList headings;
-    int tables = 0, items = 0, codeBlocks = 0;
+    int items = 0, codeBlocks = 0;
     bool inCode = false;
     QString prose;
-    for (const QString& line : markdown.split(QLatin1Char('\n'))) {
+    const QStringList lines = markdown.split(QLatin1Char('\n'));
+    const qsizetype tables = detail::findTables(lines).size();
+    for (const QString& line : lines) {
         if (fence.match(line).hasMatch()) {
             if (!inCode)
                 ++codeBlocks;
@@ -122,8 +123,6 @@ QString describeDocument(const QString& markdown) {
         if (const QRegularExpressionMatch m = heading.match(line); m.hasMatch()) {
             if (m.captured(1).size() <= 3 && headings.size() < 12)
                 headings.append(m.captured(2).trimmed());
-        } else if (separator.match(line).hasMatch() && line.contains(QLatin1Char('-'))) {
-            ++tables;
         } else if (item.match(line).hasMatch()) {
             ++items;
         }
@@ -168,7 +167,7 @@ QString writeDocument(const QString& format, const QString& title, const QString
     if (kind == QLatin1String("docx"))
         bytes = toDocx(readDocument(markdown), title);
     else if (kind == QLatin1String("txt"))
-        bytes = toPlainText(readDocument(markdown)).toUtf8();
+        bytes = plainText(markdown).toUtf8();
     else
         bytes = (markdown.endsWith(QLatin1Char('\n')) ? markdown : markdown + QLatin1Char('\n')).toUtf8();
     QSaveFile file(path);

@@ -154,8 +154,12 @@ ToolResult createDocument(const ToolCall& call) {
     };
     // Un fichero de código o de datos va tal cual, con su extensión.
     const QString code = codeFileName(argument("name"), argument("format"));
-    const QString content = code.isEmpty() ? argument("content").trimmed() : codeText(argument("content"));
     const QString format = code.isEmpty() ? normalizedDocumentFormat(argument("format")) : QStringLiteral("code");
+    QString content = code.isEmpty() ? argument("content") : codeText(argument("content"));
+    if (format == QLatin1String("txt"))   // la sangría de su primera línea se queda
+        content.remove(QRegularExpression(QStringLiteral("^(?:[ \\t]*\\r?\\n)+|\\s+$")));
+    else if (code.isEmpty())
+        content = content.trimmed();
     if (format.isEmpty()) {
         result.failed = true;
         result.text = QStringLiteral("Error: format must be pdf, docx, txt or md, or code with a text extension in name "

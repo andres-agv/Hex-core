@@ -25,6 +25,42 @@ QString xml(QString text) {
     return clean;
 }
 
+// El ancho de cada columna según lo que lleva, en vigésimos de punto: entre todas,
+// el ancho útil de un A4 con márgenes de 2,54 cm. A cada una le toca lo que ocupa
+// su línea más larga y, si no caben, al menos su palabra más larga.
+QList<int> columnWidths(const Table& grid, int columns) {
+    constexpr int kPage = 9026, kPadding = 200, kLetter = 115;   // una letra de Calibri 11, por lo alto
+    QList<int> least(columns, kPadding + 3 * kLetter), wanted = least;
+    for (const auto& row : grid.rows)
+        for (qsizetype c = 0; c < row.size(); ++c)
+            for (const Para& para : row.at(c))
+                for (const QString& line : para.plain().split(QChar::LineSeparator)) {
+                    wanted[c] = qMax(wanted[c], kPadding + int(qMin<qsizetype>(line.size(), 200)) * kLetter);
+                    for (const QString& word : line.split(QLatin1Char(' ')))
+                        least[c] = qMax(least[c], kPadding + int(qMin<qsizetype>(word.size(), 24)) * kLetter);
+                }
+    qint64 leastSum = 0, wantedSum = 0;
+    for (int c = 0; c < columns; ++c) {
+        leastSum += least[c];
+        wantedSum += wanted[c];
+    }
+    QList<int> widths;
+    int used = 0;
+    for (int c = 0; c < columns; ++c) {
+        qint64 width = 0;
+        if (wantedSum <= kPage)
+            width = wanted[c] * qint64(kPage) / wantedSum;
+        else if (leastSum < kPage)
+            width = least[c] + (wanted[c] - least[c]) * (kPage - leastSum) / (wantedSum - leastSum);
+        else
+            width = least[c] * qint64(kPage) / leastSum;
+        widths.append(int(width));
+        used += int(width);
+    }
+    widths.last() += kPage - used;   // lo que se quedó al redondear
+    return widths;
+}
+
 class DocxBody {
 public:
     QString body;
@@ -104,6 +140,9 @@ public:
         }
         if (header)
             props += QStringLiteral("<w:keepNext/>");
+        if (para.align & (Qt::AlignRight | Qt::AlignHCenter))
+            props += QStringLiteral("<w:jc w:val=\"%1\"/>")
+                         .arg(para.align & Qt::AlignRight ? QStringLiteral("right") : QStringLiteral("center"));
         body += QStringLiteral("<w:p>");
         if (!props.isEmpty())
             body += QStringLiteral("<w:pPr>%1</w:pPr>").arg(props);
@@ -123,7 +162,7 @@ public:
             columns = qMax(columns, int(row.size()));
         if (columns == 0)
             return;
-        const int width = 9026 / columns;   // el ancho útil de un A4 con márgenes de 2,54 cm, en vigésimos de punto
+        const QList<int> widths = columnWidths(grid, columns);
         body += QStringLiteral(
             "<w:tbl><w:tblPr><w:tblStyle w:val=\"TableGrid\"/><w:tblW w:w=\"5000\" w:type=\"pct\"/>"
             "<w:tblBorders>"
@@ -139,14 +178,14 @@ public:
             "<w:tblLook w:val=\"04A0\" w:firstRow=\"1\" w:lastRow=\"0\" w:firstColumn=\"0\" w:lastColumn=\"0\" "
             "w:noHBand=\"0\" w:noVBand=\"1\"/></w:tblPr><w:tblGrid>");
         for (int c = 0; c < columns; ++c)
-            body += QStringLiteral("<w:gridCol w:w=\"%1\"/>").arg(width);
+            body += QStringLiteral("<w:gridCol w:w=\"%1\"/>").arg(widths.at(c));
         body += QStringLiteral("</w:tblGrid>");
         for (qsizetype r = 0; r < grid.rows.size(); ++r) {
             const bool header = r == 0 && grid.rows.size() > 1;
             body += header ? QStringLiteral("<w:tr><w:trPr><w:tblHeader/></w:trPr>") : QStringLiteral("<w:tr>");
             for (int c = 0; c < columns; ++c) {
                 body += QStringLiteral("<w:tc><w:tcPr><w:tcW w:w=\"%1\" w:type=\"dxa\"/>%2</w:tcPr>")
-                            .arg(width)
+                            .arg(widths.at(c))
                             .arg(header ? QStringLiteral("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F2F2F2\"/>")
                                         : QString());
                 const QList<Para> cell = c < grid.rows.at(r).size() ? grid.rows.at(r).at(c) : QList<Para>();
