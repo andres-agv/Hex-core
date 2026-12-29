@@ -8,6 +8,7 @@ import HexCore.Backend
 ColumnLayout {
     id: conversations
     required property ChatSession chat
+    required property Watchers watchers
     // La salida de algo que sigue en marcha, para verla en el panel.
     signal logRequested(string path)
     spacing: 4
@@ -192,6 +193,7 @@ ColumnLayout {
     }
 
     RunningTasks {
+        watchers: conversations.watchers
         Layout.fillWidth: true
         onLogRequested: path => conversations.logRequested(path)
     }

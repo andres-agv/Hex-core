@@ -182,9 +182,15 @@ QString powershellScript(const QString& command, const QString& sink, const QStr
     QString file = QDir::toNativeSeparators(exitFile);
     file.replace(QLatin1Char('\''), QStringLiteral("''"));
     return QStringLiteral("function hexExit([int]$code) { Microsoft.PowerShell.Management\\Set-Content "
-                          "-LiteralPath '%1' -Value $code -Encoding ASCII; exit $code }\n")
+                          "-LiteralPath '%1' -Value $code -Encoding ASCII; exit $code }\ntry {\n")
                .arg(file) +
-           script + QStringLiteral("hexExit 0\n");
+           script +
+           // Un `exit` del propio comando no llega a `hexExit`, y aquí no se sabe
+           // con qué código: se deja dicho y lo mira `exitCodeOf` en el proceso.
+           QStringLiteral("hexExit 0\n} finally { if (-not (Test-Path -LiteralPath '%1')) { "
+                          "Microsoft.PowerShell.Management\\Set-Content -LiteralPath '%1' -Value 'exit' "
+                          "-Encoding ASCII } }\n")
+               .arg(file);
 }
 
 QString encodedPowershell(const QString& script) {

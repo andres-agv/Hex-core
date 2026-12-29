@@ -36,12 +36,20 @@ HexHost::HexHost(ChatSession& chat, Settings& settings, memory::MemoryService* m
     wireModels();
     wireEngines();
     wireUpdater();
+    wireWatchers();   // antes de wireChat, que pone las herramientas elegidas
     wireChat();
     wireRemote();
     wireSharing();
     wireStudio();
     if (m_remote)
         wirePhoneOptions(*m_remote, m_chat, m_settings, m_models, m_link);
+}
+
+// Con Hex se va su herramienta de los observadores, que sale del catálogo: eso
+// no es que la persona la haya quitado, y no se guarda.
+HexHost::~HexHost() {
+    QObject::disconnect(&m_chat, nullptr, &m_settings, nullptr);
+    m_chat.setAgentNote({});
 }
 
 void HexHost::followWeb(WebClient& web, Settings& settings) {

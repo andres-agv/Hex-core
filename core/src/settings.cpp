@@ -34,6 +34,8 @@ const QLatin1String kWebAllowed("web/allowed");
 const QLatin1String kStartWithSystem("system/start_with_system");
 const QLatin1String kKeepInBackground("system/keep_in_background");
 const QLatin1String kAgentTools("agent/tools");
+// Lo elegido se guardó con un Hex que ya tenía los observadores.
+const QLatin1String kKnowsWatchers("agent/knows_watchers");
 const QLatin1String kAgentOverrides("agent/profiles");
 const QLatin1String kMemoryEnabled("memory/enabled");
 const QLatin1String kLanAccess("remote/lan");
@@ -124,6 +126,11 @@ void Settings::open(const QString& file) {
     // los dos (abrir no cambia nada). Desde entonces nunca se guarda sin él.
     if (m_agentTools.contains(QLatin1String("close_programs")) && !m_agentTools.contains(QLatin1String("open_programs")))
         m_agentTools.append(QStringLiteral("open_programs"));
+    // Los observadores cuelgan de los comandos: quien ya los usaba los tiene
+    // puestos (crear uno pregunta siempre). Si los quita, se quedan quitados.
+    if (m_agentTools.contains(QLatin1String("run_command")) && !m_agentTools.contains(QLatin1String("watchers")) &&
+        !m_file->value(kKnowsWatchers, false).toBool())
+        m_agentTools.append(QStringLiteral("watchers"));
     m_agentOverrides = QJsonDocument::fromJson(m_file->value(kAgentOverrides).toString().toUtf8()).object();
     m_memoryEnabled = m_file->value(kMemoryEnabled, true).toBool();
     m_lanAccess = m_file->value(kLanAccess, false).toBool();
@@ -340,6 +347,7 @@ void Settings::setAgentTools(const QStringList& tools) {
     m_agentToolsChosen = true;
     m_agentTools = tools;
     store(kAgentTools, tools.join(QLatin1Char(',')));
+    store(kKnowsWatchers, true);
 }
 
 void Settings::forgetAgentTools() {

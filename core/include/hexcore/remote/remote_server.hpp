@@ -5,6 +5,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QObject>
+#include <QPointer>
 #include <QSet>
 #include <QStringList>
 #include <QTimer>
@@ -27,6 +28,7 @@ namespace hexcore {
 
 class ChatSession;
 class ConversationStore;
+class Watchers;
 
 // Usar Hex desde el móvil, por la red de casa o por Tailscale: cada forma de
 // llegar tiene su interruptor (`setLanEnabled`, `setTailscaleEnabled`). Con
@@ -121,6 +123,8 @@ public:
     using OptionSetter = std::function<bool(const QString& key, const QJsonValue& value)>;
     void setOptions(OptionsGetter get, OptionSetter set);
     Q_INVOKABLE void optionsChanged();
+    // Lo que el agente dejó vigilando: se ve, se para, se reactiva y se borra.
+    void setWatchers(Watchers* watchers);
     // La cuenta con la que se entra; sin ella, se entra sin nada.
     void setAccount(RemoteAccount* account);
     RemoteAccount* account() const { return m_gate.account(); }
@@ -189,6 +193,9 @@ private:
     void watchDesk();
     QJsonArray deskJson() const;
     bool routeDesk(QTcpSocket* socket, const QString& path, const HttpRequest& request);
+    // remote_watchers.cpp: los observadores desde el móvil.
+    QJsonObject watchersJson() const;
+    bool routeWatchers(QTcpSocket* socket, const QString& path, const HttpRequest& request);
     void handleSend(QTcpSocket* socket, const HttpRequest& request);
     void handleImage(QTcpSocket* socket, const HttpRequest& request);
     void handleFile(QTcpSocket* socket, const HttpRequest& request);
@@ -202,6 +209,7 @@ private:
     PeerPolicy m_policy{false, false};
     OptionsGetter m_getOptions;
     OptionSetter m_setOption;
+    QPointer<Watchers> m_watchers;
     std::unique_ptr<QTcpServer> m_server;
     QHash<QTcpSocket*, Client> m_clients;
     QString m_tailscaleAddress;

@@ -232,6 +232,42 @@ que portar.
     programa con ventana; `background_command.cpp`, nunca con `admin`): se
     esperan 8 s y el modelo recibe lo escrito, el pid y cómo pararlo; la ficha
     queda con `ended: background`. Al cerrar Hex se para todo lo que quedó.
+    Lo que queda en marcha pasa a la lista de observadores (`leftRunning`).
+  - **Observadores** (`watchers`, 2026-12-28; `watchers.cpp`, `watcher_store`,
+    `watcher_tool`): scripts que el agente deja vigilando. Cuelga de «Comandos»
+    y a quien ya tenía «Comandos» se le pone sola una vez
+    (`agent/knows_watchers`). Los lleva Hex, no el modelo: `Watchers` los guarda
+    en `watchers.db` y su salida en `watchers/<id>.log` (tope de 50 MB).
+    Tres duraciones, que elige el modelo: `until_done` (acaba solo), `for` (los
+    minutos que calcule, hasta 7 días; a su hora lo corta Hex con lo que haya
+    abierto) y `always`. Al abrir Hex arrancan los de siempre y los que aún
+    tienen tiempo; el que paró la persona no vuelve solo. Al cerrarlo se paran
+    todos. Tras una caída se readopta el que sigue vivo si coincide también
+    cuándo empezó (`sameProcess`): un número de proceso reutilizado ni se da por
+    bueno ni se toca.
+    Una herramienta, `watchers` (create, list, read, resume, stop, delete). El
+    modelo investiga así: calcula el tiempo, lee (`wait`, hasta 600 s), si se
+    quedó corto repite con más y, con lo que buscaba, lo borra. Crear pregunta
+    siempre, también con «Aceptar lo seguro»; reactivar, solo si lo paró la
+    persona, si venía de `run_command` o si el comando es peligroso; parar y
+    borrar, nunca. Cinco activos como mucho y veinte desactivados guardados.
+    Con cada mensaje el modelo recibe una nota con los suyos
+    (`ChatSession::setAgentNote` → `Watchers::note`): por eso los sigue
+    conociendo aunque se suelte la conversación. El que acaba se le cuenta una
+    vez; los de otras conversaciones, solo cuántos hay. Lo que escriben va como
+    datos, no como órdenes.
+    En la barra lateral, `RunningTasks.qml` (activos, y los desactivados
+    plegados); en el móvil, `phone-watchers.js` y `/api/watcher`, siempre por su
+    número. Un comando con su propio `exit` se saltaba el fichero con el código
+    de salida y parecía cortado desde fuera: ahora se le pregunta al proceso
+    (`exitCodeOf`).
+    Sin hacer: que un observador avise o despierte al modelo cuando pasa algo.
+    Sin probar en Linux. Con el Qwen 3.5 9B (`test_chat_session_watchers
+    conUnModeloDeVerdad`, con `HEXCORE_RUNTIME`, `HEXCORE_MODEL` y
+    `QTEST_FUNCTION_TIMEOUT=900000`; una pasada): la primera vez escribió un
+    script mudo y se quedó esperando. Por eso la descripción lleva un ejemplo
+    que escribe una línea al empezar y, si a los 15 s no ha escrito nada, se le
+    dice que lo rehaga (`kSilentSeconds`). Con eso midió el intervalo y lo borró.
   - **Tareas de muchos pasos** (2026-12-20, `plan_tool.cpp`): en modo agente,
     con alguna herramienta elegida, va siempre `update_plan` (la primera). El
     modelo escribe los pasos con cómo comprobar cada uno; un paso `done` sin
@@ -341,7 +377,6 @@ que portar.
     trae en `HexHost`). La columna `tools` de la conversación solo apunta
     lo que había al crearla; no se restaura. Por dentro siguen siendo
     herramientas aparte, y la apagada ni se le declara al modelo.
-  - Pendiente: herramientas de larga duración (un observador).
   - Pendiente (2026-12-20): la página del móvil no enseña la tarjeta del
     plan (`PlanCard`) mientras el agente trabaja; en el escritorio sí.
     Descartado (2026-12-16): un modelo pequeño aparte para encadenar las

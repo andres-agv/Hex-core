@@ -75,25 +75,6 @@ struct Outcome {
     QString error;
 };
 
-// El intérprete y sus argumentos para un comando sin elevar.
-#ifdef Q_OS_WIN
-const QString kShell = QStringLiteral("powershell.exe");
-QStringList shellArguments(const QString& command, const QString& exitFile = {}) {
-    return {QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"), QStringLiteral("-OutputFormat"),
-            QStringLiteral("Text"), QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
-            QStringLiteral("-EncodedCommand"), detail::encodedPowershell(detail::powershellScript(command, {}, exitFile))};
-}
-#else
-const QString kShell = QStringLiteral("/bin/sh");
-QStringList shellArguments(const QString& command, const QString& exitFile = {}) {
-    if (exitFile.isEmpty())
-        return {QStringLiteral("-c"), command};
-    QString file = exitFile;
-    file.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
-    return {QStringLiteral("-c"), QStringLiteral("(%1) 2>&1; echo $? > '%2'").arg(command, file)};
-}
-#endif
-
 #ifndef Q_OS_WIN
 // Sin elevar: el proceso es nuestro y su salida se lee aquí. `folder`: dónde
 // corre (vacío, la carpeta personal).
@@ -111,8 +92,8 @@ Outcome runPlain(const QString& command, const QString& folder, Log& log, const 
         arguments->flags |= CREATE_NO_WINDOW;
     });
 #endif
-    process.setProgram(program.isEmpty() ? kShell : program);
-    process.setArguments(prefix + shellArguments(command));
+    process.setProgram(program.isEmpty() ? detail::shellProgram() : program);
+    process.setArguments(prefix + detail::shellArguments(command));
     process.start();
     if (!process.waitForStarted(15000)) {
         out.error = process.errorString();
@@ -519,8 +500,8 @@ QString CommandRunner::perform(const ToolCall&, const Work& work, bool* failed) 
 QString CommandRunner::performDetached(const Work& work, bool* failed, int waitMs) {
     QString error;
     const QString exitFile = m_log + QStringLiteral(".exit");
-    const qint64 pid = detail::startInBackground(kShell, shellArguments(m_command, exitFile), m_folder, m_log,
-                                                 m_command, &error);
+    const qint64 pid = detail::startInBackground(detail::shellProgram(), detail::shellArguments(m_command, exitFile),
+                                                 m_folder, m_log, m_command, &error);
     if (!pid) {
         m_ended = QStringLiteral("error");
         *failed = true;
@@ -542,6 +523,7 @@ QString CommandRunner::performDetached(const Work& work, bool* failed, int waitM
     QString text;
     if (alive) {
         m_ended = QStringLiteral("background");
+        m_pid = pid;
         text = (m_background ? QStringLiteral("It is running in the background (process %1) after %2 seconds.")
                              : QStringLiteral("It had not finished after %2 seconds, so it goes on running in the "
                                               "background (process %1): you have the turn back."))
@@ -556,14 +538,10 @@ QString CommandRunner::performDetached(const Work& work, bool* failed, int waitM
         return text;
     }
     // Acabó: su código, del fichero (sin él, lo cortó algo de fuera).
-    QFile code(exitFile);
-    bool known = false;
-    if (code.open(QIODevice::ReadOnly))
-        m_exitCode = QString::fromLatin1(code.readAll()).trimmed().toInt(&known);
-    code.close();
+    const std::optional<int> code = detail::exitCodeOf(pid, exitFile);
+    const bool known = code.has_value();
+    m_exitCode = code.value_or(-1);
     QFile::remove(exitFile);
-    if (!known)
-        m_exitCode = -1;
     *failed = m_exitCode != 0;
     text = known ? QStringLiteral("It finished with exit code %1%2.")
                        .arg(m_exitCode)
@@ -590,6 +568,9 @@ void CommandRunner::performed(const ToolCall& call, ToolResult* result) {
     if (!m_ended.isEmpty())
         command.insert(QStringLiteral("ended"), m_ended);
     result->extra.insert(QStringLiteral("command"), command);
+    if (m_ended == QLatin1String("background"))
+        emit leftRunning(m_pid, m_command, call.arguments.value(QLatin1String("why")).toString().trimmed(), m_folder,
+                         m_log);
 }
 
 }

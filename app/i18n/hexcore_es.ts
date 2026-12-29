@@ -554,62 +554,62 @@
 <context>
     <name>ConversationList</name>
     <message>
-        <location filename="../ConversationList.qml" line="22"/>
+        <location filename="../ConversationList.qml" line="23"/>
         <source>Delete conversation</source>
         <translation>Borrar conversación</translation>
     </message>
     <message>
-        <location filename="../ConversationList.qml" line="29"/>
+        <location filename="../ConversationList.qml" line="30"/>
         <source>Delete “%1”? This cannot be undone.</source>
         <translation>¿Borrar «%1»? No se puede deshacer.</translation>
     </message>
     <message>
-        <location filename="../ConversationList.qml" line="36"/>
+        <location filename="../ConversationList.qml" line="37"/>
         <source>Delete</source>
         <translation>Borrar</translation>
     </message>
     <message>
-        <location filename="../ConversationList.qml" line="44"/>
+        <location filename="../ConversationList.qml" line="45"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../ConversationList.qml" line="62"/>
+        <location filename="../ConversationList.qml" line="63"/>
         <source>New conversation</source>
         <translation>Conversación nueva</translation>
     </message>
     <message>
-        <location filename="../ConversationList.qml" line="91"/>
+        <location filename="../ConversationList.qml" line="92"/>
         <source>Tools</source>
         <translation>Herramientas</translation>
     </message>
     <message>
-        <location filename="../ConversationList.qml" line="101"/>
+        <location filename="../ConversationList.qml" line="102"/>
         <source>Choose tools</source>
         <translation>Elegir herramientas</translation>
     </message>
     <message>
-        <location filename="../ConversationList.qml" line="134"/>
+        <location filename="../ConversationList.qml" line="135"/>
         <source>%1 of %2 permissions on</source>
         <translation>%1 de %2 permisos activos</translation>
     </message>
     <message>
-        <location filename="../ConversationList.qml" line="188"/>
+        <location filename="../ConversationList.qml" line="189"/>
         <source>None turned on.</source>
         <translation>Ninguna encendida.</translation>
     </message>
     <message>
-        <location filename="../ConversationList.qml" line="203"/>
+        <location filename="../ConversationList.qml" line="205"/>
         <source>Search conversations</source>
         <translation>Buscar conversaciones</translation>
     </message>
     <message>
-        <location filename="../ConversationList.qml" line="214"/>
+        <location filename="../ConversationList.qml" line="216"/>
         <source>Nothing found.</source>
         <translation>No se encontró nada.</translation>
     </message>
     <message>
-        <location filename="../ConversationList.qml" line="214"/>
+        <location filename="../ConversationList.qml" line="216"/>
         <source>No saved conversations yet.</source>
         <translation>Todavía no hay conversaciones guardadas.</translation>
     </message>
@@ -1891,154 +1891,154 @@
 <context>
     <name>Main</name>
     <message>
-        <location filename="../Main.qml" line="76"/>
+        <location filename="../Main.qml" line="78"/>
         <source>Engine and model</source>
         <translation>Motor y modelo</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="77"/>
+        <location filename="../Main.qml" line="79"/>
         <source>Models</source>
         <translation>Modelos</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="78"/>
+        <location filename="../Main.qml" line="80"/>
         <source>Conversation</source>
         <translation>Conversación</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="83"/>
+        <location filename="../Main.qml" line="85"/>
         <source>Interface</source>
         <translation>Interfaz</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="84"/>
+        <location filename="../Main.qml" line="86"/>
         <source>Data</source>
         <translation>Datos</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="85"/>
+        <location filename="../Main.qml" line="87"/>
         <source>Updates</source>
         <translation>Actualizaciones</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="82"/>
+        <location filename="../Main.qml" line="84"/>
         <source>Tools</source>
         <translation>Herramientas</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="76"/>
-        <location filename="../Main.qml" line="77"/>
+        <location filename="../Main.qml" line="78"/>
+        <location filename="../Main.qml" line="79"/>
         <source>Model</source>
         <translation>Modelo</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="76"/>
+        <location filename="../Main.qml" line="78"/>
         <source>What is loaded, how much context it has and when it is released to free the graphics card.</source>
         <translation>Qué modelo está cargado, cuánto contexto tiene y cuándo se suelta para liberar la tarjeta gráfica.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="77"/>
+        <location filename="../Main.qml" line="79"/>
         <source>Hex&apos;s catalog. Models are downloaded only when you ask; once downloaded, choose them in Engine and model. Without Internet, the ones you have keep working.</source>
         <translation>El catálogo de Hex. Los modelos se bajan solo cuando los pides; una vez bajados, se eligen en Motor y modelo. Sin Internet, los que ya tienes siguen funcionando.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="78"/>
-        <location filename="../Main.qml" line="79"/>
         <location filename="../Main.qml" line="80"/>
         <location filename="../Main.qml" line="81"/>
         <location filename="../Main.qml" line="82"/>
+        <location filename="../Main.qml" line="83"/>
+        <location filename="../Main.qml" line="84"/>
         <source>Assistant</source>
         <translation>Asistente</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="78"/>
+        <location filename="../Main.qml" line="80"/>
         <source>How the model answers: how freely it chooses its words.</source>
         <translation>Cómo responde el modelo: con cuánta libertad elige sus palabras.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="79"/>
+        <location filename="../Main.qml" line="81"/>
         <source>Personality</source>
         <translation>Personalidad</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="79"/>
+        <location filename="../Main.qml" line="81"/>
         <source>Who the assistant is: its name, what it calls you, its tone and your standing instructions. From the next conversation.</source>
         <translation>Quién es el asistente: su nombre, cómo te llama, su tono y tus instrucciones fijas. Desde la conversación siguiente.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="80"/>
+        <location filename="../Main.qml" line="82"/>
         <source>Memory</source>
         <translation>Memoria</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="80"/>
+        <location filename="../Main.qml" line="82"/>
         <source>What Hex remembers between conversations. You can see, change and forget all of it.</source>
         <translation>Lo que Hex recuerda entre conversaciones. Puedes verlo, cambiarlo y olvidarlo todo.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="81"/>
+        <location filename="../Main.qml" line="83"/>
         <source>Whether the model may search the web and read pages, and which search engine it uses.</source>
         <translation>Si el modelo puede buscar en la web y leer páginas, y con qué buscador.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="83"/>
-        <location filename="../Main.qml" line="84"/>
         <location filename="../Main.qml" line="85"/>
+        <location filename="../Main.qml" line="86"/>
+        <location filename="../Main.qml" line="87"/>
         <source>Application</source>
         <translation>Aplicación</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="83"/>
+        <location filename="../Main.qml" line="85"/>
         <source>How Hex looks and starts: the colours, the accent, the language, and whether it stays on in the background. Everything applies at once.</source>
         <translation>Cómo se ve y arranca Hex: los colores, el acento, el idioma y si sigue encendido en segundo plano. Todo se aplica al momento.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="84"/>
+        <location filename="../Main.qml" line="86"/>
         <source>Where your conversations, models and settings are kept on this computer.</source>
         <translation>Dónde se guardan en este equipo tus conversaciones, modelos y ajustes.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="85"/>
+        <location filename="../Main.qml" line="87"/>
         <source>New versions of Hex and of the Héctor engine. Nothing is installed without asking you.</source>
         <translation>Versiones nuevas de Hex y del motor Héctor. Nada se instala sin preguntarte.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="86"/>
+        <location filename="../Main.qml" line="88"/>
         <source>External access</source>
         <translation>Acceso externo</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="86"/>
+        <location filename="../Main.qml" line="88"/>
         <source>Devices</source>
         <translation>Dispositivos</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="86"/>
+        <location filename="../Main.qml" line="88"/>
         <source>Use Hex from your phone. Nothing is reachable from outside until you turn it on.</source>
         <translation>Usa Hex desde el móvil. Nada se puede alcanzar desde fuera hasta que lo enciendes.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="210"/>
+        <location filename="../Main.qml" line="212"/>
         <source>Downloading the Héctor engine… %1 %</source>
         <translation>Bajando el motor Héctor… %1 %</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="219"/>
+        <location filename="../Main.qml" line="221"/>
         <source>Downloading %1… %2 %</source>
         <translation>Bajando %1… %2 %</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="222"/>
+        <location filename="../Main.qml" line="224"/>
         <source>%1 could not be downloaded: %2</source>
         <translation>No se pudo bajar %1: %2</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="224"/>
+        <location filename="../Main.qml" line="226"/>
         <source>%1 is paused at %2 %. It continues in Settings › Models.</source>
         <translation>%1 está en pausa al %2 %. Se sigue en Configuración › Modelos.</translation>
     </message>
     <message>
-        <location filename="../Main.qml" line="81"/>
+        <location filename="../Main.qml" line="83"/>
         <source>Web</source>
         <translation>Web</translation>
     </message>
@@ -2290,13 +2290,13 @@
     </message>
     <message>
         <location filename="../MessageItem.qml" line="51"/>
-        <location filename="../MessageItem.qml" line="85"/>
+        <location filename="../MessageItem.qml" line="86"/>
         <source>Document read</source>
         <translation>Documento leído</translation>
     </message>
     <message>
         <location filename="../MessageItem.qml" line="50"/>
-        <location filename="../MessageItem.qml" line="88"/>
+        <location filename="../MessageItem.qml" line="89"/>
         <source>Document created</source>
         <translation>Documento creado</translation>
     </message>
@@ -2377,166 +2377,171 @@
     </message>
     <message>
         <location filename="../MessageItem.qml" line="67"/>
+        <source>Watchers</source>
+        <translation>Observadores</translation>
+    </message>
+    <message>
+        <location filename="../MessageItem.qml" line="68"/>
         <source>Programs searched</source>
         <translation>Programas buscados</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="68"/>
+        <location filename="../MessageItem.qml" line="69"/>
         <source>Program card read</source>
         <translation>Ficha mirada</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="69"/>
+        <location filename="../MessageItem.qml" line="70"/>
         <source>Program installed</source>
         <translation>Programa instalado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="70"/>
+        <location filename="../MessageItem.qml" line="71"/>
         <source>GitHub looked at</source>
         <translation>GitHub mirado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="71"/>
+        <location filename="../MessageItem.qml" line="72"/>
         <source>File downloaded</source>
         <translation>Archivo descargado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="72"/>
+        <location filename="../MessageItem.qml" line="73"/>
         <source>Folder created</source>
         <translation>Carpeta creada</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="73"/>
+        <location filename="../MessageItem.qml" line="74"/>
         <source>File read</source>
         <translation>Fichero leído</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="74"/>
+        <location filename="../MessageItem.qml" line="75"/>
         <source>Searched inside files</source>
         <translation>Buscado dentro de ficheros</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="75"/>
+        <location filename="../MessageItem.qml" line="76"/>
         <source>File created</source>
         <translation>Fichero creado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="97"/>
+        <location filename="../MessageItem.qml" line="98"/>
         <source>failed</source>
         <translation>falló</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="97"/>
+        <location filename="../MessageItem.qml" line="98"/>
         <source>%1 failed</source>
         <translation>%1 fallaron</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="111"/>
+        <location filename="../MessageItem.qml" line="112"/>
         <source>Stopped.</source>
         <translation>Detenido.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="112"/>
+        <location filename="../MessageItem.qml" line="113"/>
         <source>Interrupted: Hex closed before the answer was finished.</source>
         <translation>Interrumpida: Hex se cerró antes de acabar la respuesta.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="113"/>
+        <location filename="../MessageItem.qml" line="114"/>
         <source>Cut off: it reached the answer length limit.</source>
         <translation>Cortado: llegó al límite de longitud de la respuesta.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="114"/>
+        <location filename="../MessageItem.qml" line="115"/>
         <source>Cut off: the context is full.</source>
         <translation>Cortado: el contexto está lleno.</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="116"/>
+        <location filename="../MessageItem.qml" line="117"/>
         <source>Error: %1</source>
         <translation>Error: %1</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="319"/>
+        <location filename="../MessageItem.qml" line="320"/>
         <source>Reading…</source>
         <translation>Leyendo…</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="552"/>
+        <location filename="../MessageItem.qml" line="553"/>
         <source>Copied</source>
         <translation>Copiado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="552"/>
+        <location filename="../MessageItem.qml" line="553"/>
         <source>Copy the answer</source>
         <translation>Copiar la respuesta</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="81"/>
+        <location filename="../MessageItem.qml" line="82"/>
         <source>Noted about you</source>
         <translation>Apuntado sobre ti</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="82"/>
+        <location filename="../MessageItem.qml" line="83"/>
         <source>Note corrected</source>
         <translation>Nota corregida</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="76"/>
+        <location filename="../MessageItem.qml" line="77"/>
         <source>ZIP created</source>
         <translation>ZIP creado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="77"/>
+        <location filename="../MessageItem.qml" line="78"/>
         <source>Put on the desk</source>
         <translation>Puesto en la mesa</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="618"/>
+        <location filename="../MessageItem.qml" line="619"/>
         <source>Put it on the desk</source>
         <translation>Pasarlo a la mesa</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="618"/>
+        <location filename="../MessageItem.qml" line="619"/>
         <source>Put all %1 on the desk</source>
         <translation>Pasar los %1 a la mesa</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="623"/>
+        <location filename="../MessageItem.qml" line="624"/>
         <source>Go on working on it with Hex, without downloading it</source>
         <translation>Seguir trabajando en ello con Hex, sin descargarlo</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="79"/>
+        <location filename="../MessageItem.qml" line="80"/>
         <source>ZIP unpacked</source>
         <translation>ZIP descomprimido</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="78"/>
+        <location filename="../MessageItem.qml" line="79"/>
         <source>Files packed</source>
         <translation>Ficheros empaquetados</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="83"/>
+        <location filename="../MessageItem.qml" line="84"/>
         <source>Forgotten</source>
         <translation>Olvidado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="84"/>
+        <location filename="../MessageItem.qml" line="85"/>
         <source>Earlier conversations searched</source>
         <translation>Buscado en otras conversaciones</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="80"/>
+        <location filename="../MessageItem.qml" line="81"/>
         <source>Plan updated</source>
         <translation>Plan actualizado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="86"/>
+        <location filename="../MessageItem.qml" line="87"/>
         <source>Document changed</source>
         <translation>Documento cambiado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="87"/>
+        <location filename="../MessageItem.qml" line="88"/>
         <source>Document rewritten</source>
         <translation>Documento reescrito</translation>
     </message>
@@ -3562,29 +3567,115 @@
 <context>
     <name>RunningTasks</name>
     <message>
-        <location filename="../RunningTasks.qml" line="27"/>
         <source>Running</source>
-        <translation>En marcha</translation>
+        <translation type="vanished">En marcha</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="44"/>
         <source>%1, running. Show its output</source>
-        <translation>%1, en marcha. Ver su salida</translation>
+        <translation type="vanished">%1, en marcha. Ver su salida</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="74"/>
         <source>now</source>
-        <translation>ahora</translation>
+        <translation type="vanished">ahora</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="74"/>
+        <location filename="../RunningTasks.qml" line="34"/>
         <source>%1 min</source>
         <translation>%1 min</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="82"/>
+        <location filename="../RunningTasks.qml" line="38"/>
+        <source>%1 h</source>
+        <translation>%1 h</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="37"/>
+        <source>%1 days</source>
+        <translation>%1 días</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="38"/>
+        <source>%1 h %2 min</source>
+        <translation>%1 h %2 min</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="44"/>
+        <source>Always on</source>
+        <translation>Siempre</translation>
+    </message>
+    <message>
+        <source>%1 left</source>
+        <translation type="vanished">Quedan %1</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="46"/>
+        <source>Ends in %1</source>
+        <translation>Acaba en %1</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="47"/>
+        <source>Started now</source>
+        <translation>Recién empezado</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="47"/>
+        <source>Running for %1</source>
+        <translation>En marcha desde hace %1</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="50"/>
+        <source>Finished</source>
+        <translation>Terminó</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="52"/>
+        <source>Its time ran out</source>
+        <translation>Se acabó su tiempo</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="54"/>
+        <source>Failed</source>
+        <translation>Falló</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="55"/>
+        <source>Stopped when Hex closed</source>
+        <translation>Parado al cerrar Hex</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="55"/>
+        <source>Stopped</source>
+        <translation>Parado</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="89"/>
+        <source>%1. %2. Show its output</source>
+        <translation>%1. %2. Ver su salida</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="136"/>
         <source>Stop it</source>
         <translation>Pararlo</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="143"/>
+        <source>Reactivate</source>
+        <translation>Reactivar</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="150"/>
+        <source>Delete</source>
+        <translation>Borrar</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="160"/>
+        <source>Watchers</source>
+        <translation>Observadores</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="183"/>
+        <source>Deactivated (%1)</source>
+        <translation>Desactivados (%1)</translation>
     </message>
 </context>
 <context>
@@ -3664,7 +3755,7 @@
         <translation type="vanished">Cancelar</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="61"/>
+        <location filename="../Sidebar.qml" line="62"/>
         <source>Hide the sidebar</source>
         <translation>Ocultar la barra lateral</translation>
     </message>
@@ -3697,12 +3788,12 @@
         <translation type="vanished">Anteriores</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="85"/>
+        <location filename="../Sidebar.qml" line="86"/>
         <source>Talk with the model: the web, documents and images.</source>
         <translation>Hablar con el modelo: la web, documentos e imágenes.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="87"/>
+        <location filename="../Sidebar.qml" line="88"/>
         <source>The model works on this computer with the tools you give it.</source>
         <translation>El modelo trabaja en este equipo con las herramientas que le des.</translation>
     </message>
@@ -3735,42 +3826,42 @@
         <translation type="vanished">Todavía no hay conversaciones guardadas.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="89"/>
+        <location filename="../Sidebar.qml" line="90"/>
         <source>Create images and videos with a form, without a conversation.</source>
         <translation>Crea imágenes y videos con un formulario, sin conversación.</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="143"/>
+        <location filename="../Sidebar.qml" line="145"/>
         <source>Hex and engine updates</source>
         <translation>Actualizaciones de Hex y del motor</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="144"/>
+        <location filename="../Sidebar.qml" line="146"/>
         <source>Hex %1 is available</source>
         <translation>Hex %1 disponible</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="145"/>
+        <location filename="../Sidebar.qml" line="147"/>
         <source>Engine %1 is available</source>
         <translation>Motor %1 disponible</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="161"/>
+        <location filename="../Sidebar.qml" line="163"/>
         <source>Settings</source>
         <translation>Configuración</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="187"/>
+        <location filename="../Sidebar.qml" line="189"/>
         <source>Back to the conversation</source>
         <translation>Volver a la conversación</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="187"/>
+        <location filename="../Sidebar.qml" line="189"/>
         <source>Back to the Studio</source>
         <translation>Volver al Estudio</translation>
     </message>
     <message>
-        <location filename="../Sidebar.qml" line="281"/>
+        <location filename="../Sidebar.qml" line="283"/>
         <source>Soon</source>
         <translation>Pronto</translation>
     </message>
@@ -3796,239 +3887,239 @@
 <context>
     <name>StudioForm</name>
     <message>
-        <location filename="../StudioForm.qml" line="213"/>
+        <location filename="../StudioForm.qml" line="214"/>
         <source>Image</source>
         <translation>Imagen</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="214"/>
+        <location filename="../StudioForm.qml" line="215"/>
         <source>Video</source>
         <translation>Video</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="225"/>
+        <location filename="../StudioForm.qml" line="226"/>
         <source>What you want to see</source>
         <translation>Qué quieres ver</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="243"/>
+        <location filename="../StudioForm.qml" line="244"/>
         <source>Where it is and what it does: walking by a river, next to a forest</source>
         <translation>Dónde está y qué hace: caminando por un río, junto a un bosque</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="245"/>
+        <location filename="../StudioForm.qml" line="246"/>
         <source>What happens next: what moves and how the camera moves</source>
         <translation>Lo que pasa después: qué se mueve y qué hace la cámara</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="246"/>
+        <location filename="../StudioForm.qml" line="247"/>
         <source>The scene, what moves and how the camera moves</source>
         <translation>La escena, qué se mueve y cómo se mueve la cámara</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="247"/>
+        <location filename="../StudioForm.qml" line="248"/>
         <source>The subject, the style and the light</source>
         <translation>El motivo, el estilo y la luz</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="273"/>
+        <location filename="../StudioForm.qml" line="274"/>
         <source>Pictures to start from</source>
         <translation>Imágenes de partida</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="279"/>
+        <location filename="../StudioForm.qml" line="280"/>
         <source>Optional</source>
         <translation>Opcional</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="279"/>
+        <location filename="../StudioForm.qml" line="280"/>
         <source>Required</source>
         <translation>Obligatoria</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="293"/>
+        <location filename="../StudioForm.qml" line="294"/>
         <source>First frame</source>
         <translation>Primer fotograma</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="293"/>
+        <location filename="../StudioForm.qml" line="294"/>
         <source>Photo</source>
         <translation>Foto</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="302"/>
+        <location filename="../StudioForm.qml" line="303"/>
         <source>Last frame</source>
         <translation>Último fotograma</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="311"/>
+        <location filename="../StudioForm.qml" line="312"/>
         <source>Reference</source>
         <translation>Referencia</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="311"/>
+        <location filename="../StudioForm.qml" line="312"/>
         <source>Picture</source>
         <translation>Imagen</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="338"/>
+        <location filename="../StudioForm.qml" line="339"/>
         <source>Duration</source>
         <translation>Duración</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="339"/>
+        <location filename="../StudioForm.qml" line="340"/>
         <source>%1 s</source>
         <translation>%1 s</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="346"/>
+        <location filename="../StudioForm.qml" line="347"/>
         <source>Shape</source>
         <translation>Forma</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="348"/>
+        <location filename="../StudioForm.qml" line="349"/>
         <source>Its own</source>
         <translation>La suya</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="348"/>
+        <location filename="../StudioForm.qml" line="349"/>
         <source>The shape of the starting picture</source>
         <translation>La forma de la imagen de partida</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="359"/>
+        <location filename="../StudioForm.qml" line="360"/>
         <source>Quality</source>
         <translation>Calidad</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="361"/>
+        <location filename="../StudioForm.qml" line="362"/>
         <source>Low</source>
         <translation>Baja</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="361"/>
+        <location filename="../StudioForm.qml" line="362"/>
         <source>Normal</source>
         <translation>Normal</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="362"/>
+        <location filename="../StudioForm.qml" line="363"/>
         <source>High</source>
         <translation>Alta</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="362"/>
+        <location filename="../StudioForm.qml" line="363"/>
         <source>Max.</source>
         <translation>Máx.</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="369"/>
+        <location filename="../StudioForm.qml" line="370"/>
         <source>Variants</source>
         <translation>Variantes</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="379"/>
-        <location filename="../StudioForm.qml" line="536"/>
+        <location filename="../StudioForm.qml" line="380"/>
+        <location filename="../StudioForm.qml" line="537"/>
         <source>Seeing what this model can do…</source>
         <translation>Mirando qué sabe hacer este modelo…</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="381"/>
+        <location filename="../StudioForm.qml" line="382"/>
         <source>The engine could not open this model. It may need a newer engine: Settings › Updates. (%1)</source>
         <translation>El motor no ha podido abrir este modelo. Puede que necesite un motor más nuevo: Configuración › Actualizaciones. (%1)</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="382"/>
+        <location filename="../StudioForm.qml" line="383"/>
         <source>Hex learns what this model can do (qualities, durations, settings) the first time it generates with it.</source>
         <translation>Hex aprende lo que admite este modelo (calidades, duraciones, ajustes) la primera vez que genera con él.</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="411"/>
+        <location filename="../StudioForm.qml" line="412"/>
         <source>Advanced</source>
         <translation>Avanzado</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="445"/>
+        <location filename="../StudioForm.qml" line="446"/>
         <source>Steps</source>
         <translation>Pasos</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="446"/>
+        <location filename="../StudioForm.qml" line="447"/>
         <source>The model&apos;s</source>
         <translation>Los del modelo</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="453"/>
+        <location filename="../StudioForm.qml" line="454"/>
         <source>Guidance</source>
         <translation>Guía</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="461"/>
+        <location filename="../StudioForm.qml" line="462"/>
         <source>Seed</source>
         <translation>Semilla</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="462"/>
+        <location filename="../StudioForm.qml" line="463"/>
         <source>Random</source>
         <translation>Al azar</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="469"/>
+        <location filename="../StudioForm.qml" line="470"/>
         <source>What you do not want to see</source>
         <translation>Lo que no quieres ver</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="470"/>
+        <location filename="../StudioForm.qml" line="471"/>
         <source>text, watermarks, blur…</source>
         <translation>texto, marcas de agua, borroso…</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="477"/>
-        <location filename="../StudioForm.qml" line="483"/>
+        <location filename="../StudioForm.qml" line="478"/>
+        <location filename="../StudioForm.qml" line="484"/>
         <source>Transparent background</source>
         <translation>Fondo transparente</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="528"/>
+        <location filename="../StudioForm.qml" line="529"/>
         <source>There is no video model. Download one in Settings › Models, or choose its file above.</source>
         <translation>No hay modelo de video. Descarga uno en Configuración › Modelos o elige su fichero arriba.</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="529"/>
+        <location filename="../StudioForm.qml" line="530"/>
         <source>There is no image model. Download one in Settings › Models, or choose its file above.</source>
         <translation>No hay modelo de imagen. Descarga uno en Configuración › Modelos o elige su fichero arriba.</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="531"/>
+        <location filename="../StudioForm.qml" line="532"/>
         <source>The chat is answering: you can generate when it finishes.</source>
         <translation>El chat está respondiendo: podrás generar cuando acabe.</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="533"/>
+        <location filename="../StudioForm.qml" line="534"/>
         <source>This model starts from a photo: add one.</source>
         <translation>Este modelo parte de una foto: añade una.</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="535"/>
+        <location filename="../StudioForm.qml" line="536"/>
         <source>First you see the scene. If you like it, you animate it.</source>
         <translation>Primero ves la escena. Si te gusta, la animas.</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="541"/>
+        <location filename="../StudioForm.qml" line="542"/>
         <source>%1 frames · %2</source>
         <translation>%1 fotogramas · %2</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="554"/>
+        <location filename="../StudioForm.qml" line="555"/>
         <source>Add to the queue</source>
         <translation>A la cola</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="555"/>
+        <location filename="../StudioForm.qml" line="556"/>
         <source>Generate</source>
         <translation>Generar</translation>
     </message>
     <message>
-        <location filename="../StudioForm.qml" line="555"/>
+        <location filename="../StudioForm.qml" line="556"/>
         <source>Create the scene</source>
         <translation>Crear la escena</translation>
     </message>
@@ -5601,7 +5692,7 @@
         <translation>no se pudo copiar la imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="548"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="552"/>
         <source>The model tried to use a tool but wrote the call wrong.</source>
         <translation>El modelo intentó usar una herramienta pero escribió mal la llamada.</translation>
     </message>
@@ -5611,19 +5702,19 @@
         <translation>Contestado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="236"/>
-        <location filename="../../core/src/chat_session_turn.cpp" line="253"/>
-        <location filename="../../core/src/chat_session_turn.cpp" line="361"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="240"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="257"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="365"/>
         <source>Making room in the conversation…</source>
         <translation>Haciendo sitio en la conversación…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="535"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="539"/>
         <source>The change to %1 was cut before it was finished, so it was not applied.</source>
         <translation>El cambio de %1 se cortó antes de acabar y no se aplicó.</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="534"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="538"/>
         <source>The model was cut while it was writing a tool call, so the call was not made.</source>
         <translation>El modelo se cortó mientras escribía una llamada a una herramienta y no se hizo.</translation>
     </message>
@@ -5631,97 +5722,97 @@
 <context>
     <name>hexcore::CommandRunner</name>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="225"/>
+        <location filename="../../core/src/command_runner.cpp" line="206"/>
         <source>Commands</source>
         <translation>Comandos</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="226"/>
+        <location filename="../../core/src/command_runner.cpp" line="207"/>
         <source>Proposes system commands and shows you each one exactly as it would run, with a ▶ button: nothing runs until you press it. If it needs administrator rights, the system asks you itself; Hex never sees passwords.</source>
         <translation>Propone comandos del sistema y te enseña cada uno tal cual se ejecutaría, con un botón ▶: no corre nada hasta que lo pulsas. Si hace falta ser administrador, te lo pide el propio sistema; Hex nunca ve contraseñas.</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="314"/>
+        <location filename="../../core/src/command_runner.cpp" line="295"/>
         <source>Writing the command…</source>
         <translation>Escribiendo el comando…</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="318"/>
+        <location filename="../../core/src/command_runner.cpp" line="299"/>
         <source>Running the command…</source>
         <translation>Ejecutando el comando…</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="322"/>
+        <location filename="../../core/src/command_runner.cpp" line="303"/>
         <source>Reading what the command printed…</source>
         <translation>Leyendo lo que ha dicho el comando…</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="360"/>
+        <location filename="../../core/src/command_runner.cpp" line="341"/>
         <source>It can delete or change a lot, and that cannot be undone.</source>
         <translation>Puede borrar o cambiar mucho, y no tiene vuelta atrás.</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="364"/>
+        <location filename="../../core/src/command_runner.cpp" line="345"/>
         <source>It can shut down or restart the computer.</source>
         <translation>Puede apagar o reiniciar el equipo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="368"/>
+        <location filename="../../core/src/command_runner.cpp" line="349"/>
         <source>It runs code downloaded from the Internet without showing it first.</source>
         <translation>Ejecuta código bajado de Internet sin enseñarlo antes.</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="371"/>
+        <location filename="../../core/src/command_runner.cpp" line="352"/>
         <source>It changes how the computer protects itself.</source>
         <translation>Cambia cómo se protege el equipo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="375"/>
+        <location filename="../../core/src/command_runner.cpp" line="356"/>
         <source>It touches Hex&apos;s own files.</source>
         <translation>Toca los ficheros de Hex.</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="382"/>
+        <location filename="../../core/src/command_runner.cpp" line="363"/>
         <source>It opens a file downloaded from the Internet: run it only if you trust where it comes from.</source>
         <translation>Abre un archivo descargado de Internet: ejecútalo solo si te fías de dónde viene.</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="425"/>
+        <location filename="../../core/src/command_runner.cpp" line="406"/>
         <source>Run this command as administrator?</source>
         <translation>¿Ejecutar este comando como administrador?</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="425"/>
+        <location filename="../../core/src/command_runner.cpp" line="406"/>
         <source>Run this command?</source>
         <translation>¿Ejecutar este comando?</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="429"/>
+        <location filename="../../core/src/command_runner.cpp" line="410"/>
         <source>Windows will ask you for permission on this computer.</source>
         <translation>Windows te pedirá permiso en este ordenador.</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="431"/>
+        <location filename="../../core/src/command_runner.cpp" line="412"/>
         <source>The system will ask for your password on this computer; Hex never sees it.</source>
         <translation>El sistema te pedirá la contraseña en este ordenador; Hex nunca la ve.</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="441"/>
+        <location filename="../../core/src/command_runner.cpp" line="422"/>
         <source>▶ Run</source>
         <translation>▶ Ejecutar</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="442"/>
+        <location filename="../../core/src/command_runner.cpp" line="423"/>
         <source>Do not run it</source>
         <translation>No ejecutar</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="436"/>
+        <location filename="../../core/src/command_runner.cpp" line="417"/>
         <source>In %1</source>
         <translation>En %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/command_runner.cpp" line="439"/>
+        <location filename="../../core/src/command_runner.cpp" line="420"/>
         <source>It stays running in the background until it is stopped.</source>
         <translation>Se queda en marcha en segundo plano hasta que se pare.</translation>
     </message>
@@ -6726,27 +6817,27 @@
 <context>
     <name>hexcore::Settings</name>
     <message>
-        <location filename="../../core/src/settings.cpp" line="502"/>
+        <location filename="../../core/src/settings.cpp" line="510"/>
         <source>Unknown search engine.</source>
         <translation>Buscador desconocido.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="511"/>
+        <location filename="../../core/src/settings.cpp" line="519"/>
         <source>That is not a server address: it should look like https://searx.example.org or http://192.168.1.20:8888.</source>
         <translation>Eso no es la dirección de un servidor: tiene que ser como https://searx.example.org o http://192.168.1.20:8888.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="519"/>
+        <location filename="../../core/src/settings.cpp" line="527"/>
         <source>That does not look like a key: between 8 and 512 characters, without spaces.</source>
         <translation>Eso no parece una clave: entre 8 y 512 caracteres, sin espacios.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="522"/>
+        <location filename="../../core/src/settings.cpp" line="530"/>
         <source>That does not look like a %1 key: theirs start with “%2”. It was not saved.</source>
         <translation>Eso no parece una clave de %1: las suyas empiezan por «%2». No se ha guardado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="540"/>
+        <location filename="../../core/src/settings.cpp" line="548"/>
         <source>There is nothing saved for it yet.</source>
         <translation>Todavía no hay nada guardado para él.</translation>
     </message>
@@ -7206,6 +7297,100 @@
         <location filename="../../core/src/desk_intake.cpp" line="137"/>
         <source>Looking at the project…</source>
         <translation>Mirando el proyecto…</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::detail::WatcherTool</name>
+    <message>
+        <location filename="../../core/src/watcher_tool.cpp" line="67"/>
+        <source>Watchers</source>
+        <translation>Observadores</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watcher_tool.cpp" line="68"/>
+        <source>Leaves a script watching something, for a while or always, and keeps track of it. It asks before creating each one.</source>
+        <translation>Deja un script vigilando algo, un rato o siempre, y lleva la cuenta. Pregunta antes de crear cada uno.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watcher_tool.cpp" line="138"/>
+        <source>Preparing a watcher…</source>
+        <translation>Preparando un observador…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watcher_tool.cpp" line="148"/>
+        <source>Looking at the watchers…</source>
+        <translation>Mirando los observadores…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watcher_tool.cpp" line="150"/>
+        <source>Stopping “%1”…</source>
+        <translation>Parando «%1»…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watcher_tool.cpp" line="151"/>
+        <source>Watching “%1”…</source>
+        <translation>Mirando «%1»…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watcher_tool.cpp" line="155"/>
+        <source>Reading what the watcher saw…</source>
+        <translation>Leyendo lo que vio el observador…</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watcher_tool.cpp" line="286"/>
+        <source>Start “%1” again?</source>
+        <translation>¿Volver a arrancar «%1»?</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watcher_tool.cpp" line="286"/>
+        <source>Leave “%1” watching?</source>
+        <translation>¿Dejar «%1» vigilando?</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watcher_tool.cpp" line="291"/>
+        <source>With no time limit: it starts every time Hex opens, until you stop it.</source>
+        <translation>Sin límite de tiempo: arranca cada vez que se abre Hex, hasta que lo pares.</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../core/src/watcher_tool.cpp" line="293"/>
+        <source>For %n hour(s): then Hex stops it.</source>
+        <translation>
+            <numerusform>Durante %n hora: luego lo para Hex.</numerusform>
+            <numerusform>Durante %n horas: luego lo para Hex.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../core/src/watcher_tool.cpp" line="294"/>
+        <source>For %n minute(s): then Hex stops it.</source>
+        <translation>
+            <numerusform>Durante %n minuto: luego lo para Hex.</numerusform>
+            <numerusform>Durante %n minutos: luego lo para Hex.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watcher_tool.cpp" line="295"/>
+        <source>The agent can repeat it with more time without asking again.</source>
+        <translation>El agente puede repetirlo con más tiempo sin volver a preguntar.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watcher_tool.cpp" line="297"/>
+        <source>Until it ends by itself. The agent can start it again without asking.</source>
+        <translation>Hasta que acabe solo. El agente puede volver a arrancarlo sin preguntar.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watcher_tool.cpp" line="299"/>
+        <source>In %1</source>
+        <translation>En %1</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watcher_tool.cpp" line="303"/>
+        <source>▶ Leave it watching</source>
+        <translation>▶ Dejarlo vigilando</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watcher_tool.cpp" line="304"/>
+        <source>Do not run it</source>
+        <translation>No ejecutarlo</translation>
     </message>
 </context>
 <context>

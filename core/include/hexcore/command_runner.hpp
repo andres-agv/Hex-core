@@ -41,6 +41,12 @@ public:
     // Dónde se escriben las salidas; las pruebas ponen otra carpeta.
     void setLogFolder(const QString& folder) { m_logFolder = folder; }
 
+signals:
+    // Un comando se queda en marcha cuando el turno sigue: se apunta con los
+    // observadores (`Watchers::adopt`). Sale desde el hilo de trabajo.
+    void leftRunning(qint64 pid, const QString& command, const QString& why, const QString& folder,
+                     const QString& log);
+
 protected:
     bool prepare(const ToolCall& call, const Work& work, ToolPermission* ask, QString* error) override;
     QString perform(const ToolCall& call, const Work& work, bool* failed) override;
@@ -62,6 +68,7 @@ private:
     QString m_output;
     int m_exitCode = -1;
     QString m_ended;
+    qint64 m_pid = 0;
 };
 
 }

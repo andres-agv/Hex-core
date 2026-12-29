@@ -5,6 +5,8 @@
 // acabe; su salida va a un fichero. Hex se acuerda de los que lanzó y, al
 // cerrarse, los para con todo lo que hayan abierto.
 
+#include <optional>
+
 #include <QDateTime>
 #include <QList>
 #include <QProcessEnvironment>
@@ -27,9 +29,21 @@ struct BackgroundTask {
 // porqué en `error`.
 qint64 startInBackground(const QString& program, const QStringList& arguments, const QString& folder,
                          const QString& log, const QString& command, QString* error);
-// Los lanzados que siguen en marcha, del más antiguo al más nuevo (los que ya
-// acabaron se olvidan).
-QList<BackgroundTask> runningInBackground();
+// El intérprete del sistema y sus argumentos para correr `command`. Con
+// `exitFile`, al acabar deja ahí su código (lo que corre suelto no lo devuelve).
+QString shellProgram();
+QStringList shellArguments(const QString& command, const QString& exitFile = {});
+// Uno que ya corría y vuelve a ser cosa de este Hex: al cerrarse, se para.
+void trackBackground(const BackgroundTask& task);
+// Con qué código acabó uno lanzado con ese fichero de salida, o nada si no lo
+// dijo (lo cortó algo de fuera). Solo cuando ya ha acabado.
+std::optional<int> exitCodeOf(qint64 pid, const QString& exitFile);
+// Cuándo empezó ese proceso, en un número que solo sirve para comparar; 0 si no está.
+qint64 processStarted(qint64 pid);
+// Si `pid` sigue siendo el proceso que empezó entonces, y no otro que heredó su número.
+bool sameProcess(qint64 pid, qint64 started);
+// Lo último de un registro, sin partir una letra.
+QString logTail(const QString& path, int chars);
 // Si sigue en marcha.
 bool backgroundAlive(qint64 pid);
 // Lo para con todo lo que haya abierto.

@@ -128,6 +128,20 @@ private slots:
             older.open(file);
             QCOMPARE(older.agentTools(), (QStringList{"disk_explore", "close_programs", "files", "open_programs"}));
         }
+        // Los observadores cuelgan de los comandos: quien los usaba con un Hex
+        // que no los tenía los encuentra puestos; quien los quitó, no.
+        again.setAgentTools({"run_command"});
+        {
+            Settings knows;
+            knows.open(file);
+            QCOMPARE(knows.agentTools(), QStringList{"run_command"});
+        }
+        QSettings(file, QSettings::IniFormat).remove("agent/knows_watchers");
+        {
+            Settings older;
+            older.open(file);
+            QCOMPARE(older.agentTools(), (QStringList{"run_command", "watchers"}));
+        }
         again.setAgentTools({});
         QCOMPARE(again.searchCredential("brave"), QStringLiteral("BSAclave-de-prueba"));
         // La clave no está en el fichero de ajustes, sino en el suyo.

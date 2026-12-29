@@ -12,6 +12,7 @@
 #include "hexcore/remote/remote_server.hpp"
 #include "hexcore/settings.hpp"
 #include "hexcore/studio/studio.hpp"
+#include "hexcore/watchers.hpp"
 #include "hexcore/web_client.hpp"
 
 namespace hexcore {
@@ -34,6 +35,7 @@ class HexHost : public QObject {
 public:
     HexHost(ChatSession& chat, Settings& settings, memory::MemoryService* memory = nullptr,
             RemoteServer* remote = nullptr, QObject* parent = nullptr);
+    ~HexHost() override;
 
     ModelLibrary* models() const { return m_models; }
     EngineManager* engines() const { return m_engines; }
@@ -43,6 +45,8 @@ public:
     EngineLink* link() const { return m_link; }
     // Generar imágenes y videos fuera del chat.
     studio::Studio* studio() const { return m_studio; }
+    // Lo que el agente dejó vigilando y los comandos que siguen en marcha.
+    Watchers* watchers() const { return m_watchers; }
 
     // Lanza el motor con lo que digan los ajustes. Un modelo de imagen no se
     // carga para conversar: devuelve false sin lanzar nada, igual que sin
@@ -58,6 +62,7 @@ private:
     void wireModels();
     void wireEngines();
     void wireUpdater();
+    void wireWatchers();  // hex_host_watchers.cpp
     void wireChat();
     void wireRemote();
     void wireSharing();   // hex_host_sharing.cpp
@@ -75,6 +80,7 @@ private:
     EngineServer* m_lender = nullptr;
     EngineLink* m_link = nullptr;
     studio::Studio* m_studio = nullptr;
+    Watchers* m_watchers = nullptr;
 };
 
 // Los ajustes del día a día que se ven y se cambian desde el móvil: modelo de

@@ -53,6 +53,8 @@ ApplicationWindow {
     property EngineLink engineLink: null
     // Generar imágenes y videos fuera del chat.
     required property Studio studioService
+    // Lo que el agente dejó vigilando y los comandos que siguen en marcha.
+    required property Watchers watchers
     // Por qué no se guardan las conversaciones, si no se pudo abrir el fichero.
     required property string storageError
     // Las imágenes que acompañarán al mensaje siguiente (URL), en su orden.
@@ -395,6 +397,7 @@ ApplicationWindow {
             engines: window.engines
             settings: window.settings
             studio: studioState
+            watchers: window.watchers
             loadedModelName: window.loadedModelName
             pendingSetup: window.pendingSetup
             engineUpdate: window.engineUpdate

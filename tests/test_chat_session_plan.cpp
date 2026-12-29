@@ -2,7 +2,8 @@
 // solo hasta acabarlo y comprobarlo, y los comandos con carpeta o que se
 // quedan en marcha. Con el runtime de mentira y su guion de llamadas.
 #include "chat_session_fixture.hpp"
-#include "hexcore/background_tasks.hpp"
+#include "hexcore/command_runner.hpp"
+#include "hexcore/watchers.hpp"
 
 #include <QDir>
 #include <QJsonDocument>
@@ -357,6 +358,19 @@ private slots:
         {
             ChatSession chat;
             chat.setAcceptSafe(true);
+            // Lo que se queda en marcha se apunta con los observadores.
+            hexcore::Watchers tasks;
+            tasks.open({});
+            connect(qobject_cast<hexcore::CommandRunner*>(chat.agentTool("run_command")), &hexcore::CommandRunner::leftRunning, &tasks,
+                    [&](qint64 left, const QString& what, const QString& why, const QString& folder, const QString& log) {
+                hexcore::Watcher w;
+                w.pid = left;
+                w.name = why;
+                w.command = what;
+                w.folder = folder;
+                w.log = log;
+                tasks.adopt(w);
+            });
             QVERIFY(agent(chat, {"run_command"}, {call(QStringLiteral("run_command"), {{"command", command}, {"why", "Prueba."}})}));
             chat.send(QStringLiteral("arráncalo"));
             QVERIFY(ends(chat, 90000));
@@ -368,15 +382,16 @@ private slots:
             QVERIFY(answer.contains(QStringLiteral("To wait for it:")));
             pid = found.captured(1).toLongLong();
             // En el lateral, con su comando, y de ahí se para.
-            hexcore::BackgroundTasks tasks;
-            const QVariantList list = tasks.tasks();
-            QVERIFY(std::any_of(list.cbegin(), list.cend(), [&](const QVariant& t) {
-                return t.toMap().value("pid").toLongLong() == pid && t.toMap().value("command").toString() == command;
-            }));
-            tasks.stop(pid);
+            QCOMPARE(tasks.all().size(), 1);
+            const hexcore::Watcher w = tasks.all().first();
+            QCOMPARE(w.pid, pid);
+            QCOMPARE(w.command, command);
+            QVERIFY(w.active());
+            // La salida, sin la línea del propio comando.
+            QVERIFY(tasks.output(w.id).startsWith(QStringLiteral("sirviendo")));
+            QVERIFY(tasks.stopByPerson(double(w.id)));
             QVERIFY(QTest::qWaitFor([&] { return !alive(pid); }, 10000));
-            tasks.refresh();
-            QVERIFY(tasks.tasks().isEmpty());
+            QCOMPARE(tasks.activeCount(), 0);
         }
         QVERIFY(QTest::qWaitFor([&] { return !alive(pid); }, 10000));
     }
@@ -423,6 +438,19 @@ private slots:
         const QVariantList commands = chat.messages()->index(1).data(MessageModel::CommandsRole).toList();
         QCOMPARE(commands.size(), 1);
         QVERIFY(commands.first().toMap().value(QStringLiteral("output")).toString().contains(QStringLiteral("[never/0]")));
+    }
+
+    // Un comando que acaba con su propio `exit`: se sabe con qué código. Antes se
+    // daba por cortado desde fuera.
+    void unExitDelComandoSeSabe() {
+        ChatSession chat;
+        chat.setAcceptSafe(true);
+        QVERIFY(agent(chat, {"run_command"}, {call(QStringLiteral("run_command"), {{"command", "echo hola; exit 3"}, {"why", "Prueba."}})}));
+        chat.send(QStringLiteral("pruébalo"));
+        QVERIFY(ends(chat));
+        const QVariantMap run = chat.messages()->index(1).data(MessageModel::CommandsRole).toList().value(0).toMap();
+        QCOMPARE(run.value(QStringLiteral("exit")).toInt(), 3);
+        QCOMPARE(run.value(QStringLiteral("output")).toString(), QStringLiteral("hola"));
     }
 
 #ifdef Q_OS_WIN

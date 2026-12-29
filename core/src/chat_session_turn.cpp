@@ -162,6 +162,10 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
         if (!note.isEmpty())
             m_turn.context += (m_turn.context.isEmpty() ? QString() : QStringLiteral("\n\n")) + note;
     }
+    // En el agente, cómo van sus observadores: con el mensaje, así que no se
+    // pierde al hacer sitio. Llevan texto de fuera: sin marcas del modelo.
+    if (agent() && m_agentNote && m_toolBox.any())
+        m_turn.context += defuseMarks(m_agentNote(m_conversation), modelMarks());
     // Mejor recortar antes que quedarse sin sitio a media respuesta: lo que ya
     // hay más lo que traen los documentos.
     if (m_contextUsed + int(documentChars(m_turn.user) / 3) + headroom() > contextLength())

@@ -222,6 +222,9 @@ public:
     // a media respuesta, sin `info().id`, o con un id o una función que ya hay.
     bool addAgentTool(ChatTool* tool);
     void removeAgentTool(ChatTool* tool);
+    // Lo que la aplicación le cuenta al agente con cada mensaje de la persona
+    // (sus observadores), según la conversación; vacío, nada.
+    void setAgentNote(std::function<QString(qint64 conversation)> note) { m_agentNote = std::move(note); }
     QVariantMap permission() const { return m_agent.permission(); }
     Desk* desk() { return &m_desk; }
     Q_INVOKABLE void answerPermission(bool allowed);
@@ -629,6 +632,7 @@ private:
     // las elegidas y la que espera permiso).
     QString m_mode = QStringLiteral("chat");
     AgentToolset m_agent;
+    std::function<QString(qint64)> m_agentNote;
     // La memoria de este turno: en modo agente, ninguna.
     memory::MemoryHooks* turnMemory() const { return agent() ? nullptr : m_memory; }
 

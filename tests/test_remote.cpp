@@ -14,6 +14,7 @@
 #include "hexcore/remote/remote_network.hpp"
 #include "hexcore/remote/remote_server.hpp"
 #include "remote_peer.hpp"
+#include "watcher_fixture.hpp"
 
 using namespace hexcore;
 
@@ -318,6 +319,13 @@ private slots:
                 options.insert(k, v);
             return true;
         });
+        // Unos observadores, para ver su hoja: dos vigilando y uno que falla.
+        Watchers watchers;
+        watchers.open({});
+        watchers.create(wanted("La web de la tienda", watching("código 200"), "always"), nullptr);
+        watchers.create(wanted("Quién llena la caché", watching("nada nuevo"), "for", 90), nullptr);
+        watchers.create(wanted("La copia de seguridad", ending("sin red", 2)), nullptr);
+        server.setWatchers(&watchers);
         const QString key = server.pairedDevices().join(QStringLiteral("demo"));
         QFile keyFile(QDir::temp().filePath(QStringLiteral("hex-remote-demo-key.txt")));
         QVERIFY(keyFile.open(QIODevice::WriteOnly));

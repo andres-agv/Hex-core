@@ -195,6 +195,7 @@ QJsonObject RemoteServer::stateJson() const {
             {QStringLiteral("compactions"), m_chat->compactions()},
             {QStringLiteral("tokensPerSecond"), m_chat->tokensPerSecond()},
             {QStringLiteral("desk"), deskJson()},
+            {QStringLiteral("watchers"), watchersJson()},
             {QStringLiteral("lang"), language}};
     for (auto it = base.begin(); it != base.end(); ++it)
         state.insert(it.key(), it.value());

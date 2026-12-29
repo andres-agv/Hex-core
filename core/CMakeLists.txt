@@ -104,8 +104,12 @@ qt_add_library(hexcore STATIC
     src/desk_tool.cpp
     src/background_command.hpp
     src/background_command.cpp
-    include/hexcore/background_tasks.hpp
-    src/background_tasks.cpp
+    include/hexcore/watchers.hpp
+    src/watchers.cpp
+    src/watcher_store.hpp
+    src/watcher_store.cpp
+    src/watcher_tool.hpp
+    src/watcher_tool.cpp
     include/hexcore/web_address.hpp
     src/web_address.cpp
     include/hexcore/web_text.hpp
@@ -207,6 +211,7 @@ qt_add_library(hexcore STATIC
     src/studio/studio_engine.cpp
     src/studio/studio_learn.cpp
     src/hex_host_studio.cpp
+    src/hex_host_watchers.cpp
     src/hex_host_sharing.cpp
     src/hex_host_phone.cpp
     include/hexcore/personality.hpp
@@ -234,6 +239,7 @@ qt_add_library(hexcore STATIC
     src/remote/remote_api.cpp
     src/remote/remote_options.cpp
     src/remote/remote_desk.cpp
+    src/remote/remote_watchers.cpp
     ${PROJECT_SOURCE_DIR}/third_party/qrcodegen/qrcodegen.cpp
 )
 # La página del móvil va dentro de Hex: nada de Internet. El icono es el de la app.
@@ -241,7 +247,7 @@ set_source_files_properties(${PROJECT_SOURCE_DIR}/app/assets/hex.png PROPERTIES 
 qt_add_resources(hexcore "remote_page"
     PREFIX "/hexcore/remote"
     BASE remote
-    FILES remote/phone.html remote/phone.css remote/phone.js remote/phone-messages.js remote/phone-cards.js remote/phone-markdown.js remote/phone-text.js remote/phone-agent.js remote/phone-desk.js remote/manifest.webmanifest ${PROJECT_SOURCE_DIR}/app/assets/hex.png
+    FILES remote/phone.html remote/phone.css remote/phone.js remote/phone-messages.js remote/phone-cards.js remote/phone-markdown.js remote/phone-text.js remote/phone-agent.js remote/phone-desk.js remote/phone-watchers.js remote/manifest.webmanifest ${PROJECT_SOURCE_DIR}/app/assets/hex.png
 )
 target_include_directories(hexcore PUBLIC include)
 # minja y nlohmann/json solo se ven desde dentro: las cabeceras públicas usan tipos de Qt.

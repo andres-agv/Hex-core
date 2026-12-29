@@ -64,6 +64,7 @@ Item {
             "list_programs": qsTr("Programs listed"),
             "system_status": qsTr("Computer measured"),
             "run_command": qsTr("Command run"),
+            "watchers": qsTr("Watchers"),
             "search_programs": qsTr("Programs searched"),
             "program_details": qsTr("Program card read"),
             "install_program": qsTr("Program installed"),

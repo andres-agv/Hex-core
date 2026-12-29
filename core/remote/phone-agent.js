@@ -22,7 +22,7 @@ const ACCENTS = {
   neutral: { dark: ["#d4d4d0", "#1a1a1a"], light: ["#3d3e41", "#ffffff"] }
 };
 
-let sheet = "";        // la hoja abierta: "", "tools" o "settings"
+let sheet = "";        // la hoja abierta: "", "tools", "settings", "watchers" o "desk"
 let lastLook = "";
 
 // Safari 26 saca el color de arriba (bajo la hora) de lo fijo que hay arriba,
@@ -77,6 +77,7 @@ function applyAgent(s) {
   updatePlus(s);
   updateRing(s);
   if (typeof applyDesk === "function") applyDesk();
+  if (typeof applyWatchers === "function") applyWatchers();
   if (sheet === "tools" && !agent) closeSheet();
   else if (sheet) renderSheet();
 }
@@ -131,11 +132,17 @@ function closeSheet() {
 
 function renderSheet() {
   if (sheet === "desk") { renderDeskFile(); return; }   // phone-desk.js
+  if (sheet === "watchers") {                          // phone-watchers.js
+    if (watchersShown === watchersStamp()) return;
+    watchersShown = watchersStamp();
+  }
   const body = $("sheetBody");
   const top = body.scrollTop;
   body.innerHTML = "";
-  $("sheetTitle").textContent = t(sheet === "tools" ? "tools" : "settings");
-  if (sheet === "tools") renderTools(body); else renderSettings(body);
+  $("sheetTitle").textContent = t(sheet);
+  if (sheet === "tools") renderTools(body);
+  else if (sheet === "watchers") renderWatchers(body);
+  else renderSettings(body);
   body.scrollTop = top;
 }
 

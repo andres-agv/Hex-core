@@ -79,7 +79,7 @@ add_test(NAME SettingsTest COMMAND test_settings)
 
 # ChatSession sobre el runtime de mentira, un ejecutable por tema; lo común,
 # en chat_session_fixture.hpp.
-foreach(topic Turn Events Conversations Engine Images ImageSizes Documents Web Weather Memory Agent Changes Files Profile Programs Installer Downloads Plugins Plan Desk Aside)
+foreach(topic Turn Events Conversations Engine Images ImageSizes Documents Web Weather Memory Agent Changes Files Profile Programs Installer Downloads Plugins Plan Desk Aside Watchers)
     string(TOLOWER ${topic} name)
     qt_add_executable(test_chat_session_${name} test_chat_session_${name}.cpp chat_session_fixture.hpp)
     target_link_libraries(test_chat_session_${name} PRIVATE Qt6::Test Qt6::Gui hexcore)
@@ -144,6 +144,15 @@ target_compile_definitions(test_remote_desk PRIVATE FAKE_RUNTIME="$<TARGET_FILE:
 add_dependencies(test_remote_desk fake_runtime)
 add_test(NAME RemoteDeskTest COMMAND test_remote_desk)
 
+qt_add_executable(test_remote_watchers test_remote_watchers.cpp)
+target_link_libraries(test_remote_watchers PRIVATE Qt6::Test Qt6::Gui Qt6::Network hexcore)
+add_test(NAME RemoteWatchersTest COMMAND test_remote_watchers)
+
+# Los observadores del agente, con procesos de verdad.
+qt_add_executable(test_watchers test_watchers.cpp)
+target_link_libraries(test_watchers PRIVATE Qt6::Test Qt6::Sql hexcore)
+add_test(NAME WatchersTest COMMAND test_watchers)
+
 # Con Qt Widgets: QApplication, como Hex, para que haya icono junto al reloj.
 qt_add_executable(test_background test_background.cpp)
 target_link_libraries(test_background PRIVATE Qt6::Test Qt6::Widgets hexui)
@@ -160,7 +169,7 @@ target_link_libraries(window_test_support PUBLIC Qt6::Test Qt6::Network hexui)
 target_compile_definitions(window_test_support PUBLIC FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
 set(window_test_targets)
 set(window_tests)
-foreach(topic IN ITEMS chat composer messages streaming images settings models updates welcome sharing panel browser frame studio)
+foreach(topic IN ITEMS chat composer messages streaming images settings models updates welcome sharing panel browser frame studio watchers)
     qt_add_executable(test_main_window_${topic} test_main_window_${topic}.cpp)
     target_link_libraries(test_main_window_${topic} PRIVATE window_test_support Qt6::Test Qt6::Network hexui hexuiplugin)
     add_dependencies(test_main_window_${topic} fake_runtime)

@@ -1,0 +1,71 @@
+// Los observadores en la barra lateral: los que corren, los desactivados
+// plegados, y pararlos, reactivarlos y borrarlos desde ahí.
+#include "window_test_support.hpp"
+
+#include "hexcore/hex_host.hpp"
+#include "watcher_fixture.hpp"
+
+class MainWindowWatchersTest : public WindowTestBase {
+    Q_OBJECT
+private:
+    static bool press(QQuickWindow* window, const char* name) {
+        QQuickItem* item = shown(window->contentItem(), QLatin1String(name));
+        return item && item->isEnabled() && QMetaObject::invokeMethod(item, "clicked");
+    }
+    static void shoot(QQuickWindow* window, const QString& name) {
+        const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT");
+        if (folder.isEmpty())
+            return;
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTest::qWait(500);
+        QVERIFY(window->grabWindow().save(QDir(folder).filePath(QStringLiteral("hex-core_observadores_%1.png").arg(name))));
+    }
+
+private slots:
+    void init() { resetSettings(); }
+
+    void enLaBarraLateral() {
+        QVERIFY(hexui::installTranslation(QLocale(QLocale::Spanish)));
+        ChatSession session;
+        session.setMode(QStringLiteral("agent"));
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, session, m_settings);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        window->resize(1280, 860);
+        // Sin ninguno no ocupa sitio.
+        QVERIFY(!window->findChild<QQuickItem*>("runningTasks")->isVisible());
+        hexcore::Watchers& watchers = *engine.findChild<hexcore::HexHost*>()->watchers();
+        const qint64 web = watchers.create(wanted("La web de la tienda", watching("código 200"), "always"), nullptr);
+        const qint64 cache = watchers.create(wanted("Quién llena la caché", watching("nada"), "for", 90), nullptr);
+        const qint64 failed = watchers.create(wanted("La copia de seguridad", ending("sin red", 2)), nullptr);
+        QVERIFY(web && cache && failed);
+        QTRY_COMPARE_WITH_TIMEOUT(watchers.activeCount(), 2, 30000);
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("runningTask")));
+        QVERIFY(paintedWith(window->contentItem(), QStringLiteral("watcherState"), QStringLiteral("Siempre")));
+        QVERIFY(paintedWith(window->contentItem(), QStringLiteral("watcherState"), QStringLiteral("Acaba en 1 h 30 min")));
+        // Los desactivados, plegados, con cuántos.
+        QVERIFY(!shown(window->contentItem(), QStringLiteral("stoppedTask")));
+        QCOMPARE(textOf(window, "inactiveWatchersToggle"), QStringLiteral("Desactivados (1)"));
+        QVERIFY(press(window, "inactiveWatchersToggle"));
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("stoppedTask")));
+        QVERIFY(paintedWith(window->contentItem(), QStringLiteral("watcherState"), QStringLiteral("Falló")));
+        shoot(window, QStringLiteral("lista"));
+
+        // Pulsarlo enseña su salida en el panel.
+        QVERIFY(press(window, "stoppedTask"));
+        QTRY_VERIFY(window->property("sidePanelOpen").toBool());
+        // Borrar el que falló; parar uno de los que corren, que pasa abajo.
+        QVERIFY(press(window, "deleteStoppedTask"));
+        QTRY_VERIFY(!watchers.find(failed));
+        QVERIFY(press(window, "stopRunningTask"));
+        QTRY_COMPARE(watchers.activeCount(), 1);
+        QTRY_COMPARE(textOf(window, "inactiveWatchersToggle"), QStringLiteral("Desactivados (1)"));
+        QTRY_VERIFY(shown(window->contentItem(), QStringLiteral("resumeStoppedTask")));
+        QVERIFY(press(window, "resumeStoppedTask"));
+        QTRY_COMPARE(watchers.activeCount(), 2);
+    }
+};
+
+QTEST_MAIN(MainWindowWatchersTest)
+#include "test_main_window_watchers.moc"

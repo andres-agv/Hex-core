@@ -16,6 +16,7 @@ Rectangle {
     required property AppSettings settings
     // El Estudio en esta ventana (qué se mira y con qué modelo).
     required property StudioState studio
+    required property Watchers watchers
     // El nombre del modelo cargado, para la tarjeta del motor.
     property string loadedModelName: ""
     // Hay un motor más nuevo que el instalado.
@@ -99,6 +100,7 @@ Rectangle {
         ConversationList {
             visible: !sidebar.studio.open
             chat: sidebar.chat
+            watchers: sidebar.watchers
             Layout.fillWidth: true
             Layout.fillHeight: true
             onLogRequested: path => sidebar.logRequested(path)
