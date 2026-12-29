@@ -241,7 +241,8 @@ que portar.
     Tres duraciones, que elige el modelo: `until_done` (acaba solo), `for` (los
     minutos que calcule, hasta 7 días; a su hora lo corta Hex con lo que haya
     abierto) y `always`. Al abrir Hex arrancan los de siempre y los que aún
-    tienen tiempo; el que paró la persona no vuelve solo. Al cerrarlo se paran
+    tienen tiempo; el que paró la persona o el modelo no
+    vuelve solo (uno de siempre que cortó otra cosa, sí). Al cerrarlo se paran
     todos. Tras una caída se readopta el que sigue vivo si coincide también
     cuándo empezó (`sameProcess`): un número de proceso reutilizado ni se da por
     bueno ni se toca.
@@ -284,7 +285,8 @@ que portar.
     Windows no hay marca que leer: `taskkill /T` desde el proceso de fuera.
     En Linux, `quitOnStopSignals`: con `SIGTERM`, `SIGINT` o `SIGHUP` Hex sale
     como al cerrarlo y para los observadores. Con `exit` y no `quit`, que
-    pregunta a la ventana y en segundo plano dice que no.
+    pregunta a la ventana y en segundo plano dice que no. La señal que ya venía
+    ignorada (`nohup`) se deja así.
     Sin hacer: que un observador avise o despierte al modelo cuando pasa algo.
     Con el Qwen 3.5 9B (`test_chat_session_watchers
     conUnModeloDeVerdad`, con `HEXCORE_RUNTIME`, `HEXCORE_MODEL` y

@@ -34,8 +34,8 @@ QString newMark();
 
 // Lo lanza en `folder` (vacío: la carpeta personal), con lo que escriba por
 // la salida normal al final de `log` (quien llama junta ahí los errores).
-// `command` es cómo se enseña y `mark`, su marca (vacía: una nueva). Devuelve su número de proceso, o 0 con el
-// porqué en `error`.
+// `command` es cómo se enseña y `mark`, su marca (vacía: una nueva). Devuelve su
+// número de proceso, o 0 con el porqué en `error`.
 qint64 startInBackground(const QString& program, const QStringList& arguments, const QString& folder,
                          const QString& log, const QString& command, QString* error, const QString& mark = {});
 // El intérprete del sistema y sus argumentos para correr `command`. Con

@@ -8,6 +8,7 @@
 #include <QVariantMap>
 
 #include <algorithm>
+#include <utility>
 
 #include "background_command.hpp"
 #include "watcher_store.hpp"
@@ -22,10 +23,6 @@ const qint64 kMaxLog = 50 * 1024 * 1024;
 const int kMaxLines = 6;
 const int kLastChars = 100;
 
-QString exitFileOf(const Watcher& w) {
-    return w.log + QStringLiteral(".exit");
-}
-
 // La hora y, si no es de hoy, el día.
 QString clock(const QDateTime& when) {
     return when.toString(when.date() == QDate::currentDate() ? QStringLiteral("HH:mm")
@@ -38,6 +35,10 @@ QString quoted(const QString& text) {
     return QLatin1Char('"') + flat + QLatin1Char('"');
 }
 
+}
+
+QString Watchers::exitFileOf(const Watcher& w) {
+    return w.log + QStringLiteral(".exit");
 }
 
 bool Watchers::open(const QString& dataFolder, QString* error) {
@@ -78,16 +79,22 @@ int Watchers::activeCount() const {
 }
 
 void Watchers::save(const Watcher& watcher) {
-    m_store->update(watcher);
+    // Sin apuntar, tras una caída no se sabría qué quedó en marcha.
+    if (!m_store->update(watcher))
+        qWarning("observadores: no se ha podido guardar cómo está el %lld", (long long)watcher.id);
 }
 
-void Watchers::forget(const Watcher& w) {
+void Watchers::forget(qint64 id) {
+    const Watcher* w = at(id);
+    if (!w)
+        return;
     // Su salida, si está en la carpeta de los observadores (la de un comando, no).
-    if (owns(w)) {
-        QFile::remove(w.log);
-        QFile::remove(exitFileOf(w));
+    if (owns(*w)) {
+        QFile::remove(w->log);
+        QFile::remove(exitFileOf(*w));
     }
-    m_store->remove(w.id);
+    m_store->remove(id);
+    m_all.removeIf([id](const Watcher& other) { return other.id == id; });
 }
 
 void Watchers::announce() {
@@ -96,8 +103,7 @@ void Watchers::announce() {
         const Watcher& w = m_all.at(i);
         if (w.active() || w.mode == QLatin1String("always") || ++kept <= kMaxInactive)
             continue;
-        forget(w);
-        m_all.removeAt(i);
+        forget(w.id);
     }
     if (activeCount() == 0)
         m_timer.stop();
@@ -134,9 +140,9 @@ bool Watchers::launch(Watcher& w, QString* error) {
     return true;
 }
 
-void Watchers::finish(Watcher& w, const QString& state, const QString& reason) {
-    w.state = state;
-    w.reason = reason;
+void Watchers::finish(Watcher& w, QString state, QString reason) {
+    w.state = std::move(state);
+    w.reason = std::move(reason);
     w.endState.clear();
     w.endReason.clear();
     w.endForget = false;
@@ -188,7 +194,7 @@ bool Watchers::fits(const Watcher& wanted, QString* why) const {
     for (const Watcher& other : m_all)
         if (other.active() && other.command == wanted.command && other.folder == wanted.folder) {
             *why = (other.stopping() ? QStringLiteral("watcher #%1, with that same command, is still being stopped")
-                                   : QStringLiteral("watcher #%1 is already running that same command"))
+                                     : QStringLiteral("watcher #%1 is already running that same command"))
                        .arg(other.id);
             return false;
         }
@@ -300,10 +306,9 @@ bool Watchers::resume(qint64 id, int minutes, QString* error) {
         announce();
         return true;
     }
-    // El tope es para el modelo: la persona sabe lo que arranca.
-    if (error && activeCount() >= kMaxActive)
-        return fail(QStringLiteral("there are already %1 active, which is the limit: stop or delete one first")
-                        .arg(kMaxActive));
+    // Los topes son para el modelo: la persona sabe lo que arranca.
+    if (error && !fits(*w, error))
+        return false;
     if (minutes > 0 && w->mode != QLatin1String("always"))
         w->mode = QStringLiteral("for");
     if (w->mode == QLatin1String("for")) {

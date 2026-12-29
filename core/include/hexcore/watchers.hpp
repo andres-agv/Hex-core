@@ -111,7 +111,8 @@ public:
     // aún corre no se reinicia: se le da ese tiempo desde ahora.
     bool resume(qint64 id, int minutes, QString* error);
     // Empiezan a pararlo y vuelven al momento: sigue activo, con `stopping`,
-    // hasta que no quede nada suyo, tampoco lo que cambió de grupo (`setsid`). Entonces se apunta (o se borra) y sale `changed`.
+    // hasta que no quede nada suyo, tampoco lo que cambió de grupo (`setsid`).
+    // Entonces se apunta (o se borra) y sale `changed`.
     bool stop(qint64 id, const QString& reason);
     bool remove(qint64 id);
     // Un comando que ya está en marcha (`run_command`).
@@ -148,6 +149,8 @@ signals:
 private:
     struct Ending;
     Watcher* at(qint64 id);
+    // Donde deja su código al acabar.
+    static QString exitFileOf(const Watcher& watcher);
     // Si queda algo suyo: él, o lo que abrió si a él lo cortaron.
     bool stillRunning(const Watcher& watcher) const;
     // Lo para; cuando no quede nada, queda en ese estado o, con `forget`, se borra.
@@ -162,12 +165,14 @@ private:
     void comeBack(Watcher& watcher);
     // Lanza su comando desde cero; false, con el porqué, si no arrancó.
     bool launch(Watcher& watcher, QString* error);
-    void finish(Watcher& watcher, const QString& state, const QString& reason);
+    // Por valor: suelen venir de los campos que aquí se vacían.
+    void finish(Watcher& watcher, QString state, QString reason);
     // Acabó solo: con qué código, si lo dejó escrito.
     void settle(Watcher& watcher, const QString& otherwise);
     void restore();
     void save(const Watcher& watcher);
-    void forget(const Watcher& watcher);
+    // Lo quita de la lista y del disco, con su salida.
+    void forget(qint64 id);
     void announce();
 
     std::unique_ptr<detail::WatcherStore> m_store;

@@ -9,6 +9,7 @@
 #include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThread>
 
 #include "watcher_fixture.hpp"
 
@@ -168,6 +169,48 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(stateOf(watchers, id), QStringLiteral("stopped/outside"), 10000);
         QVERIFY(!alive(child));
 #endif
+    }
+
+    // Uno de siempre al que cortan desde fuera (el administrador de tareas, el
+    // sistema sin memoria) vuelve al abrir Hex: solo no vuelve si lo pararon la
+    // persona o el modelo, aunque justo antes ya se hubiera muerto.
+    void elDeSiempreVuelveSiLoCortan() {
+        QTemporaryDir data;
+        qint64 outside, person;
+        {
+            Watchers watchers;
+            QVERIFY(watchers.open(data.path()));
+            outside = watchers.create(wanted("la web", watching("web"), "always"), nullptr);
+            person = watchers.create(wanted("la copia", watching("copia"), "always"), nullptr);
+            QVERIFY(says(watchers, outside, "web") && says(watchers, person, "copia"));
+            cut(watchers.find(outside)->pid);
+            QTRY_COMPARE_WITH_TIMEOUT(stateOf(watchers, outside), QStringLiteral("stopped/outside"), 10000);
+            // Sin dar tiempo a que Hex se entere de que ha muerto.
+            const qint64 pid = watchers.find(person)->pid;
+            cut(pid);
+            for (int i = 0; i < 100 && alive(pid); ++i)
+                QThread::msleep(20);
+            QVERIFY(!alive(pid) && watchers.stop(person, QStringLiteral("person")));
+            QTRY_COMPARE_WITH_TIMEOUT(stateOf(watchers, person), QStringLiteral("stopped/person"), 10000);
+        }
+        Watchers watchers;
+        QVERIFY(watchers.open(data.path()));
+        QCOMPARE(stateOf(watchers, outside), QStringLiteral("active"));
+        QCOMPARE(stateOf(watchers, person), QStringLiteral("stopped/person"));
+    }
+
+    // El modelo no puede dejar dos veces lo mismo, tampoco repitiendo uno viejo.
+    void repetirNoDejaDos() {
+        Watchers watchers;
+        QVERIFY(watchers.open({}));
+        const qint64 old = watchers.create(wanted("la web", watching("web")), nullptr);
+        QVERIFY(watchers.stop(old, QStringLiteral("model")));
+        QTRY_COMPARE_WITH_TIMEOUT(watchers.activeCount(), 0, 10000);
+        QVERIFY(watchers.create(wanted("la web", watching("web")), nullptr));
+        QString why;
+        QVERIFY(!watchers.resume(old, 0, &why));
+        QVERIFY2(why.contains(QLatin1String("same command")), qPrintable(why));
+        QCOMPARE(watchers.activeCount(), 1);
     }
 
     // Lo que abrió en otro grupo (`setsid`) también se para. Si acabó él solo y

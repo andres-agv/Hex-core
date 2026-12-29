@@ -34,6 +34,18 @@ inline bool alive(qint64 pid) {
 #endif
 }
 
+// Lo mata desde fuera de Hex, solo a él.
+inline void cut(qint64 pid) {
+#ifdef Q_OS_WIN
+    if (HANDLE handle = OpenProcess(PROCESS_TERMINATE, FALSE, DWORD(pid))) {
+        TerminateProcess(handle, 1);
+        CloseHandle(handle);
+    }
+#else
+    ::kill(pid_t(pid), SIGKILL);
+#endif
+}
+
 // Dice `text` y se queda vigilando sin acabar.
 inline QString watching(const QString& text) {
 #ifdef Q_OS_WIN

@@ -46,6 +46,23 @@ private slots:
         QCOMPARE(watchers.activeCount(), 1);
     }
 
+    // Con `nohup` sigue al cerrarse la terminal, y SIGTERM lo cierra igual.
+    void conNohupSigue() {
+        QTemporaryDir data;
+        QProcess hex;
+        hex.setChildProcessModifier([] { ::signal(SIGHUP, SIG_IGN); });
+        hex.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--hex"), data.path()});
+        QVERIFY(hex.waitForStarted(10000));
+        QByteArray said;
+        QTRY_VERIFY_WITH_TIMEOUT((said += hex.readAllStandardOutput()).contains('\n'), 20000);
+        ::kill(pid_t(hex.processId()), SIGHUP);
+        // Más de lo que tardaría en parar a su observador, que no hace caso.
+        QVERIFY(!hex.waitForFinished(6000));
+        ::kill(pid_t(hex.processId()), SIGTERM);
+        QVERIFY(hex.waitForFinished(15000));
+        QCOMPARE(hex.exitCode(), 0);
+    }
+
     // Hex se cae: antes de parar nada (`run`) o a los 0,4 s de pedir que se pare,
     // cuando el `sh` de fuera ya murió y lo de dentro no hace caso. Al abrirlo no
     // queda nada de lo viejo y, si vuelve a arrancar, hay uno solo.

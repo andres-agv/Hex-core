@@ -58,10 +58,6 @@ Watchers::~Watchers() {
 }
 
 namespace {
-bool endedAlone(const Watcher& w) {
-    return QFile::exists(w.log + QStringLiteral(".exit"));
-}
-
 // Lo suyo que hay que parar. El grupo solo se sabe si lo lanzó este Hex; si no,
 // se saca de los que llevan su marca.
 detail::BackgroundTask taskOf(const Watcher& w) {
@@ -74,7 +70,8 @@ detail::BackgroundTask taskOf(const Watcher& w) {
 
 bool Watchers::stillRunning(const Watcher& w) const {
     // Con su código escrito acabó él solo: lo que dejara abierto es cosa suya.
-    return detail::sameProcess(w.pid, w.pidStarted) || (!endedAlone(w) && !detail::aliveOf(taskOf(w)).isEmpty());
+    return detail::sameProcess(w.pid, w.pidStarted) ||
+           (!QFile::exists(exitFileOf(w)) && !detail::aliveOf(taskOf(w)).isEmpty());
 }
 
 void Watchers::beginStop(Watcher& w, const QString& state, const QString& reason, bool forget) {
@@ -113,11 +110,10 @@ void Watchers::complete(const Ending& ending) {
     if (!w)
         return;
     if (w->endForget) {
-        forget(*w);
-        m_all.removeIf([&](const Watcher& other) { return other.id == ending.id; });
+        forget(ending.id);
         return;
     }
-    finish(*w, QString(w->endState), QString(w->endReason));
+    finish(*w, w->endState, w->endReason);
     if (ending.reopening && !m_closing)
         comeBack(*w);
 }
@@ -145,26 +141,24 @@ void Watchers::restore() {
             gone.append(w.id);
         } else if (!left) {
             if (w.stopping())
-                finish(w, QString(w.endState), QString(w.endReason));
+                finish(w, w.endState, w.endReason);
             else
                 settle(w, QStringLiteral("lost"));
             comeBack(w);
         }
     }
-    for (const qint64 id : std::as_const(gone)) {
-        forget(*at(id));
-        m_all.removeIf([id](const Watcher& other) { return other.id == id; });
-    }
+    for (const qint64 id : std::as_const(gone))
+        forget(id);
 }
 
-// Los de siempre arrancan, salvo los que alguien paró; los que aún tienen tiempo
-// siguen; y los que iban a acabar solos se quedan parados y a la vista.
+// Los de siempre arrancan, salvo los que pararon la persona o el modelo (o Hex,
+// porque llenaban el disco); si los cortó otra cosa, vuelven. Los que aún tienen
+// tiempo siguen; y los que iban a acabar solos se quedan parados y a la vista.
 void Watchers::comeBack(Watcher& w) {
     const bool cut = w.state == QLatin1String("stopped") &&
                      (w.reason == QLatin1String("closed") || w.reason == QLatin1String("lost"));
-    const bool over = w.state == QLatin1String("done") ||
-                      (w.state == QLatin1String("failed") && w.reason != QLatin1String("output"));
-    if (w.mode == QLatin1String("always") && (cut || over)) {
+    const bool byHand = w.reason == QLatin1String("person") || w.reason == QLatin1String("model");
+    if (w.mode == QLatin1String("always") && !byHand && w.reason != QLatin1String("output")) {
         launch(w, nullptr);
     } else if (w.mode == QLatin1String("for") && cut) {
         if (w.expires > QDateTime::currentDateTime())
@@ -192,7 +186,7 @@ bool Watchers::stop(qint64 id, const QString& reason) {
     if (stillRunning(*w))
         beginStop(*w, QStringLiteral("stopped"), reason);
     else
-        settle(*w, QStringLiteral("outside"));
+        settle(*w, reason);
     announce();
     return true;
 }
@@ -209,8 +203,7 @@ bool Watchers::remove(qint64 id) {
     if (w->active() && stillRunning(*w)) {
         beginStop(*w, QStringLiteral("stopped"), {}, true);
     } else {
-        forget(*w);
-        m_all.removeIf([id](const Watcher& other) { return other.id == id; });
+        forget(id);
     }
     announce();
     return true;
