@@ -19,6 +19,7 @@
 #include "disk_walk.hpp"
 #include "hexcore/own_folders.hpp"
 #include "hexcore/program_downloader.hpp"
+#include "powershell_script.hpp"
 
 #ifdef Q_OS_WIN
 #include <qt_windows.h>
@@ -74,72 +75,13 @@ struct Outcome {
     QString error;
 };
 
-#ifdef Q_OS_WIN
-// Lo que corre PowerShell. El comando va como texto y se lee ya dentro del
-// script, así que un comando mal escrito también da su error como texto y no
-// tumba el script entero. Todo lo que escribe (también los errores) sale por la
-// salida normal, porque si no PowerShell manda los errores en su formato CLIXML.
-// Un error de PowerShell (no solo un programa que acaba mal) cuenta como fallo.
-// `sink`: adónde va cada línea; vacío, a la salida del proceso. `exitFile`: dónde
-// deja su código de salida al acabar (lo que corre suelto no lo devuelve).
-QString powershellScript(const QString& command, const QString& sink = {}, const QString& exitFile = {}) {
-    // Un programa con su ruta entre comillas (`"C:\Program Files\…\mvn.cmd" -v`)
-    // en PowerShell es una cadena, no algo que ejecutar: los modelos lo escriben
-    // así (como en cmd) y falla siempre. Se le pone el `&` que le falta.
-    static const QRegularExpression quotedProgram(
-        QStringLiteral(R"(^\s*(["'])[^"']+\.(exe|cmd|bat|com|ps1)\1)"), QRegularExpression::CaseInsensitiveOption);
-    QString literal = quotedProgram.match(command).hasMatch() ? QStringLiteral("& ") + command.trimmed() : command;
-    literal.replace(QLatin1Char('\''), QStringLiteral("''"));
-    const QString script = QStringLiteral("[Console]::OutputEncoding = [Text.Encoding]::UTF8\n"
-                          "$ProgressPreference = 'SilentlyContinue'\n"
-                          // curl y wget son alias de Invoke-WebRequest en PowerShell 5.1,
-                          // que no entiende sus opciones (`curl -s` falla siempre): si
-                          // está el programa de verdad, se usa ese.
-                          "foreach ($hexName in 'curl', 'wget') {\n"
-                          "  if ((Test-Path \"Alias:$hexName\") -and (Get-Command \"$hexName.exe\" -CommandType "
-                          "Application -ErrorAction SilentlyContinue)) { Remove-Item \"Alias:$hexName\" -Force }\n"
-                          "}\n"
-                          "$hexErrors = $Error.Count\n"
-                          "$hexFailed = $false\n"
-                          "& {\n"
-                          "  try { & ([ScriptBlock]::Create('%1')) }\n"
-                          "  catch { $_; $script:hexFailed = $true }\n"
-                          // Lo que un programa escribe en stderr llega como error
-                          // (NativeCommandError) aunque acabe bien (git clone, java
-                          // -version): sale como su texto y no cuenta como fallo; de
-                          // eso ya se encarga su código de salida.
-                          "} *>&1 | ForEach-Object {\n"
-                          "  if ($_ -is [Management.Automation.ErrorRecord] -and "
-                          "$_.FullyQualifiedErrorId -like 'NativeCommandError*') { $_.Exception.Message } else { $_ }\n"
-                          "} | Out-String -Stream -Width 200%2\n"
-                          "if ($LASTEXITCODE) { %3 $LASTEXITCODE }\n"
-                          "$hexNew = $Error.Count - $hexErrors\n"
-                          "if ($hexNew -gt 0) { $hexNew = @($Error | Select-Object -First $hexNew | Where-Object "
-                          "{ $_.FullyQualifiedErrorId -notlike 'NativeCommandError*' }).Count }\n"
-                          "if ($hexFailed -or $hexNew -gt 0) { %3 1 }\n")
-                          .arg(literal, sink, exitFile.isEmpty() ? QStringLiteral("exit") : QStringLiteral("hexExit"));
-    if (exitFile.isEmpty())
-        return script;
-    QString file = QDir::toNativeSeparators(exitFile);
-    file.replace(QLatin1Char('\''), QStringLiteral("''"));
-    return QStringLiteral("function hexExit([int]$code) { Set-Content -LiteralPath '%1' -Value $code -Encoding ASCII; "
-                          "exit $code }\n")
-               .arg(file) +
-           script + QStringLiteral("hexExit 0\n");
-}
-QString encoded(const QString& script) {
-    const QByteArray utf16(reinterpret_cast<const char*>(script.utf16()), script.size() * 2);
-    return QString::fromLatin1(utf16.toBase64());
-}
-#endif
-
 // El intérprete y sus argumentos para un comando sin elevar.
 #ifdef Q_OS_WIN
 const QString kShell = QStringLiteral("powershell.exe");
 QStringList shellArguments(const QString& command, const QString& exitFile = {}) {
     return {QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"), QStringLiteral("-OutputFormat"),
             QStringLiteral("Text"), QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
-            QStringLiteral("-EncodedCommand"), encoded(powershellScript(command, {}, exitFile))};
+            QStringLiteral("-EncodedCommand"), detail::encodedPowershell(detail::powershellScript(command, {}, exitFile))};
 }
 #else
 const QString kShell = QStringLiteral("/bin/sh");
@@ -205,11 +147,13 @@ Outcome runElevated(const QString& command, const QString& logPath, const std::s
     Outcome out;
     QString quoted = QDir::toNativeSeparators(logPath);
     quoted.replace(QLatin1Char('\''), QStringLiteral("''"));
-    const QString script = powershellScript(
-        command, QStringLiteral(" | ForEach-Object { Add-Content -LiteralPath '%1' -Value $_ -Encoding UTF8 }").arg(quoted));
+    const QString script = detail::powershellScript(
+        command, QStringLiteral(" | ForEach-Object { Microsoft.PowerShell.Management\\Add-Content -LiteralPath '%1' "
+                                "-Value $_ -Encoding UTF8 }")
+                     .arg(quoted));
     const std::wstring parameters =
         (QStringLiteral("-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand ") +
-         encoded(script))
+         detail::encodedPowershell(script))
             .toStdWString();
     SHELLEXECUTEINFOW info = {};
     info.cbSize = sizeof(info);
@@ -342,9 +286,15 @@ QString CommandRunner::instructions() const {
 #ifdef Q_OS_WIN
     const QString shell = QStringLiteral("Windows PowerShell 5.1 syntax (Get-ChildItem, not ls -la)");
     const QString elevate = QStringLiteral("never Start-Process -Verb RunAs or runas");
+    // Lo primero lo cumple powershell_script; sin -Depth, ConvertTo-Json corta
+    // los datos a dos niveles y así se guardarían.
+    const QString files = QStringLiteral("Get-Content and Set-Content keep the encoding each file has (UTF-8 without "
+                                         "BOM if it is new): do not give -Encoding. ConvertTo-Json needs -Depth 100, "
+                                         "or it cuts nested data. ");
 #else
     const QString shell = QStringLiteral("sh syntax");
     const QString elevate = QStringLiteral("never sudo, su or pkexec");
+    const QString files;
 #endif
     return QStringLiteral(
                "You can run system commands with run_command, in %1. Use it when the person asks for something "
@@ -355,9 +305,9 @@ QString CommandRunner::instructions() const {
                "asks the person, and you never handle passwords. Never use it to remove Hex's own folders or to "
                "get around a tool that refused something. Each command starts fresh: give folder instead of cd. "
                "For something that does not end by itself (a server, a program with a window) set background to "
-               "true; then stop it with the command it tells you when you no longer need it. Read the result "
+               "true; then stop it with the command it tells you when you no longer need it. %3Read the result "
                "before going on: say what happened, and if it failed, why.\n")
-        .arg(shell, elevate);
+        .arg(shell, elevate, files);
 }
 
 ToolActivity CommandRunner::writing() const {

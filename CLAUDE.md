@@ -278,6 +278,21 @@ que portar.
     llegaba como `NativeCommandError` y marcaba el comando como fallido aunque
     acabase con 0: ahora sale como su texto y manda el código de salida. Y
     `curl`/`wget` van al programa de verdad, no al alias de PowerShell 5.1.
+  - **Archivos que guarda un comando** (2026-12-27, `powershell_script.cpp`):
+    PowerShell 5.1 lee en ANSI un UTF-8 sin marca y solo sabe guardarlo con
+    ella: al quitar una entrada de un JSON, el modelo rompió los acentos de lo
+    demás. `Get-Content`, `Set-Content`, `Add-Content` y `Out-File` pasan por
+    funciones nuestras: cada archivo conserva su codificación y uno nuevo sale
+    en UTF-8 sin marca (con ella `.ps1` y `.csv`; ANSI `.vbs`, `.reg`, `.inf`).
+    Lo de `>` se limpia al acabar el comando, si la ruta es literal; un archivo
+    nuevo hecho con `>>` se queda con marca. No puede haber una función llamada
+    `Out-File`: `>` la usa por dentro y deja de escribir. Tras un fallo de estas
+    cuatro, `$?` sigue a `$true` (el comando sí sale como fallido).
+  - **Antes de cerrar el plan** (2026-12-27, instrucciones de `plan_tool`): que
+    mire el resultado entero y no solo su último comando; si quitó o paró algo,
+    quién lo abría o lo ponía (cerró unos procesos que seis programas volvían a
+    abrir); si cambió un archivo que ya estaba, copia antes y comparar después.
+    Sin medir con un modelo.
   - **Descargar de la web** (`program_downloader`, `web_fetch`): cuelga de
     «Buscar programas», que gana `github_release` (repositorio con estrellas,
     licencia, último cambio y los archivos de la última versión, de la API de

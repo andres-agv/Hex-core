@@ -114,6 +114,12 @@ target_compile_definitions(test_recall PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_
 add_dependencies(test_recall fake_runtime)
 add_test(NAME RecallTest COMMAND test_recall)
 
+if(WIN32)
+    qt_add_executable(test_powershell_script test_powershell_script.cpp)
+    target_link_libraries(test_powershell_script PRIVATE Qt6::Test hexcore)
+    add_test(NAME PowershellScriptTest COMMAND test_powershell_script)
+endif()
+
 qt_add_executable(test_zip test_zip.cpp)
 target_link_libraries(test_zip PRIVATE Qt6::Test Qt6::Gui Qt6::Network hexcore)
 target_compile_definitions(test_zip PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")

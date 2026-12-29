@@ -46,6 +46,8 @@ qt_add_library(hexcore STATIC
     src/own_folders.cpp
     include/hexcore/command_runner.hpp
     src/command_runner.cpp
+    src/powershell_script.hpp
+    src/powershell_script.cpp
     include/hexcore/package_catalog.hpp
     src/package_catalog.cpp
     include/hexcore/program_installer.hpp
