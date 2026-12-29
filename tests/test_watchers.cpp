@@ -44,6 +44,18 @@ private slots:
         QCOMPARE(watchers.inactiveList().size(), 2);
     }
 
+    // Un comando que acaba en un comentario corre igual y deja su código: en
+    // Linux el comentario se comía el final de lo que Hex pone detrás.
+    void correElQueAcabaEnUnComentario() {
+        Watchers watchers;
+        QVERIFY(watchers.open({}));
+        const qint64 id = watchers.create(wanted("la web", QStringLiteral("echo 'avisado' # y ya")), nullptr);
+        QVERIFY(id);
+        QTRY_COMPARE_WITH_TIMEOUT(watchers.activeCount(), 0, 30000);
+        QCOMPARE(stateOf(watchers, id), QStringLiteral("done"));
+        QCOMPARE(watchers.output(id), QStringLiteral("avisado"));
+    }
+
     // Uno de un rato que no acaba nunca: lo corta Hex a su hora, con los
     // procesos que abrió él.
     void cortaASuHoraConSusHijos() {

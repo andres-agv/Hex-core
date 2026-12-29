@@ -68,7 +68,9 @@ QStringList shellArguments(const QString& command, const QString& exitFile) {
         return {QStringLiteral("-c"), command};
     QString file = exitFile;
     file.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
-    return {QStringLiteral("-c"), QStringLiteral("(%1) 2>&1; echo $? > '%2'").arg(command, file)};
+    // El salto de línea: un comando que acabe en un comentario o en un `<<FIN` se
+    // comería el paréntesis y no llegaría a correr.
+    return {QStringLiteral("-c"), QStringLiteral("(%1\n) 2>&1; echo $? > '%2'").arg(command, file)};
 }
 #endif
 
