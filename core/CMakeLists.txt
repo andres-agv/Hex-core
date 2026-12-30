@@ -75,6 +75,7 @@ qt_add_library(hexcore STATIC
     src/document_content.hpp
     src/document_content.cpp
     src/document_docx.cpp
+    src/document_xlsx.cpp
     src/document_text.cpp
     src/document_pdf.cpp
     src/text_fold.hpp
@@ -87,6 +88,11 @@ qt_add_library(hexcore STATIC
     src/recall_tool.cpp
     src/zip_writer.hpp
     src/zip_writer.cpp
+    src/office_text.hpp
+    src/office_text.cpp
+    src/docx_text.cpp
+    src/xlsx_text.cpp
+    src/xlsx_cells.hpp
     src/zip_reader.hpp
     src/zip_reader.cpp
     src/zip_tool.hpp
@@ -106,6 +112,10 @@ qt_add_library(hexcore STATIC
     src/background_command.hpp
     src/background_command.cpp
     include/hexcore/watchers.hpp
+    include/hexcore/watcher_waker.hpp
+    src/watcher_waker.cpp
+    include/hexcore/notices.hpp
+    src/notices.cpp
     src/watchers.cpp
     src/watchers_stop.cpp
     src/process_stopper.hpp
@@ -222,6 +232,7 @@ qt_add_library(hexcore STATIC
     src/studio/studio_learn.cpp
     src/hex_host_studio.cpp
     src/hex_host_watchers.cpp
+    src/hex_host_notices.cpp
     src/hex_host_sharing.cpp
     src/hex_host_phone.cpp
     include/hexcore/personality.hpp

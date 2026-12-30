@@ -7,7 +7,9 @@
 
 #include "document_content.hpp"
 #include "hexcore/desk.hpp"
+#include "hexcore/document_writer.hpp"
 #include "hexcore/file_preview.hpp"
+#include "office_text.hpp"
 
 namespace hexcore::detail {
 
@@ -28,7 +30,7 @@ bool forDesk(const QString& inside, qint64 size) {
     const QStringList parts = inside.toLower().split(QLatin1Char('/'));
     if (std::any_of(parts.cbegin(), parts.cend() - 1, [](const QString& part) { return vendored.contains(part); }))
         return false;
-    if (parts.last().endsWith(QLatin1String(".pdf")))
+    if (parts.last().endsWith(QLatin1String(".pdf")) || isOfficeName(inside))
         return size <= kMaxPdf;
     return size <= kMaxText && (FilePreview::isText(inside) || QFileInfo(inside).suffix().isEmpty());
 }
@@ -55,7 +57,7 @@ DeskIntake putOnDesk(Desk* desk, const QJsonArray& works, const QString& project
         QString text = work[QLatin1String("content")].toString();
         if (format.isEmpty() || format == QLatin1String("zip"))
             continue;
-        if (format == QLatin1String("pdf") || format == QLatin1String("docx"))
+        if (isLaidOut(format))
             name = QFileInfo(name).completeBaseName() + QStringLiteral(".md");
         else if (format == QLatin1String("txt"))
             text = plainText(text);

@@ -42,10 +42,12 @@ public:
 
     // Saca uno a `path`, que no existe. False si no se pudo o viene dañado.
     bool extract(const Entry& entry, const QString& path, const std::function<bool()>& stopped = {});
+    // Uno en memoria; vacío si ocupa más de `most` o viene dañado.
+    QByteArray read(const Entry& entry, qint64 most);
 
 private:
     bool fail(const QString& why);
-    bool copy(const Entry& entry, QFile* out, const std::function<bool()>& stopped);
+    bool copy(const Entry& entry, QIODevice* out, const std::function<bool()>& stopped);
 
     QFile m_file;
     QList<Entry> m_entries;

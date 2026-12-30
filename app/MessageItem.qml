@@ -176,6 +176,8 @@ Item {
         spacing: 6
 
         readonly property bool mine: entry.role === "user"
+        // Va en el sitio de la persona, pero lo dice un observador.
+        readonly property bool fromWatcher: mine && entry.note === "watcher"
         // Lo que dijo antes de pedir la imagen, o de ofrecer un archivo, va
         // encima de ella (o de su ficha) y la respuesta final debajo: cada
         // una guarda cuánto texto había ya («said»). Sin nada de eso, o en
@@ -326,11 +328,16 @@ Item {
         }
         UserBubble {
             objectName: "userBubble"
-            visible: body.mine && entry.text !== ""
+            visible: body.mine && !body.fromWatcher && entry.text !== ""
             anchors.right: parent.right
             maxWidth: Math.round(body.width * 0.8)
             text: body.mine ? entry.text : ""
             remembered: entry.remembered
+        }
+        WatcherLine {
+            visible: body.fromWatcher
+            width: parent.width
+            text: body.fromWatcher ? entry.text : ""
         }
         // Lo dicho antes de la imagen, con el mismo Markdown que la respuesta.
         Column {
@@ -536,7 +543,7 @@ Item {
             }
         }
         Label {
-            visible: entry.note !== ""
+            visible: entry.note !== "" && !body.fromWatcher
             text: entry.noteText(entry.note)
             font.pixelSize: Theme.fontSmall
             color: Theme.textDim

@@ -87,6 +87,8 @@ int displayWidth(const QString& text) {
     return width;
 }
 
+}
+
 // El texto de una línea sin las marcas de Markdown. Solo se lee como Markdown la
 // que lleva alguna que lo sea sin duda: «5*3*2», «mi_fichero_1» o una ruta con
 // barras se quedan como están.
@@ -111,6 +113,8 @@ QString withoutMarks(const QString& text) {
     }
     return plain.mid(2);
 }
+
+namespace {
 
 QStringList alignedTable(const SourceTable& table) {
     QList<QStringList> rows;

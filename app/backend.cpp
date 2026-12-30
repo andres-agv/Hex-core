@@ -1,5 +1,7 @@
 #include "backend.hpp"
 
+#include "background.hpp"
+
 #include "links.hpp"
 #include "markdown.hpp"
 #include "panel_tabs.hpp"
@@ -112,6 +114,16 @@ void loadAlreadyOpen(QQmlApplicationEngine& engine, const QString& folder) {
 bool startChat(QQmlApplicationEngine& engine, hexcore::ChatSession&, hexcore::Settings&, bool waitForUse) {
     auto* host = engine.findChild<hexcore::HexHost*>(QString(), Qt::FindDirectChildrenOnly);
     return host && host->startChat(waitForUse);
+}
+
+void connectNotices(QQmlApplicationEngine& engine, Background& background) {
+    auto* host = engine.findChild<hexcore::HexHost*>(QString(), Qt::FindDirectChildrenOnly);
+    if (!host)
+        return;
+    QObject::connect(host->notices(), &hexcore::Notices::noticed, &background, &Background::notify);
+    QObject::connect(&background, &Background::used, host->waker(), &hexcore::WatcherWaker::personHere);
+    const QPointer<QObject> window(engine.rootObjects().value(0));
+    host->waker()->setDrafting([window] { return window && window->property("drafting").toBool(); });
 }
 
 bool installTranslation(const QLocale& locale) {

@@ -48,6 +48,10 @@ qt_add_executable(test_document test_document.cpp)
 target_link_libraries(test_document PRIVATE Qt6::Test hexcore)
 add_test(NAME DocumentTest COMMAND test_document)
 
+qt_add_executable(test_office test_office.cpp)
+target_link_libraries(test_office PRIVATE Qt6::Test Qt6::Gui hexcore)
+add_test(NAME OfficeTest COMMAND test_office)
+
 qt_add_executable(test_document_writer test_document_writer.cpp)
 target_link_libraries(test_document_writer PRIVATE Qt6::Test Qt6::Gui Qt6::Pdf hexcore)
 add_test(NAME DocumentWriterTest COMMAND test_document_writer)
@@ -79,7 +83,7 @@ add_test(NAME SettingsTest COMMAND test_settings)
 
 # ChatSession sobre el runtime de mentira, un ejecutable por tema; lo común,
 # en chat_session_fixture.hpp.
-foreach(topic Turn Compact Events Conversations Engine Images ImageSizes Documents Web Weather Memory Agent Changes Files Profile Programs Installer Downloads Plugins Plan Desk Aside Watchers)
+foreach(topic Turn Compact Events Conversations Engine Images ImageSizes Documents Web Weather Memory Agent Changes Files Profile Programs Installer Downloads Plugins Plan Desk Aside Watchers Wake)
     string(TOLOWER ${topic} name)
     qt_add_executable(test_chat_session_${name} test_chat_session_${name}.cpp chat_session_fixture.hpp)
     target_link_libraries(test_chat_session_${name} PRIVATE Qt6::Test Qt6::Gui hexcore)

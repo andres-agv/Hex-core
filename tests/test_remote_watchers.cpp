@@ -6,6 +6,7 @@
 #include <memory>
 
 #include "hexcore/chat_session.hpp"
+#include "hexcore/notices.hpp"
 #include "hexcore/remote/remote_server.hpp"
 #include "remote_peer.hpp"
 #include "watcher_fixture.hpp"
@@ -39,6 +40,12 @@ private slots:
         QCOMPARE(active.size(), 1);
         QCOMPARE(active.first().toObject().value(QLatin1String("name")).toString(), QStringLiteral("la web"));
         QVERIFY(!active.first().toObject().contains(QLatin1String("log")));
+
+        // Un aviso llega a la página abierta tal cual.
+        server.notify({QStringLiteral("watcher"), QStringLiteral("la web"), QStringLiteral("caída"), 7});
+        const QJsonObject notice = lastEvent(events.read("event: notice"), "notice");
+        QCOMPARE(notice.value(QLatin1String("text")).toString(), QStringLiteral("caída"));
+        QCOMPARE(notice.value(QLatin1String("conversation")).toInt(), 7);
 
         std::unique_ptr<Peer> output(ask(port, "GET", "/api/watcher?id=" + number, key));
         QCOMPARE(output->status(), 200);

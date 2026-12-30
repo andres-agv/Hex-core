@@ -51,7 +51,8 @@ PanelView {
         title: qsTr("Add files to the desk")
         fileMode: FileDialog.OpenFiles
         currentFolder: StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
-        nameFilters: [qsTr("Text, Markdown, PDF and ZIP") + " (*.md *.markdown *.txt *.text *.rst *.org *.tex *.csv *.pdf *.zip)",
+        nameFilters: [qsTr("Text, Markdown, PDF, Word, Excel and ZIP")
+                          + " (*.md *.markdown *.txt *.text *.rst *.org *.tex *.csv *.pdf *.docx *.xlsx *.zip)",
                       qsTr("All files") + " (*)"]
         onAccepted: view.addFiles(selectedFiles)
     }

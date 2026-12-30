@@ -237,7 +237,7 @@ private slots:
         ChatSession chat;
         chat.setStore(&store);
         QVERIFY(startReady(chat, withTools(
-            "[{\"name\":\"create_document\",\"arguments\":{\"name\":\"Lista\",\"format\":\"xlsx\",\"content\":\"x\"}},"
+            "[{\"name\":\"create_document\",\"arguments\":{\"name\":\"Lista\",\"format\":\"pptx\",\"content\":\"x\"}},"
             "{\"name\":\"create_document\",\"arguments\":{\"name\":\"Lista de la compra: semana\",\"format\":\"PDF\","
             "\"content\":\"# Compra\n\n- pan\n- leche\n\n| Cosa | Precio |\n|---|---|\n| pan | 1 |\n\"}}]")));
         QVERIFY(!chat.webAvailable());
@@ -253,7 +253,7 @@ private slots:
         const QString prompt = textAt(chat, 1);
         QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)create_document;create_zip;to_desk;</tools><system>")), qPrintable(prompt));
         // El primer intento, mal: se le explica; el segundo, bien, con lo que lleva.
-        QVERIFY(prompt.contains(QStringLiteral("Error: format must be pdf, docx, txt or md")));
+        QVERIFY(prompt.contains(QStringLiteral("Error: format must be pdf, docx, xlsx, txt or md")));
         QVERIFY2(prompt.contains(QStringLiteral("The document \"Lista de la compra semana.pdf\" was created (PDF)")),
                  qPrintable(prompt));
         QVERIFY(prompt.contains(QStringLiteral("headings: Compra; 1 table; 2 list items")));

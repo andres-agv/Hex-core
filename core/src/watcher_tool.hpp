@@ -27,6 +27,7 @@ public:
     QString unavailable() const override;
     bool repeatable(const ToolCall&) const override { return true; }
 
+    void beginMessage() override { m_warned = 0; }
     void run(const ToolCall& call, const ToolContext& context) override;
     void permit(bool allowed) override;
     void cancel() override;
@@ -61,6 +62,8 @@ private:
     // El que se está parando o borrando; 0, ninguno.
     qint64 m_ending = 0;
     bool m_wasActive = false;
+    // Las veces que se le ha dicho en este mensaje que el script hace el trabajo él solo.
+    int m_warned = 0;
     QTimer m_wait;
 };
 

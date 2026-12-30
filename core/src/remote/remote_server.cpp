@@ -384,6 +384,8 @@ void RemoteServer::route(QTcpSocket* socket, const HttpRequest& request) {
         return;
     }
     m_clients[socket].device = device;
+    if (post)
+        emit used();
     if (get && path == QLatin1String("/api/events"))
         openStream(socket);
     else if (post && path == QLatin1String("/api/send"))

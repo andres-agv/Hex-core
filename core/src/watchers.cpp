@@ -22,6 +22,11 @@ const qint64 kMaxLog = 50 * 1024 * 1024;
 // Cuántos se le cuentan al modelo con un mensaje, y cuánto de lo último de cada uno.
 const int kMaxLines = 6;
 const int kLastChars = 100;
+// Con esto empieza la línea con la que un observador avisa. Del aviso, lo que se
+// guarda; y de una vez, lo más que se lee de su salida.
+const QLatin1String kEvent("HEX_EVENT:");
+const int kMaxEvent = 300;
+const qint64 kMaxRead = 256 * 1024;
 
 // La hora y, si no es de hoy, el día.
 QString clock(const QDateTime& when) {
@@ -94,6 +99,7 @@ void Watchers::forget(qint64 id) {
         QFile::remove(exitFileOf(*w));
     }
     m_store->remove(id);
+    m_read.remove(id);
     m_all.removeIf([id](const Watcher& other) { return other.id == id; });
 }
 
@@ -116,6 +122,7 @@ bool Watchers::launch(Watcher& w, QString* error) {
     w.log = QDir(m_folder).filePath(QStringLiteral("%1.log").arg(w.id));
     QFile::remove(w.log);
     QFile::remove(exitFileOf(w));
+    m_read.remove(w.id);
     w.exitCode = -1;
     w.ended = {};
     w.started = QDateTime::currentDateTime();
@@ -166,14 +173,61 @@ void Watchers::settle(Watcher& w, const QString& otherwise) {
     finish(w, w.exitCode == 0 ? QStringLiteral("done") : QStringLiteral("failed"), {});
 }
 
+QStringList Watchers::newEvents(const Watcher& w, bool over) {
+    QStringList out;
+    QFile file(w.log);
+    qint64& read = m_read[w.id];
+    if (!owns(w) || !file.open(QIODevice::ReadOnly) || file.size() <= read)
+        return out;
+    // Si escribe a chorro, solo lo último.
+    file.seek(std::max(read, file.size() - kMaxRead));
+    const QByteArray fresh = file.read(kMaxRead);
+    // La línea a medias, la próxima vez; si es enorme no es un aviso.
+    const qsizetype whole = over ? fresh.size() : fresh.lastIndexOf('\n') + 1;
+    if (whole == 0 && fresh.size() < kMaxRead)
+        return out;
+    read = file.pos() - (whole > 0 ? fresh.size() - whole : 0);
+    for (const QByteArray& line : fresh.left(whole).split('\n')) {
+        const QString text = QString::fromUtf8(line).remove(QChar(0xFEFF)).trimmed();
+        if (text.startsWith(kEvent))
+            if (const QString said = text.mid(kEvent.size()).simplified().left(kMaxEvent); !said.isEmpty())
+                out.append(said);
+    }
+    return out;
+}
+
+void Watchers::tellEnded(const QList<qint64>& ids) {
+    for (const qint64 id : ids) {
+        const std::optional<Watcher> w = find(id);
+        const bool asked = w && (w->reason == QLatin1String("person") || w->reason == QLatin1String("model") ||
+                                 w->reason == QLatin1String("closed") || w->reason == QLatin1String("lost"));
+        if (w && !w->active() && !w->told && !asked)
+            emit happened(id, QStringLiteral("ended"), {});
+    }
+}
+
 void Watchers::refresh() {
     bool any = false;
+    QList<std::pair<qint64, QString>> said;
+    QList<qint64> over;
     const QDateTime now = QDateTime::currentDateTime();
     for (Watcher& w : m_all) {
         if (!w.active() || w.stopping())
             continue;
-        if (!stillRunning(w)) {
+        // Antes de leer: si ya había acabado, su salida está entera.
+        const bool running = stillRunning(w);
+        const QStringList events = newEvents(w, !running);
+        for (const QString& event : events)
+            said.append({w.id, event});
+        if (!events.isEmpty()) {
+            w.lastEvent = events.last();
+            w.lastEventAt = now;
+            save(w);
+            any = true;
+        }
+        if (!running) {
             settle(w, QStringLiteral("outside"));
+            over.append(w.id);
         } else if (!detail::sameProcess(w.pid, w.pidStarted)) {
             // Alguien lo cortó desde fuera y quedó a medias.
             beginStop(w, QStringLiteral("stopped"), QStringLiteral("outside"));
@@ -188,6 +242,10 @@ void Watchers::refresh() {
     }
     if (any)
         announce();
+    // Al final: quien escucha puede cambiar la lista.
+    for (const auto& [id, event] : std::as_const(said))
+        emit happened(id, QStringLiteral("event"), event);
+    tellEnded(over);
 }
 
 bool Watchers::fits(const Watcher& wanted, QString* why) const {
@@ -221,6 +279,7 @@ qint64 Watchers::create(const Watcher& wanted, QString* error) {
     w.folder = wanted.folder;
     w.conversation = wanted.conversation;
     w.mode = wanted.mode;
+    w.wake = wanted.wake;
     w.created = QDateTime::currentDateTime();
     if (w.mode == QLatin1String("for")) {
         w.minutes = qBound(1, wanted.minutes, kMaxMinutes);
@@ -266,9 +325,25 @@ QString Watchers::line(const Watcher& w, const QString& last) {
                  : w.reason == QLatin1String("closed") ? QStringLiteral("stopped at %1 because Hex was closed")
                                                        : QStringLiteral("stopped by something outside at %1"))
                     .arg(clock(w.ended));
+    if (!w.lastEvent.isEmpty() && !last.contains(w.lastEvent.left(40)))
+        line += QStringLiteral(", last warning at %1: %2").arg(clock(w.lastEventAt), quoted(w.lastEvent));
     if (!last.isEmpty())
         line += QStringLiteral(", last output: ") + quoted(last);
     return line;
+}
+
+QString Watchers::ending(const Watcher& w) {
+    if (w.state == QLatin1String("done"))
+        return tr("It has finished.");
+    if (w.state == QLatin1String("expired"))
+        return tr("Its time ran out.");
+    if (w.reason == QLatin1String("start"))
+        return tr("It could not start.");
+    if (w.reason == QLatin1String("output"))
+        return tr("Stopped: it was writing without end.");
+    if (w.state == QLatin1String("failed"))
+        return tr("It has failed (code %1).").arg(w.exitCode);
+    return tr("Something outside Hex stopped it.");
 }
 
 QString Watchers::report(qint64 id, int chars) const {
@@ -349,10 +424,13 @@ QString Watchers::output(qint64 id, int chars) const {
 
 void Watchers::markTold(qint64 id) {
     Watcher* w = at(id);
-    if (!w || w->told)
+    if (!w)
         return;
-    w->told = true;
-    save(*w);
+    if (!w->told) {
+        w->told = true;
+        save(*w);
+    }
+    emit seen(id);
 }
 
 QString Watchers::note(qint64 conversation) {
@@ -411,6 +489,9 @@ QVariantMap Watchers::describe(const Watcher& w) {
             {QStringLiteral("exitCode"), w.exitCode},
             {QStringLiteral("started"), w.started},
             {QStringLiteral("ended"), w.ended},
+            {QStringLiteral("wake"), w.wake},
+            {QStringLiteral("lastEvent"), w.lastEvent},
+            {QStringLiteral("lastEventAt"), w.lastEventAt},
             {QStringLiteral("log"), w.log}};
 }
 

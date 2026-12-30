@@ -188,6 +188,8 @@ function handle(name, data) {
     if (stick) { if (data.index === pace.row && state.state === "generating") easeDown(); else scrollDown(); }
   } else if (name === "messages") {
     setMessages(data.messages);
+  } else if (name === "notice") {
+    showNotice(data);
   } else if (name === "conversations") {
     const changed = conversations.current !== data.current;
     conversations = data;
@@ -341,11 +343,12 @@ async function send() {
   updateComposer();
 }
 
-function flash(text) {
+function flash(text, ms, open) {
   const b = $("banner");
   b.textContent = text;
   b.classList.remove("hidden");
-  setTimeout(() => { if (b.textContent === text) b.classList.add("hidden"); }, 4000);
+  b.onclick = open ? () => { b.classList.add("hidden"); b.onclick = null; open(); } : null;
+  setTimeout(() => { if (b.textContent === text) { b.classList.add("hidden"); b.onclick = null; } }, ms || 4000);
 }
 
 // Las fotos se reducen en el móvil (lado mayor 1600 px, JPEG): el modelo no

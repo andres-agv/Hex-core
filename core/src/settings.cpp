@@ -32,6 +32,7 @@ const QStringList kAccents = {QStringLiteral("mint"), QStringLiteral("blue"), QS
 const QLatin1String kWebAllowed("web/allowed");
 const QLatin1String kStartWithSystem("system/start_with_system");
 const QLatin1String kKeepInBackground("system/keep_in_background");
+const QLatin1String kNotifications("system/notifications");
 const QLatin1String kAgentTools("agent/tools");
 // Lo elegido se guardó con un Hex que ya tenía los observadores.
 const QLatin1String kKnowsWatchers("agent/knows_watchers");
@@ -116,6 +117,7 @@ void Settings::open(const QString& file) {
     m_webAllowed = m_file->value(kWebAllowed, true).toBool();
     m_startWithSystem = m_file->value(kStartWithSystem, true).toBool();
     m_keepInBackground = m_file->value(kKeepInBackground, true).toBool();
+    m_notifications = m_file->value(kNotifications, true).toBool();
     m_agentToolsChosen = m_file->contains(kAgentTools);
     // Como texto: una lista vacía también es una elección.
     m_agentTools = m_file->value(kAgentTools).toString().split(QLatin1Char(','), Qt::SkipEmptyParts);
@@ -404,6 +406,14 @@ void Settings::setKeepInBackground(bool on) {
     m_keepInBackground = on;
     store(kKeepInBackground, on);
     emit keepInBackgroundChanged();
+}
+
+void Settings::setNotifications(bool on) {
+    if (on == m_notifications)
+        return;
+    m_notifications = on;
+    store(kNotifications, on);
+    emit notificationsChanged();
 }
 
 void Settings::setTailscaleAccess(bool enabled) {

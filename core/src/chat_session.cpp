@@ -389,7 +389,7 @@ void ChatSession::engineReady() {
         dispatchTurn();
     // O llegó antes de la primera carga: se manda ahora, sabiendo ya del modelo.
     else if (std::optional<HeldSend> held = std::exchange(m_heldSend, std::nullopt))
-        send(held->text, held->images, held->documents, held->web);
+        submit(*held);
 }
 
 // ---- Lo que pasa en la conversación, contado a quien escuche ----

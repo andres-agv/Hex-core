@@ -24,7 +24,8 @@ struct ChatEvent {
         // archivos, imágenes creadas, herramientas) llega detrás con sus eventos.
         MessageRestored,
         // Empieza un turno con lo que mandó la persona: `text`, `images`,
-        // `documents`. La respuesta empieza vacía.
+        // `documents`. La respuesta empieza vacía. Con `note`, no lo dijo ella sino
+        // la aplicación ("watcher": lo que avisa un observador).
         TurnStarted,
         // El mensaje de la persona quedó guardado con ese `id`.
         UserStored,

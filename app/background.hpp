@@ -5,7 +5,9 @@
 #include <QObject>
 #include <QPointer>
 #include <QQuickWindow>
+#include <QTimer>
 
+#include "hexcore/notices.hpp"
 #include "hexcore/settings.hpp"
 
 class QAction;
@@ -20,6 +22,8 @@ namespace hexui {
 // bandeja del sistema (GNOME sin extensión), la ventana se minimiza. Otro Hex
 // abierto con la misma carpeta de datos le pide que enseñe la ventana
 // (`askToShow`) y se va.
+//
+// También enseña los avisos de Hex (`notify`) y dice cuándo se usa la ventana.
 class Background : public QObject {
     Q_OBJECT
 
@@ -38,12 +42,22 @@ public:
     void show();
     // Si hay icono junto al reloj.
     bool hasTray() const { return m_tray != nullptr; }
+    // Un aviso por el sistema. Con la ventana delante, solo los de los
+    // observadores: lo demás ya se está viendo. Pulsarlo la abre por donde toca
+    // (`openNotice` de Main.qml). Devuelve si lo enseñó.
+    bool notify(const hexcore::Notice& notice);
+
+signals:
+    // La persona ha tocado la ventana (el teclado, el ratón, la rueda).
+    void used();
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     void retranslate();
+    // Abre la ventana por lo que decía el último aviso.
+    void openNotice();
 
     QPointer<QQuickWindow> m_window;
     hexcore::Settings& m_settings;
@@ -51,6 +65,8 @@ private:
     QSystemTrayIcon* m_tray = nullptr;
     QMenu* m_menu = nullptr;
     QAction* m_open = nullptr;
+    hexcore::Notice m_notice;      // el último que se enseñó
+    QTimer m_hideTray;             // el icono que solo salió para avisar
     QAction* m_quit = nullptr;
     // Al salir de verdad (el menú del icono, apagar el equipo) la ventana se
     // cierra sin esconderse.

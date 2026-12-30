@@ -8,6 +8,7 @@
 // que `run_command` deja en marcha se apuntan también (`adopt`).
 
 #include <QDateTime>
+#include <QHash>
 #include <QList>
 #include <QObject>
 #include <QTimer>
@@ -65,6 +66,12 @@ struct Watcher {
     QString endState;
     QString endReason;
     bool endForget = false;
+    // Lo que la persona pidió que el agente haga cuando avise o acabe; vacío,
+    // solo se la avisa a ella (ver `WatcherWaker`).
+    QString wake;
+    // Lo último de lo que avisó (una línea `HEX_EVENT: …` de su salida).
+    QString lastEvent;
+    QDateTime lastEventAt;
 
     bool stopping() const { return !endState.isEmpty(); }
     bool active() const { return state == QLatin1String("active"); }
@@ -123,6 +130,8 @@ public:
     // Cómo está uno, en una línea para el modelo, y con el final de su salida.
     static QString line(const Watcher& watcher, const QString& last = {});
     QString report(qint64 id, int chars) const;
+    // Cómo acabó, para la persona y en su idioma.
+    static QString ending(const Watcher& watcher);
     // El modelo acaba de ver cómo está.
     void markTold(qint64 id);
     // Lo que se le cuenta al modelo con un mensaje de esa conversación: los que
@@ -145,6 +154,11 @@ public:
 
 signals:
     void changed();
+    // Ha avisado (`what` es "event" y `text`, lo que dice) o ha acabado sin que
+    // nadie se lo pidiera ("ended"; cómo, en el propio observador).
+    void happened(qint64 id, const QString& what, const QString& text);
+    // El modelo acaba de leer cómo está.
+    void seen(qint64 id);
 
 private:
     struct Ending;
@@ -174,6 +188,10 @@ private:
     // Lo quita de la lista y del disco, con su salida.
     void forget(qint64 id);
     void announce();
+    // Los avisos que ha escrito desde la última vez; con `over`, ya no escribirá más.
+    QStringList newEvents(const Watcher& watcher, bool over);
+    // Acabaron estos: se cuenta, salvo de los que el modelo ya lo sabe.
+    void tellEnded(const QList<qint64>& ids);
 
     std::unique_ptr<detail::WatcherStore> m_store;
     std::unique_ptr<QTemporaryDir> m_temporary;
@@ -184,6 +202,8 @@ private:
     QTimer m_endTimer;
     bool m_closing = false;
     int m_minuteMs = 60000;
+    QHash<qint64, qint64> m_read;   // hasta dónde se ha leído la salida de cada uno
+    QList<qint64> m_over;           // los que han acabado de pararse y aún no se ha contado
 };
 
 }

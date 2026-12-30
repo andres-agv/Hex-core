@@ -11,6 +11,8 @@ namespace hexcore {
 // - pdf: el Markdown maquetado en A4, con títulos, listas, tablas y código.
 // - docx: un documento de Word de verdad (párrafos con estilo, listas
 //   numeradas, tablas, enlaces), escrito a mano: es XML dentro de un zip.
+// - xlsx: un Excel con una hoja por cada tabla del Markdown; los números, fechas,
+//   porcentajes, dinero y fórmulas («=SUM(B2:B9)») son de verdad.
 // - txt: texto plano, sin marcas de Markdown: sus saltos de línea y sus espacios
 //   como estaban, y las tablas alineadas en columnas.
 // - md: el Markdown tal cual.
@@ -27,6 +29,8 @@ QStringList documentFormats();
 // El formato tal como lo diga el modelo («PDF», «word», «.docx», «texto»…) en
 // uno de `documentFormats`, o vacío si no es ninguno.
 QString normalizedDocumentFormat(const QString& format);
+// Los que no son el texto que escribió el modelo: un PDF, un Word o un Excel.
+bool isLaidOut(const QString& format);
 
 // El nombre del fichero: el que propuso el modelo, sin caracteres que no valen
 // en un nombre de fichero y con la extensión del formato.
@@ -43,9 +47,11 @@ QString codeText(const QString& content);
 // Lo que lleva el documento, contado sobre el Markdown y en inglés (es para el
 // modelo): títulos, tablas, elementos de lista, palabras. No necesita pantalla.
 QString describeDocument(const QString& markdown);
+// Lo mismo de un Excel: sus hojas. Vacío si no hay ninguna tabla que poner.
+QString describeWorkbook(const QString& markdown, const QString& title);
 
 // Escribe el documento en `path`. Devuelve vacío si fue bien y, si no, por qué.
-// pdf y docx necesitan una QGuiApplication (maquetan texto con fuentes).
+// pdf, docx y xlsx necesitan una QGuiApplication (maquetan texto con fuentes).
 QString writeDocument(const QString& format, const QString& title, const QString& markdown, const QString& path);
 
 }

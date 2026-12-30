@@ -331,6 +331,10 @@ public:
     // `webAvailable`); él decide si le hace falta.
     Q_INVOKABLE void send(const QString& text, const QStringList& images = {},
                           const QStringList& documents = {}, bool web = false);
+    // Un aviso de la aplicación en la conversación de agente que hay en pantalla:
+    // el modelo lo recibe como tal, no como algo que dijera la persona, con lo que
+    // ella pidió hacer entonces (`asked`). False si ahora no puede ser.
+    bool sendNotice(const QString& text, const QString& asked);
     // Guarda en el disco una fuente de la web (un PDF), donde la persona diga.
     // El resultado llega en `sourceSaved`.
     Q_INVOKABLE void saveSource(const QString& url, const QUrl& target);
@@ -609,8 +613,9 @@ private:
     // Un mensaje que llegó con el modelo sin cargar nunca (desde el móvil): sin
     // saber aún su contexto ni si ve imágenes no se puede preparar, así que se
     // guarda y se manda en cuanto carga.
-    struct HeldSend { QString text; QStringList images, documents; bool web = false; };
+    struct HeldSend { QString text; QStringList images, documents; bool web = false; QString asked = {}; };
     std::optional<HeldSend> m_heldSend;
+    void submit(const HeldSend& message);
     QStringList m_attachments;   // ids de los adjuntos subidos para el turno en curso
     int m_contextUsed = 0;
     int m_lastPrefillReused = 0;

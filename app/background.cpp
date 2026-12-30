@@ -7,10 +7,17 @@
 #include <QIcon>
 #include <QLocalSocket>
 #include <QMenu>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QSystemTrayIcon>
 #include <QTimer>
 
 namespace hexui {
+
+namespace {
+// Lo que se pide que dure un aviso (el sistema puede tener su propio tiempo).
+constexpr int kNoticeMs = 10000;
+}
 
 Background::Background(QQuickWindow* window, hexcore::Settings& settings, const QString& serverName, QObject* parent)
     : QObject(parent), m_window(window), m_settings(settings) {
@@ -50,6 +57,10 @@ Background::Background(QQuickWindow* window, hexcore::Settings& settings, const 
             if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick)
                 show();
         });
+        connect(m_tray, &QSystemTrayIcon::messageClicked, this, &Background::openNotice);
+        m_hideTray.setSingleShot(true);
+        m_hideTray.setInterval(kNoticeMs + 5000);
+        connect(&m_hideTray, &QTimer::timeout, this, [this] { m_tray->setVisible(m_settings.keepInBackground()); });
         retranslate();
         // Los textos del menú, en el idioma elegido (la traducción ya está
         // puesta: se conectó antes, en `loadMainWindow`).
@@ -94,7 +105,44 @@ void Background::show() {
     m_window->requestActivate();
 }
 
+bool Background::notify(const hexcore::Notice& notice) {
+    const bool inFront = m_window && m_window->isVisible() && m_window->isActive();
+    if (inFront && notice.kind != QLatin1String("watcher"))
+        return false;
+    m_notice = notice;
+    // Y en la barra de tareas, para quien no vea el aviso.
+    if (m_window && m_window->isVisible() && !inFront)
+        m_window->alert(0);
+    if (m_tray) {
+        // Sin segundo plano no hay icono, y sin icono el sistema no enseña nada.
+        if (!m_tray->isVisible()) {
+            m_tray->show();
+            m_hideTray.start();
+        }
+        m_tray->showMessage(notice.title, notice.text, m_tray->icon(), kNoticeMs);
+        return true;
+    }
+#ifdef Q_OS_LINUX
+    // Un escritorio sin bandeja (GNOME). El texto puede venir de fuera: va como
+    // argumento, tras «--», y sin marcas.
+    if (const QString program = QStandardPaths::findExecutable(QStringLiteral("notify-send")); !program.isEmpty())
+        return QProcess::startDetached(program, {QStringLiteral("--app-name=Hex"), QStringLiteral("--"), notice.title,
+                                                 notice.text.toHtmlEscaped()});
+#endif
+    return false;
+}
+
+void Background::openNotice() {
+    show();
+    if (m_window && m_window->metaObject()->indexOfMethod("openNotice(QVariant,QVariant)") >= 0)
+        QMetaObject::invokeMethod(m_window, "openNotice", Q_ARG(QVariant, m_notice.kind),
+                                  Q_ARG(QVariant, double(m_notice.conversation)));
+}
+
 bool Background::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == m_window && (event->type() == QEvent::KeyPress || event->type() == QEvent::MouseButtonPress ||
+                                event->type() == QEvent::Wheel || event->type() == QEvent::TouchBegin))
+        emit used();
     if (watched != m_window || event->type() != QEvent::Close)
         return QObject::eventFilter(watched, event);
     if (!m_leaving && m_settings.keepInBackground()) {

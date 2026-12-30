@@ -7,11 +7,13 @@
 #include "hexcore/engine_manager.hpp"
 #include "hexcore/memory/memory_service.hpp"
 #include "hexcore/model_library.hpp"
+#include "hexcore/notices.hpp"
 #include "hexcore/remote/engine_link.hpp"
 #include "hexcore/remote/engine_server.hpp"
 #include "hexcore/remote/remote_server.hpp"
 #include "hexcore/settings.hpp"
 #include "hexcore/studio/studio.hpp"
+#include "hexcore/watcher_waker.hpp"
 #include "hexcore/watchers.hpp"
 #include "hexcore/web_client.hpp"
 
@@ -47,6 +49,10 @@ public:
     studio::Studio* studio() const { return m_studio; }
     // Lo que el agente dejó vigilando y los comandos que siguen en marcha.
     Watchers* watchers() const { return m_watchers; }
+    // De lo que se avisa a la persona, y el agente que se pone solo cuando un
+    // observador ve algo.
+    Notices* notices() const { return m_notices; }
+    WatcherWaker* waker() const { return m_waker; }
 
     // Lanza el motor con lo que digan los ajustes. Un modelo de imagen no se
     // carga para conversar: devuelve false sin lanzar nada, igual que sin
@@ -67,6 +73,7 @@ private:
     void wireRemote();
     void wireSharing();   // hex_host_sharing.cpp
     void wireStudio();    // hex_host_studio.cpp
+    void wireNotices();   // hex_host_notices.cpp
     bool chatModelConverses() const;
 
     ChatSession& m_chat;
@@ -80,6 +87,8 @@ private:
     EngineLink* m_link = nullptr;
     studio::Studio* m_studio = nullptr;
     Watchers* m_watchers = nullptr;
+    Notices* m_notices = nullptr;
+    WatcherWaker* m_waker = nullptr;
 };
 
 // Los ajustes del día a día que se ven y se cambian desde el móvil: modelo de

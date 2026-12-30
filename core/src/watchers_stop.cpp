@@ -6,10 +6,12 @@
 
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFileInfo>
 #include <QTemporaryDir>
 #include <QThread>
 
 #include <algorithm>
+#include <utility>
 
 #include "background_command.hpp"
 #include "process_stopper.hpp"
@@ -33,8 +35,10 @@ Watchers::Watchers(QObject* parent) : QObject(parent), m_store(std::make_unique<
     connect(&m_timer, &QTimer::timeout, this, &Watchers::refresh);
     m_endTimer.setInterval(50);
     connect(&m_endTimer, &QTimer::timeout, this, [this] {
-        if (checkEndings())
-            announce();
+        if (!checkEndings())
+            return;
+        announce();
+        tellEnded(std::exchange(m_over, {}));
     });
 }
 
@@ -114,6 +118,7 @@ void Watchers::complete(const Ending& ending) {
         return;
     }
     finish(*w, w->endState, w->endReason);
+    m_over.append(w->id);
     if (ending.reopening && !m_closing)
         comeBack(*w);
 }
@@ -132,6 +137,9 @@ void Watchers::restore() {
         const bool left = stillRunning(w);
         if (left && detail::sameProcess(w.pid, w.pidStarted))
             detail::trackBackground({w.pid, w.command, w.log, w.started, w.pidStarted, 0, w.mark});
+        // De lo que dijo antes de que Hex se cayera ya no se avisa.
+        if (left)
+            m_read.insert(w.id, QFileInfo(w.log).size());
         if (left && w.stopping()) {
             endProcess(w, true);
         } else if (left && !detail::sameProcess(w.pid, w.pidStarted)) {

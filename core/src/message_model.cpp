@@ -164,7 +164,7 @@ void MessageModel::apply(const ChatEvent& event) {
         setStoredId(append(event.role, event.text, event.note, event.images, event.documents), event.id);
         break;
     case ChatEvent::Type::TurnStarted:
-        append(QStringLiteral("user"), event.text, {}, event.images, event.documents);
+        append(QStringLiteral("user"), event.text, event.note, event.images, event.documents);
         append(QStringLiteral("assistant"), {});
         break;
     case ChatEvent::Type::UserStored:

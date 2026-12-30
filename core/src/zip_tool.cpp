@@ -72,7 +72,7 @@ QJsonArray listOf(const QJsonValue& value) {
 QJsonObject written(const QString& name, const QString& content) {
     const QFileInfo file(name);
     const QString suffix = file.suffix().toLower();
-    if (suffix == QLatin1String("pdf") || suffix == QLatin1String("docx"))
+    if (isLaidOut(suffix))
         return {{QStringLiteral("name"), name},
                 {QStringLiteral("format"), suffix},
                 {QStringLiteral("title"), file.completeBaseName()},
@@ -182,7 +182,7 @@ QJsonArray ZipTool::declarations() const {
          QJsonObject{{QStringLiteral("name"),
                       text(QStringLiteral("Its name with extension, and its folder if it has one: css/style.css."))},
                      {QStringLiteral("content"),
-                      text(QStringLiteral("All its text (Markdown for .pdf and .docx)."))}}},
+                      text(QStringLiteral("All its text (Markdown for .pdf and .docx; Markdown tables for .xlsx)."))}}},
         {QStringLiteral("required"), QJsonArray{QStringLiteral("name"), QStringLiteral("content")}}};
     const QJsonObject properties{
         {QStringLiteral("name"),

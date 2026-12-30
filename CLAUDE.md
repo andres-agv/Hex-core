@@ -288,7 +288,26 @@ que portar.
     como al cerrarlo y para los observadores. Con `exit` y no `quit`, que
     pregunta a la ventana y en segundo plano dice que no. La señal que ya venía
     ignorada (`nohup`) se deja así.
-    Sin hacer: que un observador avise o despierte al modelo cuando pasa algo.
+    **Avisan y despiertan al agente** (2026-12-30). Una línea `HEX_EVENT: texto` de
+    su salida es un aviso; también lo es acabar sin que nadie se lo pidiera.
+    `Watchers::refresh` lee lo nuevo de cada salida (`newEvents`, desde donde iba) y
+    emite `happened`; de lo que el modelo ya leyó (`seen`, `told`) no se avisa. A la
+    persona se la avisa siempre (`Notices`). El agente solo se pone si ella lo pidió
+    al crearlo: el encargo (`Watcher::wake`, `and_then` en la herramienta) sale en la
+    tarjeta del permiso. Lo lleva `WatcherWaker`: espera a que el motor esté libre, no
+    cambia de conversación si hay un mensaje a medias (`drafting` en `Main.qml`) o si
+    se ha usado Hex, aquí o en el móvil, en los últimos 5 min; deja 5 min entre dos
+    veces (junta lo dicho entre medias) y a las 10 seguidas sin que la persona escriba
+    ahí lo deja y lo dice. `ChatSession::sendNotice` lo manda en el sitio de la persona
+    pero no como suyo: nota `watcher` (`kNoticeNote`), sin marcas del modelo, dicho en
+    su texto que son datos, y el encargo en `m_turn.context`. En pantalla,
+    `WatcherLine`. Permisos, los de siempre.
+    Medido con el 9B (`test_chat_session_wake conUnModeloDeVerdad`): metía el trabajo
+    dentro del script y nunca se le despertaba (2 de 3). Por eso `and_then` va antes
+    que `command` y es obligatorio («nothing» si no hay), y el script que cambia cosas
+    (`changesThings`, a ojo) se le devuelve antes de preguntar a la persona: una vez,
+    o dos si hay encargo; si insiste, vale. También daba por hecho lo que nadie hizo:
+    el aviso dice que el script solo mira.
     Con el Qwen 3.5 9B (`test_chat_session_watchers
     conUnModeloDeVerdad`, con `HEXCORE_RUNTIME`, `HEXCORE_MODEL` y
     `QTEST_FUNCTION_TIMEOUT=900000`; una pasada): la primera vez escribió un
@@ -1064,8 +1083,13 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   caracteres por token): lo que sobra se corta, se dice dentro del texto y la
   ficha lo marca como recortado. En pantalla solo se ve el nombre. El texto
   extraído se guarda en el SQLite (tabla `message_documents`, desde el esquema 3), así
-  que una conversación reabierta no depende del fichero original. No hay OCR
-  ni lectura de .docx.
+  que una conversación reabierta no depende del fichero original. No hay OCR.
+  **Word y Excel** (2026-12-30): `docx_text` y `xlsx_text` los pasan a Markdown
+  (títulos, listas y tablas; cada hoja, una tabla con su nombre, con las fechas, los
+  porcentajes y las monedas como se ven, no el número de dentro), sobre `ZipReader` y
+  `QXmlStreamReader`. Valen como adjunto, en la mesa (solo lectura) y en
+  `read_text_file`. Los .doc y .xls y los que llevan contraseña no se leen: se dice
+  qué hacer. Uno que ya existe no se cambia por dentro: se lee y se crea otro.
   Un adjunto **sin nada escrito** lleva detrás un aviso para el modelo
   (`kNothingWritten`, `chat_messages.cpp`): con el documento a secas, el MiniCPM lo
   volvía a escribir con `create_document` 5 de 5 veces; con el aviso, ninguna.
@@ -1310,13 +1334,12 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   Detalles. Mientras trabaja, la actividad es de tipo `image` (el icono del
   cuadro). El motor de pruebas hace imágenes de un color si la ruta del modelo
   lleva «flux» (ver su cabecera).
-- **Documentos: el modelo crea PDF, Word y texto** (2026-12-05). Con un modelo
+- **Documentos: el modelo crea PDF, Word, Excel y texto** (2026-12-05). Con un modelo
   que llama a herramientas se le ofrece siempre `create_document(name, format,
   content)`, con la web puesta o no (`turnTools()` es «el modelo sabe llamar»;
   `turnWeb()`, «y además la web»; sin web, una llamada a la web se le contesta
   que está apagada, con `WebTools::unavailable`). Escribe el documento en Markdown y `format` es pdf, docx,
-  txt o md (se aceptan «PDF», «word», «.docx»…; Excel no, de momento: en
-  Hexos legacy salía flojo). La llamada no escribe ningún fichero: se comprueba
+  xlsx, txt o md (se aceptan «PDF», «word», «.docx»…). La llamada no escribe ningún fichero: se comprueba
   (formato, contenido no vacío, hasta 200 000 caracteres), se le devuelve lo
   que lleva contado sobre el Markdown (`describeDocument`: palabras, títulos,
   tablas, listas, código) para que lo cuente sin inventar, y el documento va en
@@ -1354,6 +1377,12 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   ancho según lo que lleva (`columnWidths`). Qué es una tabla lo dice `findTables`,
   también para contarlas: una raya «---» suelta no lo es.
 
+- **Excel** (2026-12-30, `document_xlsx.cpp`): cada tabla del Markdown es una hoja,
+  con el nombre del título que lleva encima. Los números, fechas, porcentajes y
+  monedas van como tales, no como texto; lo que empieza por «=» es una fórmula, y
+  las escritas en español (`SI(…;…)`) se pasan a las de dentro. Las fórmulas van sin
+  resultado: lo calcula el programa al abrirlo, y una vista previa (la del iPhone)
+  puede enseñarlas vacías. Comprobado con openpyxl, no con Excel.
 - **Ficheros de código y de datos** (2026-12-23): `create_document` y el
   `create_file` del agente solo hacían pdf, docx, txt y md, y un programa salía
   como `main.cpp.txt`. Ahora, además, el formato «code»: el texto tal cual (sin
@@ -1820,7 +1849,8 @@ tabla) y `MainWindowChatTest` (la flecha). En paralelo falla a veces
 
 - `ChatTemplateTest`, `ThinkingTest`, `ToolCallsTest` (lector de llamadas y
   `WebTools` con una web de mentira), `DocumentTest`, `SettingsTest` y
-  `ConversationStoreTest` no necesitan nada; tampoco `MemoryRulesTest` (reglas
+  `ConversationStoreTest` no necesitan nada; tampoco `OfficeTest` (lo que se crea en Word
+  y Excel se vuelve a leer); tampoco `MemoryRulesTest` (reglas
   de los hechos, extractor, personalidad y bloque de sistema) ni `MemoryStoreTest` (`memory.db` en `:memory:`). Los PDF de prueba se hacen a mano
   en `tests/pdf_fixture.hpp`.
 - `WebTest` prueba el lector de HTML, el de resultados y el filtro de
@@ -1878,6 +1908,21 @@ ctest --test-dir build -j 1
 Para ejecutar `build\hex-core.exe` hace falta `C:\Qt\6.11.3\msvc2022_64\bin` en
 el `PATH`. Al configurar salen dos avisos inofensivos (`WrapVulkanHeaders` y
 `Qt6TaskTree`): son piezas opcionales que no usamos.
+
+## Avisos
+
+`Notices` (`notices.hpp`, en el núcleo; lo crea `HexHost::wireNotices`) decide de qué se
+avisa: una respuesta de más de 15 s (o la que da el agente a un observador), un permiso
+que espera, el Estudio al vaciar la cola y los observadores (los de uno mismo, uno por
+minuto como mucho, y lo de entre medias junto). Lo que paró la persona, no. Se apaga en
+Ajustes › Interfaz (`Settings::notifications`, `system/notifications`).
+
+Los enseña `Background::notify`: el globo de la bandeja (si no hay icono, sale mientras
+dura), `notify-send` en un escritorio de Linux sin ella, y el parpadeo de la barra de
+tareas. Con la ventana delante, solo los de los observadores. Pulsarlo llama a
+`openNotice` de `Main.qml`. Las páginas del móvil abiertas los reciben por el evento
+`notice` (`showNotice`): con el móvil bloqueado no llega nada, porque los avisos de
+verdad del navegador piden HTTPS.
 
 ## Segundo plano y arranque con el sistema
 

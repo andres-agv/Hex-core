@@ -29,6 +29,7 @@ namespace hexcore {
 class ChatSession;
 class ConversationStore;
 class Watchers;
+struct Notice;
 
 // Usar Hex desde el móvil, por la red de casa o por Tailscale: cada forma de
 // llegar tiene su interruptor (`setLanEnabled`, `setTailscaleEnabled`). Con
@@ -125,6 +126,8 @@ public:
     Q_INVOKABLE void optionsChanged();
     // Lo que el agente dejó vigilando: se ve, se para, se reactiva y se borra.
     void setWatchers(Watchers* watchers);
+    // Un aviso (notices.hpp) a las páginas abiertas, como evento `notice`.
+    void notify(const hexcore::Notice& notice);
     // La cuenta con la que se entra; sin ella, se entra sin nada.
     void setAccount(RemoteAccount* account);
     RemoteAccount* account() const { return m_gate.account(); }
@@ -152,6 +155,8 @@ signals:
     void addressesChanged();
     void pairingChanged();
     void devicesChanged();
+    // Alguien acaba de hacer algo desde el móvil.
+    void used();
 
 private:
     struct Client {

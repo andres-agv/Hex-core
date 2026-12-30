@@ -123,6 +123,8 @@ void ChatSession::openConversation(qint64 conversation) {
             QJsonArray messages = roundMessages(rounds);
             QJsonObject last = chatMessage(m.role, m.text, pictures, papers);
             last.insert(QStringLiteral("id"), m.id);
+            if (m.role == QLatin1String("user") && m.note == kNoticeNote)
+                last.insert(QStringLiteral("notice"), true);
             if (!m.thinking.isEmpty())
                 last.insert(QStringLiteral("reasoning_content"), m.thinking);
             messages.append(last);
@@ -307,7 +309,7 @@ void ChatSession::saveTurn(const QString& answer, const QString& note, bool acce
                               QString::fromUtf8(QJsonDocument(m_turn.toolRounds).toJson(QJsonDocument::Compact)));
         if (!accepted && m_turn.userMessage != 0)
             m_store->updateMessage(m_turn.userMessage, m_turn.user.value(QStringLiteral("content")).toString(),
-                                   {}, false);
+                                   m_turn.user.contains(QLatin1String("notice")) ? QString(kNoticeNote) : QString(), false);
         else if (m_turn.userMessage != 0)
             m_store->setInContext(m_turn.userMessage, true);
         // Un fallo se dice; que esto fuera bien no borra el de antes (el

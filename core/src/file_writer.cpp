@@ -31,7 +31,7 @@ FileWriter::FileWriter(QObject* parent) : ConfirmedTool(parent) {}
 
 ToolInfo FileWriter::info() const {
     return {QStringLiteral("write_files"), tr("Create files"),
-            tr("Writes a file where you say (text, Markdown, Word, PDF or code) and offers it under the answer, "
+            tr("Writes a file where you say (text, Markdown, Word, Excel, PDF or code) and offers it under the answer, "
                "also on the phone. It never overwrites anything, and asks you first."),
             true, QStringLiteral("files"), QStringLiteral("save")};
 }
@@ -50,7 +50,7 @@ QJsonArray FileWriter::declarations() const {
                                   {QStringLiteral("properties"),
                                    QJsonObject{{QStringLiteral("path"),
                                                 text(QStringLiteral("Full path of the new file. Its extension is the "
-                                                                    "format: .txt, .md, .docx (Word), .pdf, or the one "
+                                                                    "format: .txt, .md, .docx (Word), .xlsx (Excel), .pdf, or the one "
                                                                     "of a code or data file (.cpp, .py, .html, "
                                                                     ".csv)."))},
                                                {QStringLiteral("content"),
@@ -65,8 +65,10 @@ QJsonArray FileWriter::declarations() const {
 QString FileWriter::instructions() const {
     return QStringLiteral(
         "You can create a document on this computer with create_file: give the full path, with the extension "
-        "of the format (.txt, .md, .docx or .pdf; .txt if the person does not say), and the whole text in "
-        "content. Code and data files keep their real extension (.cpp, .py, .html, .csv), never .txt, and content "
+        "of the format (.txt, .md, .docx, .xlsx or .pdf; .txt if the person does not say), and the whole text in "
+        "content. For an Excel (.xlsx), content is one Markdown table per sheet, under a heading with its name: the "
+        "header is row 1 of the sheet, numbers are plain (1234.5), dates 2026-03-31, and totals are formulas in "
+        "English with commas (=SUM(B2:B9)). Code and data files keep their real extension (.cpp, .py, .html, .csv), never .txt, and content "
         "is their exact text. Call it when the person asks you to write, save or leave a file somewhere; to make a note or "
         "a reminder, write what they told you, and ask what it should say only if they did not say. Nothing is "
         "ever overwritten: if the file exists, choose another name. The file is offered under your answer, "
@@ -109,13 +111,18 @@ bool FileWriter::prepare(const ToolCall& call, const Work&, ToolPermission* ask,
     const bool code = codeFileName(info.fileName(), QString()) == info.fileName();
     const QString format = code ? QStringLiteral("code") : normalizedDocumentFormat(info.suffix());
     if (format.isEmpty()) {
-        *error = QStringLiteral("Error: %1 does not end in a format that can be written: use .txt, .md, .docx or .pdf, "
+        *error = QStringLiteral("Error: %1 does not end in a format that can be written: use .txt, .md, .docx, .xlsx or .pdf, "
                                 "or the extension of a code or data file.")
                      .arg(native(path));
         return false;
     }
     if (content.trimmed().isEmpty()) {
         *error = QStringLiteral("Error: content is empty. Put the whole text of the document in content.");
+        return false;
+    }
+    if (format == QLatin1String("xlsx") && describeWorkbook(content, info.completeBaseName()).isEmpty()) {
+        *error = QStringLiteral("Error: an Excel needs at least one Markdown table in content: | a | b |, then |---|---|, "
+                                "then its rows. Each table is a sheet, named by the heading above it.");
         return false;
     }
     if (content.size() > kMaxChars) {

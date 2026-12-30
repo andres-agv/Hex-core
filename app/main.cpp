@@ -167,6 +167,8 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<hexui::Background> background;
     if (auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0)))
         background = std::make_unique<hexui::Background>(window, settings, hexui::Background::serverName(data));
+    if (background)
+        hexui::connectNotices(engine, *background);
     // Abrir Hex al iniciar sesión, como digan los ajustes (solo si está instalado).
     hexui::SystemStart systemStart(hexui::SystemStart::installedProgram(), hexui::SystemStart::defaultPlace());
     systemStart.follow(settings);

@@ -20,6 +20,8 @@ Item {
     // Las imágenes y los documentos que acompañarán al mensaje siguiente (URL).
     property var attachedImages: []
     property var attachedDocuments: []
+    // Hay un mensaje a medio escribir.
+    readonly property alias drafting: composerBox.drafting
     signal attachRequested(var urls)
     signal imageRemoved(int index)
     signal documentRemoved(int index)

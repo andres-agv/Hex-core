@@ -34,13 +34,27 @@ const int kMaxCallBlocks = 24;
 }
 
 void ChatSession::send(const QString& text, const QStringList& images, const QStringList& documents, bool web) {
-    const QString trimmed = text.trimmed();
+    submit({text, images, documents, web});
+}
+
+bool ChatSession::sendNotice(const QString& text, const QString& asked) {
+    if (!agent() || m_aside || m_state != State::Ready || text.trimmed().isEmpty() || asked.isEmpty())
+        return false;
+    submit({text, {}, {}, false, asked});
+    return true;
+}
+
+void ChatSession::submit(const HeldSend& message) {
+    const auto& [text, images, documents, web, asked] = message;
+    const bool notice = !asked.isEmpty();
+    // Lo que dice un observador puede venir de cualquier sitio: sin marcas del modelo.
+    const QString trimmed = (notice ? defuseMarks(text, modelMarks()) : text).trimmed();
     if (m_aside || m_state != State::Ready || (trimmed.isEmpty() && images.isEmpty() && documents.isEmpty()))
         return;
     // Sin haberlo cargado nunca no se sabe su contexto ni si ve imágenes: se
     // carga y el mensaje sale entonces (`engineReady`).
     if (!m_engine.known()) {
-        m_heldSend = HeldSend{text, images, documents, web};
+        m_heldSend = message;
         wake();
         return;
     }
@@ -92,10 +106,13 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
     m_turn.phase = TurnState::Phase::Preparing;
     m_turn.web = web;
     m_turn.user = chatMessage(QStringLiteral("user"), trimmed, pictures, papers);
+    if (notice)
+        m_turn.user.insert(QStringLiteral("notice"), true);
     {
         ChatEvent started;
         started.type = ChatEvent::Type::TurnStarted;
         started.text = trimmed;
+        started.note = notice ? QString(kNoticeNote) : QString();
         started.images = pictures;
         started.documents = documentLabels(papers);
         tell(started);
@@ -124,7 +141,7 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
         // que haya algo que mandarle al modelo: si Hex muere a media
         // respuesta, al reabrir no se le manda una respuesta vacía.
         m_turn.userMessage = m_store->appendMessage(m_conversation, QStringLiteral("user"), trimmed, stored,
-                                                    storedPapers, {}, false);
+                                                    storedPapers, notice ? QString(kNoticeNote) : QString(), false);
         ChatEvent saved;
         saved.type = ChatEvent::Type::UserStored;
         saved.id = m_turn.userMessage;
@@ -154,6 +171,8 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
         if (!note.isEmpty())
             m_turn.context += (m_turn.context.isEmpty() ? QString() : QStringLiteral("\n\n")) + note;
     }
+    if (notice)
+        m_turn.context += QStringLiteral("(From the app: %1)\n\n").arg(asked);
     // En el agente, cómo van sus observadores: con el mensaje, así que no se
     // pierde al hacer sitio. Llevan texto de fuera: sin marcas del modelo.
     if (agent() && m_agentNote && m_toolBox.any())

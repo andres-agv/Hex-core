@@ -58,6 +58,49 @@ private slots:
         QCOMPARE(watchers.output(id), QStringLiteral("avisado"));
     }
 
+    // Avisa con sus líneas HEX_EVENT, una vez cada una, y queda apuntado con lo
+    // que se le encargó. Tras abrir Hex otra vez no se repite lo ya dicho.
+    void loQueAvisa() {
+        QTemporaryDir dir;
+        const QString data = dir.filePath(QStringLiteral("watchers.db"));
+        qint64 id = 0;
+        {
+            Watchers watchers;
+            QVERIFY(watchers.open(data));
+            QStringList said;
+            connect(&watchers, &Watchers::happened, this, [&](qint64, const QString& what, const QString& text) {
+                said.append(what + QLatin1Char(':') + text);
+            });
+            Watcher w = wanted("la web", QStringLiteral("echo 'HEX_EVENT: uno'; echo 'dice HEX_EVENT: no'; "
+                                                        "echo 'HEX_EVENT:'; echo 'HEX_EVENT: dos  y'; sleep 120"));
+            w.wake = QStringLiteral("Reiníciala");
+            id = watchers.create(w, nullptr);
+            QVERIFY(id);
+            QTRY_COMPARE_WITH_TIMEOUT(said, (QStringList{"event:uno", "event:dos y"}), 20000);
+            QTest::qWait(1500);
+            QCOMPARE(said.size(), 2);
+            QVERIFY(watchers.report(id, 1000).contains(QStringLiteral("dos y")));
+            // El que acaba con un aviso sin salto de línea: también vale.
+            said.clear();
+#ifdef Q_OS_WIN
+            const QString cut = QStringLiteral("[Console]::Write('HEX_EVENT: tres')");
+#else
+            const QString cut = QStringLiteral("printf 'HEX_EVENT: tres'");
+#endif
+            QVERIFY(watchers.create(wanted("corto", cut), nullptr));
+            QTRY_COMPARE_WITH_TIMEOUT(said, (QStringList{"event:tres", "ended:"}), 20000);
+        }
+        Watchers again;
+        int said = 0;
+        connect(&again, &Watchers::happened, this, [&] { ++said; });
+        QVERIFY(again.open(data));
+        QCOMPARE(again.find(id)->wake, QStringLiteral("Reiníciala"));
+        QCOMPARE(again.find(id)->lastEvent, QStringLiteral("dos y"));
+        QVERIFY(again.find(id)->lastEventAt.isValid());
+        QTest::qWait(1500);
+        QCOMPARE(said, 0);
+    }
+
     // Uno de un rato que no acaba nunca: lo corta Hex a su hora, con los
     // procesos que abrió él.
     void cortaASuHoraConSusHijos() {

@@ -38,7 +38,9 @@ Item {
             required property int index
             required property string role
             required property string text
-            readonly property bool mine: role === "user"
+            required property string note
+            // Lo que avisa un observador no lo escribió la persona.
+            readonly property bool mine: role === "user" && note !== "watcher"
             // El trozo de este mensaje: él y la respuesta que le sigue.
             readonly property bool reading: rail.current >= index && rail.current <= index + 1
             visible: mine

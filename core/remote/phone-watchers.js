@@ -67,7 +67,9 @@ function watcherRow(parent, w) {
   };
   if (w.state === "active") { if (!w.stopping) act("stop", t("watchStop")); }
   else { act("resume", t("watchResume")); act("delete", t("watchDelete")); }
-  parent.appendChild(row(w.name, [w.purpose !== w.name ? w.purpose : "", watcherState(w)].filter(Boolean).join("\n"),
+  parent.appendChild(row(w.name, [w.purpose !== w.name ? w.purpose : "", watcherState(w),
+                                  w.lastEvent ? t("watchLast").replace("%1", w.lastEvent) : "",
+                                  w.wake ? t("watchThen").replace("%1", w.wake) : ""].filter(Boolean).join("\n"),
                          buttons, "watch"));
   const out = el("details", "watch-output");
   out.appendChild(el("summary", "", t("watchOutput")));
@@ -85,6 +87,21 @@ function watcherRow(parent, w) {
   };
   parent.appendChild(out);
 }
+
+// Un aviso de Hex (ver hexcore::Notices). Lo de esta conversación ya se está
+// viendo; de lo demás, un cartel que al pulsarlo lleva a ella. Con la página
+// detrás, en el título de la pestaña. Con el móvil bloqueado no llega nada: el
+// navegador corta la página, y los avisos de verdad piden HTTPS.
+const plainTitle = document.title;
+function showNotice(n) {
+  if (navigator.vibrate) navigator.vibrate(120);
+  if (document.hidden) document.title = "● " + n.title;
+  const seen = !document.hidden && (n.kind === "answer" || n.kind === "permission");
+  if (seen && n.conversation === conversations.current) return;
+  flash(n.title + (n.text ? " · " + n.text : ""), 8000,
+        n.conversation ? () => post("/api/open", { id: n.conversation }) : null);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = plainTitle; });
 
 // La hoja solo se rehace si algo cambió: si no, cada estado cerraría la salida
 // que se está leyendo.

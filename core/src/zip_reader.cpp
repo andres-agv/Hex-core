@@ -1,5 +1,6 @@
 #include "zip_reader.hpp"
 
+#include <QBuffer>
 #include <QDir>
 #include <QFileInfo>
 #include <QRegularExpression>
@@ -177,7 +178,7 @@ bool ZipReader::open(const QString& path) {
     return true;
 }
 
-bool ZipReader::copy(const Entry& entry, QFile* out, const std::function<bool()>& stopped) {
+bool ZipReader::copy(const Entry& entry, QIODevice* out, const std::function<bool()>& stopped) {
     if (!m_file.seek(entry.offset))
         return false;
     const QByteArray local = m_file.read(30);
@@ -231,6 +232,15 @@ bool ZipReader::copy(const Entry& entry, QFile* out, const std::function<bool()>
     // Un fichero vacío comprimido no trae nada que leer.
     ended = ended || (entry.size == 0 && entry.packed == 0);
     return ok && ended && made == entry.size && quint32(crc) == entry.crc;
+}
+
+QByteArray ZipReader::read(const Entry& entry, qint64 most) {
+    QByteArray bytes;
+    QBuffer out(&bytes);
+    out.open(QIODevice::WriteOnly);
+    if (entry.size > most || !copy(entry, &out, {}))
+        return {};
+    return bytes;
 }
 
 bool ZipReader::extract(const Entry& entry, const QString& path, const std::function<bool()>& stopped) {

@@ -89,7 +89,9 @@ ColumnLayout {
         height: running.rowHeight
         text: modelData.name
         Accessible.name: qsTr("%1. %2. Show its output").arg(text).arg(status.text)
-        ToolTip.text: modelData.purpose !== "" ? modelData.purpose : modelData.command
+        ToolTip.text: [modelData.purpose !== "" ? modelData.purpose : modelData.command,
+                       modelData.lastEvent ? qsTr("Last warning: %1").arg(modelData.lastEvent) : "",
+                       modelData.wake ? qsTr("Then the agent will: %1").arg(modelData.wake) : ""].filter(t => t !== "").join("\n")
         ToolTip.visible: hovered
         ToolTip.delay: 600
         onClicked: running.logRequested(modelData.log)

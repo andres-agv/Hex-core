@@ -58,6 +58,30 @@ private slots:
         QVERIFY(!hexui::Background::askToShow(hexui::Background::serverName(QDir(dir.filePath(QStringLiteral("otra"))))));
     }
 
+    // Los avisos: con la ventana delante solo los de los observadores, y pulsar
+    // uno la abre. Usar la ventana se cuenta.
+    void avisaSiNoSeEstaMirando() {
+        QTemporaryDir dir;
+        hexcore::Settings settings;
+        settings.open(dir.filePath(QStringLiteral("settings.ini")));
+        QVERIFY(settings.notifications());
+        QQuickWindow window;
+        window.resize(300, 200);
+        window.show();
+        window.requestActivate();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        hexui::Background background(&window, settings, hexui::Background::serverName(QDir(dir.path())));
+        QSignalSpy used(&background, &hexui::Background::used);
+        QTest::mouseClick(&window, Qt::LeftButton, {}, QPoint(20, 20));
+        QCOMPARE(used.size(), 1);
+        const hexcore::Notice answer{QStringLiteral("answer"), QStringLiteral("Prueba de Hex"), QStringLiteral("Una respuesta"), 0};
+        if (QTest::qWaitForWindowActive(&window, 2000))
+            QVERIFY(!background.notify(answer));
+        window.hide();
+        if (background.hasTray())
+            QVERIFY(background.notify(answer));
+    }
+
     void abrirAlIniciarSeApuntaYSeQuita() {
         QTemporaryDir dir;
 #if defined(Q_OS_WIN)

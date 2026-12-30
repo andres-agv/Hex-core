@@ -40,6 +40,7 @@ class Settings : public QObject {
     Q_PROPERTY(QString accent READ accent WRITE setAccent NOTIFY accentChanged)
     Q_PROPERTY(bool webAllowed READ webAllowed WRITE setWebAllowed NOTIFY webAllowedChanged)
     Q_PROPERTY(bool startWithSystem READ startWithSystem WRITE setStartWithSystem NOTIFY startWithSystemChanged)
+    Q_PROPERTY(bool notifications READ notifications WRITE setNotifications NOTIFY notificationsChanged)
     Q_PROPERTY(bool keepInBackground READ keepInBackground WRITE setKeepInBackground NOTIFY keepInBackgroundChanged)
     Q_PROPERTY(bool memoryEnabled READ memoryEnabled WRITE setMemoryEnabled NOTIFY memoryEnabledChanged)
     Q_PROPERTY(bool lanAccess READ lanAccess WRITE setLanAccess NOTIFY lanAccessChanged)
@@ -150,6 +151,9 @@ public:
     // Que cerrar la ventana la esconda y Hex siga (el móvil, el motor
     // prestado), con su icono junto al reloj. Encendido de entrada.
     bool keepInBackground() const { return m_keepInBackground; }
+    // Avisar por el sistema de lo que pasa sin que se esté mirando (notices.hpp).
+    bool notifications() const { return m_notifications; }
+    void setNotifications(bool on);
     void setKeepInBackground(bool on);
 
     // Las herramientas del modo agente que la persona tiene encendidas (sus
@@ -304,6 +308,7 @@ signals:
     void webAllowedChanged();
     void startWithSystemChanged();
     void keepInBackgroundChanged();
+    void notificationsChanged();
     void agentOverridesChanged();
     void memoryEnabledChanged();
     void lanAccessChanged();
@@ -344,6 +349,7 @@ private:
     bool m_webAllowed = true;
     bool m_startWithSystem = true;
     bool m_keepInBackground = true;
+    bool m_notifications = true;
     bool m_agentToolsChosen = false;
     QStringList m_agentTools;
     QJsonObject m_agentOverrides;    // nombre del fichero → bloque

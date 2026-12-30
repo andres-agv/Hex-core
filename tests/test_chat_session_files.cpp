@@ -368,10 +368,10 @@ private slots:
         }
         {
             ChatSession chat;
-            QVERIFY(createFile(chat, {{"path", dir.filePath("hoja.xlsx")}, {"content", "a"}}, false));
+            QVERIFY(createFile(chat, {{"path", dir.filePath("hoja.pptx")}, {"content", "a"}}, false));
             QVERIFY(QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 20000));
-            QVERIFY2(textAt(chat, 1).contains(QStringLiteral("use .txt, .md, .docx or .pdf")), qPrintable(textAt(chat, 1)));
-            QVERIFY(!QFileInfo::exists(dir.filePath("hoja.xlsx")));
+            QVERIFY2(textAt(chat, 1).contains(QStringLiteral("use .txt, .md, .docx, .xlsx or .pdf")), qPrintable(textAt(chat, 1)));
+            QVERIFY(!QFileInfo::exists(dir.filePath("hoja.pptx")));
         }
         {
             ChatSession chat;

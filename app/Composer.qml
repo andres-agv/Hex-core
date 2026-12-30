@@ -68,7 +68,7 @@ Rectangle {
         title: qsTr("Choose files")
         fileMode: FileDialog.OpenFiles
         nameFilters: (composerBox.chat.vision ? [qsTr("Images") + " (*.png *.jpg *.jpeg *.bmp *.gif *.webp)"] : [])
-            .concat([qsTr("Documents") + " (*.pdf *.txt *.md *.csv *.json *.log *.zip)", qsTr("All files") + " (*)"])
+            .concat([qsTr("Documents") + " (*.pdf *.docx *.xlsx *.txt *.md *.csv *.json *.log *.zip)", qsTr("All files") + " (*)"])
         onAccepted: {
             composerBox.chat.wake()
             composerBox.attachRequested(selectedFiles)
@@ -82,6 +82,8 @@ Rectangle {
     color: Theme.card
     border.width: 1
     // Esperando permiso: la pregunta va arriba, en la propia caja, que crece.
+    // Hay algo escrito sin mandar.
+    readonly property bool drafting: input.text.trim() !== "" || attachedImages.length > 0 || attachedDocuments.length > 0
     readonly property bool asking: chat.permission.tool !== undefined
     border.color: input.activeFocus ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.45) : Theme.surfaceHover
 
@@ -280,8 +282,8 @@ Rectangle {
                 implicitHeight: 34
                 enabled: composerBox.chat.state === ChatSession.Ready && !composerBox.chat.aside
                 // Documentos siempre; imágenes, solo con un modelo que ve.
-                readonly property string hint: composerBox.chat.vision ? qsTr("Attach images, PDF or text")
-                                                           : qsTr("Attach PDF or text")
+                readonly property string hint: composerBox.chat.vision ? qsTr("Attach images, PDF, Word, Excel or text")
+                                                           : qsTr("Attach PDF, Word, Excel or text")
                 Accessible.name: hint
                 ToolTip.text: hint
                 ToolTip.visible: hovered

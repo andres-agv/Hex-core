@@ -37,7 +37,7 @@ private slots:
         QVERIFY(sendButton && attach);
         // Adjuntar es el +.
         QVERIFY(attach->property("visible").toBool());
-        QCOMPARE(attach->property("hint").toString(), QStringLiteral("Adjuntar imágenes, PDF o texto"));
+        QCOMPARE(attach->property("hint").toString(), QStringLiteral("Adjuntar imágenes, PDF, Word, Excel o texto"));
         QVERIFY(!sendButton->property("enabled").toBool());
 
         // Elegir ficheros deja las imágenes listas, y con ellas solas ya se puede enviar.
@@ -89,7 +89,7 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         // Documentos sí se pueden adjuntar; una imagen se ignora.
         QVERIFY(window->findChild<QObject*>("attach")->property("visible").toBool());
-        QCOMPARE(window->findChild<QObject*>("attach")->property("hint").toString(), QStringLiteral("Adjuntar PDF o texto"));
+        QCOMPARE(window->findChild<QObject*>("attach")->property("hint").toString(), QStringLiteral("Adjuntar PDF, Word, Excel o texto"));
         QVERIFY(QMetaObject::invokeMethod(window, "attach",
                                           Q_ARG(QVariant, QStringList{QStringLiteral("file:///C:/x/foto.PNG")})));
         QVERIFY(window->property("attachedImages").toStringList().isEmpty());

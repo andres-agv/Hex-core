@@ -18,6 +18,7 @@
 #include "hexcore/conversation_store.hpp"
 #include "hexcore/document.hpp"
 #include "hexcore/file_preview.hpp"
+#include "office_text.hpp"
 
 namespace hexcore {
 
@@ -36,7 +37,10 @@ QString cleanPath(const QString& pathOrUrl) {
     return local.isEmpty() ? QString() : QDir::cleanPath(QFileInfo(local).absoluteFilePath());
 }
 
-bool isPdf(const QString& path) { return path.endsWith(QLatin1String(".pdf"), Qt::CaseInsensitive); }
+// Un PDF, un Word o un Excel: se lee su texto, pero no se escribe encima.
+bool onlyRead(const QString& path) {
+    return path.endsWith(QLatin1String(".pdf"), Qt::CaseInsensitive) || detail::isOfficeName(path);
+}
 
 // Cómo está escrito un fichero de texto, para escribirlo igual.
 struct Encoding {
@@ -156,7 +160,7 @@ QString Desk::add(const QString& pathOrUrl) {
         return {};
     QString text, why;
     if (!read(path, &text, &why))
-        return tr("%1 is not a text file. The desk works with text and Markdown files, and reads PDF files.")
+        return tr("%1 is not a text file. The desk works with text and Markdown files, and reads PDF, Word and Excel files.")
             .arg(info.fileName());
     Entry entry{path};
     look(entry);
@@ -222,7 +226,7 @@ void Desk::refresh() {
 void Desk::look(Entry& entry) const {
     const QFileInfo info(entry.path);
     entry.modified = info.lastModified();
-    entry.editable = !isPdf(entry.path);
+    entry.editable = !onlyRead(entry.path);
     QString text, why;
     if (!read(entry.path, &text, &why)) {
         entry.words = 0;
@@ -314,7 +318,7 @@ bool Desk::editable(const QString& path) const {
 }
 
 bool Desk::read(const QString& path, QString* text, QString* why) const {
-    if (isPdf(path)) {
+    if (onlyRead(path)) {
         Document document;
         if (!loadDocument(path, &document, why))
             return false;
@@ -337,7 +341,7 @@ bool Desk::write(const QString& path, const QString& text, QString* version, QSt
         return false;
     QString old;
     Encoding encoding;
-    if (isPdf(path) || !decode(before, &old, &encoding)) {
+    if (onlyRead(path) || !decode(before, &old, &encoding)) {
         *why = QStringLiteral("it can only be read");
         return false;
     }
@@ -386,8 +390,8 @@ bool Desk::create(const QString& name, const QString& text, QString* path, QStri
     const QString target = freeName(name, why);
     if (target.isEmpty())
         return false;
-    if (isPdf(target)) {
-        *why = QStringLiteral("a PDF cannot be written here: use a text or Markdown name");
+    if (onlyRead(target)) {
+        *why = QStringLiteral("a PDF, a Word or an Excel cannot be written here: use a text or Markdown name");
         return false;
     }
     if (!QDir().mkpath(QFileInfo(target).absolutePath()) || !writeBytes(target, text.toUtf8(), why))

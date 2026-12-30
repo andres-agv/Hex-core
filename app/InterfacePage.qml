@@ -3,8 +3,8 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import HexCore.Backend
 
-// Configuración › Interfaz: tema, color de acento e idioma, y cómo arranca y
-// se cierra Hex. Todo se aplica al momento.
+// Configuración › Interfaz: tema, color de acento e idioma, cómo arranca y se
+// cierra Hex y si avisa. Todo se aplica al momento.
 SettingsPage {
     id: page
     required property AppSettings settings
@@ -98,6 +98,20 @@ SettingsPage {
                 text: qsTr("Keep running when the window is closed")
                 on: page.settings.keepInBackground
                 onClicked: page.settings.keepInBackground = !page.settings.keepInBackground
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: qsTr("Notifications")
+        SettingRow {
+            title: qsTr("Notify me")
+            description: qsTr("When a long answer ends, the agent needs your permission, the Studio finishes or a watcher sees something. Nothing appears for what you already have in front of you.")
+            HxSwitch {
+                objectName: "settingsNotifications"
+                text: qsTr("Notify me")
+                on: page.settings.notifications
+                onClicked: page.settings.notifications = !page.settings.notifications
             }
         }
     }

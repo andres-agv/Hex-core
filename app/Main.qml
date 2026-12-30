@@ -275,6 +275,15 @@ ApplicationWindow {
         attachedImages = images
     }
 
+    // Con un mensaje a medias, el agente no cambia de conversación por su cuenta.
+    readonly property bool drafting: conversationView.drafting
+    // Se pulsó un aviso (`Background`): a donde pasó lo que decía.
+    function openNotice(kind, conversation) {
+        showSettings = false
+        studioState.open = kind === "studio"
+        if (conversation > 0 && conversation !== chat.currentConversation)
+            chat.openConversation(conversation)
+    }
     // La dirección `file:` de una ruta del equipo.
     function localFile(path) {
         return Helpers.localFile(path)
@@ -537,6 +546,7 @@ ApplicationWindow {
                             Layout.fillHeight: true
                         }
                         ConversationView {
+                            id: conversationView
                             visible: !studioState.open
                             onStudioRequested: studioState.open = true
                             chat: window.chat

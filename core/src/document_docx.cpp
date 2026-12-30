@@ -270,13 +270,13 @@ QByteArray docxNumbering(const QList<QPair<bool, int>>& nums) {
                            .arg(bullets[level % 3])
                            .arg(left);
             else
-                out += QStringLiteral("<w:lvl w:ilvl=\"%1\"><w:start w:val=\"1\"/><w:numFmt w:val=\"%2\"/>"
-                                      "<w:lvlText w:val=\"%%3.\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"%4\" "
-                                      "w:hanging=\"360\"/></w:pPr></w:lvl>")
-                           .arg(level)
-                           .arg(QLatin1String(ordered[level % 3]))
-                           .arg(level + 1)
-                           .arg(left);
+                // Su «%1.» va aparte: seguido, `arg` lo tomaba por un hueco suyo y
+                // Word numeraba «720.» toda la lista.
+                out += QStringLiteral("<w:lvl w:ilvl=\"%1\"><w:start w:val=\"1\"/><w:numFmt w:val=\"%2\"/>")
+                           .arg(QString::number(level), QLatin1String(ordered[level % 3])) +
+                       QStringLiteral("<w:lvlText w:val=\"%") + QString::number(level + 1) +
+                       QStringLiteral(".\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"%1\" w:hanging=\"360\"/>"
+                                      "</w:pPr></w:lvl>").arg(left);
         }
         out += QStringLiteral("</w:abstractNum>");
     }

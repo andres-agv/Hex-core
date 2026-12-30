@@ -8,6 +8,7 @@
 #include <QStringDecoder>
 #include <QTemporaryFile>
 
+#include "office_text.hpp"
 #include "zip_reader.hpp"
 
 namespace hexcore {
@@ -69,9 +70,24 @@ bool loadZip(const QString& path, Document* document, QString* error) {
     return !document->text.isEmpty() || fail(error, tr("Could not open the ZIP: %1").arg(why));
 }
 
+bool isOffice(const QString& name, const QByteArray& start) {
+    return detail::isOfficeName(name) && start.startsWith(QByteArray("PK\x03\x04", 4));
+}
+
+bool loadOffice(const QString& path, Document* document, QString* error) {
+    QString why;
+    document->text = tidy(detail::officeText(path, &why));
+    if (!why.isEmpty())
+        return fail(error, tr("Could not read the Office document: %1").arg(why));
+    return !document->text.isEmpty() || fail(error, tr("The document has no text: it may only have images."));
+}
+
 bool loadText(QIODevice& device, Document* document, QString* error) {
     const QByteArray bytes = device.read(kMaxBytes);
     QString text;
+    if (detail::isOldOffice(bytes))
+        return fail(error, tr("It is an old Office document (.doc, .xls) or it has a password. Save it as .docx or "
+                              ".xlsx, without a password."));
     if (const auto encoding = QStringConverter::encodingForData(bytes)) {
         text = QStringDecoder(*encoding).decode(bytes);
     } else {
@@ -99,17 +115,20 @@ bool loadDocument(const QString& path, Document* document, QString* error) {
         return fail(error, tr("Could not open the document: %1").arg(file.errorString()));
     if (isZip(path, file.peek(4)))
         return loadZip(path, document, error);
+    if (isOffice(path, file.peek(4)))
+        return loadOffice(path, document, error);
     return file.peek(5) == "%PDF-" ? loadPdf(file, document, error) : loadText(file, document, error);
 }
 
 bool loadDocumentData(const QString& name, const QByteArray& bytes, Document* document, QString* error) {
     *document = {};
     document->name = name;
-    if (isZip(name, bytes)) {
+    if (isZip(name, bytes) || isOffice(name, bytes)) {
         QTemporaryFile file;
         if (!file.open() || file.write(bytes) != bytes.size() || !file.flush())
             return fail(error, tr("Could not open the document: %1").arg(file.errorString()));
-        return loadZip(file.fileName(), document, error);
+        return isZip(name, bytes) ? loadZip(file.fileName(), document, error)
+                                  : loadOffice(file.fileName(), document, error);
     }
     QBuffer buffer;
     buffer.setData(bytes);

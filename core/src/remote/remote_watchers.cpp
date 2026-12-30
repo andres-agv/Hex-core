@@ -6,6 +6,7 @@
 #include <QJsonDocument>
 #include <QTcpSocket>
 
+#include "hexcore/notices.hpp"
 #include "hexcore/remote/remote_server.hpp"
 #include "hexcore/watchers.hpp"
 
@@ -18,6 +19,13 @@ void RemoteServer::setWatchers(Watchers* watchers) {
     if (watchers)
         connect(watchers, &Watchers::changed, this, &RemoteServer::optionsChanged);
     optionsChanged();
+}
+
+void RemoteServer::notify(const Notice& notice) {
+    broadcast("notice", {{QStringLiteral("kind"), notice.kind},
+                         {QStringLiteral("title"), notice.title},
+                         {QStringLiteral("text"), notice.text},
+                         {QStringLiteral("conversation"), double(notice.conversation)}});
 }
 
 QJsonObject RemoteServer::watchersJson() const {

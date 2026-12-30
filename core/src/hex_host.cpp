@@ -40,6 +40,7 @@ HexHost::HexHost(ChatSession& chat, Settings& settings, memory::MemoryService* m
     wireRemote();
     wireSharing();
     wireStudio();
+    wireNotices();
     if (m_remote)
         wirePhoneOptions(*m_remote, m_chat, m_settings, m_models, m_link);
 }

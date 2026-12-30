@@ -29,7 +29,9 @@ function renderMessage(i) {
       m.documents.forEach(d => chips.appendChild(el("span", "chip", d)));
       fresh.appendChild(chips);
     }
-    if (m.text) fresh.appendChild(el("div", "bubble", m.text));
+    // Lo que avisa un observador no lo escribió la persona: sin burbuja.
+    if (m.note === "watcher") { fresh.className = "msg model"; fresh.appendChild(el("div", "watch-says", m.text)); }
+    else if (m.text) fresh.appendChild(el("div", "bubble", m.text));
   } else {
     const last = i === messages.length - 1 && state.state === "generating";
     if (m.activity) {

@@ -200,7 +200,7 @@
 <context>
     <name>ChatIndex</name>
     <message>
-        <location filename="../ChatIndex.qml" line="93"/>
+        <location filename="../ChatIndex.qml" line="95"/>
         <source>(image or file)</source>
         <translation>(imagen o archivo)</translation>
     </message>
@@ -287,7 +287,7 @@
 <context>
     <name>Composer</name>
     <message>
-        <location filename="../Composer.qml" line="255"/>
+        <location filename="../Composer.qml" line="257"/>
         <source>Pasted text</source>
         <translation>Texto pegado</translation>
     </message>
@@ -357,102 +357,110 @@
         <translation>Todos los ficheros</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="124"/>
+        <location filename="../Composer.qml" line="126"/>
         <source>The Studio is generating: you can write again when it finishes.</source>
         <translation>El Estudio está generando: podrás escribir cuando acabe.</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="134"/>
+        <location filename="../Composer.qml" line="136"/>
         <source>See it</source>
         <translation>Verlo</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="178"/>
+        <location filename="../Composer.qml" line="180"/>
         <source>Remove image</source>
         <translation>Quitar la imagen</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="283"/>
         <source>Attach images, PDF or text</source>
-        <translation>Adjuntar imágenes, PDF o texto</translation>
+        <translation type="vanished">Adjuntar imágenes, PDF o texto</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="284"/>
         <source>Attach PDF or text</source>
-        <translation>Adjuntar PDF o texto</translation>
+        <translation type="vanished">Adjuntar PDF o texto</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="216"/>
+        <location filename="../Composer.qml" line="218"/>
         <source>Write a message</source>
         <translation>Escribe un mensaje</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="217"/>
+        <location filename="../Composer.qml" line="219"/>
         <source>Enter sends, Shift+Enter adds a line.</source>
         <translation>Intro envía; Mayús+Intro añade una línea.</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="314"/>
+        <location filename="../Composer.qml" line="285"/>
+        <source>Attach images, PDF, Word, Excel or text</source>
+        <translation>Adjuntar imágenes, PDF, Word, Excel o texto</translation>
+    </message>
+    <message>
+        <location filename="../Composer.qml" line="286"/>
+        <source>Attach PDF, Word, Excel or text</source>
+        <translation>Adjuntar PDF, Word, Excel o texto</translation>
+    </message>
+    <message>
+        <location filename="../Composer.qml" line="316"/>
         <source>Permissions: accept the safe ones</source>
         <translation>Permisos: aceptar lo seguro</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="315"/>
+        <location filename="../Composer.qml" line="317"/>
         <source>Permissions: always ask</source>
         <translation>Permisos: preguntar siempre</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="342"/>
+        <location filename="../Composer.qml" line="344"/>
         <source>Automatic</source>
         <translation>Automático</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="359"/>
+        <location filename="../Composer.qml" line="361"/>
         <source>Permissions of the agent</source>
         <translation>Permisos del agente</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="366"/>
+        <location filename="../Composer.qml" line="368"/>
         <source>Always ask</source>
         <translation>Preguntar siempre</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="367"/>
+        <location filename="../Composer.qml" line="369"/>
         <source>Every change waits for your yes.</source>
         <translation>Cada cambio espera a que digas que sí.</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="374"/>
+        <location filename="../Composer.qml" line="376"/>
         <source>Accept the safe ones</source>
         <translation>Aceptar lo seguro</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="375"/>
+        <location filename="../Composer.qml" line="377"/>
         <source>Commands not marked in red and new files run on their own. Deleting, moving, closing programs, red commands and administrator ones still ask.</source>
         <translation>Los comandos que no salen en rojo y los ficheros nuevos se hacen solos. Borrar, mover, cerrar programas, los comandos en rojo y los de administrador siguen preguntando.</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="391"/>
+        <location filename="../Composer.qml" line="393"/>
         <source>Thinking: %1</source>
         <translation>Pensar: %1</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="396"/>
+        <location filename="../Composer.qml" line="398"/>
         <source>How much the model reasons before it answers</source>
         <translation>Cuánto razona el modelo antes de contestar</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="435"/>
+        <location filename="../Composer.qml" line="437"/>
         <source>Thinking before answering</source>
         <translation>Pensar antes de contestar</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="465"/>
+        <location filename="../Composer.qml" line="467"/>
         <source>Send</source>
         <translation>Enviar</translation>
     </message>
     <message>
-        <location filename="../Composer.qml" line="476"/>
+        <location filename="../Composer.qml" line="478"/>
         <source>Stop</source>
         <translation>Parar</translation>
     </message>
@@ -697,47 +705,47 @@
 <context>
     <name>ConversationView</name>
     <message>
-        <location filename="../ConversationView.qml" line="201"/>
+        <location filename="../ConversationView.qml" line="203"/>
         <source>Go to the latest message</source>
         <translation>Ir al último mensaje</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="41"/>
+        <location filename="../ConversationView.qml" line="43"/>
         <source>Good morning</source>
         <translation>Buenos días</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="42"/>
+        <location filename="../ConversationView.qml" line="44"/>
         <source>Good afternoon</source>
         <translation>Buenas tardes</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="42"/>
+        <location filename="../ConversationView.qml" line="44"/>
         <source>Good evening</source>
         <translation>Buenas noches</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="44"/>
+        <location filename="../ConversationView.qml" line="46"/>
         <source>%1, %2</source>
         <translation>%1, %2</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="79"/>
+        <location filename="../ConversationView.qml" line="81"/>
         <source>Conversations are not being saved: %1</source>
         <translation>Las conversaciones no se están guardando: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="91"/>
+        <location filename="../ConversationView.qml" line="93"/>
         <source>Older messages the model only knows from its summary, to fit its context: %1</source>
         <translation>Mensajes antiguos que el modelo ya solo conoce por su resumen, para caber en su contexto: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="92"/>
+        <location filename="../ConversationView.qml" line="94"/>
         <source>Older messages no longer sent to the model, to fit its context: %1</source>
         <translation>Mensajes antiguos que ya no se envían al modelo, para caber en su contexto: %1</translation>
     </message>
     <message>
-        <location filename="../ConversationView.qml" line="247"/>
+        <location filename="../ConversationView.qml" line="249"/>
         <source>Little context left: the oldest turns will stop being sent to the model to make room.</source>
         <translation>Queda poco contexto: los turnos más antiguos dejarán de enviarse al modelo para hacer sitio.</translation>
     </message>
@@ -1730,6 +1738,22 @@
         <translation>El móvil y el motor prestado siguen funcionando. Para salir, usa el icono junto al reloj.</translation>
     </message>
     <message>
+        <location filename="../InterfacePage.qml" line="106"/>
+        <source>Notifications</source>
+        <translation>Avisos</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml" line="108"/>
+        <location filename="../InterfacePage.qml" line="112"/>
+        <source>Notify me</source>
+        <translation>Avisarme</translation>
+    </message>
+    <message>
+        <location filename="../InterfacePage.qml" line="109"/>
+        <source>When a long answer ends, the agent needs your permission, the Studio finishes or a watcher sees something. Nothing appears for what you already have in front of you.</source>
+        <translation>Cuando acaba una respuesta larga, el agente necesita tu permiso, el Estudio termina o un observador ve algo. De lo que ya tienes delante no se avisa.</translation>
+    </message>
+    <message>
         <location filename="../InterfacePage.qml" line="13"/>
         <source>Appearance</source>
         <translation>Aspecto</translation>
@@ -2463,17 +2487,17 @@
         <translation>Error: %1</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="322"/>
+        <location filename="../MessageItem.qml" line="324"/>
         <source>Reading…</source>
         <translation>Leyendo…</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="555"/>
+        <location filename="../MessageItem.qml" line="562"/>
         <source>Copied</source>
         <translation>Copiado</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="555"/>
+        <location filename="../MessageItem.qml" line="562"/>
         <source>Copy the answer</source>
         <translation>Copiar la respuesta</translation>
     </message>
@@ -2498,17 +2522,17 @@
         <translation>Puesto en la mesa</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="625"/>
+        <location filename="../MessageItem.qml" line="632"/>
         <source>Put it on the desk</source>
         <translation>Pasarlo a la mesa</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="625"/>
+        <location filename="../MessageItem.qml" line="632"/>
         <source>Put all %1 on the desk</source>
         <translation>Pasar los %1 a la mesa</translation>
     </message>
     <message>
-        <location filename="../MessageItem.qml" line="630"/>
+        <location filename="../MessageItem.qml" line="637"/>
         <source>Go on working on it with Hex, without downloading it</source>
         <translation>Seguir trabajando en ello con Hex, sin descargarlo</translation>
     </message>
@@ -2812,17 +2836,17 @@
 <context>
     <name>PanelDesk</name>
     <message>
-        <location filename="../PanelDesk.qml" line="106"/>
+        <location filename="../PanelDesk.qml" line="107"/>
         <source>Unpacking…</source>
         <translation>Descomprimiendo…</translation>
     </message>
     <message>
-        <location filename="../PanelDesk.qml" line="257"/>
+        <location filename="../PanelDesk.qml" line="258"/>
         <source>Show</source>
         <translation>Ver</translation>
     </message>
     <message>
-        <location filename="../PanelDesk.qml" line="258"/>
+        <location filename="../PanelDesk.qml" line="259"/>
         <source>Open this version beside the file, to read it</source>
         <translation>Abrir esta versión al lado del fichero, para leerla</translation>
     </message>
@@ -2832,77 +2856,81 @@
         <translation>Añadir ficheros a la mesa</translation>
     </message>
     <message>
-        <location filename="../PanelDesk.qml" line="54"/>
         <source>Text, Markdown, PDF and ZIP</source>
-        <translation>Texto, Markdown, PDF y ZIP</translation>
+        <translation type="vanished">Texto, Markdown, PDF y ZIP</translation>
     </message>
     <message>
-        <location filename="../PanelDesk.qml" line="55"/>
+        <location filename="../PanelDesk.qml" line="54"/>
+        <source>Text, Markdown, PDF, Word, Excel and ZIP</source>
+        <translation>Texto, Markdown, PDF, Word, Excel y ZIP</translation>
+    </message>
+    <message>
+        <location filename="../PanelDesk.qml" line="56"/>
         <source>All files</source>
         <translation>Todos los ficheros</translation>
     </message>
     <message>
-        <location filename="../PanelDesk.qml" line="79"/>
+        <location filename="../PanelDesk.qml" line="80"/>
         <source>Files to work on with Hex</source>
         <translation>Ficheros para trabajar con Hex</translation>
     </message>
     <message>
-        <location filename="../PanelDesk.qml" line="87"/>
+        <location filename="../PanelDesk.qml" line="88"/>
         <source>Add files</source>
         <translation>Añadir ficheros</translation>
     </message>
     <message>
-        <location filename="../PanelDesk.qml" line="97"/>
+        <location filename="../PanelDesk.qml" line="98"/>
         <source>Put here the files you want to work on in this conversation: chapters, notes, documentation. Hex sees their titles, reads what it needs and changes only the piece you ask for, keeping every previous version. You can also drop them here.</source>
         <translation>Pon aquí los ficheros con los que quieres trabajar en esta conversación: capítulos, notas, documentación. Hex ve sus títulos, lee lo que necesita y cambia solo el trozo que le pides, guardando cada versión anterior. También puedes soltarlos aquí.</translation>
     </message>
     <message>
-        <location filename="../PanelDesk.qml" line="140"/>
+        <location filename="../PanelDesk.qml" line="141"/>
         <source>%1, open it</source>
         <translation>%1, abrirlo</translation>
     </message>
     <message>
-        <location filename="../PanelDesk.qml" line="170"/>
+        <location filename="../PanelDesk.qml" line="171"/>
         <source>1 word</source>
         <translation>1 palabra</translation>
     </message>
     <message>
-        <location filename="../PanelDesk.qml" line="170"/>
+        <location filename="../PanelDesk.qml" line="171"/>
         <source>%1 words</source>
         <translation>%1 palabras</translation>
     </message>
     <message>
-        <location filename="../PanelDesk.qml" line="171"/>
+        <location filename="../PanelDesk.qml" line="172"/>
         <source>read only</source>
         <translation>solo lectura</translation>
     </message>
     <message>
-        <location filename="../PanelDesk.qml" line="182"/>
+        <location filename="../PanelDesk.qml" line="183"/>
         <source>Versions</source>
         <translation>Versiones</translation>
     </message>
     <message>
-        <location filename="../PanelDesk.qml" line="189"/>
+        <location filename="../PanelDesk.qml" line="190"/>
         <source>Take it off the desk (the file stays where it is)</source>
         <translation>Quitarlo de la mesa (el fichero se queda donde está)</translation>
     </message>
     <message>
-        <location filename="../PanelDesk.qml" line="227"/>
+        <location filename="../PanelDesk.qml" line="228"/>
         <source>Previous versions of %1</source>
         <translation>Versiones anteriores de %1</translation>
     </message>
     <message>
-        <location filename="../PanelDesk.qml" line="236"/>
+        <location filename="../PanelDesk.qml" line="237"/>
         <source>No version kept yet: one is kept before every change Hex makes.</source>
         <translation>Aún no hay ninguna: se guarda una antes de cada cambio que hace Hex.</translation>
     </message>
     <message>
-        <location filename="../PanelDesk.qml" line="251"/>
+        <location filename="../PanelDesk.qml" line="252"/>
         <source>%1 KB</source>
         <translation>%1 KB</translation>
     </message>
     <message>
-        <location filename="../PanelDesk.qml" line="270"/>
+        <location filename="../PanelDesk.qml" line="271"/>
         <source>Go back to it</source>
         <translation>Volver a ella</translation>
     </message>
@@ -3660,27 +3688,37 @@
         <translation>%1. %2. Ver su salida</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="138"/>
+        <location filename="../RunningTasks.qml" line="93"/>
+        <source>Last warning: %1</source>
+        <translation>Último aviso: %1</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="94"/>
+        <source>Then the agent will: %1</source>
+        <translation>Entonces el agente hará esto: %1</translation>
+    </message>
+    <message>
+        <location filename="../RunningTasks.qml" line="140"/>
         <source>Stop it</source>
         <translation>Pararlo</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="145"/>
+        <location filename="../RunningTasks.qml" line="147"/>
         <source>Reactivate</source>
         <translation>Reactivar</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="152"/>
+        <location filename="../RunningTasks.qml" line="154"/>
         <source>Delete</source>
         <translation>Borrar</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="162"/>
+        <location filename="../RunningTasks.qml" line="164"/>
         <source>Watchers</source>
         <translation>Observadores</translation>
     </message>
     <message>
-        <location filename="../RunningTasks.qml" line="185"/>
+        <location filename="../RunningTasks.qml" line="187"/>
         <source>Deactivated (%1)</source>
         <translation>Desactivados (%1)</translation>
     </message>
@@ -4833,6 +4871,14 @@
     </message>
 </context>
 <context>
+    <name>WatcherLine</name>
+    <message>
+        <location filename="../WatcherLine.qml" line="28"/>
+        <source>A watcher says: %1</source>
+        <translation>Un observador dice: %1</translation>
+    </message>
+</context>
+<context>
     <name>WeatherCard</name>
     <message>
         <location filename="../WeatherCard.qml" line="12"/>
@@ -5470,7 +5516,7 @@
 <context>
     <name>hexcore</name>
     <message>
-        <location filename="../../core/src/document.cpp" line="69"/>
+        <location filename="../../core/src/document.cpp" line="70"/>
         <source>Could not open the ZIP: %1</source>
         <translation>No se ha podido abrir el ZIP: %1</translation>
     </message>
@@ -5480,33 +5526,48 @@
         <translation>No se pudo leer la imagen: %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/document.cpp" line="42"/>
+        <location filename="../../core/src/document.cpp" line="43"/>
         <source>The PDF is protected with a password.</source>
         <translation>El PDF está protegido con contraseña.</translation>
     </message>
     <message>
-        <location filename="../../core/src/document.cpp" line="44"/>
+        <location filename="../../core/src/document.cpp" line="45"/>
         <source>Could not read the PDF.</source>
         <translation>No se pudo leer el PDF.</translation>
     </message>
     <message>
-        <location filename="../../core/src/document.cpp" line="55"/>
+        <location filename="../../core/src/document.cpp" line="56"/>
         <source>The PDF has no text: it may be a scan.</source>
         <translation>El PDF no tiene texto: puede que sea un escaneado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/document.cpp" line="80"/>
+        <location filename="../../core/src/document.cpp" line="81"/>
+        <source>Could not read the Office document: %1</source>
+        <translation>No se ha podido leer el documento de Office: %1</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/document.cpp" line="82"/>
+        <source>The document has no text: it may only have images.</source>
+        <translation>El documento no tiene texto: puede que solo lleve imágenes.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/document.cpp" line="89"/>
+        <source>It is an old Office document (.doc, .xls) or it has a password. Save it as .docx or .xlsx, without a password.</source>
+        <translation>Es un documento de Office antiguo (.doc, .xls) o tiene contraseña. Guárdalo como .docx o .xlsx, sin contraseña.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/document.cpp" line="96"/>
         <source>This file is not a text document.</source>
         <translation>Este fichero no es un documento de texto.</translation>
     </message>
     <message>
-        <location filename="../../core/src/document.cpp" line="88"/>
+        <location filename="../../core/src/document.cpp" line="104"/>
         <source>The document is empty.</source>
         <translation>El documento está vacío.</translation>
     </message>
     <message>
-        <location filename="../../core/src/document.cpp" line="99"/>
-        <location filename="../../core/src/document.cpp" line="111"/>
+        <location filename="../../core/src/document.cpp" line="115"/>
+        <location filename="../../core/src/document.cpp" line="129"/>
         <source>Could not open the document: %1</source>
         <translation>No se pudo abrir el documento: %1</translation>
     </message>
@@ -5647,17 +5708,17 @@
         <translation>Pensando el siguiente paso…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_store.cpp" line="199"/>
+        <location filename="../../core/src/chat_session_store.cpp" line="201"/>
         <source>%1 could not be unpacked: %2</source>
         <translation>%1 no se ha podido descomprimir: %2</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_store.cpp" line="200"/>
+        <location filename="../../core/src/chat_session_store.cpp" line="202"/>
         <source>%1 has nothing to work on here. It is unpacked in %2</source>
         <translation>%1 no tiene nada con lo que trabajar aquí. Está descomprimido en %2</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_store.cpp" line="172"/>
+        <location filename="../../core/src/chat_session_store.cpp" line="174"/>
         <source>Project</source>
         <translation>Proyecto</translation>
     </message>
@@ -5673,7 +5734,7 @@
         <translation>El motor se ha detenido.</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="117"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="134"/>
         <source>Image</source>
         <translation>Imagen</translation>
     </message>
@@ -5699,7 +5760,7 @@
         <translation>no se pudo copiar la imagen</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="572"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="591"/>
         <source>The model tried to use a tool but wrote the call wrong.</source>
         <translation>El modelo intentó usar una herramienta pero escribió mal la llamada.</translation>
     </message>
@@ -5709,29 +5770,29 @@
         <translation>Contestado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="232"/>
-        <location filename="../../core/src/chat_session_turn.cpp" line="249"/>
-        <location filename="../../core/src/chat_session_turn.cpp" line="360"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="251"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="268"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="379"/>
         <source>Making room in the conversation…</source>
         <translation>Haciendo sitio en la conversación…</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="549"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="568"/>
         <source>This message does not fit in the context, and the model could not write the summary to make room. Nothing was removed. Try again, or start a new conversation.</source>
         <translation>Este mensaje no cabe en el contexto y el modelo no ha podido escribir el resumen para hacer sitio. No se ha quitado nada. Inténtalo otra vez o empieza una conversación nueva.</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="559"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="578"/>
         <source>The change to %1 was cut before it was finished, so it was not applied.</source>
         <translation>El cambio de %1 se cortó antes de acabar y no se aplicó.</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_turn.cpp" line="558"/>
+        <location filename="../../core/src/chat_session_turn.cpp" line="577"/>
         <source>The model was cut while it was writing a tool call, so the call was not made.</source>
         <translation>El modelo se cortó mientras escribía una llamada a una herramienta y no se hizo.</translation>
     </message>
     <message>
-        <location filename="../../core/src/chat_session_card.cpp" line="186"/>
+        <location filename="../../core/src/chat_session_card.cpp" line="188"/>
         <source>Summarizing the conversation to make room…</source>
         <translation>Resumiendo la conversación para hacer sitio…</translation>
     </message>
@@ -5837,24 +5898,28 @@
 <context>
     <name>hexcore::Desk</name>
     <message>
-        <location filename="../../core/src/desk.cpp" line="419"/>
+        <location filename="../../core/src/desk.cpp" line="163"/>
+        <source>%1 is not a text file. The desk works with text and Markdown files, and reads PDF, Word and Excel files.</source>
+        <translation>%1 no es un fichero de texto. La mesa trabaja con ficheros de texto y Markdown, y lee los PDF, Word y Excel.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/desk.cpp" line="423"/>
         <source>The file needs a name.</source>
         <translation>El fichero necesita un nombre.</translation>
     </message>
     <message>
-        <location filename="../../core/src/desk.cpp" line="423"/>
+        <location filename="../../core/src/desk.cpp" line="427"/>
         <source>%1 could not be saved on the computer.</source>
         <translation>No se ha podido guardar %1 en el ordenador.</translation>
     </message>
     <message>
-        <location filename="../../core/src/desk.cpp" line="154"/>
+        <location filename="../../core/src/desk.cpp" line="158"/>
         <source>%1 is not a file.</source>
         <translation>%1 no es un fichero.</translation>
     </message>
     <message>
-        <location filename="../../core/src/desk.cpp" line="159"/>
         <source>%1 is not a text file. The desk works with text and Markdown files, and reads PDF files.</source>
-        <translation>%1 no es un fichero de texto. La mesa trabaja con ficheros de texto y Markdown, y lee los PDF.</translation>
+        <translation type="vanished">%1 no es un fichero de texto. La mesa trabaja con ficheros de texto y Markdown, y lee los PDF.</translation>
     </message>
 </context>
 <context>
@@ -6099,42 +6164,46 @@
 <context>
     <name>hexcore::FileReader</name>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="366"/>
+        <location filename="../../core/src/file_tools.cpp" line="427"/>
         <source>Opening %1 beside the conversation…</source>
         <translation>Abriendo %1 al lado de la conversación…</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="308"/>
+        <location filename="../../core/src/file_tools.cpp" line="369"/>
         <source>Files</source>
         <translation>Ficheros</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="309"/>
         <source>Reads text files on this computer, finds in which files a text appears and can open a file beside the conversation for you to see. It only reads: it changes nothing.</source>
-        <translation>Lee ficheros de texto de este equipo y encuentra en cuáles sale un texto. Solo lee: no cambia nada.</translation>
+        <translation type="vanished">Lee ficheros de texto de este equipo y encuentra en cuáles sale un texto. Solo lee: no cambia nada.</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="358"/>
+        <location filename="../../core/src/file_tools.cpp" line="370"/>
+        <source>Reads text, Word, Excel and PDF files on this computer, finds in which files a text appears and can open a file beside the conversation for you to see. It only reads: it changes nothing.</source>
+        <translation>Lee ficheros de texto, Word, Excel y PDF de este equipo, busca en qué ficheros sale un texto y puede abrirte uno al lado de la conversación. Solo lee: no cambia nada.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/file_tools.cpp" line="419"/>
         <source>Looking at the files…</source>
         <translation>Mirando los ficheros…</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="364"/>
+        <location filename="../../core/src/file_tools.cpp" line="425"/>
         <source>Searching inside the files of %1…</source>
         <translation>Buscando dentro de los ficheros de %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="368"/>
+        <location filename="../../core/src/file_tools.cpp" line="429"/>
         <source>Reading %1…</source>
         <translation>Leyendo %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="377"/>
+        <location filename="../../core/src/file_tools.cpp" line="438"/>
         <source>Reading what was found…</source>
         <translation>Leyendo lo encontrado…</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_tools.cpp" line="394"/>
+        <location filename="../../core/src/file_tools.cpp" line="455"/>
         <source>Searching in %1… %L2 files</source>
         <translation>Buscando en %1… %L2 ficheros</translation>
     </message>
@@ -6142,12 +6211,12 @@
 <context>
     <name>hexcore::FileWriter</name>
     <message>
-        <location filename="../../core/src/file_writer.cpp" line="82"/>
+        <location filename="../../core/src/file_writer.cpp" line="84"/>
         <source>Writing %1…</source>
         <translation>Escribiendo %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_writer.cpp" line="145"/>
+        <location filename="../../core/src/file_writer.cpp" line="152"/>
         <source>text</source>
         <translation>de texto</translation>
     </message>
@@ -6157,49 +6226,61 @@
         <translation>Crear ficheros</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_writer.cpp" line="34"/>
         <source>Writes a file where you say (text, Markdown, Word, PDF or code) and offers it under the answer, also on the phone. It never overwrites anything, and asks you first.</source>
-        <translation>Escribe un fichero donde le digas (texto, Markdown, Word, PDF o código) y lo deja bajo la respuesta, también en el móvil. Nunca sobrescribe nada, y te pregunta antes.</translation>
+        <translation type="vanished">Escribe un fichero donde le digas (texto, Markdown, Word, PDF o código) y lo deja bajo la respuesta, también en el móvil. Nunca sobrescribe nada, y te pregunta antes.</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_writer.cpp" line="77"/>
+        <location filename="../../core/src/file_writer.cpp" line="34"/>
+        <source>Writes a file where you say (text, Markdown, Word, Excel, PDF or code) and offers it under the answer, also on the phone. It never overwrites anything, and asks you first.</source>
+        <translation>Escribe un fichero donde le digas (texto, Markdown, Word, Excel, PDF o código) y te lo deja debajo de la respuesta, también en el móvil. Nunca pisa nada y te pregunta antes.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/file_writer.cpp" line="79"/>
         <source>Writing the file…</source>
         <translation>Escribiendo el fichero…</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_writer.cpp" line="88"/>
+        <location filename="../../core/src/file_writer.cpp" line="90"/>
         <source>Preparing %1…</source>
         <translation>Preparando %1…</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_writer.cpp" line="93"/>
+        <location filename="../../core/src/file_writer.cpp" line="95"/>
         <source>Looking at the result…</source>
         <translation>Mirando el resultado…</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_writer.cpp" line="142"/>
+        <location filename="../../core/src/file_writer.cpp" line="149"/>
         <source>Create this file?</source>
         <translation>¿Crear este fichero?</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_writer.cpp" line="143"/>
+        <location filename="../../core/src/file_writer.cpp" line="150"/>
         <source>The agent wants to create this %1 document with what it wrote.</source>
         <translation>El agente quiere crear este documento %1 con lo que ha escrito.</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_writer.cpp" line="144"/>
+        <location filename="../../core/src/file_writer.cpp" line="151"/>
         <source>The agent wants to create this %1 document with what it wrote, and its folder.</source>
         <translation>El agente quiere crear este documento %1 con lo que ha escrito, y su carpeta.</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_writer.cpp" line="149"/>
+        <location filename="../../core/src/file_writer.cpp" line="156"/>
         <source>Create it</source>
         <translation>Crearlo</translation>
     </message>
     <message>
-        <location filename="../../core/src/file_writer.cpp" line="150"/>
+        <location filename="../../core/src/file_writer.cpp" line="157"/>
         <source>Do not create it</source>
         <translation>No crearlo</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::HexHost</name>
+    <message>
+        <location filename="../../core/src/hex_host_notices.cpp" line="18"/>
+        <source>It keeps warning. The agent will not act on it again until you write in its conversation.</source>
+        <translation>No deja de avisar. El agente no volverá a ponerse con ello hasta que escribas en su conversación.</translation>
     </message>
 </context>
 <context>
@@ -6436,6 +6517,68 @@
         <location filename="../../core/src/model_library.cpp" line="422"/>
         <source>Could not delete it: %1</source>
         <translation>No se pudo borrar: %1</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::Notices</name>
+    <message>
+        <location filename="../../core/src/notices.cpp" line="45"/>
+        <source>The Studio has finished</source>
+        <translation>El Estudio ha terminado</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/notices.cpp" line="45"/>
+        <source>The Studio could not do it</source>
+        <translation>El Estudio no ha podido hacerlo</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../core/src/notices.cpp" line="46"/>
+        <source>%n result(s) ready.</source>
+        <translation>
+            <numerusform>%n resultado listo.</numerusform>
+            <numerusform>%n resultados listos.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../core/src/notices.cpp" line="47"/>
+        <source>%n could not be made.</source>
+        <translation>
+            <numerusform>%n no se ha podido hacer.</numerusform>
+            <numerusform>%n no se han podido hacer.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../../core/src/notices.cpp" line="48"/>
+        <source>Open it to see why.</source>
+        <translation>Ábrelo para ver por qué.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/notices.cpp" line="77"/>
+        <source>Answer ready</source>
+        <translation>Respuesta lista</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/notices.cpp" line="77"/>
+        <source>The answer could not be finished</source>
+        <translation>La respuesta no se ha podido terminar</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/notices.cpp" line="78"/>
+        <source>It is in the conversation.</source>
+        <translation>Está en la conversación.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/notices.cpp" line="94"/>
+        <source>The agent is waiting for your permission</source>
+        <translation>El agente espera tu permiso</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../core/src/notices.cpp" line="130"/>
+        <source>%1 (and %n more)</source>
+        <translation>
+            <numerusform>%1 (y %n más)</numerusform>
+            <numerusform>%1 (y %n más)</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -6834,27 +6977,27 @@
 <context>
     <name>hexcore::Settings</name>
     <message>
-        <location filename="../../core/src/settings.cpp" line="499"/>
+        <location filename="../../core/src/settings.cpp" line="509"/>
         <source>Unknown search engine.</source>
         <translation>Buscador desconocido.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="508"/>
+        <location filename="../../core/src/settings.cpp" line="518"/>
         <source>That is not a server address: it should look like https://searx.example.org or http://192.168.1.20:8888.</source>
         <translation>Eso no es la dirección de un servidor: tiene que ser como https://searx.example.org o http://192.168.1.20:8888.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="516"/>
+        <location filename="../../core/src/settings.cpp" line="526"/>
         <source>That does not look like a key: between 8 and 512 characters, without spaces.</source>
         <translation>Eso no parece una clave: entre 8 y 512 caracteres, sin espacios.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="519"/>
+        <location filename="../../core/src/settings.cpp" line="529"/>
         <source>That does not look like a %1 key: theirs start with “%2”. It was not saved.</source>
         <translation>Eso no parece una clave de %1: las suyas empiezan por «%2». No se ha guardado.</translation>
     </message>
     <message>
-        <location filename="../../core/src/settings.cpp" line="537"/>
+        <location filename="../../core/src/settings.cpp" line="547"/>
         <source>There is nothing saved for it yet.</source>
         <translation>Todavía no hay nada guardado para él.</translation>
     </message>
@@ -6979,6 +7122,47 @@
         <location filename="../../core/src/trash_tool.cpp" line="468"/>
         <source>Deleting…</source>
         <translation>Borrando…</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::WatcherWaker</name>
+    <message>
+        <location filename="../../core/src/watcher_waker.cpp" line="139"/>
+        <source>“%1”: %2</source>
+        <translation>«%1»: %2</translation>
+    </message>
+</context>
+<context>
+    <name>hexcore::Watchers</name>
+    <message>
+        <location filename="../../core/src/watchers.cpp" line="337"/>
+        <source>It has finished.</source>
+        <translation>Ha terminado.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watchers.cpp" line="339"/>
+        <source>Its time ran out.</source>
+        <translation>Se le acabó el tiempo.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watchers.cpp" line="341"/>
+        <source>It could not start.</source>
+        <translation>No ha podido arrancar.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watchers.cpp" line="343"/>
+        <source>Stopped: it was writing without end.</source>
+        <translation>Parado: no dejaba de escribir.</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watchers.cpp" line="345"/>
+        <source>It has failed (code %1).</source>
+        <translation>Ha fallado (código %1).</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watchers.cpp" line="346"/>
+        <source>Something outside Hex stopped it.</source>
+        <translation>Lo ha parado algo ajeno a Hex.</translation>
     </message>
 </context>
 <context>
@@ -7306,12 +7490,12 @@
 <context>
     <name>hexcore::detail::ToDeskTool</name>
     <message>
-        <location filename="../../core/src/desk_intake.cpp" line="129"/>
+        <location filename="../../core/src/desk_intake.cpp" line="131"/>
         <source>Putting the files on the desk…</source>
         <translation>Pasando los ficheros a la mesa…</translation>
     </message>
     <message>
-        <location filename="../../core/src/desk_intake.cpp" line="137"/>
+        <location filename="../../core/src/desk_intake.cpp" line="139"/>
         <source>Looking at the project…</source>
         <translation>Mirando el proyecto…</translation>
     </message>
@@ -7319,57 +7503,62 @@
 <context>
     <name>hexcore::detail::WatcherTool</name>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="81"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="82"/>
         <source>Watchers</source>
         <translation>Observadores</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="82"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="83"/>
         <source>Leaves a script watching something, for a while or always, and keeps track of it. It asks before creating each one.</source>
         <translation>Deja un script vigilando algo, un rato o siempre, y lleva la cuenta. Pregunta antes de crear cada uno.</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="160"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="171"/>
         <source>Preparing a watcher…</source>
         <translation>Preparando un observador…</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="170"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="181"/>
         <source>Looking at the watchers…</source>
         <translation>Mirando los observadores…</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="172"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="183"/>
         <source>Stopping “%1”…</source>
         <translation>Parando «%1»…</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="173"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="184"/>
         <source>Watching “%1”…</source>
         <translation>Mirando «%1»…</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="177"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="188"/>
         <source>Reading what the watcher saw…</source>
         <translation>Leyendo lo que vio el observador…</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="336"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="348"/>
         <source>Start “%1” again?</source>
         <translation>¿Volver a arrancar «%1»?</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="336"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="348"/>
         <source>Leave “%1” watching?</source>
         <translation>¿Dejar «%1» vigilando?</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="341"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="353"/>
+        <source>When it warns or ends, the agent will do this on its own: %1</source>
+        <translation>Cuando avise o acabe, el agente hará esto por su cuenta: %1</translation>
+    </message>
+    <message>
+        <location filename="../../core/src/watcher_tool.cpp" line="355"/>
         <source>With no time limit: it starts every time Hex opens, until you stop it.</source>
         <translation>Sin límite de tiempo: arranca cada vez que se abre Hex, hasta que lo pares.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../../core/src/watcher_tool.cpp" line="343"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="357"/>
         <source>For %n hour(s): then Hex stops it.</source>
         <translation>
             <numerusform>Durante %n hora: luego lo para Hex.</numerusform>
@@ -7377,7 +7566,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../core/src/watcher_tool.cpp" line="344"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="358"/>
         <source>For %n minute(s): then Hex stops it.</source>
         <translation>
             <numerusform>Durante %n minuto: luego lo para Hex.</numerusform>
@@ -7385,27 +7574,27 @@
         </translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="345"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="359"/>
         <source>The agent can repeat it with more time without asking again.</source>
         <translation>El agente puede repetirlo con más tiempo sin volver a preguntar.</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="347"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="361"/>
         <source>Until it ends by itself. The agent can start it again without asking.</source>
         <translation>Hasta que acabe solo. El agente puede volver a arrancarlo sin preguntar.</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="349"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="363"/>
         <source>In %1</source>
         <translation>En %1</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="353"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="367"/>
         <source>▶ Leave it watching</source>
         <translation>▶ Dejarlo vigilando</translation>
     </message>
     <message>
-        <location filename="../../core/src/watcher_tool.cpp" line="354"/>
+        <location filename="../../core/src/watcher_tool.cpp" line="368"/>
         <source>Do not run it</source>
         <translation>No ejecutarlo</translation>
     </message>
@@ -7544,12 +7733,12 @@
 <context>
     <name>hexui::Background</name>
     <message>
-        <location filename="../background.cpp" line="117"/>
+        <location filename="../background.cpp" line="165"/>
         <source>Open Hex</source>
         <translation>Abrir Hex</translation>
     </message>
     <message>
-        <location filename="../background.cpp" line="118"/>
+        <location filename="../background.cpp" line="166"/>
         <source>Quit Hex</source>
         <translation>Salir de Hex</translation>
     </message>

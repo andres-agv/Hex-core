@@ -75,7 +75,13 @@ void loadMarkdown(QTextDocument* document, const QString& markdown);
 QList<Item> readDocument(const QString& markdown);
 // Sin marcas de Markdown, línea a línea: los saltos y los espacios, como estaban.
 QString plainText(const QString& markdown);
+// Lo mismo con un trozo de una línea (una celda, un título).
+QString withoutMarks(const QString& text);
 QByteArray toDocx(const QList<Item>& items, const QString& title);
+// Un Excel con una hoja por tabla; vacío si no hay ninguna.
+QByteArray toXlsx(const QString& markdown, const QString& title);
+// Cómo se llamarán sus hojas.
+QStringList sheetNames(const QString& markdown, const QString& title);
 QString writePdf(const QString& title, const QString& markdown, const QString& path);
 
 }

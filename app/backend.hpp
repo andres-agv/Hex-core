@@ -46,6 +46,11 @@ void loadMainWindow(QQmlApplicationEngine& engine, hexcore::ChatSession& chat, h
                     const QString& storageError = {}, hexcore::memory::MemoryService* memory = nullptr,
                     hexcore::RemoteServer* remote = nullptr, bool hidden = false);
 
+// Une los avisos de Hex (`HexHost::notices`) con quien los enseña, y le cuenta al
+// que despierta al agente cuándo se está usando la ventana.
+class Background;
+void connectNotices(QQmlApplicationEngine& engine, Background& background);
+
 // Tras `loadMainWindow`: lanza el motor con lo que digan los ajustes (o lo que
 // se dio al abrir, `--model`). Un modelo de imagen no se carga para conversar:
 // devuelve false sin lanzar nada, igual que sin motor o sin modelo elegidos.

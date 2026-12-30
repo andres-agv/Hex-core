@@ -165,7 +165,8 @@ private slots:
         QCOMPARE(normalizedDocumentFormat(".docx"), QStringLiteral("docx"));
         QCOMPARE(normalizedDocumentFormat("texto"), QStringLiteral("txt"));
         QCOMPARE(normalizedDocumentFormat("markdown"), QStringLiteral("md"));
-        QCOMPARE(normalizedDocumentFormat("xlsx"), QString());
+        QCOMPARE(normalizedDocumentFormat("Excel"), QStringLiteral("xlsx"));
+        QCOMPARE(normalizedDocumentFormat("pptx"), QString());
     }
 
     void elNombreDelFichero() {
@@ -325,7 +326,7 @@ private slots:
         QTemporaryDir dir;
         QVERIFY(!writeDocument("pdf", "x", kSample, dir.filePath("no/existe/x.pdf")).isEmpty());
         QVERIFY(!writeDocument("docx", "x", kSample, dir.filePath("no/existe/x.docx")).isEmpty());
-        QVERIFY(!writeDocument("xlsx", "x", kSample, dir.filePath("x.xlsx")).isEmpty());
+        QVERIFY(!writeDocument("pptx", "x", kSample, dir.filePath("x.pptx")).isEmpty());
     }
 
     // Para mirarlos a mano: HEXCORE_DOCUMENTS=<carpeta> los deja allí en los cuatro formatos.

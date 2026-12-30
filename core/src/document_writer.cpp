@@ -14,10 +14,11 @@ namespace hexcore {
 using detail::plainText;
 using detail::readDocument;
 using detail::toDocx;
+using detail::toXlsx;
 using detail::writePdf;
 
 QStringList documentFormats() {
-    return {QStringLiteral("pdf"), QStringLiteral("docx"), QStringLiteral("txt"), QStringLiteral("md")};
+    return {QStringLiteral("pdf"), QStringLiteral("docx"), QStringLiteral("xlsx"), QStringLiteral("txt"), QStringLiteral("md")};
 }
 
 QString normalizedDocumentFormat(const QString& format) {
@@ -28,6 +29,8 @@ QString normalizedDocumentFormat(const QString& format) {
         return QStringLiteral("pdf");
     if (f == QLatin1String("docx") || f == QLatin1String("doc") || f == QLatin1String("word"))
         return QStringLiteral("docx");
+    if (f == QLatin1String("xlsx") || f == QLatin1String("xls") || f == QLatin1String("excel"))
+        return QStringLiteral("xlsx");
     if (f == QLatin1String("txt") || f == QLatin1String("text") || f == QLatin1String("texto") ||
         f == QLatin1String("plain") || f == QLatin1String("plaintext"))
         return QStringLiteral("txt");
@@ -36,10 +39,14 @@ QString normalizedDocumentFormat(const QString& format) {
     return {};
 }
 
+bool isLaidOut(const QString& format) {
+    return format == QLatin1String("pdf") || format == QLatin1String("docx") || format == QLatin1String("xlsx");
+}
+
 QString documentFileName(const QString& name, const QString& format) {
     QString base = name.trimmed();
     // Si el modelo ya le puso la extensión, fuera: se pone la del formato.
-    static const QRegularExpression extension(QStringLiteral("\\.(pdf|docx?|txt|md|markdown)$"),
+    static const QRegularExpression extension(QStringLiteral("\\.(pdf|docx?|xlsx?|txt|md|markdown)$"),
                                               QRegularExpression::CaseInsensitiveOption);
     base.remove(extension);
     static const QRegularExpression forbidden(QStringLiteral("[\\\\/:*?\"<>|\\x00-\\x1f]"));
@@ -57,7 +64,7 @@ QString documentFileName(const QString& name, const QString& format) {
 QString codeFileName(const QString& name, const QString& format) {
     const QString asked = format.trimmed().toLower().remove(QRegularExpression(QStringLiteral("^\\.")));
     const QString kind = normalizedDocumentFormat(asked);
-    if (kind == QLatin1String("pdf") || kind == QLatin1String("docx"))
+    if (isLaidOut(kind))
         return {};
     static const QRegularExpression forbidden(QStringLiteral("[:*?\"<>|\\x00-\\x1f]"));
     QString file = QFileInfo(QString(name).replace(QLatin1Char('\\'), QLatin1Char('/'))).fileName();
@@ -99,6 +106,16 @@ QString codeText(const QString& content) {
     if (match.hasMatch() && !match.captured(2).contains(QLatin1Char('\n') + match.captured(1)))
         return match.captured(2);
     return content;
+}
+
+QString describeWorkbook(const QString& markdown, const QString& title) {
+    const QList<detail::SourceTable> tables = detail::findTables(markdown.split(QLatin1Char('\n')));
+    const QStringList names = detail::sheetNames(markdown, title);
+    QStringList parts;
+    for (qsizetype i = 0; i < qMin(names.size(), tables.size()); ++i)
+        parts.append(QStringLiteral("sheet \"%1\" with %2 rows and %3 columns")
+                         .arg(names.at(i), QString::number(tables.at(i).rows.size()), QString::number(tables.at(i).columns.size())));
+    return parts.join(QStringLiteral("; "));
 }
 
 QString describeDocument(const QString& markdown) {
@@ -166,6 +183,11 @@ QString writeDocument(const QString& format, const QString& title, const QString
     QByteArray bytes;
     if (kind == QLatin1String("docx"))
         bytes = toDocx(readDocument(markdown), title);
+    else if (kind == QLatin1String("xlsx")) {
+        bytes = toXlsx(markdown, title);
+        if (bytes.isEmpty())
+            return QStringLiteral("it has no table");
+    }
     else if (kind == QLatin1String("txt"))
         bytes = plainText(markdown).toUtf8();
     else

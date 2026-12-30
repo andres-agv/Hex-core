@@ -20,13 +20,16 @@ const char* const kCreate =
     " created TEXT NOT NULL, started TEXT NOT NULL, ended TEXT NOT NULL, told INTEGER NOT NULL)";
 const QLatin1String kColumns("name, purpose, command, folder, conversation, mode, minutes, expires, state, reason, pid,"
                              " pid_started, log, exit_code, created, started, ended, told, mark, end_state,"
-                             " end_reason, end_forget");
-constexpr int kColumnCount = 22;
+                             " end_reason, end_forget, wake, last_event, last_event_at");
+constexpr int kColumnCount = 25;
 // Las que llegaron después: se añaden al abrir, sin subir la versión.
 const char* const kLater[][2] = {{"mark", "TEXT NOT NULL DEFAULT ''"},
                                  {"end_state", "TEXT NOT NULL DEFAULT ''"},
                                  {"end_reason", "TEXT NOT NULL DEFAULT ''"},
-                                 {"end_forget", "INTEGER NOT NULL DEFAULT 0"}};
+                                 {"end_forget", "INTEGER NOT NULL DEFAULT 0"},
+                                 {"wake", "TEXT NOT NULL DEFAULT ''"},
+                                 {"last_event", "TEXT NOT NULL DEFAULT ''"},
+                                 {"last_event_at", "TEXT NOT NULL DEFAULT ''"}};
 
 QString places() {
     return QStringList(kColumnCount, QStringLiteral("?")).join(QStringLiteral(", "));
@@ -63,6 +66,9 @@ void bind(QSqlQuery& q, const Watcher& w) {
     for (const QString& value : {w.mark, w.endState, w.endReason})
         q.addBindValue(text(value));
     q.addBindValue(w.endForget);
+    q.addBindValue(text(w.wake));
+    q.addBindValue(text(w.lastEvent));
+    q.addBindValue(text(w.lastEventAt));
 }
 
 }
@@ -148,6 +154,9 @@ QList<Watcher> WatcherStore::all() const {
         w.endState = q.value(i++).toString();
         w.endReason = q.value(i++).toString();
         w.endForget = q.value(i++).toBool();
+        w.wake = q.value(i++).toString();
+        w.lastEvent = q.value(i++).toString();
+        w.lastEventAt = when(q.value(i++));
         out.append(w);
     }
     return out;
