@@ -36,7 +36,8 @@ QJsonObject documentDeclaration() {
         {QStringLiteral("format"), format},
         {QStringLiteral("content"), text(QStringLiteral("The whole document in Markdown: headings, paragraphs, "
                                                         "lists, tables, bold, code. With format xlsx, only Markdown "
-                                                        "tables, each under a heading that names its sheet. "
+                                                        "tables, each under a heading that names its sheet, with "
+                                                        "formulas for what is calculated: | Total | =SUM(B2:B5) |. "
                                                         "With format code, the exact text of the file and nothing "
                                                         "else."))}};
     const QJsonObject parameters{
@@ -113,9 +114,11 @@ QString documentInstructions() {
         "person is going to use goes in files, not pasted in the chat: call create_document once for each file, all "
         "of them in the same answer, with format code and its real name (main.cpp, style.css, data.csv), never "
         ".txt. Write code in the chat only for a short example or to explain something. For a spreadsheet use format xlsx: "
-        "one Markdown table per sheet, its header in the first row (row 1 of the sheet, so the data starts in row 2), "
-        "plain numbers (1234.5), dates as 2026-03-31, and totals as formulas in English with commas "
-        "(=SUM(B2:B9)), so that they stay right when a number changes.\n");
+        "one Markdown table per sheet, each under a heading with its name, and all the sheets in the same call (they are one "
+        "file, and none can be added later). Plain numbers (1234.5) and dates as 2026-03-31. Everything that is "
+        "calculated (totals, balances, averages) is a formula, never a number you worked out: in English with commas, "
+        "=SUM(B3:B6), =B2-B7, =AVERAGE('Year 2026'!B7:D7). The header is row 1 and the data starts in row 2: count the "
+        "rows, so that each formula uses the cells it should (total expenses leaves out the income).\n");
 }
 
 QString imageInstructions() {
@@ -151,7 +154,7 @@ QString toolInstructions(const QStringList& paragraphs) {
            paragraphs.join(QString()) + QStringLiteral("Answer in the language the user writes in.");
 }
 
-ToolResult createDocument(const ToolCall& call) {
+ToolResult createDocument(const ToolCall& call, bool last) {
     ToolResult result;
     const auto argument = [&](const char* name) {
         return call.arguments.value(QLatin1String(name)).toString();
@@ -197,16 +200,30 @@ ToolResult createDocument(const ToolCall& call) {
                                      "|---|---|, then its rows. Each table is a sheet, named by the heading above it.");
         return result;
     }
-    result.extra.insert(QStringLiteral("document"), QJsonObject{{QStringLiteral("name"), file},
-                                                                {QStringLiteral("format"), format},
-                                                                {QStringLiteral("title"), title},
-                                                                {QStringLiteral("content"), content}});
+    const QString mistakes = sheets.isEmpty() ? QString() : workbookMistakes(content, title);
+    QJsonObject document{{QStringLiteral("name"), file},
+                         {QStringLiteral("format"), format},
+                         {QStringLiteral("title"), title},
+                         {QStringLiteral("content"), content}};
+    if (!mistakes.isEmpty())
+        document.insert(QStringLiteral("wrong"), true);
+    result.extra.insert(QStringLiteral("document"), document);
+    if (!mistakes.isEmpty() && !last) {
+        result.text = QStringLiteral("The Excel \"%1\" is not finished: some formulas are wrong.\n%2\nCall create_document "
+                                     "again now with the same name and the whole content corrected, and check the other "
+                                     "formulas against those rows and columns too: it replaces this one. Do not answer the "
+                                     "person before that.").arg(file, mistakes);
+        return result;
+    }
     result.text = QStringLiteral("The document \"%1\" was created (%2) and is offered to the person under your "
                                  "answer, with buttons to view it and to save it on their computer. It contains: "
                                  "%3. Tell them in one or two sentences what it contains; do not paste it again.")
                       .arg(file, code.isEmpty() ? format.toUpper() : QStringLiteral("saved exactly as you wrote it"),
                            !sheets.isEmpty() ? sheets : code.isEmpty() ? describeDocument(content)
                                           : QStringLiteral("%1 lines").arg(content.trimmed().count(QLatin1Char('\n')) + 1));
+    if (!mistakes.isEmpty())
+        result.text += QStringLiteral("\nBut these formulas are still wrong:\n%1\nDo not correct them again: tell the person "
+                                      "which cells they have to check.").arg(mistakes);
     return result;
 }
 
@@ -325,9 +342,22 @@ QVariantList roundCards(const QJsonArray& rounds) {
     return cards;
 }
 
+void addFile(QVariantList* files, const QVariantMap& label) {
+    for (QVariant& known : *files) {
+        const QVariantMap file = known.toMap();
+        if (file.value(QStringLiteral("url")) == label.value(QStringLiteral("url")))
+            return;
+        if (file.value(QStringLiteral("wrong")).toBool() && label.value(QStringLiteral("document")).toBool() &&
+            file.value(QStringLiteral("name")) == label.value(QStringLiteral("name"))) {
+            known = label;
+            return;
+        }
+    }
+    files->append(label);
+}
+
 QVariantList roundFiles(const QJsonArray& rounds) {
     QVariantList labels;
-    QSet<QString> seen;
     for (const QJsonValue& round : rounds)
         for (const QJsonValue& call : round.toArray()) {
             const QJsonObject document = call[QLatin1String("document")].toObject();
@@ -337,22 +367,18 @@ QVariantList roundFiles(const QJsonArray& rounds) {
                     label.insert(QStringLiteral("said"), call[QLatin1String("lead")].toInt());
                 if (call.toObject().contains(QLatin1String("seq")))
                     label.insert(QStringLiteral("seq"), call[QLatin1String("seq")].toInt());
-                if (!seen.contains(label.value(QStringLiteral("url")).toString())) {
-                    seen.insert(label.value(QStringLiteral("url")).toString());
-                    labels.append(label);
-                }
+                addFile(&labels, label);
                 continue;
             }
             const QJsonObject file = call[QLatin1String("file")].toObject();
             const QString url = file[QLatin1String("url")].toString();
-            if (!url.isEmpty() && !seen.contains(url)) {
-                seen.insert(url);
+            if (!url.isEmpty()) {
                 QVariantMap label = fileLabel(file);
                 if (call[QLatin1String("lead")].toInt() > 0)
                     label.insert(QStringLiteral("said"), call[QLatin1String("lead")].toInt());
                 if (call.toObject().contains(QLatin1String("seq")))
                     label.insert(QStringLiteral("seq"), call[QLatin1String("seq")].toInt());
-                labels.append(label);
+                addFile(&labels, label);
             }
         }
     return labels;

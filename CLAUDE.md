@@ -1382,7 +1382,21 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   monedas van como tales, no como texto; lo que empieza por «=» es una fórmula, y
   las escritas en español (`SI(…;…)`) se pasan a las de dentro. Las fórmulas van sin
   resultado: lo calcula el programa al abrirlo, y una vista previa (la del iPhone)
-  puede enseñarlas vacías. Comprobado con openpyxl, no con Excel.
+  puede enseñarlas vacías. Comprobado con openpyxl y ONLYOFFICE, no con Excel.
+  Una fórmula toma el formato de su columna (€, %, fecha) si todo lo demás lo comparte
+  (`columnFormat`); contar y restar fechas, no.
+  **Las fórmulas las mira Hex** (`xlsx_formulas`, `workbookMistakes`): la hoja se busca
+  por el nombre que el modelo le dé («Hoja 1: Gastos» es «Gastos» y «Hoja 1»,
+  `sheetCalled`) y se escribe con sus comillas. Está mal la que no se entiende, depende de
+  su propia celda (`circularCells`), echa cuentas con un rótulo o usa celdas de fuera de
+  la tabla; «==» o «= igual que» no son fórmulas (`meantAsFormula`). En el chat el
+  Excel se crea igual y al modelo se le pide corregido, con lo que hay en cada fila y
+  columna: el siguiente con ese nombre sustituye al otro (`wrong`, `addFile`), y a la
+  tercera, o si repite lo mismo, tiene que decir qué celdas mirar. Rechazarlo no valía:
+  el 9B decía que estaba hecho y no había nada. En el agente, que escribe en el disco sin
+  pisar, sí se rechaza, dos veces. Que un total sume filas que no tocan no se puede saber.
+  Medido con el 9B (`unExcelConUnModeloDeVerdad`, `HEXCORE_TIMES`): explicárselo todo en
+  negativo hacía que dejara las fórmulas y sumara de cabeza, mal.
 - **Ficheros de código y de datos** (2026-12-23): `create_document` y el
   `create_file` del agente solo hacían pdf, docx, txt y md, y un programa salía
   como `main.cpp.txt`. Ahora, además, el formato «code»: el texto tal cual (sin

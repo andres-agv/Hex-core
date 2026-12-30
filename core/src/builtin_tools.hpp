@@ -28,11 +28,19 @@ public:
     QString unavailable() const override;
 
     bool builds() const override { return true; }
-    void beginMessage() override { m_failures = 0; }
+    // El mismo Excel que se le pidió corregir: no sabe.
+    bool repeatable(const ToolCall& call) const override;
+    void beginMessage() override {
+        m_failures = m_wrong = 0;
+        m_uncorrected.clear();
+    }
     void run(const ToolCall& call, const ToolContext& context) override;
 
 private:
     int m_failures = 0;
+    // Un Excel con fórmulas mal: cuántos lleva y lo que llevaba el último.
+    int m_wrong = 0;
+    QString m_uncorrected;
 };
 
 // `create_image`: la imagen la hace el modelo de imagen, en otro motor y con

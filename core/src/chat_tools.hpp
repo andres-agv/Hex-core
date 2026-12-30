@@ -32,7 +32,11 @@ QString toolInstructions(const QStringList& paragraphs);
 
 // Una llamada a `create_document`: se comprueba y se describe lo que lleva. El
 // fichero no se escribe aquí: se escribe cuando la persona lo ve o lo guarda.
-ToolResult createDocument(const ToolCall& call);
+// Un Excel con fórmulas mal también se crea: rechazado, un modelo pequeño decía que
+// estaba hecho y la persona se quedaba sin nada. Se le pide otra vez corregido (la
+// ficha lleva `wrong`: el siguiente con su nombre la sustituye) o, con `last`, que
+// diga qué hay que mirar.
+ToolResult createDocument(const ToolCall& call, bool last = false);
 
 // Un tamaño que el modelo de imagen acepta: sin pasar de sus píxeles, múltiplo
 // de lo que pide y de al menos 256.
@@ -61,6 +65,9 @@ QVariantList roundSources(const QJsonArray& rounds);
 QVariantList roundUsage(const QJsonArray& rounds);
 // Los archivos ofrecidos en esas vueltas, en orden y sin repetir. Cada uno
 // lleva en «said» cuánto texto de la respuesta había ya al ofrecerlo, si había.
+// Añade una ficha: la misma no se repite, y un Excel corregido sustituye al que tenía
+// fórmulas mal.
+void addFile(QVariantList* files, const QVariantMap& label);
 QVariantList roundFiles(const QJsonArray& rounds);
 // Los comandos ejecutados (`run_command`), en orden, como los enseña el chat.
 QVariantList roundCommands(const QJsonArray& rounds);

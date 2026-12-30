@@ -145,15 +145,18 @@ QVariantMap documentLabel(const QJsonObject& document) {
     const QString name = document[QLatin1String("name")].toString();
     const QByteArray key = QCryptographicHash::hash((name + QLatin1Char('|') + content).toUtf8(),
                                                     QCryptographicHash::Sha1).toHex().left(16);
-    return QVariantMap{{QStringLiteral("name"), name},
-                       {QStringLiteral("url"), QStringLiteral("document:") + QString::fromLatin1(key)},
-                       {QStringLiteral("host"), QString()},
-                       {QStringLiteral("size"), -1.0},
-                       {QStringLiteral("type"), document[QLatin1String("format")].toString()},
-                       {QStringLiteral("document"), true},
-                       {QStringLiteral("format"), document[QLatin1String("format")].toString()},
-                       {QStringLiteral("title"), document[QLatin1String("title")].toString()},
-                       {QStringLiteral("content"), content}};
+    QVariantMap label{{QStringLiteral("name"), name},
+                      {QStringLiteral("url"), QStringLiteral("document:") + QString::fromLatin1(key)},
+                      {QStringLiteral("host"), QString()},
+                      {QStringLiteral("size"), -1.0},
+                      {QStringLiteral("type"), document[QLatin1String("format")].toString()},
+                      {QStringLiteral("document"), true},
+                      {QStringLiteral("format"), document[QLatin1String("format")].toString()},
+                      {QStringLiteral("title"), document[QLatin1String("title")].toString()},
+                      {QStringLiteral("content"), content}};
+    if (document[QLatin1String("wrong")].toBool())
+        label.insert(QStringLiteral("wrong"), true);
+    return label;
 }
 
 qsizetype documentChars(const QJsonValue& message) {

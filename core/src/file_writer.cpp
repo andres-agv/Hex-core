@@ -66,9 +66,10 @@ QString FileWriter::instructions() const {
     return QStringLiteral(
         "You can create a document on this computer with create_file: give the full path, with the extension "
         "of the format (.txt, .md, .docx, .xlsx or .pdf; .txt if the person does not say), and the whole text in "
-        "content. For an Excel (.xlsx), content is one Markdown table per sheet, under a heading with its name: the "
-        "header is row 1 of the sheet, numbers are plain (1234.5), dates 2026-03-31, and totals are formulas in "
-        "English with commas (=SUM(B2:B9)). Code and data files keep their real extension (.cpp, .py, .html, .csv), never .txt, and content "
+        "content. For an Excel (.xlsx), content is one Markdown table per sheet, under a heading with its name, all the sheets in the same call: the "
+        "header is row 1 of the sheet, numbers are plain (1234.5), dates 2026-03-31, and everything that is calculated is a "
+        "formula in English with commas (=SUM(B3:B6), =B2-B7), never a number you worked out: count the rows, so that each "
+        "one uses the cells it should. Code and data files keep their real extension (.cpp, .py, .html, .csv), never .txt, and content "
         "is their exact text. Call it when the person asks you to write, save or leave a file somewhere; to make a note or "
         "a reminder, write what they told you, and ask what it should say only if they did not say. Nothing is "
         "ever overwritten: if the file exists, choose another name. The file is offered under your answer, "
@@ -100,6 +101,10 @@ QString FileWriter::unavailable() const {
                           "Give them the text in your answer instead.");
 }
 
+bool FileWriter::repeatable(const ToolCall& call) const {
+    return !m_refusedContent.isEmpty() && call.arguments.value(QLatin1String("content")).toString() == m_refusedContent;
+}
+
 bool FileWriter::prepare(const ToolCall& call, const Work&, ToolPermission* ask, QString* error) {
     const QString path = QDir::cleanPath(QDir::fromNativeSeparators(call.arguments.value(QLatin1String("path")).toString().trimmed()));
     const QString content = call.arguments.value(QLatin1String("content")).toString();
@@ -120,16 +125,28 @@ bool FileWriter::prepare(const ToolCall& call, const Work&, ToolPermission* ask,
         *error = QStringLiteral("Error: content is empty. Put the whole text of the document in content.");
         return false;
     }
-    if (format == QLatin1String("xlsx") && describeWorkbook(content, info.completeBaseName()).isEmpty()) {
-        *error = QStringLiteral("Error: an Excel needs at least one Markdown table in content: | a | b |, then |---|---|, "
-                                "then its rows. Each table is a sheet, named by the heading above it.");
-        return false;
-    }
     if (content.size() > kMaxChars) {
         *error = QStringLiteral("Error: the document has %L1 characters and the limit is %L2. Make it shorter.")
                      .arg(content.size())
                      .arg(kMaxChars);
         return false;
+    }
+    m_mistakes.clear();
+    if (format == QLatin1String("xlsx")) {
+        if (describeWorkbook(content, info.completeBaseName()).isEmpty()) {
+            *error = QStringLiteral("Error: an Excel needs at least one Markdown table in content: | a | b |, then |---|---|, "
+                                    "then its rows. Each table is a sheet, named by the heading above it.");
+            return false;
+        }
+        m_mistakes = workbookMistakes(content, info.completeBaseName());
+        // A la tercera, o si insiste con lo mismo, se crea igual, diciéndolo.
+        if (!m_mistakes.isEmpty() && !repeatable(call) && ++m_refused < 3) {
+            m_refusedContent = content;
+            *error = QStringLiteral("Error: the Excel was not created, because some formulas are wrong:\n%1\nCorrect them, check "
+                                    "the other formulas against those rows and columns too, and call it again with the whole "
+                                    "content. Do not answer the person before that: the file does not exist.").arg(m_mistakes);
+            return false;
+        }
     }
     if (QFileInfo::exists(path) || info.isSymLink()) {
         *error = QStringLiteral("Error: %1 already exists, and nothing is overwritten. Choose another name.").arg(native(path));
@@ -183,7 +200,9 @@ QString FileWriter::perform(const ToolCall&, const Work&, bool* failed) {
     }
     return QStringLiteral("Created %1 (%2, %3). It is offered under your answer, where the person can open it or "
                           "download it from the phone.")
-        .arg(native(m_path), m_format == QLatin1String("code") ? QStringLiteral("code") : m_format.toUpper(), sizeText(QFileInfo(m_path).size()));
+        .arg(native(m_path), m_format == QLatin1String("code") ? QStringLiteral("code") : m_format.toUpper(), sizeText(QFileInfo(m_path).size())) +
+           (m_mistakes.isEmpty() ? QString() : QStringLiteral("\nBut these formulas are still wrong:\n%1\nTell the person which "
+                                                                    "cells they have to check.").arg(m_mistakes));
 }
 
 // Su ficha, como la de `show_file`: un fichero de este equipo.

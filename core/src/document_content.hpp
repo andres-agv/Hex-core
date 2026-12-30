@@ -82,6 +82,8 @@ QByteArray toDocx(const QList<Item>& items, const QString& title);
 QByteArray toXlsx(const QString& markdown, const QString& title);
 // Cómo se llamarán sus hojas.
 QStringList sheetNames(const QString& markdown, const QString& title);
+// Lo que está mal en sus fórmulas, para el modelo; vacío si nada.
+QString formulaProblems(const QString& markdown, const QString& title);
 QString writePdf(const QString& title, const QString& markdown, const QString& path);
 
 }

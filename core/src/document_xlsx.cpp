@@ -1,10 +1,10 @@
 #include "document_content.hpp"
 #include "xlsx_cells.hpp"
+#include "xlsx_formulas.hpp"
 #include "zip_writer.hpp"
 
 #include <QBuffer>
 #include <QDateTime>
-#include <QHash>
 #include <QRegularExpression>
 #include <QSet>
 
@@ -44,94 +44,6 @@ struct Value {
     Look look;
 };
 
-// Lo que vale en cualquier idioma: el fichero guarda las fórmulas en inglés y con
-// comas, y un modelo que habla español escribe a veces SUMA(A1;B1).
-QString inEnglish(QString formula) {
-    static const QHash<QString, QString> names{
-        {"SUMA", "SUM"}, {"PROMEDIO", "AVERAGE"}, {"SI", "IF"}, {"CONTAR", "COUNT"}, {"CONTARA", "COUNTA"},
-        {"SUMAR.SI", "SUMIF"}, {"SUMAR.SI.CONJUNTO", "SUMIFS"}, {"CONTAR.SI", "COUNTIF"},
-        {"CONTAR.SI.CONJUNTO", "COUNTIFS"}, {"PROMEDIO.SI", "AVERAGEIF"}, {"BUSCARV", "VLOOKUP"},
-        {"BUSCARH", "HLOOKUP"}, {"INDICE", "INDEX"}, {"ÍNDICE", "INDEX"}, {"COINCIDIR", "MATCH"},
-        {"REDONDEAR", "ROUND"}, {"ENTERO", "INT"}, {"RESIDUO", "MOD"}, {"SI.ERROR", "IFERROR"}, {"Y", "AND"},
-        {"O", "OR"}, {"NO", "NOT"}, {"HOY", "TODAY"}, {"AHORA", "NOW"}, {"AÑO", "YEAR"}, {"MES", "MONTH"},
-        {"DIA", "DAY"}, {"DÍA", "DAY"}, {"FECHA", "DATE"}, {"CONCATENAR", "CONCATENATE"}, {"PRODUCTO", "PRODUCT"},
-        {"SUMAPRODUCTO", "SUMPRODUCT"}, {"IZQUIERDA", "LEFT"}, {"DERECHA", "RIGHT"}, {"LARGO", "LEN"},
-        {"TEXTO", "TEXT"}, {"DESVEST", "STDEV"}, {"MEDIANA", "MEDIAN"}, {"PAGO", "PMT"}};
-    // Las de después de 2007 llevan delante una marca; sin ella sale #NAME?.
-    static const QSet<QString> recent{"CONCAT", "TEXTJOIN", "IFS", "SWITCH", "MAXIFS", "MINIFS", "XLOOKUP", "XMATCH",
-                                      "FILTER", "UNIQUE", "SORT", "SORTBY", "SEQUENCE", "LET", "DAYS", "STDEV.S",
-                                      "STDEV.P", "VAR.S", "VAR.P", "RANK.EQ", "RANK.AVG", "PERCENTILE.INC"};
-    static const QRegularExpression call(QStringLiteral("[\\p{L}_][\\p{L}\\p{N}_.]*(?=\\()"));
-    // Lo de entre comillas (textos y nombres de hoja) no se toca.
-    QString out;
-    qsizetype at = 0;
-    while (at < formula.size()) {
-        const QChar quote = formula.at(at);
-        if (quote == QLatin1Char('"') || quote == QLatin1Char('\'')) {
-            const qsizetype end = formula.indexOf(quote, at + 1);
-            const qsizetype next = end < 0 ? formula.size() : end + 1;
-            out += QStringView(formula).mid(at, next - at);
-            at = next;
-            continue;
-        }
-        qsizetype next = at;
-        while (next < formula.size() && formula.at(next) != QLatin1Char('"') && formula.at(next) != QLatin1Char('\''))
-            ++next;
-        QString piece = formula.mid(at, next - at);
-        piece.replace(QLatin1Char(';'), QLatin1Char(','));
-        QString made;
-        qsizetype from = 0;
-        for (auto it = call.globalMatch(piece); it.hasNext();) {
-            const QRegularExpressionMatch match = it.next();
-            QString name = match.captured(0).toUpper();
-            name = names.value(name, name);
-            made += QStringView(piece).mid(from, match.capturedStart() - from);
-            made += (recent.contains(name) ? QStringLiteral("_xlfn.") : QString()) + name;
-            from = match.capturedEnd();
-        }
-        out += made + piece.mid(from);
-        at = next;
-    }
-    return out;
-}
-
-// Si Excel la va a entender: comillas y paréntesis cerrados, nada a medias y solo
-// hojas que están. Fuera también lo que saldría del libro (otros ficheros, la
-// red o un programa): quien lo abre no lo espera.
-bool soundFormula(const QString& formula, const QStringList& sheets) {
-    static const QRegularExpression outside(QStringLiteral("\\b(WEBSERVICE|HYPERLINK|CALL|REGISTER(\\.ID)?|RTD|DDE)\\s*\\("),
-                                            QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression sheet(QStringLiteral("(?:'([^']+)'|([\\p{L}\\p{N}_.]+))!"));
-    static const QRegularExpression empty(QStringLiteral("^\\s*$|[-+*/^&=<>,(]\\s*$|^\\s*[*/^&=<>,)]|[*/^&]\\s*[*/^&)]"));
-    QString bare;
-    int depth = 0;
-    bool text = false;
-    for (const QChar c : formula) {
-        if (c == QLatin1Char('"')) {
-            text = !text;
-            bare += QLatin1Char('0');
-            continue;
-        }
-        if (text)
-            continue;
-        bare += c;
-        if (c == QLatin1Char('('))
-            ++depth;
-        else if (c == QLatin1Char(')') && --depth < 0)
-            return false;
-    }
-    if (text || depth != 0 || formula.size() > 8000 || outside.match(bare).hasMatch() || empty.match(bare).hasMatch())
-        return false;
-    for (auto it = sheet.globalMatch(bare); it.hasNext();) {
-        const QRegularExpressionMatch match = it.next();
-        const QString name = match.captured(1) + match.captured(2);
-        if (!sheets.contains(name, Qt::CaseInsensitive))
-            return false;
-    }
-    static const QRegularExpression odd(QStringLiteral("[\\[\\]{}|\\\\`~@#?¿¡]"));
-    return !odd.match(QString(bare).remove(sheet)).hasMatch() && bare.count(QLatin1Char('\'')) % 2 == 0;
-}
-
 // Un número como lo escribe una persona: «1234.5», «1,234.50», «1.234,50», «12,5».
 std::optional<QString> plainNumber(QString text) {
     static const QRegularExpression simple(QStringLiteral("^-?(0|[1-9]\\d{0,14})(\\.\\d{1,12})?$"));
@@ -165,15 +77,16 @@ Value readCell(QString source, const QStringList& sheets) {
     if (source.isEmpty())
         return out;
     if (source.startsWith(QLatin1Char('=')) && source.size() > 1) {
-        const QString formula = inEnglish(source.mid(1).trimmed());
-        if (soundFormula(formula, sheets)) {
+        const QString formula = inEnglish(quotedSheets(source.mid(1).trimmed(), sheets));
+        if (meantAsFormula(formula) && soundFormula(formula, sheets)) {
             out.kind = Value::Formula;
             out.text = formula;
             out.shown = QStringLiteral("0000000000");
             return out;
         }
     }
-    out.shown = out.text = withoutMarks(source).replace(QRegularExpression(QStringLiteral("<br\\s*/?>")), QStringLiteral("\n"));
+    static const QRegularExpression lineBreak(QStringLiteral("<br\\s*/?>"));
+    out.shown = out.text = withoutMarks(source).replace(lineBreak, QStringLiteral("\n"));
     out.kind = Value::Text;
     static const QRegularExpression money(QStringLiteral("^(-?)([€$£])\\s?([\\d.,]+)$|^(-?[\\d.,]+)\\s?([€$£])$"));
     static const QRegularExpression percent(QStringLiteral("^(-?[\\d.,]+)\\s?%$"));
@@ -277,7 +190,6 @@ struct Sheet {
 // Las hojas: cada tabla, con el último título que tiene encima.
 QList<Sheet> sheetsOf(const QString& markdown, const QString& title) {
     static const QRegularExpression heading(QStringLiteral("^\\s{0,3}#{1,6}\\s+(.+?)(?:\\s+#+)?\\s*$"));
-    static const QRegularExpression forbidden(QStringLiteral("[\\[\\]:*?/\\\\\\x00-\\x1f]"));
     const QStringList lines = QString(markdown).replace(QStringLiteral("\r\n"), QStringLiteral("\n")).split(QLatin1Char('\n'));
     const QList<SourceTable> tables = findTables(lines);
     QList<Sheet> sheets;
@@ -291,12 +203,7 @@ QList<Sheet> sheetsOf(const QString& markdown, const QString& title) {
         from = table.last + 1;
         if (name.isEmpty() && tables.size() == 1)
             name = title;
-        // Lo que admite Excel: 31 letras, sin estos signos ni una comilla en la punta.
-        name = name.replace(forbidden, QStringLiteral(" ")).simplified().left(31).trimmed();
-        while (name.startsWith(QLatin1Char('\'')))
-            name.remove(0, 1);
-        while (name.endsWith(QLatin1Char('\'')))
-            name.chop(1);
+        name = sheetName(name);
         if (name.isEmpty())
             name = QStringLiteral("Sheet %1").arg(sheets.size() + 1);
         const QString wanted = name;
@@ -308,13 +215,62 @@ QList<Sheet> sheetsOf(const QString& markdown, const QString& title) {
     return sheets;
 }
 
+QStringList namesOf(const QList<Sheet>& sheets) {
+    QStringList names;
+    for (const Sheet& sheet : sheets)
+        names.append(sheet.name);
+    return names;
+}
+
+QList<QList<Value>> readRows(const Sheet& sheet, const QStringList& names) {
+    QList<QList<Value>> rows;
+    for (const QStringList& row : sheet.table.rows) {
+        QList<Value> read;
+        for (qsizetype c = 0; c < sheet.table.columns.size(); ++c)
+            read.append(readCell(row.value(c), names));
+        rows.append(read);
+    }
+    return rows;
+}
+
+// El formato de lo que hay en una columna (euros, porcentaje, fecha), para sus
+// fórmulas; vacío si no es todo lo mismo. Con más o menos decimales sí lo es.
+QString columnFormat(const QList<QList<Value>>& rows, qsizetype column) {
+    static const QRegularExpression places(QStringLiteral("\\.0+"));
+    QString found;
+    for (qsizetype r = 1; r < rows.size(); ++r) {
+        const Value& value = rows.at(r).at(column);
+        if (value.kind != Value::Number)
+            continue;
+        const QString& format = value.look.format;
+        if (format.isEmpty() || (!found.isEmpty() && QString(found).remove(places) != QString(format).remove(places)))
+            return {};
+        if (format.size() > found.size())
+            found = format;
+    }
+    return found;
+}
+
+// Contar no da euros, y restar dos fechas da días.
+bool keepsFormat(const QString& formula, const QString& format) {
+    static const QRegularExpression counts(QStringLiteral("\\b(COUNT[A-Z]*|LEN|MATCH|ROWS?|DAYS?|MONTH|YEAR|TEXT)\\("));
+    static const QRegularExpression minus(QStringLiteral("-\\s*[$'A-Z]"), QRegularExpression::CaseInsensitiveOption);
+    return !counts.match(formula).hasMatch() && !(format.startsWith(QLatin1String("yyyy")) && minus.match(formula).hasMatch());
+}
+
 QByteArray sheetXml(const Sheet& sheet, const QStringList& names, Styles& styles) {
     QString rows;
     QList<int> widths(sheet.table.columns.size(), 6);
+    const QList<QList<Value>> cells = readRows(sheet, names);
+    QStringList formats;
+    for (qsizetype c = 0; c < widths.size(); ++c)
+        formats.append(columnFormat(cells, c));
     for (qsizetype r = 0; r < sheet.table.rows.size(); ++r) {
         rows += QStringLiteral("<row r=\"%1\">").arg(r + 1);
         for (qsizetype c = 0; c < widths.size(); ++c) {
-            Value value = readCell(sheet.table.rows.at(r).value(c), names);
+            Value value = cells.at(r).at(c);
+            if (value.kind == Value::Formula && keepsFormat(value.text, formats.at(c)))
+                value.look.format = formats.at(c);
             if (r == 0) {
                 value.look = {QString(), false, true};
                 // Una cabecera es un rótulo: «2026» es el año, no una cantidad.
@@ -352,17 +308,81 @@ QByteArray sheetXml(const Sheet& sheet, const QStringList& names, Styles& styles
 }
 
 QStringList sheetNames(const QString& markdown, const QString& title) {
-    QStringList names;
-    for (const Sheet& sheet : sheetsOf(markdown, title))
-        names.append(sheet.name);
-    return names;
+    return namesOf(sheetsOf(markdown, title));
+}
+
+QString formulaProblems(const QString& markdown, const QString& title) {
+    const QList<Sheet> sheets = sheetsOf(markdown, title);
+    const QStringList names = namesOf(sheets);
+    QList<FormulaCell> cells;
+    QStringList problems;
+    QSet<int> where;
+    const auto tell = [&](int sheet, int row, int column, const QString& formula, const QString& why) {
+        where.insert(sheet);
+        // Con unas pocas se entiende; las demás suelen ser la misma en otra columna.
+        if (problems.size() < 8)
+            problems.append(QStringLiteral("- sheet \"%1\", %2%3 (=%4): %5")
+                                .arg(names.at(sheet), columnName(column), QString::number(row + 1), formula.left(200), why));
+    };
+    QList<QList<QList<Value>>> values;
+    for (const Sheet& sheet : sheets)
+        values.append(readRows(sheet, names));
+    // La primera fila es la cabecera: ahí no hay fórmulas.
+    for (int i = 0; i < sheets.size(); ++i)
+        for (int r = 1; r < values.at(i).size(); ++r)
+            for (int c = 0; c < values.at(i).at(r).size(); ++c) {
+                const Value& value = values.at(i).at(r).at(c);
+                if (value.kind == Value::Formula)
+                    cells.append({i, r, c, value.text});
+                else if (value.kind == Value::Text && value.text.startsWith(QLatin1Char('=')) && meantAsFormula(value.text.mid(1))) {
+                    if (const QString missing = missingSheet(value.text.mid(1), names); missing.isEmpty())
+                        tell(i, r, c, value.text.mid(1), QStringLiteral("it is not a formula that Excel understands."));
+                    else
+                        tell(i, r, c, value.text.mid(1), QStringLiteral("there is no sheet \"%1\" (there are: %2).")
+                                                             .arg(missing.left(40), names.join(QStringLiteral(", "))));
+                }
+            }
+    for (const FormulaCell& cell : circularCells(cells, names))
+        tell(cell.sheet, cell.row, cell.column, cell.formula, QStringLiteral("it depends on its own cell, so it has no result."));
+    for (const FormulaCell& cell : std::as_const(cells))
+        for (const Reference& ref : references(cell.formula, cell.sheet, names)) {
+            const QList<QList<Value>>& there = values.at(ref.sheet);
+            if (ref.top >= there.size() || ref.left >= sheets.at(ref.sheet).table.columns.size()) {
+                tell(cell.sheet, cell.row, cell.column, cell.formula, QStringLiteral("%1 is outside the table, there is nothing there.").arg(ref.text));
+                break;
+            }
+            const Value& used = there.at(ref.top).at(ref.left);
+            // Un texto que empieza por un número puede ser una fecha, y Excel la entiende.
+            if (ref.counted && used.kind == Value::Text && !used.text.isEmpty() && !used.text.at(0).isDigit()) {
+                tell(cell.sheet, cell.row, cell.column, cell.formula,
+                     QStringLiteral("%1 is the text \"%2\", not a number.").arg(ref.text, used.text.simplified().left(40)));
+                break;
+            }
+        }
+    if (problems.isEmpty())
+        return {};
+    QString out = problems.join(QLatin1Char('\n'));
+    // El modelo cuenta mal las filas y las columnas: con lo que hay en cada una se corrige.
+    for (int i = 0; i < sheets.size(); ++i) {
+        if (!where.contains(i))
+            continue;
+        QStringList rows;
+        for (int r = 0; r < qMin<qsizetype>(sheets.at(i).table.rows.size(), 40); ++r)
+            rows.append(QStringLiteral("%1 %2").arg(QString::number(r + 1), withoutMarks(sheets.at(i).table.rows.at(r).value(0)).left(40)));
+        QStringList columns;
+        for (int c = 0; c < qMin<qsizetype>(sheets.at(i).table.columns.size(), 26); ++c)
+            columns.append(QStringLiteral("%1 %2").arg(columnName(c), withoutMarks(sheets.at(i).table.rows.first().value(c)).left(30)));
+        out += QStringLiteral("\nRows of \"%1\": %2. Columns: %3.")
+                   .arg(names.at(i), rows.join(QStringLiteral(", ")), columns.join(QStringLiteral(", ")));
+    }
+    return out;
 }
 
 QByteArray toXlsx(const QString& markdown, const QString& title) {
     const QList<Sheet> sheets = sheetsOf(markdown, title);
     if (sheets.isEmpty())
         return {};
-    const QStringList names = sheetNames(markdown, title);
+    const QStringList names = namesOf(sheets);
     const QString header = QStringLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n");
     const QString relations = QStringLiteral("http://schemas.openxmlformats.org/officeDocument/2006/relationships");
     const QString kind = QStringLiteral("application/vnd.openxmlformats-officedocument.spreadsheetml.");

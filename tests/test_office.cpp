@@ -8,6 +8,7 @@
 #include <QTest>
 
 #include "../core/src/office_text.hpp"
+#include "../core/src/xlsx_formulas.hpp"
 #include "../core/src/xlsx_cells.hpp"
 #include "../core/src/zip_writer.hpp"
 #include "hexcore/document.hpp"
@@ -213,6 +214,13 @@ private slots:
         QTest::newRow("suma") << "=SUM(A1:A2)" << "SUM(A1:A2)";
         QTest::newRow("español") << "=SI(A1>0;SUMA(A1;A2);\"no; nada\")" << "IF(A1&gt;0,SUM(A1,A2),&quot;no; nada&quot;)";
         QTest::newRow("moderna") << "=TEXTJOIN(\", \",TRUE,A1:A2)" << "_xlfn.TEXTJOIN(&quot;, &quot;,TRUE,A1:A2)";
+        QTest::newRow("moderna, ya marcada") << "=_xlfn.XLOOKUP(A1;A1:A2;B1:B2)" << "_xlfn.XLOOKUP(A1,A1:A2,B1:B2)";
+        QTest::newRow("moderna que no se conoce") << "=_xlfn.TEXTSPLIT(A1,\",\")" << "_xlfn.TEXTSPLIT(A1,&quot;,&quot;)";
+        QTest::newRow("con dos marcas") << "=SORT(A1:A2)" << "_xlfn._xlws.SORT(A1:A2)";
+        QTest::newRow("con dos marcas, ya puestas") << "=_xlfn._xlws.FILTER(A1:A2,B1:B2>0)" << "_xlfn._xlws.FILTER(A1:A2,B1:B2&gt;0)";
+        QTest::newRow("solo cuentas") << "=2*3" << "2*3";
+        QTest::newRow("texto") << "=\"a\"&\"b\"" << "&quot;a&quot;&amp;&quot;b&quot;";
+        QTest::newRow("igual que") << "= igual que" << "";
         QTest::newRow("negativo") << "=A1*-1" << "A1*-1";
         QTest::newRow("a medias") << "=A1+" << "";
         QTest::newRow("comilla abierta") << "=\"hola" << "";
@@ -231,6 +239,91 @@ private slots:
         QVERIFY(package.open(path, &why));
         const QString sheet = QString::fromUtf8(package.part("xl/worksheets/sheet1.xml"));
         QVERIFY2(formula.isEmpty() ? !sheet.contains("<f>") : sheet.contains("<f>" + formula + "</f>"), qPrintable(sheet));
+    }
+
+    // Lo que se devuelve al modelo en vez de crear el Excel.
+    void lasFormulasQueNoValen() {
+        const auto problem = [](const QString& rows, const QString& more = {}) {
+            return workbookMistakes("## Presupuesto\n\n| Concepto | Enero | Febrero |\n|---|---|---|\n" + rows + more, "x");
+        };
+        const QString rows = "| Nómina | 2000 | 2000 |\n| Alquiler | 800 | 800 |\n| TOTAL GASTOS | =SUM(B3:B3) | =SUM(C3:C3) |\n";
+        // Se resta a sí misma (y lo que hay en cada fila, para corregirla).
+        const QString own = problem(rows + "| SALDO | =B4-B5 | =C2-C4 |\n");
+        QVERIFY2(own.contains("sheet \"Presupuesto\", B5 (=B4-B5): it depends on its own cell"), qPrintable(own));
+        QVERIFY2(own.contains("Rows of \"Presupuesto\": 1 Concepto, 2 Nómina, 3 Alquiler, 4 TOTAL GASTOS, 5 SALDO. Columns: A Concepto, B Enero, C Febrero."), qPrintable(own));
+        QVERIFY(!own.contains("C5"));
+        QVERIFY(problem("| a | =SUM(B1:B9) | |\n").contains("B2 (=SUM(B1:B9))"));
+        QVERIFY(problem("| a | =sum($B:$B) | |\n").contains("own cell"));
+        // En círculo por otra hoja; la que solo lo usa no tiene la culpa.
+        const QString far = problem("| a | ='Dos hojas'!A2 | =B2 |\n", "\n## Dos hojas\n\n| v |\n|---|\n| =Presupuesto!B2 |\n");
+        QVERIFY2(far.contains("B2 (=") && far.contains("\"Dos hojas\", A2") && !far.contains("C2 (="), qPrintable(far));
+        QVERIFY(problem("| a | =SUM(B3 | |\n").contains("B2 (=SUM(B3): it is not a formula"));
+        QVERIFY(problem("| a | =Nada!B3 | |\n").contains("there is no sheet \"Nada\" (there are: Presupuesto)"));
+        // Un rótulo no se resta, y donde no hay tabla no hay nada que sumar.
+        const QString label = problem("| a | =B1-C2 | 3 |\n| b | =SUM(E2:E4) | =C2*2 |\n| c | =SUM(C9:C12) | =A2 |\n");
+        QVERIFY2(label.contains("B2 (=B1-C2): B1 is the text \"Enero\", not a number.") && label.contains("E2:E4 is outside the table") &&
+                     label.contains("C9:C12 is outside the table") && label.count("- sheet") == 3, qPrintable(label));
+        // Y las que sí.
+        QCOMPARE(problem("| a | =SUM(C1:C90)+C2 | 3 |\n| 2/3/2026 | =A3+1 | |\n| b | =A2&\" x\" | =C3+1 |\n"), QString());
+        QCOMPARE(problem(rows + "| SALDO | =B2-B4 | =C2-C4 |\n"), QString());
+        QCOMPARE(problem("| a | =LOG10(C2) | 5 |\n| b | =IF(C2>1,\"B3\",B2) | |\n"), QString());
+        // Una tabla de operadores no lleva fórmulas, y sale tal cual.
+        QCOMPARE(problem("| igual | == | === |\n| flecha | => | =>> |\n| asigna | = | =: |\n| dice | = igual que | => B2 |\n"), QString());
+        QString chain = "| día | 0 | 1 |\n";
+        for (int i = 3; i < 3000; ++i)
+            chain += QStringLiteral("| día | =B%1+C%2 | 1 |\n").arg(i - 1).arg(i);
+        QCOMPARE(problem(chain), QString());
+    }
+
+    // Un total de euros se ve en euros; contar, no.
+    void lasFormulasSiguenASuColumna() {
+        const QString path = m_dir.filePath("formatos.xlsx");
+        QCOMPARE(writeDocument("xlsx", "f", "| Día | Euros | Parte | Mezcla | N |\n|---|---|---|---|---|\n| 2026-01-02 | 1234,50 € | 12,5% | 3 € | 1 |\n"
+                               "| 2026-01-09 | 20 € | 50% | 4 | 2 |\n| =MAX(A2:A3) | **=SUM(B2:B3)** | =AVERAGE(C2:C3) | =SUM(D2:D3) | =SUM(E2:E3) |\n"
+                               "| =A3-A2 | =COUNT(B2:B3) | | | |\n", path), QString());
+        detail::OfficePackage package;
+        QString why;
+        QVERIFY(package.open(path, &why));
+        const QString sheet = QString::fromUtf8(package.part("xl/worksheets/sheet1.xml")), styles = QString::fromUtf8(package.part("xl/styles.xml"));
+        // El formato de una celda, por su estilo.
+        const auto format = [&](const QString& cell) {
+            const int style = QRegularExpression("<c r=\"" + cell + "\" s=\"(\\d+)\"").match(sheet).captured(1).toInt();
+            const QString id = QRegularExpression("<xf numFmtId=\"(\\d+)\"").match(styles.section("<cellXfs", 1).section("<xf ", style + 1, style + 1).prepend("<xf ")).captured(1);
+            return QRegularExpression("numFmtId=\"" + id + "\" formatCode=\"([^>]*)\"/>").match(styles).captured(1);
+        };
+        QCOMPARE(format("B4"), QStringLiteral("#,##0.00\\ &quot;€&quot;"));
+        QCOMPARE(format("C4"), QStringLiteral("0.0%"));
+        QCOMPARE(format("A4"), QStringLiteral("yyyy\\-mm\\-dd"));
+        for (const char* cell : {"D4", "E4", "A5", "B5"})
+            QCOMPARE(format(cell), QString());
+    }
+
+    // El modelo titula una hoja de una forma y la nombra de otra.
+    void laHojaQueQuiereDecir() {
+        using hexcore::detail::sheetCalled, hexcore::detail::quotedSheets;
+        const QStringList sheets{"Hoja 1 Presupuesto Mensual", "Hoja 2 Gastos", "Notas"};
+        for (const char* name : {"Hoja 1: Presupuesto Mensual", "Presupuesto Mensual", "presupuesto", "Hoja 1", "Sheet1"})
+            QCOMPARE(sheetCalled(name, sheets), sheets[0]);
+        QCOMPARE(sheetCalled("Hoja3", sheets), QStringLiteral("Notas"));
+        for (const char* name : {"Hoja", "Otra", "Hoja 9", ""})
+            QCOMPARE(sheetCalled(name, sheets), QString());
+        QCOMPARE(quotedSheets("SUM('Presupuesto'!B2:B4)+Gastos!A1&\"Gastos!A1\"", sheets),
+                 QStringLiteral("SUM('Hoja 1 Presupuesto Mensual'!B2:B4)+'Hoja 2 Gastos'!A1&\"Gastos!A1\""));
+        QCOMPARE(quotedSheets("Notas!A1+Otra!B2", sheets), QStringLiteral("Notas!A1+Otra!B2"));
+    }
+
+    void lasHojasConEspacios() {
+        const QString path = m_dir.filePath("hojas.xlsx");
+        const QString markdown = "## Ingresos y gastos\n\n| a |\n|---|\n| 1 |\n\n## L'any\n\n| a |\n|---|\n| 2 |\n\n## Notas\n\n| a | b | c |\n|---|---|---|\n"
+                                 "| =COUNTIF(Ingresos y gastos!A2:A4,\">0\") | =L'any!A2+1 | ='Ingresos y gastos'!A2 |\n";
+        QCOMPARE(workbookMistakes(markdown, "x"), QString());
+        QCOMPARE(writeDocument("xlsx", "x", markdown, path), QString());
+        detail::OfficePackage package;
+        QString why;
+        QVERIFY(package.open(path, &why));
+        const QString sheet = QString::fromUtf8(package.part("xl/worksheets/sheet3.xml"));
+        QVERIFY2(sheet.contains("<f>COUNTIF('Ingresos y gastos'!A2:A4,") || sheet.contains("<f>COUNTIF(&#39;Ingresos y gastos&#39;!A2:A4,"), qPrintable(sheet));
+        QCOMPARE(sheet.count("<f>"), 3);
     }
 
     // Para mirarlos con otro programa: HEXCORE_DOCUMENTS=<carpeta> deja allí uno,

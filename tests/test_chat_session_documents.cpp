@@ -311,6 +311,73 @@ private slots:
         QCOMPARE(made.readAll(), QByteArray("#include <cstdio>\n# if 1\nint main() {}\n# endif\n"));
     }
 
+    // Una celda que se resta a sí misma: se le dice al modelo, y el corregido sustituye al otro.
+    void unExcelConUnaFormulaMalaSeCorrige() {
+        ChatSession chat;
+        const QString made = QStringLiteral("{\"name\":\"create_document\",\"arguments\":{\"name\":\"gastos\",\"format\":\"xlsx\","
+                                            "\"content\":\"| Qué | Enero |\\n|---|---|\\n| Nómina | 2000 |\\n| Alquiler | 800 |\\n| SALDO | %1 |\"}}");
+        QVERIFY(startReady(chat, withTools(QStringLiteral("[%1,%2]").arg(made.arg("=B3-B4"), made.arg("=B2-B3")))));
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        chat.setStore(&store);
+        chat.send(QStringLiteral("hazme un excel"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        const QString prompt = textAt(chat, 1);
+        QVERIFY2(prompt.contains(QStringLiteral("\"gastos.xlsx\" is not finished")) && prompt.contains(QStringLiteral("B4 (=B3-B4)")) &&
+                     prompt.contains(QStringLiteral("3 Alquiler, 4 SALDO")), qPrintable(prompt));
+        const QVariantList files = chat.messages()->index(1).data(MessageModel::FilesRole).toList();
+        QCOMPARE(files.size(), 1);
+        QVERIFY(files[0].toMap().value("content").toString().contains(QStringLiteral("=B2-B3")));
+        chat.openConversation(chat.currentConversation());
+        QCOMPARE(chat.messages()->index(1).data(MessageModel::FilesRole).toList(), files);
+    }
+
+    // A la tercera se queda como está, diciendo qué hay que mirar.
+    void unExcelQueNoSabeCorregirSaleIgual() {
+        ChatSession chat;
+        const QString made = QStringLiteral("{\"name\":\"create_document\",\"arguments\":{\"name\":\"gastos%1\",\"format\":\"xlsx\","
+                                            "\"content\":\"| Qué | Enero |\\n|---|---|\\n| SALDO | =B2 |\"}}");
+        QVERIFY(startReady(chat, withTools(QStringLiteral("[%1,%2,%3]").arg(made.arg(QString()), QString(made).arg(QString()).replace("=B2", "=B2+1"), QString(made).arg(QString()).replace("=B2", "=B2+2")))));
+        chat.send(QStringLiteral("hazme un excel"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        const QString prompt = textAt(chat, 1);
+        QCOMPARE(prompt.count(QStringLiteral("is not finished")), 2);
+        QVERIFY2(prompt.contains(QStringLiteral("\"gastos.xlsx\" was created")) &&
+                     prompt.contains(QStringLiteral("But these formulas are still wrong")), qPrintable(prompt));
+        QCOMPARE(chat.messages()->index(1).data(MessageModel::FilesRole).toList().size(), 1);
+        // Repetido tal cual, al segundo: no lo sabe corregir.
+        ChatSession same;
+        QVERIFY(startReady(same, withTools(QStringLiteral("[%1,%1]").arg(made.arg(QString())))));
+        same.send(QStringLiteral("hazme un excel"));
+        QTRY_COMPARE_WITH_TIMEOUT(same.state(), ChatSession::State::Ready, 5000);
+        QVERIFY2(textAt(same, 1).contains(QStringLiteral("But these formulas are still wrong")), qPrintable(textAt(same, 1)));
+        QCOMPARE(same.messages()->index(1).data(MessageModel::FilesRole).toList().size(), 1);
+    }
+
+    // Con un modelo de verdad (HEXCORE_RUNTIME y HEXCORE_MODEL): enseña lo que crea.
+    void unExcelConUnModeloDeVerdad() {
+        const QString runtime = qEnvironmentVariable("HEXCORE_RUNTIME"), model = qEnvironmentVariable("HEXCORE_MODEL");
+        if (runtime.isEmpty() || model.isEmpty())
+            QSKIP("solo con HEXCORE_RUNTIME y HEXCORE_MODEL");
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        chat.start(runtime, model, {"--ctx", "16000"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
+        for (int i = 0; i < qMax(1, qEnvironmentVariableIntValue("HEXCORE_TIMES")); ++i) {
+            chat.newConversation();
+            chat.send(QStringLiteral("Hazme un Excel de muestra con el presupuesto de enero a marzo: nómina, alquiler, comida, transporte y ocio, "
+                                     "el total de gastos y el saldo de cada mes. En otra hoja, «Ingresos y gastos», y en otra, la media de gastos."));
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 200000);
+            for (const hexcore::StoredMessage& m : store.messages(chat.currentConversation()))
+                if (!m.tools.isEmpty())
+                    qInfo().noquote() << i + 1 << QString(m.tools).replace("\\n", "\n").left(9000);
+            qInfo().noquote() << i + 1 << "CONTESTA:" << textAt(chat, chat.messages()->rowCount() - 1);
+            QVERIFY(!chat.messages()->index(chat.messages()->rowCount() - 1).data(MessageModel::FilesRole).toList().isEmpty());
+        }
+    }
+
     // Tres intentos fallidos y no se le deja más: que diga qué pasaba.
     void losDocumentosFallidosTienenTope() {
         ChatSession chat;

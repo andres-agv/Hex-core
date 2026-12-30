@@ -383,6 +383,27 @@ private slots:
         }
     }
 
+    // Un Excel con una fórmula mal vuelve al modelo sin preguntar a la persona; si
+    // insiste con lo mismo, se crea y se dice.
+    void unExcelMalNoSePreguntaALaPrimera() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("gastos.xlsx");
+        const QString call = QString::fromUtf8(QJsonDocument(QJsonObject{{"name", "create_file"}, {"arguments", QJsonObject{
+            {"path", path}, {"content", "| Qué | Enero |\n|---|---|\n| SALDO | =B1-3 |\n"}}}}).toJson(QJsonDocument::Compact));
+        ChatSession chat;
+        chat.setMode(QStringLiteral("agent"));
+        chat.setAgentTools({"files", "write_files"});
+        QVERIFY(startReady(chat, withTools(QStringLiteral("[%1,%1]").arg(call))));
+        chat.send(QStringLiteral("hazme un excel"));
+        QTRY_VERIFY_WITH_TIMEOUT(!chat.permission().isEmpty(), 10000);
+        chat.answerPermission(true);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        const QString prompt = textAt(chat, 1);
+        QCOMPARE(prompt.count(QStringLiteral("Error: the Excel was not created")), 1);
+        QVERIFY2(prompt.contains(QStringLiteral("But these formulas are still wrong")), qPrintable(prompt));
+        QVERIFY(QFileInfo::exists(path));
+    }
+
 private:
     // El modo agente con "Ficheros" y crear ficheros, y una llamada a create_file;
     // con `asks`, espera a que pregunte.

@@ -25,6 +25,12 @@ public:
     ToolActivity afterwards() const override;
     ToolActivity preparing(const ToolCall& partial) const override;
     QString unavailable() const override;
+    // El mismo Excel que se le devolvió: no sabe corregirlo.
+    bool repeatable(const ToolCall& call) const override;
+    void beginMessage() override {
+        m_refused = 0;
+        m_refusedContent.clear();
+    }
 
 protected:
     bool prepare(const ToolCall& call, const Work& work, ToolPermission* ask, QString* error) override;
@@ -37,6 +43,10 @@ private:
     QString m_format;
     QString m_title;
     QString m_content;
+    // Un Excel con fórmulas mal: cuáles, y cuántas veces se le ha devuelto.
+    QString m_mistakes;
+    int m_refused = 0;
+    QString m_refusedContent;
 };
 
 }

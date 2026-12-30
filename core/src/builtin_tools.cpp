@@ -40,6 +40,10 @@ QString DocumentTool::unavailable() const {
     return QStringLiteral("Error: documents cannot be created in this message. Answer without them.");
 }
 
+bool DocumentTool::repeatable(const ToolCall& call) const {
+    return !m_uncorrected.isEmpty() && call.arguments.value(QLatin1String("content")).toString() == m_uncorrected;
+}
+
 void DocumentTool::run(const ToolCall& call, const ToolContext& context) {
     // Pidió recordar algo y no un documento: lo guarda la memoria. El modelo a
     // veces creaba además un documento con ello.
@@ -60,7 +64,11 @@ void DocumentTool::run(const ToolCall& call, const ToolContext& context) {
                                         .arg(kMaxDocumentFailures)));
         return;
     }
-    ToolResult result = createDocument(call);
+    // A la tercera, o si insiste con lo mismo, se queda como está y que lo diga.
+    ToolResult result = createDocument(call, repeatable(call) || m_wrong >= 2);
+    const bool wrong = result.extra.value(QStringLiteral("document"))[QLatin1String("wrong")].toBool();
+    m_wrong = wrong ? m_wrong + 1 : m_wrong;
+    m_uncorrected = wrong ? call.arguments.value(QLatin1String("content")).toString() : QString();
     result.callId = call.id;
     result.name = call.name;
     if (result.failed)

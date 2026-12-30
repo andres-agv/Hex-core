@@ -115,7 +115,13 @@ QString describeWorkbook(const QString& markdown, const QString& title) {
     for (qsizetype i = 0; i < qMin(names.size(), tables.size()); ++i)
         parts.append(QStringLiteral("sheet \"%1\" with %2 rows and %3 columns")
                          .arg(names.at(i), QString::number(tables.at(i).rows.size()), QString::number(tables.at(i).columns.size())));
-    return parts.join(QStringLiteral("; "));
+    // Alguno promete tres hojas y hace una.
+    return parts.isEmpty() ? QString() : QStringLiteral("%1 in all: %2").arg(parts.size() == 1 ? QStringLiteral("1 sheet")
+                                                        : QStringLiteral("%1 sheets").arg(parts.size()), parts.join(QStringLiteral("; ")));
+}
+
+QString workbookMistakes(const QString& markdown, const QString& title) {
+    return detail::formulaProblems(markdown, title);
 }
 
 QString describeDocument(const QString& markdown) {

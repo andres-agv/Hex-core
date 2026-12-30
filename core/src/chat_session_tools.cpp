@@ -650,13 +650,8 @@ void ChatSession::toolFinished(const ToolResult& result) {
         if (!m_turn.said.isEmpty())
             label.insert(QStringLiteral("said"), int(m_turn.said.size()));
         label.insert(QStringLiteral("seq"), seq);
-        const bool repeated = std::any_of(m_turn.files.cbegin(), m_turn.files.cend(), [&](const QVariant& f) {
-            return f.toMap().value(QStringLiteral("url")) == label.value(QStringLiteral("url"));
-        });
-        if (!repeated) {
-            m_turn.files.append(label);
-            showList(ChatEvent::Type::Files, m_turn.files);
-        }
+        addFile(&m_turn.files, label);
+        showList(ChatEvent::Type::Files, m_turn.files);
     }
     // Una tarjeta: encima de la respuesta. La misma otra vez (el mismo sitio y
     // día) sustituye a la de antes.

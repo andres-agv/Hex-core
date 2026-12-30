@@ -49,6 +49,9 @@ QString codeText(const QString& content);
 QString describeDocument(const QString& markdown);
 // Lo mismo de un Excel: sus hojas. Vacío si no hay ninguna tabla que poner.
 QString describeWorkbook(const QString& markdown, const QString& title);
+// Las fórmulas que no van a dar un resultado, una por línea y con lo que hay en
+// cada fila y columna, para que el modelo las corrija. Vacío si están bien.
+QString workbookMistakes(const QString& markdown, const QString& title);
 
 // Escribe el documento en `path`. Devuelve vacío si fue bien y, si no, por qué.
 // pdf, docx y xlsx necesitan una QGuiApplication (maquetan texto con fuentes).
