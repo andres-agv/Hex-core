@@ -286,6 +286,8 @@ bool ConversationStore::open(const QString& path, QString* error) {
         " FROM messages a WHERE a.%1)").arg(QLatin1String(orphan)));
     query.exec(QStringLiteral("UPDATE messages SET in_context = 0 WHERE %1").arg(QLatin1String(orphan)));
     prepareIndex();
+    if (QString why; !prepareCards(&why))
+        return fail(why);
     if (path == QLatin1String(":memory:")) {
         m_temporary = std::make_unique<QTemporaryDir>();
         m_files = m_temporary->path();
@@ -423,14 +425,14 @@ QList<StoredMessage> ConversationStore::messages(qint64 conversation) const {
         return list;
     QSqlQuery query(QSqlDatabase::database(m_connection, false));
     query.prepare(QStringLiteral(
-        "SELECT id, role, text, note, in_context, created_at, tools FROM messages WHERE conversation_id = ?"
+        "SELECT id, role, text, note, in_context, created_at, tools, thinking FROM messages WHERE conversation_id = ?"
         " ORDER BY id"));
     query.addBindValue(conversation);
     query.exec();
     while (query.next())
         list.append({query.value(0).toLongLong(), query.value(1).toString(), query.value(2).toString(),
                      query.value(3).toString(), query.value(4).toBool(), parse(query.value(5)), {}, {},
-                     query.value(6).toString()});
+                     query.value(6).toString(), query.value(7).toString()});
     query.prepare(QStringLiteral(
         "SELECT i.message_id, i.name FROM message_images i JOIN messages m ON m.id = i.message_id"
         " WHERE m.conversation_id = ? ORDER BY i.message_id, i.position"));

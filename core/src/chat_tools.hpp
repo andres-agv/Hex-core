@@ -72,13 +72,13 @@ QVariantList roundCards(const QJsonArray& rounds);
 // Esas vueltas como mensajes para la plantilla: el del modelo con sus llamadas
 // y detrás la respuesta de cada una. Los ids son siempre los mismos para las
 // mismas vueltas, así que el prompt no cambia al reabrir la conversación.
-// `withThinking`: el mensaje del modelo lleva además lo que razonó antes de
-// llamar (`reasoning_content`) y, como su texto, lo que ya le escribió a la
-// persona (`said`). Solo mientras dura el mensaje en curso: así no pierde el
-// plan entre una vuelta y la siguiente, sabe lo que ya dijo (sin ello lo
-// volvía a escribir entero detrás: «Te lo envío ahora:» y otra vez todo) y lo
-// que relee es lo mismo que generó. En el historial va sin ello, como lo dejan
-// las plantillas: lo dicho ya está en la respuesta final, que lo lleva delante.
-QJsonArray roundMessages(const QJsonArray& rounds, bool withThinking = false);
+// El mensaje del modelo lleva lo que razonó antes de llamar (`reasoning_content`):
+// así no pierde el plan entre una vuelta y la siguiente. En el historial solo se
+// le da si su plantilla lo conserva (`buildTurnPrompt`).
+// `current`: es el mensaje en curso, y lleva además, como su texto, lo que ya le
+// escribió a la persona (`said`): sin ello lo volvía a escribir entero detrás
+// («Te lo envío ahora:» y otra vez todo). En el historial no, que ya está en la
+// respuesta final, que lo lleva delante.
+QJsonArray roundMessages(const QJsonArray& rounds, bool current = false);
 
 }

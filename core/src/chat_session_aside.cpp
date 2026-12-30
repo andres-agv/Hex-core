@@ -7,6 +7,8 @@
 
 #include <utility>
 
+#include "conversation_card.hpp"
+
 namespace hexcore {
 
 bool ChatSession::setAside(bool on) {
@@ -20,6 +22,7 @@ bool ChatSession::setAside(bool on) {
     m_cardFree = false;
     if (on) {
         m_background.drop(true);
+        m_cardTurn->drop(true);
         m_images.close();
         m_engine.unload();
         // En la vuelta siguiente, también si no había nada cargado.

@@ -51,9 +51,6 @@ QString outcomeOf(const ToolResult& result) {
     const QString text = QString(result.text).remove(digits);
     return (result.failed ? QStringLiteral("x") : QStringLiteral("o")) + text.left(200) + text.right(400);
 }
-// Sitio, en caracteres, por debajo del cual se suelta lo más antiguo antes de
-// seguir leyendo un documento.
-const int kRoomToRead = 4000;
 
 // «a, b y c», en inglés: para decirle al modelo qué herramientas tiene.
 QString listed(const QStringList& names) {
@@ -396,6 +393,9 @@ void ChatSession::runNextTool() {
     }
     if (m_turn.results.size() < m_turn.calls.size()) {
         const ToolCall& call = m_turn.calls.at(m_turn.results.size());
+        ChatTool* tool = m_toolBox.find(call.name);
+        if (readerWaits(tool))
+            return;
         const auto refuse = [&](const QString& why) {
             m_turn.running.clear();
             ToolResult result;
@@ -405,7 +405,6 @@ void ChatSession::runNextTool() {
             result.failed = true;
             toolFinished(result);
         };
-        ChatTool* tool = m_toolBox.find(call.name);
         // Con plan, el más alto; en el agente, con la mesa o creando ficheros, encadenar es el trabajo.
         const int limit = planning()                                         ? kMaxPlanToolCalls
                           : agent() || m_toolBox.isActive(m_deskTool) || (tool && tool->builds()) ? kMaxAgentToolCalls
@@ -453,10 +452,6 @@ void ChatSession::runNextTool() {
         started.name = call.name;
         started.arguments = call.arguments;
         tellTurn(started);
-        // Seguir con un documento necesita sitio, y suele ocuparlo su principio:
-        // lo más antiguo se va, que para eso se puede volver a leer.
-        if (tool == m_documentReader && pageRoom() < kRoomToRead)
-            dropOldest();
         ToolContext context;
         context.userText = m_turn.user.value(QLatin1String("content")).toString();
         context.room = pageRoom();
@@ -687,7 +682,7 @@ int ChatSession::pageRoom() const {
     qsizetype pending = 0;
     for (const ToolResult& result : m_turn.results)
         pending += result.text.size();
-    const int free = contextLength() - m_contextUsed - headroom() - int(pending / 3);
+    const int free = contextLength() - contextUsed() - headroom() - int(pending / 3);
     return qMax(0, free / 2 * 3);
 }
 

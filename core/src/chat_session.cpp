@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "builtin_tools.hpp"
+#include "conversation_card.hpp"
 #include "document_reader.hpp"
 #include "desk_intake.hpp"
 #include "desk_tool.hpp"
@@ -159,6 +160,8 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
             emit backgroundAvailable();
     });
     connect(&m_background, &BackgroundTurns::failed, this, &ChatSession::backgroundFailed);
+    m_cardTurn = new detail::CardTurn(m_runtime, this);
+    connect(m_cardTurn, &detail::CardTurn::finished, this, &ChatSession::cardFinished);
     connect(&m_runtime, &RuntimeClient::turnStarted, this, [this](const QString& id) {
         // La cancelación solo vale sobre el turno activo: si se pidió antes de
         // que el motor lo activara, se envía ahora.
@@ -250,10 +253,12 @@ void ChatSession::wake() {
 // vacío y el primer turno le lleva la conversación entera.
 void ChatSession::engineLaunching() {
     m_background.engineStarted();
+    m_cardTurn->drop(false);
     m_synced = m_history.isEmpty();
     m_engineImages = 0;
     m_engineSawImages = false;
     m_contextUsed = 0;
+    m_contextGuess = 0;
     setState(State::Loading);
 }
 
@@ -270,6 +275,7 @@ void ChatSession::restart(const QString& runtimePath, const QString& modelPath,
         return;
     }
     m_background.drop(true);
+    m_cardTurn->drop(true);
     m_images.close();
     // Con uno en marcha, el nuevo se lanza cuando el anterior haya soltado la memoria.
     setState(m_engine.running() ? State::Loading : State::Idle);
@@ -339,11 +345,12 @@ void ChatSession::unload() {
     if (m_state != State::Ready || !m_engine.canUnload())
         return;
     m_background.drop(true);
+    m_cardTurn->drop(true);
     m_engine.unload();
 }
 
 bool ChatSession::backgroundReady() const {
-    return m_state == State::Ready && !m_aside && !m_engine.asleep() && !m_engine.unloading() && m_engine.usesTemplate() && m_background.idle() &&
+    return m_state == State::Ready && !m_aside && !m_engine.asleep() && !m_engine.unloading() && m_engine.usesTemplate() && m_background.idle() && !m_cardTurn->running() &&
            !imageBusy() && m_runtime.state() == RuntimeClient::State::Ready &&
            contextLength() > 0;
 }

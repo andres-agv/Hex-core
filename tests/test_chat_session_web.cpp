@@ -540,11 +540,12 @@ private slots:
                                                          "{\"name\": \"web_search\"")),
                  qPrintable(textAt(chat, 1).right(600)));
 
-        // En el mensaje siguiente ya no va: en el historial queda la llamada
-        // sola. (El eco de la respuesta anterior sí lo lleva, dentro de su texto.)
+        // Y en el mensaje siguiente también: esta plantilla lo conserva.
         chat.send(QStringLiteral("gracias"), {}, {}, false);
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
-        QVERIFY2(textAt(chat, 3).contains(QStringLiteral("<user>busca\n<assistant>(tool_call){\"name\": \"web_search\"")),
+        QVERIFY2(textAt(chat, 3).startsWith(QStringLiteral("pre: <bos>")) &&
+                     textAt(chat, 3).contains(QStringLiteral("<user>busca\n<assistant>(think)cavilo{tope=512}(/think)(tool_call)"
+                                                             "{\"name\": \"web_search\"")),
                  qPrintable(textAt(chat, 3).right(900)));
     }
 };

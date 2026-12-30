@@ -164,6 +164,8 @@ function renderMessage(i) {
     const note = noteText(m.note);
     if (note) fresh.appendChild(el("div", m.note === "cancelled" ? "meta" : "note", note));
   }
+  // Tras este mensaje se compactó la conversación, como en la ventana.
+  if (m.compacted) fresh.appendChild(el("div", "compacted", t("compacted")));
   if (node) list.replaceChild(fresh, node); else list.appendChild(fresh);
 }
 

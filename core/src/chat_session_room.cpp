@@ -11,20 +11,21 @@
 
 #include "chat_messages.hpp"
 #include "chat_tools.hpp"
+#include "desk_tool.hpp"
 #include "plan_tool.hpp"
 
 namespace hexcore {
 
 using namespace detail;
 
-namespace {
 // Lo que ocupa un mensaje, en caracteres. Una imagen ocupa unos cientos de
-// tokens, sea cual sea su texto.
-qsizetype messageChars(const QJsonValue& message) {
-    return message.toObject().value(QStringLiteral("content")).toString().size() +
-           message.toObject().value(QStringLiteral("app")).toString().size() + 16 +
-           900 * message.toObject().value(QStringLiteral("images")).toArray().size() + documentChars(message);
-}
+// tokens, sea cual sea su texto; lo razonado, solo si se le devuelve.
+qsizetype ChatSession::messageChars(const QJsonValue& message) const {
+    const QJsonArray calls = message[QLatin1String("tool_calls")].toArray();
+    return message[QLatin1String("content")].toString().size() + message[QLatin1String("app")].toString().size() + 16 +
+           900 * message[QLatin1String("images")].toArray().size() + documentChars(message) +
+           (calls.isEmpty() ? 0 : QJsonDocument(calls).toJson(QJsonDocument::Compact).size()) +
+           (m_engine.keepsReasoning() ? message[QLatin1String("reasoning_content")].toString().size() : 0);
 }
 
 // Si el último índice de la mesa que hay en la conversación es `index`: el
@@ -40,17 +41,46 @@ bool ChatSession::deskIndexSent(const QString& index) const {
     return false;
 }
 
+// Pone con el mensaje el índice de la mesa, mirando antes los ficheros: pueden
+// haber cambiado fuera. Se queda con el mensaje en el que fue: solo se manda otro si
+// la mesa cambió o ese mensaje ya no está (se reabrió, se hizo sitio).
+void ChatSession::addDeskIndex() {
+    if (!m_toolBox.isActive(m_deskTool) || m_turn.context.startsWith(Desk::overviewStart()))
+        return;
+    m_desk.refresh();
+    const QString index = m_desk.overview(qBound(800, contextLength() * 3 / 8, 6000));
+    if (!deskIndexSent(index))
+        m_turn.context = m_turn.context.isEmpty() ? index : index + QStringLiteral("\n\n") + m_turn.context;
+}
+
 // El sitio que conviene tener libre antes de pedir un tramo de respuesta.
 int ChatSession::headroom() const {
     return qMin(contextLength() / 2, m_blockTokens + 512);
 }
 
-// Quita del principio los turnos más antiguos hasta dejar la conversación en la
+// Suelta los turnos más antiguos. Si primero hay que resumirlos, aquí solo se deja
+// pedido: `dispatchTurn` (o la herramienta que lo pidió) espera a la ficha.
+// Devuelve false si no queda nada que quitar, o si no se pudieron resumir.
+bool ChatSession::dropOldest() {
+    if (makesCards()) {
+        if (m_history.isEmpty() || m_turn.cardFailed)
+            return false;
+        m_turn.needsCard = true;
+        return true;
+    }
+    const int count = oldestToDrop();
+    if (count == 0)
+        return false;
+    removeOldest(count);
+    return true;
+}
+
+// Cuántos mensajes del principio hay que quitar para dejar la conversación en la
 // mitad del contexto, la misma regla que helios_server. Siguen en pantalla. El
 // tamaño de cada turno se estima por sus caracteres, con la proporción que da
-// lo que ya hay en el KV. Devuelve false si no queda nada que quitar.
-bool ChatSession::dropOldest() {
-    const auto chars = messageChars;
+// lo que ya hay en el KV. 0 si no queda nada que quitar.
+int ChatSession::oldestToDrop() const {
+    const auto chars = [this](const QJsonValue& message) { return messageChars(message); };
     const auto role = [](const QJsonValue& message) {
         return message.toObject().value(QStringLiteral("role")).toString();
     };
@@ -58,12 +88,14 @@ bool ChatSession::dropOldest() {
     const int sys = !m_history.isEmpty() && role(m_history.first()) == QLatin1String("system") ? 1 : 0;
     const int old = int(m_history.size()) - sys;
     if (old <= 0)
-        return false;
+        return 0;
     qsizetype held = 0;
     for (const QJsonValue& message : std::as_const(m_history))
         held += chars(message);
-    const double charsPerToken = m_contextUsed > 256 ? double(held) / m_contextUsed : 3.0;
-    const double budget = 0.5 * contextLength() * charsPerToken;
+    const double charsPerToken = m_contextUsed > 256 ? double(held) / m_contextUsed
+                                 : m_charsPerToken > 0 ? m_charsPerToken : 3.0;
+    // La ficha también ocupa.
+    const double budget = (0.5 * contextLength() - (makesCards() ? cardTokens() : 0)) * charsPerToken;
     double left = double(held + chars(m_turn.user) + m_turn.answerPrefix.size());
     int count = 0;
     while (count < old && (count == 0 || left > budget))
@@ -71,6 +103,11 @@ bool ChatSession::dropOldest() {
     // Lo que queda empieza por un mensaje de la persona.
     while (count < old && role(m_history.at(sys + count)) != QLatin1String("user"))
         ++count;
+    return count;
+}
+
+void ChatSession::removeOldest(int count) {
+    const int sys = !m_history.isEmpty() && m_history.first()[QLatin1String("role")].toString() == QLatin1String("system") ? 1 : 0;
     for (int i = 0; i < count; ++i)
         m_history.removeAt(sys);
     m_trimmed += count;
@@ -81,18 +118,17 @@ bool ChatSession::dropOldest() {
     // Ya no se sabe cuánto ocupa lo que queda hasta que el motor lo procese.
     m_contextUsed = 0;
     emit statsChanged();
-    return true;
 }
 
 // Lo que ocupará el prompt, en tokens, contado por encima (unos 3 caracteres
-// por token, como en dropOldest): el sistema, las herramientas, la
+// por token, si no se sabe cuántos son en esta conversación): el sistema, las herramientas, la
 // conversación y el mensaje con lo que lleva.
 int ChatSession::promptEstimate(const QString& system) const {
     qsizetype chars = system.size() + m_turn.context.size() + m_turn.appNote.size() + messageChars(m_turn.user) +
                       QJsonDocument(m_toolBox.declarations()).toJson(QJsonDocument::Compact).size();
     for (const QJsonValue& message : m_history)
         chars += messageChars(message);
-    return int(chars / 3);
+    return int(chars / (m_charsPerToken > 0 ? m_charsPerToken : 3.0));
 }
 
 bool ChatSession::makeRoom() {

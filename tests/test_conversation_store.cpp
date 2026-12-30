@@ -13,6 +13,31 @@ using hexcore::ConversationStore;
 class ConversationStoreTest : public QObject {
     Q_OBJECT
 private slots:
+    // Las fichas de compactar y lo razonado van con su conversación, y se van con ella.
+    void guardaLasFichasYLoRazonado() {
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        const qint64 one = store.createConversation("una", "m.hnf"), other = store.createConversation("otra", "m.hnf");
+        const qint64 asked = store.appendMessage(one, "user", "hola");
+        const qint64 answer = store.appendMessage(one, "assistant", "buenas");
+        QVERIFY(store.setThinking(answer, "es un saludo"));
+        QCOMPARE(store.messages(one).at(0).thinking, QString());
+        QCOMPARE(store.messages(one).at(1).thinking, QStringLiteral("es un saludo"));
+        QVERIFY(store.cards(one).isEmpty());
+        QVERIFY(store.addCard(one, {"primera", asked, answer}));
+        QVERIFY(store.addCard(one, {"segunda", answer, answer}));
+        QVERIFY(store.addCard(other, {"ajena", 1, 1}));
+        const auto cards = store.cards(one);
+        QCOMPARE(cards.size(), 2);
+        QCOMPARE(cards.last().text, QStringLiteral("segunda"));
+        QCOMPARE(cards.first().upTo, asked);
+        QCOMPARE(cards.first().shownAfter, answer);
+        QVERIFY(cards.last().createdAt.isValid());
+        store.removeConversation(one);
+        QVERIFY(store.cards(one).isEmpty());
+        QCOMPARE(store.cards(other).size(), 1);
+    }
+
     void cerradoNoGuardaNada() {
         ConversationStore store;
         QVERIFY(!store.isOpen());

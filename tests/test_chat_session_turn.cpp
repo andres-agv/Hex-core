@@ -340,7 +340,7 @@ private slots:
 
     void piensaYElRazonamientoVaAparte() {
         ChatSession chat;
-        QVERIFY(startReady(chat, {"--bos", "<bos>", "--think", "--ctx", "30000"}));
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--think", "--ctx", "30000", "--drop-reasoning"}));
         QVERIFY(chat.canThink());
         chat.setThinkingLevel(2);
         chat.send(QStringLiteral("hola"));
@@ -348,7 +348,7 @@ private slots:
         QCOMPARE(textAt(chat, 1, MessageModel::ThinkingRole), QStringLiteral("cavilo{tope=2048 abierto=si}"));
         QCOMPARE(textAt(chat, 1), QStringLiteral("pre: <bos><user>hola\nñ<effort=medium>(think)\n"));
 
-        // El turno siguiente no le devuelve su razonamiento, y con más nivel hay más tope.
+        // La plantilla no lo conserva: el turno siguiente no se lo devuelve, y con más nivel hay más tope.
         chat.setThinkingLevel(3);
         chat.send(QStringLiteral("otra"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
@@ -362,6 +362,34 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QVERIFY(textAt(chat, 5, MessageModel::ThinkingRole).isEmpty());
         QVERIFY(textAt(chat, 5).endsWith(QStringLiteral("sin pensar\nñ")));
+    }
+
+    // Si la plantilla conserva lo razonado, se le devuelve en los turnos siguientes,
+    // y también al reabrir la conversación.
+    void loRazonadoVuelveSiLaPlantillaLoConserva() {
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        const QString before = QStringLiteral("<assistant>(think)cavilo{tope=512 abierto=si}(/think)pre: ");
+        qint64 id = 0;
+        {
+            ChatSession chat;
+            chat.setStore(&store);
+            QVERIFY(startReady(chat, {"--bos", "<bos>", "--think", "--ctx", "30000"}));
+            chat.setThinkingLevel(1);
+            chat.send(QStringLiteral("hola"));
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+            chat.send(QStringLiteral("otra"));
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+            QVERIFY2(textAt(chat, 3).contains(before), qPrintable(textAt(chat, 3)));
+            id = chat.currentConversation();
+        }
+        ChatSession chat;
+        chat.setStore(&store);
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--think", "--ctx", "30000"}));
+        chat.openConversation(id);
+        chat.send(QStringLiteral("sigue"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QVERIFY2(textAt(chat, 5).contains(before), qPrintable(textAt(chat, 5)));
     }
 
     // El tope de razonamiento no se come más de un tercio del contexto.

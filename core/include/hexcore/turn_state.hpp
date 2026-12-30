@@ -65,6 +65,12 @@ struct TurnState {
     bool rebuilt = false;
     // Ya se hizo sitio antes de enviarlo (ver dispatchTurn).
     bool roomMade = false;
+    // Espera a que se compacte la conversación (chat_session_card.cpp); o ya se
+    // intentó y no salió: no se suelta nada.
+    bool needsCard = false;
+    bool cardFailed = false;
+    // Cuántas llamadas iban al hacer sitio para seguir leyendo un documento.
+    int roomAskedAt = -1;
 
     // La nota de la app que se le añade al mensaje para la vuelta siguiente:
     // dijo que había hecho una imagen sin llamar a create_image, o acabó sin

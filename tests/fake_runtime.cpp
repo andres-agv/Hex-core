@@ -35,6 +35,11 @@
 // herramientas salen entre paréntesis («(tools)», «(tool_call)»). Si el turno no trae «<tool_response>»
 // en `stop_tokens`, la vuelta acaba con un error `missing_stop`. Un texto del guion tras el que
 // la app le recuerda los pasos del plan que quedan cuenta como dicho: sigue con el elemento siguiente.
+// Un mensaje que acaba en «enseña el prompt» se contesta con el eco aunque haya --reply.
+// Ficha para compactar (el turno que pide el resumen): contesta el texto de --card o, sin él, «ficha N de la
+// conversación…», con N las que lleva y «(al día)» si el prompt ya trae otra. Las primeras --card-cut N salen
+// cortadas (`max_tokens`); con --card-slow espera la cancelación. En el --log sale como «ficha» en vez de «turno».
+// Con --drop-reasoning la plantilla no conserva lo razonado en los turnos anteriores.
 // Modelos de imagen y de video: en fake_media.hpp.
 // Sesión auxiliar (turnos de fondo, la memoria): `session_open` de «aux» vale, salvo con
 // --no-aux, que contesta `insufficient_vram`. Sus turnos no tocan el KV de la sesión 0 y
@@ -74,6 +79,10 @@ const char* kTemplate =
     "{% endif %}{{ '\n' }}{% endfor %}ñ";
 const char* kThinkTail = "{% if enable_thinking %}<effort={{ reasoning_effort }}><think>{{ '\n' }}{% endif %}";
 const char* kThinkInlineTail = "{% if enable_thinking %}<effort={{ reasoning_effort }}>{% endif %}";
+const char* kReasoning = "{% if m.reasoning_content %}<think>{{ m.reasoning_content }}</think>{% endif %}";
+// Está en todo lo que se pide para compactar (conversation_card.cpp).
+const char* kCardRequest = "va a quitar los mensajes";
+const char* kCardRequestAny = "about to remove the oldest messages";
 const QString kThinkOpen = QStringLiteral("<think>");
 
 // Las vueltas de herramientas que el prompt ya trae tras el último mensaje de
@@ -206,8 +215,13 @@ int main(int argc, char* argv[]) {
 
     const bool thinkInline = args.contains("--think-inline");
     const bool thinks = thinkInline || args.contains("--think");
-    const QString chatTemplate = QString::fromUtf8(kTemplate) +
-                                 QString::fromUtf8(!thinks ? "" : thinkInline ? kThinkInlineTail : kThinkTail);
+    QString chatTemplate = QString::fromUtf8(kTemplate) +
+                           QString::fromUtf8(!thinks ? "" : thinkInline ? kThinkInlineTail : kThinkTail);
+    if (args.contains("--drop-reasoning"))
+        chatTemplate.remove(QString::fromUtf8(kReasoning));
+    const int cardAt = args.indexOf("--card"), cutAt = args.indexOf("--card-cut");
+    int cardsToCut = cutAt >= 0 ? args.value(cutAt + 1).toInt() : 0;
+    int cardsWritten = 0;
 
     std::cerr << "cargando modelo de mentira\n" << std::flush;
     if (args.contains("--noise"))
@@ -376,10 +390,12 @@ int main(int argc, char* argv[]) {
             for (const QJsonValue& m : messages)
                 received += m.toObject().value("content").toString().size();
             received /= perToken;
+            const QString asked = text.mid(text.lastIndexOf(QStringLiteral("<user>")));
+            const bool card = asked.contains(QString::fromUtf8(kCardRequest)) || asked.contains(QString::fromUtf8(kCardRequestAny));
             if (!logPath.isEmpty()) {
                 QFile log(logPath);
                 if (log.open(QIODevice::Append | QIODevice::Text))
-                    log.write(QStringLiteral("turno %1\n").arg(received).toUtf8());
+                    log.write(QStringLiteral("%1 %2\n").arg(card ? "ficha" : "turno").arg(received).toUtf8());
             }
             const QJsonObject generation = request.value("generation").toObject();
             const bool preformatted = generation.value("preformatted").toBool();
@@ -444,7 +460,17 @@ int main(int argc, char* argv[]) {
                 emitEvent({{"type", "result"}, {"request_id", next.value("request_id")},
                            {"ok", mine}, {"model_state", state()}});
                 finish = mine ? "cancelled" : "eos";
-            } else if (!oneToken && (text == "lento" || (preformatted && text.endsWith(QStringLiteral("lento\nñ"))))) {
+            } else if (card && !args.contains("--card-slow")) {
+                visible = cardAt >= 0 ? args.value(cardAt + 1)
+                                      : QStringLiteral("ficha %1 de la conversación%2: lo que se dijo antes, resumido")
+                                            .arg(++cardsWritten)
+                                            .arg(text.contains(QStringLiteral("<conversation_notes>")) ? " (al día)" : "");
+                if (cardsToCut > 0) {
+                    --cardsToCut;
+                    finish = "max_tokens";
+                }
+                emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible}});
+            } else if (!oneToken && (card || text == "lento" || (preformatted && text.endsWith(QStringLiteral("lento\nñ"))))) {
                 // Se queda «generando» hasta que llega la cancelación.
                 QJsonObject next;
                 // Un `shutdown` aquí hace de motor que muere a media respuesta.
@@ -508,7 +534,7 @@ int main(int argc, char* argv[]) {
             } else if (mute && preformatted && text.contains(QStringLiteral("<tool_response>")) &&
                        !text.contains(QStringLiteral("stopped without answering"))) {
                 // Tras las herramientas acaba sin decir nada.
-            } else if (!fixedReply.isEmpty()) {
+            } else if (!fixedReply.isEmpty() && !text.endsWith(QStringLiteral("enseña el prompt\nñ"))) {
                 // Si el prompt acaba con el principio de la respuesta, se sigue desde ahí
                 // (una respuesta cortada que el cliente manda continuar).
                 qsizetype said = 0;

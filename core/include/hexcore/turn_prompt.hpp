@@ -19,6 +19,9 @@ struct TurnPromptParts {
     QJsonArray tools;
     // La conversación hasta ahora, sin el mensaje en curso.
     QJsonArray history;
+    // La plantilla conserva lo razonado en los turnos anteriores
+    // (`templateKeepsReasoning`): se le devuelve con cada uno.
+    bool keepsReasoning = false;
     // El mensaje de la persona de este turno.
     QJsonObject user;
     // Una nota de la app que se añade al mensaje de la persona solo en este
@@ -59,6 +62,11 @@ struct TurnPrompt {
 // para que aún pueda ordenar lo que ha encontrado.
 QJsonObject turnGeneration(int thinkingLevel, int contextLength, int blockTokens, double temperature,
                            int thinkingSpent = 0);
+
+// Si la plantilla pone en el prompt lo que el modelo razonó en un turno anterior
+// (`reasoning_content`). Se sabe probándola, no por el modelo: las del Qwen4 y
+// MiniCPM5 lo conservan; la del Qwen 3.5 lo quita.
+bool templateKeepsReasoning(const ChatTemplate& chatTemplate, const ModelInfo& model);
 
 // Formatea el turno con la plantilla del modelo. No toca nada: de las mismas
 // partes sale siempre el mismo prompt. Devuelve false, con el motivo, si la

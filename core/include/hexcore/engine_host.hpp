@@ -39,6 +39,8 @@ public:
     const ChatTemplate& chatTemplate() const { return m_template; }
     bool usesTemplate() const { return m_useTemplate; }
     QString templateNote() const { return m_templateNote; }
+    // La plantilla conserva lo razonado en los turnos anteriores.
+    bool keepsReasoning() const { return m_keepsReasoning; }
 
     // Cerrado por `unload` (o sin cargar aún, por `park`): `wake` lo carga.
     bool asleep() const { return m_asleep; }
@@ -93,6 +95,7 @@ private:
     RuntimeClient m_client;
     ChatTemplate m_template;
     bool m_useTemplate = false;
+    bool m_keepsReasoning = false;
     QString m_templateNote;
     QString m_templateRequest;
     QString m_runtimePath, m_modelPath;

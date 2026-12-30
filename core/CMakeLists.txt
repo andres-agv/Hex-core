@@ -125,6 +125,7 @@ qt_add_library(hexcore STATIC
     include/hexcore/conversation_store.hpp
     src/conversation_store.cpp
     src/conversation_store_desk.cpp
+    src/conversation_store_cards.cpp
     src/conversation_store_search.cpp
     include/hexcore/past_talk.hpp
     include/hexcore/file_download.hpp
@@ -172,6 +173,9 @@ qt_add_library(hexcore STATIC
     src/chat_session_activity.cpp
     src/chat_session_aside.cpp
     src/chat_session_room.cpp
+    src/chat_session_card.cpp
+    src/conversation_card.hpp
+    src/conversation_card.cpp
     src/chat_session_tools.cpp
     src/chat_session_images.cpp
     src/chat_session_store.cpp

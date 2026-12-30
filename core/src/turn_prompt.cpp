@@ -12,6 +12,18 @@ const int kBudget[] = {0, 512, 2048, 6144};
 const char* const kEffort[] = {"", "low", "medium", "high"};
 
 int clampLevel(int level) { return qBound(0, level, 3); }
+
+// Al historial le quita lo razonado: la plantilla no lo iba a poner.
+QJsonArray withoutReasoning(QJsonArray messages) {
+    for (qsizetype i = 0; i < messages.size(); ++i) {
+        QJsonObject message = messages.at(i).toObject();
+        if (message.contains(QStringLiteral("reasoning_content"))) {
+            message.remove(QStringLiteral("reasoning_content"));
+            messages.replace(i, message);
+        }
+    }
+    return messages;
+}
 }
 
 QJsonObject turnGeneration(int thinkingLevel, int contextLength, int blockTokens, double temperature,
@@ -26,6 +38,24 @@ QJsonObject turnGeneration(int thinkingLevel, int contextLength, int blockTokens
     return generation;
 }
 
+bool templateKeepsReasoning(const ChatTemplate& chatTemplate, const ModelInfo& model) {
+    if (!model.thinks())
+        return false;
+    const QString mark = QStringLiteral("hexreasoningprobe");
+    const auto says = [](const char* role, const char* text) {
+        return QJsonObject{{QStringLiteral("role"), QLatin1String(role)}, {QStringLiteral("content"), QLatin1String(text)}};
+    };
+    QJsonObject answer = says("assistant", "b");
+    answer.insert(QStringLiteral("reasoning_content"), mark);
+    ChatTemplate::Inputs inputs;
+    inputs.messages = {says("user", "a"), answer, says("user", "c")};
+    inputs.bosToken = model.bosToken;
+    inputs.eosToken = model.eosToken;
+    inputs.extra = {{QStringLiteral("enable_thinking"), true}, {QStringLiteral("reasoning_effort"), QStringLiteral("low")}};
+    QString text;
+    return chatTemplate.render(inputs, &text) && text.contains(mark);
+}
+
 bool buildTurnPrompt(const ChatTemplate& chatTemplate, const ModelInfo& model, const TurnPromptParts& parts,
                      TurnPrompt* prompt, QString* error) {
     const int level = clampLevel(parts.thinkingLevel);
@@ -37,7 +67,7 @@ bool buildTurnPrompt(const ChatTemplate& chatTemplate, const ModelInfo& model, c
         inputs.messages.append(QJsonObject{{QStringLiteral("role"), QStringLiteral("system")},
                                            {QStringLiteral("content"), parts.system}});
     inputs.tools = parts.tools;
-    for (const QJsonValue& message : forTemplate(parts.history))
+    for (const QJsonValue& message : forTemplate(parts.keepsReasoning ? parts.history : withoutReasoning(parts.history)))
         inputs.messages.append(message);
     // Lo que la app pone con el mensaje (el índice de la mesa) y sus notas (dijo
     // que había hecho la imagen sin pedirla, o acabó sin contestar) van detrás
@@ -54,12 +84,16 @@ bool buildTurnPrompt(const ChatTemplate& chatTemplate, const ModelInfo& model, c
     QString text;
     if (!chatTemplate.render(inputs, &text, error)) {
         // No todas tienen término medio: la del Qwen4 solo admite low, high y
-        // xhigh, y rechaza la conversación. Se le pide el siguiente.
+        // xhigh, y rechaza la conversación. Se le pide el bajo: con el alto
+        // razona más de lo que da el tope de este nivel, que lo cortaría.
         if (level != 2)
             return false;
-        inputs.extra.insert(QStringLiteral("reasoning_effort"), QLatin1String(kEffort[3]));
-        if (!chatTemplate.render(inputs, &text))
-            return false;
+        inputs.extra.insert(QStringLiteral("reasoning_effort"), QLatin1String(kEffort[1]));
+        if (!chatTemplate.render(inputs, &text)) {
+            inputs.extra.insert(QStringLiteral("reasoning_effort"), QLatin1String(kEffort[3]));
+            if (!chatTemplate.render(inputs, &text))
+                return false;
+        }
         if (error)
             error->clear();
     }

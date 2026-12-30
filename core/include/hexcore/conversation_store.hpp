@@ -58,6 +58,20 @@ struct StoredMessage {
     // De una respuesta que usó herramientas: sus vueltas en JSON (ver
     // `ChatSession`), con lo que devolvió cada llamada. Vacío si no usó ninguna.
     QString tools;
+    // Lo que el modelo razonó antes de la respuesta final (lo de antes de cada
+    // llamada va en `tools`). Vacío en las guardadas por un Hex anterior.
+    QString thinking = {};
+};
+
+// La ficha con la que el modelo sigue una conversación compactada: su resumen de
+// los mensajes hasta `upTo`, que ya no se le mandan. Los mensajes siguen enteros
+// en el almacén. Cada una sustituye a la anterior.
+struct ConversationCard {
+    QString text;
+    qint64 upTo = 0;
+    // El último mensaje que había al hacerla: el aviso va debajo de él.
+    qint64 shownAfter = 0;
+    QDateTime createdAt = {};
 };
 
 // Las conversaciones en disco, en un fichero SQLite. Guarda todo lo que se dijo,
@@ -129,6 +143,11 @@ public:
     bool setInContext(qint64 message, bool inContext);
     // Guarda las vueltas de herramientas de una respuesta (JSON).
     bool setTools(qint64 message, const QString& tools);
+    // Guarda lo que razonó antes de esa respuesta.
+    bool setThinking(qint64 message, const QString& thinking);
+    // Las fichas de una conversación, de la primera a la última, que es la que vale.
+    bool addCard(qint64 conversation, const ConversationCard& card);
+    QList<ConversationCard> cards(qint64 conversation) const;
     // Los documentos que adjuntó la persona en una conversación, en orden y con
     // su texto entero (`whole`); sin las fuentes de la web.
     QList<StoredDocument> attachedDocuments(qint64 conversation) const;
@@ -157,6 +176,7 @@ public:
 
 private:
     void prepareIndex();
+    bool prepareCards(QString* why);
     void addTitled(QList<PastTalk>& talks, const QStringList& beginnings, const TalkFilter& filter) const;
     bool wrote(bool ok, const QString& why);
     bool insertDocuments(qint64 message, const QList<StoredDocument>& documents, QString* why);

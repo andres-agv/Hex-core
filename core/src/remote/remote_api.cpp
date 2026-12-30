@@ -267,6 +267,7 @@ QJsonObject RemoteServer::messageJson(int row) const {
             {QStringLiteral("text"), value(MessageModel::TextRole).toString()},
             {QStringLiteral("thinking"), value(MessageModel::ThinkingRole).toString()},
             {QStringLiteral("note"), value(MessageModel::NoteRole).toString()},
+            {QStringLiteral("compacted"), value(MessageModel::CompactedRole).toBool()},
             {QStringLiteral("activity"), value(MessageModel::ActivityRole).toString()},
             {QStringLiteral("images"), int(value(MessageModel::ImagesRole).toStringList().size())},
             {QStringLiteral("generated"), generated},

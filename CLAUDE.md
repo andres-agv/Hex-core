@@ -108,7 +108,8 @@ que portar.
     mensaje con `tool_calls`; `roundMessages(rounds, true)`): no pierde el
     plan y relee lo mismo que generó. Se guarda en la primera llamada de la
     vuelta (`thinking`). Al historial pasa sin ello, que es lo que hacen las
-    plantillas con los mensajes anteriores a la última pregunta. Lo recomienda
+    plantillas con los mensajes anteriores a la última pregunta (salvo si la suya lo
+    conserva: ver «Pensamiento»). Lo recomienda
     openbmb para MiniCPM5; la mejora medida es corta (9B 17→18 de 19).
     **Y lo que ya le escribió a la persona** antes de llamar (`said` en la
     primera llamada de la vuelta, como `content` de ese mensaje), también
@@ -664,9 +665,32 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
 - Si el HNF no trae plantilla, no se puede interpretar o el motor no anuncia
   los tokens, formatea el motor como antes (`ChatSession::usesModelTemplate` y
   `templateNote` dicen cuál y por qué).
+- **Compactar** (2026-12-30, `chat_session_card.cpp`, `conversation_card`).
+  Formateando con la plantilla y con 4096 de contexto o más, los turnos antiguos
+  no se sueltan sin que el modelo haya escrito antes una **ficha** con lo que hay
+  que recordar. Se pide al acabar una respuesta, cuando el contexto pasa del 78 %
+  (antes si es pequeño, para que el mensaje siguiente no espere), con todo aún en
+  el KV: va en la sesión de la conversación, con el mismo principio que el último
+  prompt y la petición detrás, sin razonar y hasta 2.000 tokens (un octavo del
+  contexto si es menor). Un mensaje que cabe no la espera (se cancela y se pide
+  luego); uno que no cabe, sí, y se dice («Resumiendo la conversación…»). Va al
+  final del mensaje de sistema (`systemText`) y la siguiente parte de ella.
+  **Sin ficha válida no se suelta nada** (cortada, con una llamada a una
+  herramienta o de menos de 40 letras no vale; se pide dos veces); si el mensaje
+  no cabe, el turno acaba diciéndolo. El último turno solo se resume si no queda
+  otra. A quien escribe en español (`writesSpanish`) se le pide en español y a los
+  demás en inglés con la orden de seguir su idioma: con la petición en español, el
+  9B acababa contestando en español a una charla en inglés. Los textos se cambian
+  midiendo (`compactaYSeAcuerda`, con `HEXCORE_CARD_LANG=en`). Si no cabe pedirla con todo, resume los turnos más antiguos que quepan.
+  Se guarda en `conversation_cards` (hasta qué mensaje resume y tras cuál va el
+  aviso), creada sin subir `user_version`: un Hex anterior abre el fichero y
+  recorta como antes. En pantalla solo sale el aviso (`CompactedLine.qml`,
+  `CompactedRole`, también en el móvil); los mensajes siguen todos en el almacén.
+  Pruebas: `ChatSessionCompactTest`. Sin hacer: que el modelo busque en lo
+  compactado con `messages_fts`.
 - **Contexto.** Por defecto la aplicación lanza el motor con `--ctx auto` (con el E4B en
   8 GB da 61.440 tokens; sin la opción el motor se queda en 4.096). Cuando la
-  conversación no cabe, `ChatSession` suelta los turnos más antiguos hasta dejarla
+  conversación no cabe y no se compacta con ficha, `ChatSession` suelta los turnos más antiguos hasta dejarla
   en la mitad del contexto, con la misma regla que `helios_server`: antes de
   enviar si queda poco sitio, y repitiendo el turno si el motor responde
   `context_full`. Los mensajes soltados siguen en pantalla (`trimmedMessages`).
@@ -1017,10 +1041,14 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   `splitThinking` (`hexcore/thinking.hpp`) parte lo generado en razonamiento
   y respuesta, también a medias (retiene media marca). El razonamiento va en
   su papel del modelo de mensajes (`thinking`) y la pantalla lo enseña plegado
-  encima de la respuesta. A la conversación que se reenvía al modelo solo pasa
-  la respuesta, así que tras un turno con razonamiento el motor reprocesa esa
-  respuesta en el siguiente. El razonamiento no se guarda en disco: al reabrir
-  una conversación no está.
+  encima de la respuesta. **En los turnos siguientes se le devuelve**
+  (`reasoning_content`) si su plantilla lo conserva, y se sabe probándola con un
+  razonamiento marcado (`templateKeepsReasoning`), no por el modelo: las del
+  Qwen4 y MiniCPM5 lo conservan; la del Qwen 3.5 lo quita. Ocupa contexto, y a
+  cambio el motor no relee la respuesta. Se guarda en disco (`messages.thinking`,
+  añadida sin subir la versión) para devolvérselo al reabrir; en pantalla, al
+  reabrir, no se enseña. Si la plantilla rechaza el esfuerzo medio (Qwen4), va
+  `low` y no `high`: con `high` razonaba más de lo que da el tope de 2.048.
 
 - **Documentos**. Además de imágenes, un mensaje puede llevar documentos:
   el + de la caja (o soltar ficheros sobre la conversación) manda las

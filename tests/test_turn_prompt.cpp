@@ -176,7 +176,7 @@ private slots:
 
     // La plantilla del Qwen4 no tiene esfuerzo medio y rechaza la conversación:
     // se le pide el alto, con el tope de razonamiento del nivel elegido.
-    void siLaPlantillaNoTieneEsfuerzoMedioVaElAlto() {
+    void siLaPlantillaNoTieneEsfuerzoMedioVaElBajo() {
         ChatTemplate strict;
         QVERIFY(strict.load(QStringLiteral(
             "{% if reasoning_effort is defined and reasoning_effort not in ('xhigh', 'high', 'low', 'off') %}"
@@ -184,7 +184,7 @@ private slots:
             "{{ messages[0].content }}|{{ reasoning_effort | default('ninguno') }}")));
         TurnPromptParts parts;
         parts.user = message("user", "hola");
-        const char* const expected[] = {"hola|ninguno", "hola|low", "hola|high", "hola|high"};
+        const char* const expected[] = {"hola|ninguno", "hola|low", "hola|low", "hola|high"};
         for (int level = 0; level <= 3; ++level) {
             parts.thinkingLevel = level;
             TurnPrompt prompt;
@@ -197,6 +197,34 @@ private slots:
         TurnPrompt prompt;
         QVERIFY(buildTurnPrompt(strict, thinkingModel(), parts, &prompt));
         QCOMPARE(prompt.generation["max_thinking_tokens"].toInt(), 1000);
+    }
+
+    // Lo razonado en los turnos anteriores, solo si la plantilla lo va a poner.
+    void loRazonadoVaSiLaPlantillaLoConserva() {
+        const auto load = [](ChatTemplate& out, const char* source) { return out.load(QString::fromUtf8(source)); };
+        ChatTemplate keeps, drops, plain;
+        QVERIFY(load(keeps, "{% for m in messages %}[{{ m.reasoning_content | default('') }}]{{ m.content }}{% endfor %}"));
+        // Como la del Qwen 3.5: solo tras el último mensaje de la persona.
+        QVERIFY(load(drops, "{% for m in messages %}{% if m.reasoning_content and loop.index0 >= 2 %}[{{ m.reasoning_content }}]"
+                            "{% endif %}{{ m.content }}{% endfor %}"));
+        QVERIFY(load(plain, "{% for m in messages %}{{ m.content }}{% endfor %}"));
+        QVERIFY(templateKeepsReasoning(keeps, thinkingModel()));
+        QVERIFY(!templateKeepsReasoning(keeps, {}));
+        QVERIFY(!templateKeepsReasoning(drops, thinkingModel()));
+        QVERIFY(!templateKeepsReasoning(plain, thinkingModel()));
+
+        TurnPromptParts parts;
+        QJsonObject answer = message("assistant", "buenas");
+        answer.insert("reasoning_content", "saludo");
+        answer.insert("id", 7);
+        parts.history = {message("user", "hola"), answer};
+        parts.user = message("user", "adiós");
+        TurnPrompt prompt;
+        QVERIFY(buildTurnPrompt(keeps, thinkingModel(), parts, &prompt));
+        QCOMPARE(prompt.text, QStringLiteral("[]hola[]buenas[]adiós"));
+        parts.keepsReasoning = true;
+        QVERIFY(buildTurnPrompt(keeps, thinkingModel(), parts, &prompt));
+        QCOMPARE(prompt.text, QStringLiteral("[]hola[saludo]buenas[]adiós"));
     }
 
     void siLaPlantillaRechazaLaConversacionDaElMotivo() {

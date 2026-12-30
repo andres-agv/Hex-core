@@ -1,5 +1,7 @@
 #include "hexcore/engine_host.hpp"
 
+#include "hexcore/turn_prompt.hpp"
+
 #include <utility>
 
 namespace hexcore {
@@ -126,6 +128,7 @@ void EngineHost::release() {
 void EngineHost::settle(bool useTemplate, const QString& note) {
     m_useTemplate = useTemplate;
     m_templateNote = note;
+    m_keepsReasoning = useTemplate && templateKeepsReasoning(m_template, m_client.model());
     m_known = true;
     emit modelChanged();
     emit ready();

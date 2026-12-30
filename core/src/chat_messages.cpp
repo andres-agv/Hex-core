@@ -177,6 +177,7 @@ QJsonArray forTemplate(const QJsonArray& messages) {
     for (const QJsonValue& value : messages) {
         QJsonObject message = value.toObject();
         message.insert(QStringLiteral("content"), takeContent(message));
+        message.remove(QStringLiteral("id"));
         const int images = int(message.take(QStringLiteral("images")).toArray().size());
         if (images > 0) {
             QJsonArray parts;
@@ -197,6 +198,8 @@ QJsonArray forEngine(const QJsonArray& messages) {
         QJsonObject message = value.toObject();
         message.insert(QStringLiteral("content"), takeContent(message));
         message.remove(QStringLiteral("images"));
+        message.remove(QStringLiteral("id"));
+        message.remove(QStringLiteral("reasoning_content"));
         out.append(message);
     }
     return out;

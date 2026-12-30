@@ -22,6 +22,9 @@ QString titleFor(const QString& firstMessage);
 // adjuntos van en `documents`, cada uno con `name`, `text` y `truncated`.
 QJsonObject chatMessage(const QString& role, const QString& content, const QStringList& images = {},
                         const QJsonArray& documents = {});
+// Una respuesta además puede llevar lo que razonó (`reasoning_content`) y, guardada,
+// el `id` de su mensaje; ni uno ni otro llegan tal cual al motor (`forTemplate`,
+// `forEngine`, `buildTurnPrompt`).
 // Con `url` es una fuente de la web, y `name` su título.
 QJsonObject documentEntry(const QString& name, const QString& text, bool truncated, const QString& url = {});
 

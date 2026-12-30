@@ -356,7 +356,7 @@ QVariantList roundCommands(const QJsonArray& rounds) {
     return commands;
 }
 
-QJsonArray roundMessages(const QJsonArray& rounds, bool withThinking) {
+QJsonArray roundMessages(const QJsonArray& rounds, bool current) {
     QJsonArray messages;
     for (qsizetype r = 0; r < rounds.size(); ++r) {
         const QJsonArray calls = rounds.at(r).toArray();
@@ -373,12 +373,12 @@ QJsonArray roundMessages(const QJsonArray& rounds, bool withThinking) {
                                        {QStringLiteral("tool_call_id"), id},
                                        {QStringLiteral("content"), calls.at(i)[QLatin1String("result")].toString()}});
         }
-        const QString text = withThinking && !calls.isEmpty() ? calls.at(0)[QLatin1String("said")].toString() : QString();
+        const QString text = current && !calls.isEmpty() ? calls.at(0)[QLatin1String("said")].toString() : QString();
         QJsonObject said{{QStringLiteral("role"), QStringLiteral("assistant")},
                          {QStringLiteral("content"), text},
                          {QStringLiteral("tool_calls"), toolCalls}};
         const QString thinking = calls.isEmpty() ? QString() : calls.at(0)[QLatin1String("thinking")].toString();
-        if (withThinking && !thinking.isEmpty())
+        if (!thinking.isEmpty())
             said.insert(QStringLiteral("reasoning_content"), thinking);
         messages.append(said);
         for (const QJsonValue& reply : std::as_const(replies))

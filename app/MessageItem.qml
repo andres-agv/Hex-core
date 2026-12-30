@@ -26,6 +26,8 @@ Item {
     required property var commands
     // La memoria guardó algo de este mensaje: un disquete al lado.
     required property bool remembered
+    // Tras este mensaje se compactó la conversación.
+    required property bool compacted
     // Hay una imagen creándose: su recuadro ya dice qué se está haciendo.
     readonly property bool drawing: generated.some(g => g.pending === true)
     required property string thinking
@@ -577,6 +579,10 @@ Item {
                     tone: copyAnswer.copied ? Theme.accent : copyAnswer.hovered ? Theme.text : Theme.textDim
                 }
             }
+        }
+        CompactedLine {
+            visible: entry.compacted
+            width: parent.width
         }
     }
     // Las fichas de los archivos que el modelo le ofrece.

@@ -52,6 +52,7 @@ private slots:
     void reiniciarConOtroContexto();  // test_runtime_real_chat.cpp
     void unaRespuestaLargaSeSigueSola();  // test_runtime_real_chat.cpp
     void siElContextoSeLlenaAMediaRespuestaSigue();  // test_runtime_real_chat.cpp
+    void compactaYSeAcuerda();  // test_runtime_real_chat.cpp
     void pararAMediaRespuestaYSeguir();  // test_runtime_real_chat.cpp
     void guardarCerrarReabrirYSeguir();  // test_runtime_real_chat.cpp
     void unAdjuntoSinTextoNoEsUnEncargo();  // test_runtime_real_chat.cpp

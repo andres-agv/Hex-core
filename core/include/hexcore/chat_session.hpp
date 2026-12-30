@@ -37,6 +37,7 @@ namespace detail {
 class DeskTool;
 class DocumentReader;
 class PlanTool;
+class CardTurn;
 }
 
 // Una conversación con el modelo cargado. Es lo que la interfaz ve del núcleo:
@@ -107,6 +108,8 @@ class ChatSession : public QObject {
     Q_PROPERTY(double tokensPerSecond READ tokensPerSecond NOTIFY statsChanged)
     Q_PROPERTY(int trimmedMessages READ trimmedMessages NOTIFY statsChanged)
     Q_PROPERTY(int compactions READ compactions NOTIFY statsChanged)
+    // El modelo sigue con un resumen de los mensajes que ya no se le mandan.
+    Q_PROPERTY(bool summarized READ summarized NOTIFY statsChanged)
     Q_PROPERTY(QAbstractItemModel* messages READ messages CONSTANT)
     Q_PROPERTY(bool webAvailable READ webAvailable NOTIFY webChanged)
     Q_PROPERTY(bool persistent READ persistent NOTIFY storeChanged)
@@ -170,13 +173,14 @@ public:
     bool usesModelTemplate() const { return m_engine.usesTemplate(); }
     // Por qué no se usa la plantilla del modelo, si no se usa. Para diagnóstico.
     QString templateNote() const { return m_engine.templateNote(); }
-    int contextUsed() const { return m_contextUsed; }
+    int contextUsed() const { return m_contextUsed > 0 ? m_contextUsed : m_contextGuess; }
     double tokensPerSecond() const { return m_tokensPerSecond; }
     // Mensajes antiguos que siguen en pantalla pero ya no se envían al modelo:
     // se recortan cuando la conversación no cabe en el contexto.
     int trimmedMessages() const { return m_trimmed; }
     // Cuántas veces se ha recortado esta conversación para que siguiera cabiendo.
     int compactions() const { return m_compactions; }
+    bool summarized() const { return !m_card.isEmpty(); }
     // Tokens visibles que se le piden al motor de una vez. Una respuesta más larga
     // se sigue sola, tramo a tramo (ver `continueAnswer`).
     int answerBlockTokens() const { return m_blockTokens; }
@@ -440,7 +444,23 @@ private:
     void finishTurn(const QString& note, const QString& lastBlock, bool failed);
     void abandonTurn(const QString& why);
     void dropAttachments();
+    // chat_session_room.cpp: suelta los turnos más antiguos; si antes hay que
+    // resumirlos (`makesCards`), lo deja pedido en `m_turn.needsCard`.
     bool dropOldest();
+    int oldestToDrop() const;
+    void removeOldest(int count);
+    qsizetype messageChars(const QJsonValue& message) const;
+    // chat_session_card.cpp: el resumen con el que se compacta.
+    bool makesCards() const;
+    int cardTokens() const;
+    QString systemText() const;
+    double charsPerToken() const;
+    void considerCard();
+    bool startCard();
+    bool waitForCard();
+    bool readerWaits(const ChatTool* tool);
+    void cardFinished(const QString& written);
+    void applyCard(const QString& card);
     // Hace sitio: primero los turnos más antiguos; si no hay, acorta lo que
     // devolvieron las herramientas de este mensaje (shrinkToolRounds).
     bool makeRoom();
@@ -483,6 +503,7 @@ private:
     // Las herramientas que se le ofrecen en este mensaje (con `web`, la web si se puede).
     void chooseTools(bool web);
     bool deskIndexSent(const QString& index) const;
+    void addDeskIndex();
     // Si en este mensaje tiene herramientas, la web o las imágenes.
     bool turnTools() const { return m_toolBox.any(); }
     // La temperatura de este turno: en el agente, la del perfil del modelo si la dice.
@@ -544,6 +565,21 @@ private:
     bool m_synced = true;
     int m_trimmed = 0;
     int m_compactions = 0;
+    // La ficha de lo que ya no se le manda, el turno en el que la escribe, cuántos
+    // mensajes se sueltan con ella (y cuántos como mucho) y cuántas veces seguidas ha fallado.
+    QString m_card;
+    detail::CardTurn* m_cardTurn = nullptr;
+    int m_cardDrops = 0;
+    int m_cardMost = 0;
+    bool m_cardShort = false;   // no pudo abarcar todo lo que había que soltar
+    int m_cardTries = 0;
+    // Con qué se hizo el último prompt (y `m_lastSystem`), para pedirla igual.
+    QJsonArray m_sentTools;
+    int m_sentLevel = 0;
+    // Tras compactar, hasta que el motor lo diga: cuánto ocupa, a ojo, y cuántos
+    // caracteres iban en un token.
+    int m_contextGuess = 0;
+    double m_charsPerToken = 0;
 
     // El turno en curso; de cero entre turnos (ver TurnState).
     TurnState m_turn;

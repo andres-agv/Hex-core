@@ -12,11 +12,11 @@
 
 #include "chat_messages.hpp"
 #include "chat_tools.hpp"
+#include "conversation_card.hpp"
 #include "desk_tool.hpp"
 #include "plan_tool.hpp"
 #include "hexcore/document.hpp"
 #include "hexcore/image.hpp"
-#include "hexcore/system_prompt.hpp"
 #include "hexcore/thinking.hpp"
 #include "hexcore/turn_prompt.hpp"
 
@@ -107,15 +107,7 @@ void ChatSession::send(const QString& text, const QStringList& images, const QSt
         for (const StoredDocument& document : std::as_const(storedPapers))
             keepDocument(document);
     chooseTools(web);
-    // El índice de la mesa, mirando antes los ficheros: pueden haber cambiado
-    // fuera. Se queda con el mensaje en el que fue: solo se manda otro si la
-    // mesa cambió o ese mensaje ya no está (se reabrió, se hizo sitio).
-    if (m_toolBox.isActive(m_deskTool)) {
-        m_desk.refresh();
-        const QString index = m_desk.overview(qBound(800, contextLength() * 3 / 8, 6000));
-        if (!deskIndexSent(index))
-            m_turn.context = index;
-    }
+    addDeskIndex();
     if (persistent()) {
         // La conversación se crea en disco con su primer mensaje, no antes.
         if (m_conversation == 0) {
@@ -311,7 +303,7 @@ void ChatSession::freezeMemory() {
 }
 
 QString ChatSession::shownText() const {
-    QStringList text{m_memoryBlock};
+    QStringList text{m_memoryBlock, m_card};
     for (const QJsonValue& message : m_history)
         text += {message[QLatin1String("content")].toString(), message[QLatin1String("app")].toString()};
     return text.join(QLatin1Char('\n'));
@@ -347,12 +339,15 @@ void ChatSession::dispatchTurn() {
         return true;
     };
     freezeMemory();
+    // Hay que compactar antes: el turno sale cuando esté la ficha.
+    if (m_turn.needsCard && waitForCard())
+        return;
+    // La que se estaba escribiendo por si acaso no le hace falta a este mensaje.
+    m_cardTurn->drop(true);
     // Las instrucciones de las herramientas y la memoria van al principio del
     // prompt: si cambian (se pone o se quita la web, se reabre la conversación
     // con otra memoria), el motor reprocesa todo, imágenes incluidas.
-    const QString system = systemPreamble(
-        m_personalityBlock, m_memoryBlock, turnTools() ? toolInstructions(m_toolBox.instructions()) : QString(),
-        m_memoryNote);
+    const QString system = systemText();
     // El motor aún no tiene esta conversación (se acaba de reabrir o se
     // recortó) y no se sabe cuánto ocupa: si por lo que mide no deja sitio
     // para un tramo de respuesta, se hace sitio ya. Si no, se llenaría a media
@@ -389,10 +384,9 @@ void ChatSession::dispatchTurn() {
                     images.removeAt(k);
             }
             if (images.size() != before) {
-                const QJsonObject message = m_history.at(i).toObject();
-                m_history.replace(i, chatMessage(message.value(QStringLiteral("role")).toString(),
-                                                 message.value(QStringLiteral("content")).toString(), images,
-                                                 message.value(QStringLiteral("documents")).toArray()));
+                QJsonObject message = m_history.at(i).toObject();
+                message.insert(QStringLiteral("images"), QJsonArray::fromStringList(images));
+                m_history.replace(i, message);
             }
         }
     }
@@ -415,6 +409,7 @@ void ChatSession::dispatchTurn() {
         parts.system = system;
         parts.tools = m_toolBox.declarations();
         parts.history = m_history;
+        parts.keepsReasoning = m_engine.keepsReasoning();
         parts.user = m_turn.user;
         parts.appNote = m_turn.appNote;
         parts.context = m_turn.context;
@@ -433,6 +428,8 @@ void ChatSession::dispatchTurn() {
         }
         m_turn.startsOpen = prompt.startsOpen;
         generation = prompt.generation;
+        m_sentTools = parts.tools;
+        m_sentLevel = parts.thinkingLevel;
         payload = {chatMessage(QStringLiteral("user"), prompt.text)};
     } else if (!m_synced) {
         // El motor no tiene esta conversación (se acaba de reabrir, se recortó o
@@ -441,6 +438,8 @@ void ChatSession::dispatchTurn() {
         // colocar las del mensaje nuevo.
         resetEngine();
         payload = forEngine(m_history);
+        if (!m_card.isEmpty())
+            payload.prepend(chatMessage(QStringLiteral("system"), cardNote(m_card)));
         payload.append(forEngine({m_turn.user}).first());
     }
     // El resto del muestreo que pide el modelo en el agente. Un motor anterior a
@@ -472,6 +471,18 @@ void ChatSession::stop() {
     if (takeWakeTurn()) {
         abandonTurn(QStringLiteral("cancelled"));
         return;
+    }
+    // Compactando: se deja, sin haber soltado nada.
+    if (m_cardTurn->running() && m_turn.needsCard) {
+        m_cardTurn->drop(true);
+        m_turn.needsCard = false;
+        if (m_turn.phase != TurnState::Phase::RunningTools) {
+            if (m_turn.toolRounds.isEmpty() && m_turn.answerPrefix.isEmpty())
+                abandonTurn(QStringLiteral("cancelled"));
+            else
+                finishTurn(QStringLiteral("cancelled"), {}, false);
+            return;
+        }
     }
     // Creando una imagen: se cancela si ya está en el motor; si no, se deja de
     // hacer en cuanto se pueda. El modelo de texto vuelve igualmente.
@@ -516,9 +527,11 @@ QString ChatSession::deskFileIn(const QString& call) const {
 }
 
 void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool failed) {
-    // Lo generado, tal cual; a la conversación va solo la respuesta, sin el
-    // razonamiento: es lo que las plantillas esperan de un turno anterior.
+    // Lo generado, tal cual; a la conversación va la respuesta, con el
+    // razonamiento aparte.
     // El motor murió mientras se buscaba: lo pendiente de la web ya no se espera.
+    if (m_turn.needsCard)
+        m_cardTurn->drop(true);
     m_agent.clearPermission();
     for (ChatTool* tool : m_toolBox.all())
         tool->cancel();
@@ -526,8 +539,15 @@ void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool
     showActivity({});
     const QString raw = std::exchange(m_turn.answerPrefix, {}) + lastBlock;
     const ModelInfo& model = m_runtime.model();
-    QString answer = splitThinking(raw, model.thinkOpen, model.thinkClose, m_turn.startsOpen, true).answer;
+    const ThinkingSplit parts = splitThinking(raw, model.thinkOpen, model.thinkClose, m_turn.startsOpen, true);
+    QString answer = parts.answer;
+    // Lo que razonó, si acabó de razonar.
+    const QString reasoning = parts.open ? QString() : parts.thinking.trimmed();
     QString why = note;
+    // No cabe y no se pudo compactar: que se sepa por qué, y que no se ha perdido nada.
+    if (failed && m_turn.cardFailed)
+        why = tr("This message does not fit in the context, and the model could not write the summary to make room. "
+                 "Nothing was removed. Try again, or start a new conversation.");
     // Se cortó a media llamada y no se pudo seguir: la llamada no se hizo, y
     // se dice, a la persona y al modelo, en vez de dejar el mensaje vacío.
     QString cutNote;
@@ -563,13 +583,22 @@ void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool
     if (accepted) {
         // Como se le envió, con el índice de la mesa y las notas: si el turno
         // siguiente llegara distinto, el motor lo volvería a leer desde aquí.
-        m_history.append(withAppText(m_turn.user, {m_turn.context, m_turn.appNote}));
-        // Al historial, sin lo razonado: solo valía durante el mensaje.
+        QJsonObject asked = withAppText(m_turn.user, {m_turn.context, m_turn.appNote});
+        asked.insert(QStringLiteral("id"), m_turn.userMessage);
+        m_history.append(asked);
         for (const QJsonValue& message : roundMessages(m_turn.toolRounds))
             m_history.append(message);
-        m_history.append(chatMessage(QStringLiteral("assistant"),
-                                     cutNote.isEmpty() ? answer
-                                                       : (answer.isEmpty() ? cutNote : answer + QStringLiteral("\n\n") + cutNote)));
+        QJsonObject answered = chatMessage(QStringLiteral("assistant"),
+                                           cutNote.isEmpty() ? answer
+                                                             : (answer.isEmpty() ? cutNote : answer + QStringLiteral("\n\n") + cutNote));
+        answered.insert(QStringLiteral("id"), m_turn.answerMessage);
+        // Lo razonado va con ella: se le devuelve si su plantilla lo conserva.
+        if (!reasoning.isEmpty()) {
+            answered.insert(QStringLiteral("reasoning_content"), reasoning);
+            if (persistent() && m_turn.answerMessage != 0)
+                m_store->setThinking(m_turn.answerMessage, reasoning);
+        }
+        m_history.append(answered);
         // Las imágenes de la conversación, el motor las tiene desde ahora.
         if (m_engine.usesTemplate() && !failed)
             m_engineImages = imagesIn(m_history);
@@ -584,6 +613,9 @@ void ChatSession::finishTurn(const QString& note, const QString& lastBlock, bool
         m_memory->turnSaved(m_conversation, userMessage);
     resetTools();
     m_turn = {};
+    // Antes de quedar libre: si el contexto va lleno, se compacta ahora.
+    if (!failed && m_state == State::Generating)
+        considerCard();
     if (m_state == State::Generating)
         setState(State::Ready);
 }

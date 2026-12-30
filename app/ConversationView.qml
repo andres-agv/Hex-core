@@ -87,7 +87,9 @@ Item {
         Label {
             objectName: "trimmed"
             visible: conversation.chat.trimmedMessages > 0
-            text: qsTr("Older messages no longer sent to the model, to fit its context: %1").arg(conversation.chat.trimmedMessages)
+            text: (conversation.chat.summarized
+                   ? qsTr("Older messages the model only knows from its summary, to fit its context: %1")
+                   : qsTr("Older messages no longer sent to the model, to fit its context: %1")).arg(conversation.chat.trimmedMessages)
             font.pixelSize: Theme.fontSmall
             color: Theme.textDim
             wrapMode: Text.Wrap

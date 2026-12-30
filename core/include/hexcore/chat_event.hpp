@@ -48,6 +48,10 @@ struct ChatEvent {
         ToolsUsed,
         // Los comandos que ejecutó (`run_command`): cada uno con su salida.
         Commands,
+        // La conversación se compactó: el modelo sigue con un resumen de lo de
+        // antes. El aviso va tras el último mensaje o, con `beforeTurn`, tras el
+        // último de antes del turno en curso.
+        Compacted,
         // El turno acabó. `note`: por qué, si no fue de la forma normal.
         TurnFinished
     };
@@ -65,6 +69,7 @@ struct ChatEvent {
     qint64 id = 0;
     qint64 ms = 0;
     bool failed = false;
+    bool beforeTurn = false;
 };
 
 }

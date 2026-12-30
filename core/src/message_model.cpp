@@ -27,6 +27,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
     case GeneratedRole: return m.generated;
     case ToolsUsedRole: return m.toolsUsed;
     case RememberedRole: return m.remembered;
+    case CompactedRole: return m.compacted;
     case ImagesRole: {
         QStringList urls;
         for (const QString& image : m.images)
@@ -41,7 +42,7 @@ QHash<int, QByteArray> MessageModel::roleNames() const {
     return {{RoleRole, "role"}, {TextRole, "text"}, {NoteRole, "note"}, {ImagesRole, "images"},
             {ThinkingRole, "thinking"}, {DocumentsRole, "documents"}, {ActivityRole, "activity"}, {ActivityKindRole, "activityKind"},
             {SourcesRole, "sources"}, {FilesRole, "files"}, {CardsRole, "cards"}, {CommandsRole, "commands"}, {GeneratedRole, "generated"}, {ToolsUsedRole, "toolsUsed"},
-            {RememberedRole, "remembered"}};
+            {RememberedRole, "remembered"}, {CompactedRole, "compacted"}};
 }
 
 int MessageModel::append(const QString& role, const QString& text, const QString& note, const QStringList& images,
@@ -129,6 +130,13 @@ void MessageModel::setNote(int row, const QString& note) {
     emit dataChanged(index(row), index(row), {NoteRole});
 }
 
+void MessageModel::setCompacted(int row) {
+    if (row < 0 || row >= m_messages.size())
+        return;
+    m_messages[row].compacted = true;
+    emit dataChanged(index(row), index(row), {CompactedRole});
+}
+
 void MessageModel::setStoredId(int row, qint64 id) {
     if (row >= 0 && row < m_messages.size())
         m_messages[row].storedId = id;
@@ -188,6 +196,10 @@ void MessageModel::apply(const ChatEvent& event) {
         break;
     case ChatEvent::Type::Commands:
         setCommands(answer, event.items);
+        break;
+    case ChatEvent::Type::Compacted:
+        // El turno en curso son las dos últimas filas: su mensaje y la respuesta.
+        setCompacted(event.beforeTurn ? answer - 2 : answer);
         break;
     case ChatEvent::Type::TurnFinished:
         if (!event.note.isEmpty())

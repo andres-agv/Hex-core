@@ -264,6 +264,75 @@ void RuntimeRealTest::siElContextoSeLlenaAMediaRespuestaSigue() {
     QCOMPARE(numbersIn(answer), expected);
 }
 
+// La conversación se compacta dos veces: el modelo escribe la ficha, la pone al día
+// y con ella contesta a lo que ya no tiene delante, también a lo que se corrigió.
+// Con HEXCORE_THINK=<nivel>, pensando.
+void RuntimeRealTest::compactaYSeAcuerda() {
+    using hexcore::ChatSession;
+    using hexcore::MessageModel;
+    hexcore::ConversationStore store;
+    QVERIFY(store.open(QStringLiteral(":memory:")));
+    ChatSession chat;
+    chat.setStore(&store);
+    QSignalSpy turns(&chat.runtime(), &hexcore::RuntimeClient::turnCompleted);
+    chat.start(qEnvironmentVariable("HEXCORE_RUNTIME"), qEnvironmentVariable("HEXCORE_MODEL"), {"--ctx", "8192"});
+    QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 300000);
+    if (!chat.usesModelTemplate())
+        QSKIP("sin plantilla del modelo no se compacta con ficha");
+    chat.setThinkingLevel(qEnvironmentVariableIntValue("HEXCORE_THINK"));
+    const auto say = [&](const QString& text) {
+        chat.send(text);
+        if (!QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 300000))
+            return QString();
+        const QString answer = chat.messages()->data(chat.messages()->index(chat.messages()->rowCount() - 1), MessageModel::TextRole).toString();
+        qInfo().noquote() << "contexto" << chat.contextUsed() << "|" << text.left(70) << "->" << answer.left(300);
+        return answer;
+    };
+    // La ficha se pide en español; con HEXCORE_CARD_LANG=en, la conversación va en inglés.
+    const bool english = qEnvironmentVariable("HEXCORE_CARD_LANG") == QLatin1String("en");
+    say(english ? QStringLiteral("Let's plan the office move. I'm Ana Ruiz, the budget is 4370 euros, the truck arrives on "
+                                 "14 March and the new server's address is 10.0.7.23. Answer in one sentence.")
+                : QStringLiteral("Vamos a preparar la mudanza de la oficina. Soy Ana Ruiz, el presupuesto es de 4370 euros, el "
+                                 "camión llega el 14 de marzo y el servidor nuevo tiene la dirección 10.0.7.23. Contesta en una frase."));
+    int note = 0;
+    const auto fillUntil = [&](int compactions) {
+        for (int i = 0; i < 12 && chat.compactions() < compactions; ++i) {
+            QString text = (english ? QStringLiteral("Notes for room %1, answer only \"noted\":")
+                                    : QStringLiteral("Notas de la sala %1, contesta solo «apuntado»:")).arg(++note);
+            for (int k = 1; k <= 28; ++k)
+                text += (english ? QStringLiteral(" Box %1-%2 holds things from shelf %3 and weighs %4 kilos.")
+                                 : QStringLiteral(" La caja %1-%2 lleva material de la estantería %3 y pesa %4 kilos."))
+                            .arg(note).arg(k).arg((note * 7 + k) % 19).arg((note * 5 + k * 3) % 23 + 2);
+            say(text);
+            // La ficha se escribe al acabar, sin que nadie la espere.
+            QTest::qWaitFor([&] { return chat.compactions() >= compactions; }, chat.contextUsed() > 6200 ? 120000 : 300);
+        }
+        return chat.compactions() >= compactions;
+    };
+    const auto report = [&] {
+        const QJsonObject event = turns.last().at(1).toJsonObject();
+        const auto cards = store.cards(chat.currentConversation());
+        qInfo().noquote() << "FICHA" << cards.size() << "| fin" << event["finish_reason"].toString() << "| leídos"
+                          << event["usage"]["prefill_tokens"].toInt() << "reutilizados" << event["usage"]["prefill_reused"].toInt()
+                          << "escritos" << event["usage"]["generated_tokens"].toInt() << "| soltados" << chat.trimmedMessages()
+                          << "| quedan" << chat.contextUsed() << "\n" << (cards.isEmpty() ? QString() : cards.last().text);
+    };
+    QVERIFY(fillUntil(1));
+    report();
+    say(english ? QStringLiteral("Change of plans: the budget goes up to 5120 euros. Answer in one sentence.")
+                : QStringLiteral("Cambio de planes: el presupuesto sube a 5120 euros. Contesta en una frase."));
+    QVERIFY(fillUntil(2));
+    report();
+    const QString answer = say(english ? QStringLiteral("Remind me in a short list: my name, the budget we have now, the day the truck "
+                                                        "arrives and the new server's address.")
+                                       : QStringLiteral("Recuérdame en una lista corta: cómo me llamo, el presupuesto que tenemos ahora, qué día "
+                                                        "llega el camión y la dirección del servidor nuevo."));
+    qInfo().noquote() << "respuesta:" << answer;
+    for (const char* fact : {"Ana", "14", "10.0.7.23"})
+        QVERIFY2(answer.contains(QLatin1String(fact)), fact);
+    QVERIFY(answer.contains(QRegularExpression(QStringLiteral("5[.,\\s]?120"))));
+}
+
 // Parar a media respuesta: el texto cortado que guarda el cliente tiene que
 // ser lo que el motor conserva en el KV, o el turno siguiente lo reprocesa.
 // Con una plantilla que reescribe el turno contestado eso no se puede ver: se

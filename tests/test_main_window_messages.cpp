@@ -89,6 +89,45 @@ private slots:
         }
     }
 
+    // Compactada la conversación, una raya lo dice tras el mensaje en el que pasó, y
+    // los mensajes de antes siguen ahí.
+    void alCompactarSaleElAviso() {
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--ctx", "4096", "--chars-per-token", "3", "--reply", "Vale, lo tengo."});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        for (int i = 0; i < 12 && chat.compactions() == 0; ++i) {
+            chat.send(QStringLiteral("Nota %1: ").arg(i + 1) + QStringLiteral("queda por revisar el tejado. ").repeated(40));
+            QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+            QTest::qWait(60);
+        }
+        QCOMPARE(chat.compactions(), 1);
+        const int rows = chat.messages()->rowCount();
+        chat.send(QStringLiteral("¿Seguimos?"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QCOMPARE(chat.messages()->rowCount(), rows + 2);
+        QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("trimmed"),
+                             QStringLiteral("solo conoce por su resumen, para caber en su contexto: %1").arg(chat.trimmedMessages())));
+        int shown = 0;
+        const auto count = [&](auto&& self, QQuickItem* item) -> void {
+            shown += item->objectName() == QLatin1String("compacted") && item->isVisible();
+            for (QQuickItem* child : item->childItems())
+                self(self, child);
+        };
+        count(count, window->contentItem());
+        QCOMPARE(shown, 1);
+        if (const QString folder = qEnvironmentVariable("HEXCORE_SCREENSHOT"); !folder.isEmpty()) {
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QTest::qWait(500);
+            QVERIFY(window->grabWindow().save(QDir(folder).filePath("hex-core_compactada.png")));
+        }
+    }
+
     // Un documento que crea el modelo sale como un archivo, con «Ver» y
     // «Guardar…»: se ve sin guardarlo y se guarda donde se elija.
     void elModeloCreaUnDocumento() {

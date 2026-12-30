@@ -16,6 +16,7 @@
 
 #include "chat_messages.hpp"
 #include "chat_tools.hpp"
+#include "conversation_card.hpp"
 #include "desk_intake.hpp"
 #include "document_reader.hpp"
 #include "plan_tool.hpp"
@@ -67,6 +68,9 @@ void ChatSession::openConversation(qint64 conversation) {
     }
     for (const StoredDocument& document : m_store->attachedDocuments(conversation))
         keepDocument(document);
+    // Lo que ya se compactó no se le vuelve a mandar: sigue con su última ficha.
+    const QList<ConversationCard> cards = m_store->cards(conversation);
+    const qint64 summarized = cards.isEmpty() ? 0 : cards.last().upTo;
     QVariantList sources;
     for (const StoredMessage& m : stored) {
         QStringList pictures;
@@ -109,12 +113,30 @@ void ChatSession::openConversation(qint64 conversation) {
                         m_images.setLastImage(call[QLatin1String("image")].toObject());
         } else
             sources = sourceLabels(papers);
+        if (std::any_of(cards.cbegin(), cards.cend(), [&](const ConversationCard& c) { return c.shownAfter == m.id; })) {
+            ChatEvent compacted;
+            compacted.type = ChatEvent::Type::Compacted;
+            tell(compacted);
+        }
         // Un turno que el modelo no llegó a procesar se enseña, pero no se le envía.
         if (m.inContext) {
-            for (const QJsonValue& message : roundMessages(rounds))
-                m_history.append(message);
-            m_history.append(chatMessage(m.role, m.text, pictures, papers));
+            QJsonArray messages = roundMessages(rounds);
+            QJsonObject last = chatMessage(m.role, m.text, pictures, papers);
+            last.insert(QStringLiteral("id"), m.id);
+            if (!m.thinking.isEmpty())
+                last.insert(QStringLiteral("reasoning_content"), m.thinking);
+            messages.append(last);
+            if (m.id <= summarized)
+                m_trimmed += int(messages.size());
+            else
+                for (const QJsonValue& message : std::as_const(messages))
+                    m_history.append(message);
         }
+    }
+    if (!cards.isEmpty()) {
+        m_card = cards.last().text;
+        m_compactions = int(cards.size());
+        emit statsChanged();
     }
     m_synced = m_history.isEmpty();
     m_conversation = conversation;
@@ -219,6 +241,7 @@ void ChatSession::clearConversation() {
     // coincide: sin vaciarlo se queda las instrucciones, iguales en todas, y un
     // 35B no las vuelve a leer. Con imágenes sí se vacía: el motor solo compara
     // su marcador, y tomaría la de la conversación anterior por la de esta.
+    m_cardTurn->drop(true);
     if (m_state == State::Ready && (!m_engine.usesTemplate() || m_engineSawImages))
         resetEngine();
     tell({});   // por defecto, `Cleared`
@@ -233,7 +256,10 @@ void ChatSession::clearConversation() {
     m_engineImages = 0;
     m_trimmed = 0;
     m_compactions = 0;
+    m_card.clear();
     m_contextUsed = 0;
+    m_contextGuess = 0;
+    m_charsPerToken = 0;
     m_lastPrefillReused = 0;
     m_tokensPerSecond = 0;
     m_memoryBlock.clear();
