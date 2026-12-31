@@ -613,7 +613,7 @@ Item {
                     }
                     Label {
                         objectName: "downloadNote"
-                        readonly property string note: entry.fileActions.downloadNotes[parent.modelData.url] || ""
+                        readonly property string note: entry.fileActions.noteFor(parent.modelData, entry.files)
                         visible: note !== ""
                         text: note
                         leftPadding: 2

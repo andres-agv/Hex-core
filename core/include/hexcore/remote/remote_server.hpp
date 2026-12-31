@@ -201,6 +201,8 @@ private:
     // remote_watchers.cpp: los observadores desde el móvil.
     QJsonObject watchersJson() const;
     bool routeWatchers(QTcpSocket* socket, const QString& path, const HttpRequest& request);
+    // remote_conversations.cpp: anclar, renombrar y eliminar conversaciones.
+    bool routeConversation(QTcpSocket* socket, const QString& path, const HttpRequest& request);
     void handleSend(QTcpSocket* socket, const HttpRequest& request);
     void handleImage(QTcpSocket* socket, const HttpRequest& request);
     void handleFile(QTcpSocket* socket, const HttpRequest& request);

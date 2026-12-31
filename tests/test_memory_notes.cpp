@@ -4,6 +4,7 @@
 #include <QSignalSpy>
 #include <QTest>
 
+#include "desk_home.hpp"
 #include "hexcore/chat_session.hpp"
 #include "hexcore/conversation_store.hpp"
 #include "hexcore/memory/memory_context.hpp"

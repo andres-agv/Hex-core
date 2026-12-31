@@ -195,6 +195,9 @@ QStringList Desk::addAll(const QStringList& paths) {
 }
 
 QString Desk::homeFolder() {
+    // Las pruebas ponen otra: no escriben en los Documentos de nadie.
+    if (const QString other = qEnvironmentVariable("HEXCORE_DESK_HOME"); !other.isEmpty())
+        return other;
     return QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath(QStringLiteral("Hex"));
 }
 
@@ -386,8 +389,8 @@ QString Desk::freeName(const QString& name, QString* why, const QString& project
     return target;
 }
 
-bool Desk::create(const QString& name, const QString& text, QString* path, QString* why) {
-    const QString target = freeName(name, why);
+bool Desk::create(const QString& name, const QString& text, const QString& project, QString* path, QString* why) {
+    const QString target = freeName(name, why, project);
     if (target.isEmpty())
         return false;
     if (onlyRead(target)) {
@@ -401,10 +404,12 @@ bool Desk::create(const QString& name, const QString& text, QString* path, QStri
     return true;
 }
 
-bool Desk::adopt(const QString& name, const QString& text, const QString& project, QString* path, QString* why) {
+bool Desk::adopt(const QString& name, const QString& text, const QString& project, QString* path, QString* why,
+                 const std::function<bool(const QString&)>& mayReplace) {
     const QString file = QFileInfo(name.trimmed()).fileName();
     // Con varios que se llaman así no se sabe cuál: es uno nuevo.
-    if (const QString there = find(file); !there.isEmpty() && editable(there)) {
+    if (const QString there = find(file); !there.isEmpty() && editable(there) &&
+                                               (!mayReplace || mayReplace(there))) {
         *path = there;
         QString now, version;
         return (read(*path, &now, why) && now == text) || write(*path, text, &version, why);

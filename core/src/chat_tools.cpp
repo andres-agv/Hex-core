@@ -408,6 +408,9 @@ QJsonArray roundMessages(const QJsonArray& rounds, bool current) {
                              {QStringLiteral("arguments"), calls.at(i)[QLatin1String("arguments")].toObject()}}}});
             replies.append(QJsonObject{{QStringLiteral("role"), QStringLiteral("tool")},
                                        {QStringLiteral("tool_call_id"), id},
+                                       // El id se repite en cada mensaje: la plantilla que busca por él
+                                       // a quién responde (Muse Glimmer) daba con otra llamada.
+                                       {QStringLiteral("name"), calls.at(i)[QLatin1String("name")].toString()},
                                        {QStringLiteral("content"), calls.at(i)[QLatin1String("result")].toString()}});
         }
         const QString text = current && !calls.isEmpty() ? calls.at(0)[QLatin1String("said")].toString() : QString();

@@ -21,9 +21,24 @@ Item {
     // Lo que ya se pasó a la mesa en esta sesión, por su dirección.
     property var onDesk: ({})
     // Lo que se puede pasar a la mesa de esos archivos: los documentos que
-    // creó el modelo, en el chat. Un ZIP, no.
+    // creó el modelo, en el chat, y no están ya en ella. Un ZIP, no.
     function deskable(files) {
-        return chat.mode !== "chat" ? [] : files.filter(file => file.document === true && file.format !== "zip" && !onDesk[file.url])
+        return chat.mode !== "chat" ? [] : files.filter(file => file.document === true && file.format !== "zip"
+                                                                && !onDesk[file.url] && !keptOnDesk(file))
+    }
+    // Pasó a la mesa al crearse y sigue en ella. Con `count`, se vuelve a mirar
+    // cuando la persona quita o pone algo.
+    function keptOnDesk(file) {
+        return file.desk !== undefined && chat.desk.count > 0 && chat.desk.has(file.desk)
+    }
+    // Lo que se dice debajo de un archivo de los de una respuesta (`files`): cómo
+    // acabó su descarga o, debajo del último que está en la mesa, dónde están.
+    function noteFor(file, files) {
+        if (downloadNotes[file.url])
+            return downloadNotes[file.url]
+        const kept = files.filter(other => keptOnDesk(other))
+        return kept.length > 0 && kept[kept.length - 1].url === file.url
+                ? qsTr("On the desk, in %1").arg(Helpers.folderOf(file.desk)) : ""
     }
     // Los pasa a la mesa, para seguir trabajando en ellos, y la abre. Lo que
     // pasó se dice debajo del último.

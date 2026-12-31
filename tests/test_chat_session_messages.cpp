@@ -83,6 +83,26 @@ private slots:
             QCOMPARE(files[0].toMap().value("content").toString(), content);
         }
     }
+
+    // Ve la mesa y lee de ella. En el mensaje siguiente, cada resultado sigue a nombre de
+    // su herramienta: los identificadores se repiten en cada mensaje.
+    void veLaMesaYCadaResultadoLlevaSuNombre() {
+        QTemporaryDir dir;
+        const auto call = [](const QString& name, const QString& key, const QString& value) {
+            return QStringLiteral(" to=%1<|message|><atem:function_calls>\n<atem:invoke name=\"%1\">\n<atem:parameter name=\"%2\">%3"
+                                  "</atem:parameter>\n</atem:invoke>\n</atem:function_calls><|eot|>").arg(name, key, value);
+        };
+        const QString done = QStringLiteral(" to=user<|message|>Va de un faro.<|eot|>");
+        ChatSession chat;
+        QVERIFY(chat.desk()->add(file(dir, "uno.md", "# El faro\n\nHabía un faro.\n")).isEmpty());
+        QVERIFY(startReady(chat, messages({call("desk_read", "file", "uno.md"), done, call("to_desk", "files", "nada"),
+                                            " to=user<|message|>{resultados}<|eot|>"})));
+        QVERIFY(chat.seesDesk());
+        QVERIFY(ask(chat, "¿de qué va?"));
+        QCOMPARE(textAt(chat, 1), QStringLiteral("Va de un faro."));
+        QVERIFY(ask(chat, "ponlo en la mesa"));
+        QCOMPARE(textAt(chat, 3), QStringLiteral("desk_read,to_desk"));
+    }
 };
 
 QTEST_MAIN(ChatSessionMessagesTest)

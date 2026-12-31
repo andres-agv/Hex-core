@@ -32,7 +32,7 @@ qt_add_executable(test_chat_template test_chat_template.cpp)
 target_link_libraries(test_chat_template PRIVATE Qt6::Test hexcore)
 add_test(NAME ChatTemplateTest COMMAND test_chat_template)
 
-qt_add_executable(test_turn_prompt test_turn_prompt.cpp)
+qt_add_executable(test_turn_prompt test_turn_prompt.cpp fake_messages.cpp)
 target_link_libraries(test_turn_prompt PRIVATE Qt6::Test hexcore)
 add_test(NAME TurnPromptTest COMMAND test_turn_prompt)
 
@@ -152,6 +152,12 @@ qt_add_executable(test_remote_watchers test_remote_watchers.cpp)
 target_link_libraries(test_remote_watchers PRIVATE Qt6::Test Qt6::Gui Qt6::Network hexcore)
 add_test(NAME RemoteWatchersTest COMMAND test_remote_watchers)
 
+qt_add_executable(test_remote_conversations test_remote_conversations.cpp)
+target_link_libraries(test_remote_conversations PRIVATE Qt6::Test Qt6::Gui Qt6::Network hexcore)
+target_compile_definitions(test_remote_conversations PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>")
+add_dependencies(test_remote_conversations fake_runtime)
+add_test(NAME RemoteConversationsTest COMMAND test_remote_conversations)
+
 # Los observadores del agente, con procesos de verdad.
 qt_add_executable(test_watchers test_watchers.cpp)
 target_link_libraries(test_watchers PRIVATE Qt6::Test Qt6::Sql hexcore)
@@ -171,6 +177,7 @@ add_test(NAME BackgroundTest COMMAND test_background)
 
 qt_add_executable(test_markdown test_markdown.cpp)
 target_link_libraries(test_markdown PRIVATE Qt6::Test hexui)
+target_compile_definitions(test_markdown PRIVATE HEX_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 add_test(NAME MarkdownTest COMMAND test_markdown)
 
 # La ventana de verdad sobre el runtime de mentira, un ejecutable por tema

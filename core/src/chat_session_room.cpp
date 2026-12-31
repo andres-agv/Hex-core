@@ -28,31 +28,6 @@ qsizetype ChatSession::messageChars(const QJsonValue& message) const {
            (m_engine.keepsReasoning() ? message[QLatin1String("reasoning_content")].toString().size() : 0);
 }
 
-// Si el último índice de la mesa que hay en la conversación es `index`: el
-// modelo ya lo tiene, con el mensaje en el que se envió.
-bool ChatSession::deskIndexSent(const QString& index) const {
-    if (index.isEmpty())
-        return true;
-    for (qsizetype i = m_history.size() - 1; i >= 0; --i) {
-        const QString app = m_history.at(i).toObject().value(QStringLiteral("app")).toString();
-        if (app.startsWith(Desk::overviewStart()))
-            return app == index || app.startsWith(index + QStringLiteral("\n\n"));
-    }
-    return false;
-}
-
-// Pone con el mensaje el índice de la mesa, mirando antes los ficheros: pueden
-// haber cambiado fuera. Se queda con el mensaje en el que fue: solo se manda otro si
-// la mesa cambió o ese mensaje ya no está (se reabrió, se hizo sitio).
-void ChatSession::addDeskIndex() {
-    if (!m_toolBox.isActive(m_deskTool) || m_turn.context.startsWith(Desk::overviewStart()))
-        return;
-    m_desk.refresh();
-    const QString index = m_desk.overview(qBound(800, contextLength() * 3 / 8, 6000));
-    if (!deskIndexSent(index))
-        m_turn.context = m_turn.context.isEmpty() ? index : index + QStringLiteral("\n\n") + m_turn.context;
-}
-
 // El sitio que conviene tener libre antes de pedir un tramo de respuesta.
 int ChatSession::headroom() const {
     return qMin(contextLength() / 2, m_blockTokens + 512);

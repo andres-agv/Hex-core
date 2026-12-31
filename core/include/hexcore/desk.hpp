@@ -7,6 +7,8 @@
 #include <QStringList>
 #include <QVariantList>
 
+#include <functional>
+
 namespace hexcore {
 
 class ConversationStore;
@@ -62,6 +64,7 @@ public:
     // Lo quita de la mesa; el fichero no se toca.
     Q_INVOKABLE void remove(const QString& path);
     QStringList files() const;
+    Q_INVOKABLE bool has(const QString& path) const { return !path.isEmpty() && rowOf(path) >= 0; }
     bool isEmpty() const { return m_files.isEmpty(); }
     int count() const { return int(m_files.size()); }
 
@@ -88,13 +91,14 @@ public:
     bool write(const QString& path, const QString& text, QString* version, QString* why);
     // Un fichero nuevo con ese nombre (sin carpeta), en la carpeta del primero
     // de la mesa o, con la mesa vacía, en Documentos/Hex. No pisa a ninguno: si
-    // el nombre está cogido lleva un número. Queda en la mesa.
-    bool create(const QString& name, const QString& text, QString* path, QString* why);
+    // el nombre está cogido lleva un número. Queda en la mesa. Con ella vacía va en
+    // una carpeta propia, `project`, para que un proyecto no se mezcle con otro.
+    bool create(const QString& name, const QString& text, const QString& project, QString* path, QString* why);
     // Uno que el modelo ya creó en el chat. Si en la mesa hay uno con ese nombre,
-    // se pone al día (como `write`, guardando su versión); si no, es un fichero
-    // nuevo como el de `create`, pero con la mesa vacía va en una carpeta propia,
-    // `project`, para que un proyecto no se mezcle con otro.
-    bool adopt(const QString& name, const QString& text, const QString& project, QString* path, QString* why);
+    // se pone al día (como `write`, guardando su versión), salvo que `mayReplace` diga
+    // que no; si no, es un fichero nuevo como el de `create`.
+    bool adopt(const QString& name, const QString& text, const QString& project, QString* path, QString* why,
+               const std::function<bool(const QString&)>& mayReplace = {});
     // Uno que llega de fuera (subido desde el móvil), tal cual, en el mismo
     // sitio que `create`. Si la mesa no sabe trabajar con él no se queda: se
     // borra y `why` dice por qué, en el idioma de la persona.

@@ -23,6 +23,7 @@ namespace hexcore::detail {
 
 struct DeskIntake {
     QStringList names;   // cómo se llaman en la mesa
+    QStringList paths;   // y dónde están
     QString folder;
     int others = 0;      // de un ZIP: los que solo quedan en la carpeta
     QString error;       // en inglés; vacío si fueron todos
@@ -31,8 +32,10 @@ struct DeskIntake {
 // Pone en la mesa los documentos de `works` (`name`, `format` y `content`, como
 // los da `worksOf`). Un PDF o un Word van con su Markdown, que es lo que la mesa
 // sabe cambiar. Uno que ya está con ese nombre se pone al día y su versión
-// anterior se guarda. `project`: cómo se llama la carpeta, si hay que hacerla.
-DeskIntake putOnDesk(Desk* desk, const QJsonArray& works, const QString& project);
+// anterior se guarda, salvo que `mayReplace` diga que no: entonces es otro fichero.
+// `project`: cómo se llama la carpeta, si hay que hacerla.
+DeskIntake putOnDesk(Desk* desk, const QJsonArray& works, const QString& project,
+                     const std::function<bool(const QString&)>& mayReplace = {});
 
 // Pone en la mesa lo que se puede leer de un ZIP ya descomprimido: el código y
 // los textos. No las dependencias (`node_modules`, `.git`…), ni lo enorme, ni

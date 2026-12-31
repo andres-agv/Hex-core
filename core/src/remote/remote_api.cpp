@@ -19,7 +19,6 @@
 #include <QUuid>
 
 #include "hexcore/chat_session.hpp"
-#include "hexcore/conversation_store.hpp"
 #include "hexcore/document.hpp"
 #include "hexcore/message_model.hpp"
 
@@ -45,7 +44,6 @@ QString uploadName(const QString& given) {
         name.remove(0, 1);
     return name.isEmpty() ? QStringLiteral("document.txt") : name;
 }
-constexpr int kMaxConversations = 200;
 // Cuánto se espera a que este equipo baje un archivo de la red para el móvil.
 constexpr int kDownloadWaitMs = 120000;
 
@@ -195,6 +193,7 @@ QJsonObject RemoteServer::stateJson() const {
             {QStringLiteral("compactions"), m_chat->compactions()},
             {QStringLiteral("tokensPerSecond"), m_chat->tokensPerSecond()},
             {QStringLiteral("desk"), deskJson()},
+            {QStringLiteral("deskUnseen"), !m_chat->seesDesk()},   // el modelo no puede con ella
             {QStringLiteral("watchers"), watchersJson()},
             {QStringLiteral("lang"), language}};
     for (auto it = base.begin(); it != base.end(); ++it)
@@ -286,20 +285,6 @@ QJsonArray RemoteServer::messagesJson() const {
     for (int row = 0; row < m_chat->messages()->rowCount(); ++row)
         out.append(messageJson(row));
     return out;
-}
-
-QJsonObject RemoteServer::conversationsJson() const {
-    QJsonArray list;
-    if (m_store && m_store->isOpen()) {
-        // Las del modo que hay en pantalla en el PC, como su barra lateral.
-        const QList<ConversationSummary> all = m_store->conversations(m_chat->mode());
-        for (qsizetype i = 0; i < all.size() && i < kMaxConversations; ++i)
-            list.append(QJsonObject{{QStringLiteral("id"), double(all.at(i).id)},
-                                    {QStringLiteral("title"), all.at(i).title},
-                                    {QStringLiteral("updated"), all.at(i).updatedAt.toUTC().toString(Qt::ISODate)},
-                                    {QStringLiteral("pinned"), all.at(i).pinned}});
-    }
-    return {{QStringLiteral("current"), double(m_chat->currentConversation())}, {QStringLiteral("list"), list}};
 }
 
 void RemoteServer::handlePair(QTcpSocket* socket, const HttpRequest& request) {

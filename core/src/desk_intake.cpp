@@ -48,7 +48,8 @@ bool takes(const QJsonValue& work) {
 
 }
 
-DeskIntake putOnDesk(Desk* desk, const QJsonArray& works, const QString& project) {
+DeskIntake putOnDesk(Desk* desk, const QJsonArray& works, const QString& project,
+                     const std::function<bool(const QString&)>& mayReplace) {
     DeskIntake out;
     QStringList paths;
     for (const QJsonValue& work : works) {
@@ -64,13 +65,14 @@ DeskIntake putOnDesk(Desk* desk, const QJsonArray& works, const QString& project
         if (!text.endsWith(QLatin1Char('\n')))
             text += QLatin1Char('\n');
         QString path, why;
-        if (desk->adopt(name, text, project, &path, &why))
+        if (desk->adopt(name, text, project, &path, &why, mayReplace))
             paths.append(path);
         else if (out.error.isEmpty())
             out.error = QStringLiteral("%1: %2").arg(name, why);
     }
     for (const QString& path : std::as_const(paths))
         out.names.append(desk->label(path));
+    out.paths = paths;
     if (!paths.isEmpty())
         out.folder = QDir::toNativeSeparators(QFileInfo(paths.first()).absolutePath());
     else if (out.error.isEmpty())

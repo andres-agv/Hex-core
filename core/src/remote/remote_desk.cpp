@@ -8,6 +8,7 @@
 
 #include "hexcore/chat_session.hpp"
 #include "hexcore/desk.hpp"
+#include "hexcore/file_preview.hpp"
 #include "hexcore/message_model.hpp"
 #include "hexcore/remote/remote_server.hpp"
 
@@ -42,6 +43,7 @@ QJsonArray RemoteServer::deskJson() const {
             {QStringLiteral("name"), at.data(Desk::NameRole).toString()},
             {QStringLiteral("path"), at.data(Desk::PathRole).toString()},
             {QStringLiteral("extension"), at.data(Desk::ExtensionRole).toString()},
+            {QStringLiteral("language"), FilePreview::language(at.data(Desk::PathRole).toString())},   // para sus colores
             {QStringLiteral("words"), at.data(Desk::WordsRole).toInt()},
             {QStringLiteral("editable"), at.data(Desk::EditableRole).toBool()},
             {QStringLiteral("changed"), at.data(Desk::ModifiedRole).toDateTime().toString(Qt::ISODateWithMs)}});

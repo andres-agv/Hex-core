@@ -802,8 +802,10 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   `ChatSessionMessagesTest`). Contesta en varios mensajes con destinatario (` to=self`,
   `to=commentary`, `to=user`, el nombre de una herramienta) y el motor no manda las
   cabeceras: al seguir una respuesta por tramos, `withHeaders` (`turn_prompt.cpp`) las
-  vuelve a poner, sacadas de probar la plantilla (`answerHeader`); sin ellas, lo que
-  venía detrás se perdía. Llama con `atem_xml`: valores sin escapar, y las marcas son
+  vuelve a poner, sacadas de probar la plantilla (`messageHeaders`); sin ellas, lo que
+  venía detrás se perdía. Una llamada cortada sigue a nombre de su herramienta, salvo
+  que se cortara antes de nombrarla. Cada resultado lleva `name`: los ids se repiten en
+  cada mensaje y su plantilla se queda con la última llamada de ese id. Llama con `atem_xml`: valores sin escapar, y las marcas son
   texto, no tokens. No tiene cómo no razonar: a una plantilla que no hace caso de
   `enable_thinking`, con el razonamiento apagado se le pide `low` (`thinkingInputs`),
   que sin decirle nada va con `xhigh`.
@@ -1487,7 +1489,8 @@ y la respuesta en curso va por eventos (`text/event-stream`: `snapshot` al
 conectar y luego `state`, `message` con la fila cambiada, `messages` si la
 lista se rehace y `conversations`; los cambios se juntan 50 ms, sin reiniciar la espera con cada token, y la página suelta la respuesta letra a letra entre un evento y otro; lo dicho antes de pedir una imagen va encima de ella, por su `said`, como en la ventana). La página
 (`core/remote/phone.html`, con sus estilos `phone.css`, sus scripts `phone.js`,
-`phone-markdown.js`, `phone-messages.js`, `phone-agent.js` y `phone-text.js` (los textos), su manifiesto y el icono de la app, en recursos) no
+`phone-code.js` (los colores del código, los mismos que `markdown_highlight.cpp`:
+`MarkdownTest` los compara), `phone-markdown.js`, `phone-messages.js`, `phone-agent.js` y `phone-text.js` (los textos), su manifiesto y el icono de la app, en recursos) no
 lleva nada en línea ni nada de Internet (la política de contenido solo deja
 cargar lo de Hex), con su Markdown que lo escapa todo antes de dar formato y los textos en los dos
 idiomas (el de Hex, que llega en `state.lang`). Interruptor en Ajustes ›
@@ -1630,7 +1633,10 @@ En la caja de escritura del móvil, un «+» a la izquierda: hacer una foto,
 subir una y el razonamiento (sale lo que el modelo admite; sin nada, no
 sale). Arriba a la derecha, una píldora con el rosco del contexto y los
 tok/s de la última respuesta, como la tarjeta del motor; pulsada, dice las
-cifras. Conversación nueva, en el menú. La cabecera nombra el modelo como el
+cifras. Conversación nueva, en el menú,
+donde cada conversación lleva unos tres puntos para anclarla, renombrarla o
+eliminarla con confirmación (`phone-conversations.js`, `/api/conversation`; solo las
+del modo en curso, y la de la pantalla no a media respuesta). La cabecera nombra el modelo como el
 catálogo, en una línea. Anclada en la pantalla de inicio del iPhone, la
 barra de estado es `default`: la página empieza debajo de la hora y esa franja
 toma `theme-color`. Con `black-translucent` la página subía bajo la hora e iOS
@@ -1727,16 +1733,29 @@ fichas (`ChatSession::toDesk`) o pidiéndoselo (`to_desk`, siempre en el chat).
 `Desk::adopt` los escribe de verdad: junto al primero de la mesa o, con ella
 vacía, en Documentos/Hex/<título de la conversación>, una carpeta nueva cada
 vez; uno que ya está con ese nombre se pone al día guardando su versión. Un PDF
-o un Word pasan como Markdown. Las herramientas de la mesa entran en la vuelta
-siguiente del mismo mensaje (`chooseTools` otra vez): el motor relee el prompt
-una vez, y puede cambiarlos en el acto.
+o un Word pasan como Markdown.
+**Lo de texto pasa solo al crearlo** (2026-12-31, `keepOnDesk`, en
+`chat_session_desk.cpp`): Markdown, texto y código, si el modelo tiene ya las
+herramientas de la mesa. Un PDF, un Word o un Excel no: en la mesa estaría su
+texto y el modelo cambiaría eso en vez del documento (con el 9B pasaba: se le dice
+que lo vuelva a crear); para ellos sigue el botón.
+Uno de la persona con el mismo nombre no se pisa (`createdHere`): va con un
+número. Su ruta queda en la ficha (`desk`), y verlo o guardarlo es el fichero de
+la mesa, con sus cambios (`deskCopy`). Las pruebas ponen otra carpeta con
+`HEXCORE_DESK_HOME` (`tests/desk_home.hpp`).
 
 **Mesa de trabajo del chat** (2026-12-20, fase 1: núcleo; diseño en
 `docs/mesa-de-trabajo.md`). `Desk` (desk.hpp) son los ficheros de texto con los
 que se trabaja en una conversación del chat (un libro por capítulos, una
 documentación). Siguen donde estén: la mesa apunta sus rutas en la tabla
 `desk_files` (esquema 8) y se guarda con la conversación (`open`, `attach` al
-crearse con el primer mensaje; una nueva la vacía). Con algo en ella, el chat
+crearse con el primer mensaje; una nueva la vacía). Con 16384 de contexto o más
+(`kDeskContext`) sus herramientas van siempre, aunque esté vacía: entrando a
+mitad cambiaban las instrucciones y el motor releía la conversación entera
+(13.000 tokens, 11 s con Glimmer). Vacía no se nombra en el mensaje, ni pide
+plan, ni sube el tope de llamadas (`deskWork`). Con menos contexto, solo cuando
+hay algo en ella. A un modelo sin plantilla o sin herramientas no le llega nada
+de esto: lo dicen la mesa, aquí y en el móvil (`seesDesk`), y el registro. El chat
 ofrece `desk_read`, `desk_edit`, `desk_write` (reescribirlo entero, sin
 copiar el texto viejo), `desk_create` y el plan del agente
 (`PlanTool::Use::Documents`, que solo cambia su párrafo de instrucciones; el

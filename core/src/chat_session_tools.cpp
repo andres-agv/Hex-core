@@ -44,6 +44,10 @@ const int kPlanStale = 4;
 const int kReportChars = 300;
 // El contexto mínimo para llevar la ficha de la persona, hacer ZIP y llenar la mesa.
 const int kNotesContext = 8192;
+// Desde aquí las herramientas de la mesa van siempre, aunque esté vacía. Entrando a mitad
+// (con el primer fichero) cambiaban las instrucciones y el motor releía la conversación
+// entera: 13.000 tokens, 11 s con Glimmer (2026-12-31). Con menos sitio pesan demasiado.
+const int kDeskContext = 16384;
 // Lo que dio una llamada, para saber si repetirla cambió algo: sin las cifras
 // (tiempos, tamaños, números de proceso), que cambian aunque no cambie nada.
 QString outcomeOf(const ToolResult& result) {
@@ -74,32 +78,6 @@ void ChatSession::setWeb(WebSource* web) {
 void ChatSession::saveSource(const QString& url, const QUrl& target) {
     if (m_web && target.isLocalFile())
         m_web->download(url, target.toLocalFile());
-}
-
-void ChatSession::saveDocument(const QVariantMap& file, const QUrl& target) {
-    const QString url = file.value(QStringLiteral("url")).toString();
-    if (!target.isLocalFile()) {
-        emit sourceSaved(url, {}, tr("that is not a folder on this computer"));
-        return;
-    }
-    const QString path = target.toLocalFile();
-    const QString error = writeDocument(file.value(QStringLiteral("format")).toString(),
-                                        file.value(QStringLiteral("title")).toString(),
-                                        file.value(QStringLiteral("content")).toString(), path);
-    emit sourceSaved(url, error.isEmpty() ? QDir::toNativeSeparators(path) : QString(), error);
-}
-
-QString ChatSession::previewDocument(const QVariantMap& file) {
-    // Cada documento en su carpeta: dos con el mismo nombre no se pisan.
-    const QString key = file.value(QStringLiteral("url")).toString().section(QLatin1Char(':'), 1);
-    QDir folder(QStandardPaths::writableLocation(QStandardPaths::TempLocation));
-    if (key.isEmpty() || !folder.mkpath(QStringLiteral("Hex-core/") + key))
-        return {};
-    const QString path = folder.filePath(QStringLiteral("Hex-core/%1/%2").arg(key, file.value(QStringLiteral("name")).toString()));
-    const QString error = writeDocument(file.value(QStringLiteral("format")).toString(),
-                                        file.value(QStringLiteral("title")).toString(),
-                                        file.value(QStringLiteral("content")).toString(), path);
-    return error.isEmpty() ? path : QString();
 }
 
 QString ChatSession::keepPastedText(const QString& text, const QString& name) {
@@ -155,11 +133,11 @@ void ChatSession::chooseTools(bool web) {
             }
         }
     } else if (canUseTools()) {
-        // Con algo en la mesa de trabajo, sus herramientas y el plan para
-        // las tareas de varios pasos sobre sus ficheros. Se quedan aunque se
-        // vacíe: las herramientas van al principio del prompt y, si cambian,
-        // el motor lo vuelve a leer todo (de 14 a 44 s con un 35B, 2026-12-21).
-        m_keepDesk = m_keepDesk || !m_desk.isEmpty();
+        // Las herramientas de la mesa de trabajo y el plan para las tareas de
+        // varios pasos sobre sus ficheros: siempre o, con poco contexto, cuando
+        // hay algo en ella. Se quedan aunque se vacíe: van al principio del prompt
+        // y, si cambian, el motor lo vuelve a leer todo.
+        m_keepDesk = m_keepDesk || !m_desk.isEmpty() || contextLength() >= kDeskContext;
         if (m_keepDesk) {
             m_planTool->setUse(PlanTool::Use::Documents);
             tools.append({m_planTool, m_deskTool});
@@ -407,7 +385,7 @@ void ChatSession::runNextTool() {
         };
         // Con plan, el más alto; en el agente, con la mesa o creando ficheros, encadenar es el trabajo.
         const int limit = planning()                                         ? kMaxPlanToolCalls
-                          : agent() || m_toolBox.isActive(m_deskTool) || (tool && tool->builds()) ? kMaxAgentToolCalls
+                          : agent() || deskWork() || (tool && tool->builds()) ? kMaxAgentToolCalls
                                                                              : kMaxToolCalls;
         if (++m_turn.toolCallsMade > limit) {
             refuse(QStringLiteral("Error: the limit of %1 tool calls for this message has been reached. "
@@ -567,6 +545,7 @@ void ChatSession::toolFinished(const ToolResult& result) {
         return;
     m_turn.results.append(result);
     m_turn.results.last().text = defuseMarks(result.text, modelMarks());
+    keepOnDesk(&m_turn.results.last());
     if (!m_turn.running.isEmpty())
         m_turn.outcomes[m_turn.running].append(outcomeOf(result));
     m_turn.running.clear();
@@ -595,7 +574,7 @@ void ChatSession::toolFinished(const ToolResult& result) {
     // sin tocarlo, el resultado le recuerda que marque lo ya comprobado.
     if (m_turn.calls.at(m_turn.results.size() - 1).name == QLatin1String("update_plan"))
         m_turn.callsSincePlan = 0;
-    else if (m_toolBox.isActive(m_planTool) && !planning() && !m_turn.planAsked &&
+    else if (m_toolBox.isActive(m_planTool) && (agent() || deskWork()) && !planning() && !m_turn.planAsked &&
              m_turn.callsMade.size() >= kPlanStale - 1) {
         // Lleva varias llamadas sin plan: es una tarea de varios pasos.
         m_turn.planAsked = true;
@@ -635,7 +614,7 @@ void ChatSession::toolFinished(const ToolResult& result) {
     // lo que el modelo llevaba dicho (roundFiles).
     QList<QVariantMap> labels;
     if (result.extra.contains(QStringLiteral("document")))
-        labels.append(documentLabel(result.extra.value(QStringLiteral("document")).toObject()));
+        labels.append(documentLabel(m_turn.results.last().extra.value(QStringLiteral("document")).toObject()));
     if (result.extra.contains(QStringLiteral("file")))
         labels.append(fileLabel(result.extra.value(QStringLiteral("file")).toObject()));
     // Lo que hay que enseñar ya: un fichero que el modelo quiere que se vea

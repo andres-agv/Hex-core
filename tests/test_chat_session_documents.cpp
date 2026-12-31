@@ -251,7 +251,7 @@ private slots:
         chat.send(QStringLiteral("hazme un pdf con la lista de la compra"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         const QString prompt = textAt(chat, 1);
-        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)create_document;create_zip;to_desk;</tools><system>")), qPrintable(prompt));
+        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)update_plan;create_document;create_zip;to_desk;desk_read;desk_edit;desk_write;desk_create;</tools><system>")), qPrintable(prompt));
         // El primer intento, mal: se le explica; el segundo, bien, con lo que lleva.
         QVERIFY(prompt.contains(QStringLiteral("Error: format must be pdf, docx, xlsx, txt or md")));
         QVERIFY2(prompt.contains(QStringLiteral("The document \"Lista de la compra semana.pdf\" was created (PDF)")),

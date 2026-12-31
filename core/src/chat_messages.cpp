@@ -156,6 +156,9 @@ QVariantMap documentLabel(const QJsonObject& document) {
                       {QStringLiteral("content"), content}};
     if (document[QLatin1String("wrong")].toBool())
         label.insert(QStringLiteral("wrong"), true);
+    // Dónde está en la mesa, si pasó a ella al crearlo.
+    if (const QString desk = document[QLatin1String("desk")].toString(); !desk.isEmpty())
+        label.insert(QStringLiteral("desk"), desk);
     return label;
 }
 

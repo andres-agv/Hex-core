@@ -130,6 +130,9 @@ void EngineHost::settle(bool useTemplate, const QString& note) {
     m_templateNote = note;
     m_keepsReasoning = useTemplate && templateKeepsReasoning(m_template, m_client.model());
     m_known = true;
+    // Sin plantilla no hay herramientas ni mesa: que quede el porqué.
+    if (!useTemplate)
+        qWarning("formatea el motor, sin herramientas ni mesa: %s", qUtf8Printable(note));
     emit modelChanged();
     emit ready();
 }

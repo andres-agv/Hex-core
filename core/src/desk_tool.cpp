@@ -112,7 +112,7 @@ QString DeskTool::instructions() const {
         "The person keeps files on a desk to work on them with you (a book by chapters, documentation, notes); "
         "the app shows it beside the chat as \"Desk\" (in Spanish, \"Mesa\"), so call it that. "
         "You get the desk index with the person's message whenever the desk changes (the latest one is how it is "
-        "now): the files, their words and their titles, not their text. Read "
+        "now; without any, the desk is empty): the files, their words and their titles, not their text. Read "
         "what you need with desk_read before you talk about it or change it. To change a file, use desk_edit on "
         "the piece that changes, copying old_text exactly from what you read; never rewrite or paste the whole "
         "file, and keep the person's style and everything you were not asked to change. Make one desk_edit per "
@@ -165,9 +165,14 @@ ToolActivity DeskTool::afterwards() const {
     return {tr("Going on with the documents…"), QStringLiteral("document")};
 }
 
+// El 9B, si no, pasaba el PDF a la mesa como texto, cambiaba eso y daba por cambiado el PDF.
+const QString DeskTool::kRemake =
+    QStringLiteral(" A PDF, a Word document or a spreadsheet that you created is not changed here: call create_document "
+                   "again with the same name and format and the whole document.");
+
 QString DeskTool::unavailable() const {
-    return QStringLiteral("Error: the desk tools are only there while the desk has files. Put them on it "
-                          "with to_desk (files you created here, or a ZIP the person attached) and call this again.");
+    return QStringLiteral("Error: the desk is empty, there is nothing to read or change. Put files on it "
+                          "with to_desk (files you created here, or a ZIP the person attached) and call this again.") + kRemake;
 }
 
 bool DeskTool::repeatable(const ToolCall& call) const { return call.name == kRead; }
@@ -179,12 +184,16 @@ void DeskTool::run(const ToolCall& call, const ToolContext& context) {
     }
     const QString name = argument(call, "file").trimmed();
     const QString path = m_desk->find(name);
+    if (path.isEmpty() && m_desk->isEmpty()) {
+        emit finished(failure(call, unavailable()));
+        return;
+    }
     if (path.isEmpty()) {
         QStringList names;
         for (const QString& file : m_desk->files())
             names.append(m_desk->label(file));
         emit finished(failure(call, QStringLiteral("Error: \"%1\" is not on the desk. The files on it are: %2.")
-                                        .arg(name, names.join(QStringLiteral(", ")))));
+                                        .arg(name, names.join(QStringLiteral(", "))) + kRemake));
         return;
     }
     if (call.name == kEdit)
@@ -382,7 +391,7 @@ ToolResult DeskTool::create(const ToolCall& call) {
         !twice.isEmpty())
         return failure(call, twice);
     QString path, why;
-    if (!m_desk->create(argument(call, "name"), content, &path, &why))
+    if (!m_desk->create(argument(call, "name"), content, m_project(), &path, &why))
         return failure(call, QStringLiteral("Error: the file could not be created: %1.").arg(why));
     const QString name = m_desk->label(path);
     ToolResult result = resultFor(call);

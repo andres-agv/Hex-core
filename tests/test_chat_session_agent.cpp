@@ -173,7 +173,7 @@ private slots:
         // En el chat todo sigue como siempre: sus herramientas, no las del agente.
         chat.send(QStringLiteral("hola"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
-        QVERIFY2(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)create_document;create_zip;to_desk;</tools>")),
+        QVERIFY2(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)update_plan;create_document;create_zip;to_desk;desk_read;desk_edit;desk_write;desk_create;</tools>")),
                  qPrintable(textAt(chat, 1).left(120)));
         QVERIFY(!textAt(chat, 1).contains(QStringLiteral("que ocupa sitio")));
         QCOMPARE(chat.conversations()->rowCount(), 1);

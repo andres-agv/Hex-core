@@ -90,7 +90,7 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
     m_memoryTool = new detail::MemoryTool(this);
     m_recallTool = new detail::RecallTool(this);
     m_planTool = new detail::PlanTool(this);
-    m_deskTool = new detail::DeskTool(&m_desk, this);
+    m_deskTool = new detail::DeskTool(&m_desk, [this] { return projectName(); }, this);
     m_zipTool = new detail::ZipTool([this] { return detail::worksOf(m_messages, &m_desk); }, this);
     m_toDeskTool = new detail::ToDeskTool(&m_desk, [this] {
         QJsonArray works = detail::worksOf(m_messages, nullptr);

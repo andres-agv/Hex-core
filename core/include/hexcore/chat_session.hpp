@@ -100,6 +100,8 @@ class ChatSession : public QObject {
     // El modelo de imagen está trabajando (cargando, creando o cerrándose).
     Q_PROPERTY(bool imageWorking READ imageWorking NOTIFY imageWorkingChanged)
     Q_PROPERTY(bool usesModelTemplate READ usesModelTemplate NOTIFY modelChanged)
+    // false: el modelo cargado no puede usar herramientas, así que no ve la mesa.
+    Q_PROPERTY(bool seesDesk READ seesDesk NOTIFY modelChanged)
     Q_PROPERTY(bool canThink READ canThink NOTIFY modelChanged)
     // El muestreo por defecto del modelo cargado (`ModelInfo::sampling`).
     Q_PROPERTY(QVariantMap modelSampling READ modelSampling NOTIFY modelChanged)
@@ -205,6 +207,7 @@ public:
     // Hay con qué bajar un archivo de la red (`saveSource`).
     bool canDownload() const { return m_web != nullptr; }
     bool canUseTools() const { return m_engine.usesTemplate() && m_runtime.model().tools.usable(); }
+    bool seesDesk() const;
     // La conversación guardada que hay en pantalla; 0 si aún no se ha guardado.
     qint64 currentConversation() const { return m_conversation; }
     // El modo agente: una conversación aparte de las del chat, con las
@@ -349,7 +352,7 @@ public:
     // Descomprime un ZIP del equipo (ruta o dirección `file:`) en Documentos/Hex y
     // pone en la mesa lo que se puede leer. En otro hilo: acaba con `zipOnDesk`.
     Q_INVOKABLE void unpackToDesk(const QString& zip);
-    // Lo escribe en una carpeta temporal para verlo. Devuelve la ruta, o vacío.
+    // Para verlo: el de la mesa, si está en ella, o una copia temporal. Devuelve la ruta, o vacío.
     Q_INVOKABLE QString previewDocument(const QVariantMap& file);
     // Un texto pegado demasiado largo para ir como mensaje: se guarda en un
     // fichero temporal (`name`, sin extensión; el segundo lleva su número) para
@@ -508,6 +511,10 @@ private:
     void chooseTools(bool web);
     bool deskIndexSent(const QString& index) const;
     void addDeskIndex();
+    bool deskWork() const;   // hay ficheros en la mesa y el modelo puede con ellos
+    void keepOnDesk(ToolResult* result);
+    bool createdHere(const QString& path) const;
+    QString deskCopy(const QVariantMap& file) const;
     // Si en este mensaje tiene herramientas, la web o las imágenes.
     bool turnTools() const { return m_toolBox.any(); }
     // La temperatura de este turno: en el agente, la del perfil del modelo si la dice.

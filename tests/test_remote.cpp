@@ -209,7 +209,7 @@ private slots:
         QVERIFY(page->read().contains("<title>Hex</title>"));
         // La página trae sus estilos y sus scripts de Hex, sin nada en línea.
         QVERIFY(page->read().contains("script-src 'self'"));
-        for (const QByteArray part : {"/phone.css", "/phone.js", "/phone-markdown.js", "/phone-text.js", "/phone-agent.js", "/phone-messages.js", "/phone-cards.js", "/phone-desk.js"}) {
+        for (const QByteArray part : {"/phone.css", "/phone.js", "/phone-markdown.js", "/phone-code.js", "/phone-conversations.js", "/phone-text.js", "/phone-agent.js", "/phone-messages.js", "/phone-cards.js", "/phone-desk.js"}) {
             QVERIFY(page->read().contains(part));
             std::unique_ptr<Peer> piece(ask(port, "GET", part));
             QCOMPARE(piece->status(), 200);
@@ -296,6 +296,8 @@ private slots:
             QSKIP("solo con HEXCORE_REMOTE_DEMO");
         ConversationStore store;
         QVERIFY(store.open(QStringLiteral(":memory:")));
+        for (const QString& title : {QStringLiteral("Receta de gazpacho"), QStringLiteral("Un viaje a Lisboa con los niños en abril")})
+            store.createConversation(title, QStringLiteral("fake"));
         ChatSession chat;
         chat.setStore(&store);
         QVERIFY(startReady(chat));

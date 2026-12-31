@@ -1,13 +1,16 @@
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QTest>
 
+#include "fake_messages.hpp"
 #include "hexcore/chat_template.hpp"
 #include "hexcore/turn_prompt.hpp"
 
 using hexcore::buildTurnPrompt;
 using hexcore::ChatTemplate;
 using hexcore::ModelInfo;
+using hexcore::ToolFormat;
 using hexcore::TurnPrompt;
 using hexcore::TurnPromptParts;
 using hexcore::turnGeneration;
@@ -230,6 +233,36 @@ private slots:
             QVERIFY(buildTurnPrompt(glimmer, model, parts, &prompt));
             QCOMPARE(prompt.text, asked + expected);
             QCOMPARE(prompt.generation.contains("thinking_open"), said == self + "pien");
+        }
+        // Las llamadas, cada una a su herramienta, y lo dicho antes, como aviso.
+        ChatTemplate calls;
+        // A mano, con la de un modelo: HEXCORE_MESSAGES_TEMPLATE=<fichero .jinja>.
+        QFile real(qEnvironmentVariable("HEXCORE_MESSAGES_TEMPLATE"));
+        QVERIFY(calls.load(real.open(QIODevice::ReadOnly) ? QString::fromUtf8(real.readAll()) : FakeMessages::chatTemplate()));
+        QJsonObject announced;
+        FakeMessages::announce(&announced);
+        model.tools = ToolFormat::fromAnnouncement(announced["tools"]);
+        const auto call = [](const QString& name, const QString& value) {
+            return QStringLiteral("<atem:function_calls>\n<atem:invoke name=\"%1\">\n<atem:parameter name=\"content\">%2").arg(name, value);
+        };
+        const QString close = QStringLiteral("</atem:parameter>\n</atem:invoke>\n</atem:function_calls>");
+        const QString aside = QStringLiteral(" to=commentary<|message|>");
+        const QString one = call("create_document", "uno y </atem:function_calls>\n\ndos"), two = call("desk_create", "tr");
+        const QList<QPair<QString, QString>> cut{
+            {one, " to=create_document<|message|>" + one},
+            {"Voy.\n\n" + one, aside + "Voy." + next + " to=create_document<|message|>" + one},
+            {self + "pienso<|eom|>" + one, self + "pienso" + next + " to=create_document<|message|>" + one},
+            {self + "pienso<|eom|>Voy.\n\n" + one + close + "\n\n" + two,
+             self + "pienso" + next + aside + "Voy." + next + " to=create_document<|message|>" + one + close + next +
+                 " to=desk_create<|message|>" + two},
+            {self + "pienso<|eom|>\n\n", self + "pienso" + next + user},
+            {one + close + "\n\n", " to=create_document<|message|>" + one + close + next + user},
+            {"Voy.\n\n<atem:function_calls>\n<atem:inv", aside + "Voy." + next + user + "<atem:function_calls>\n<atem:inv"}};
+        for (const auto& [said, expected] : cut) {
+            parts.answerPrefix = said;
+            TurnPrompt prompt;
+            QVERIFY(buildTurnPrompt(calls, model, parts, &prompt));
+            QVERIFY2(prompt.text.endsWith(QStringLiteral("<|start|>assistant") + expected), qPrintable(prompt.text));
         }
         // Los demás siguen igual, con lo dicho tal cual.
         parts.answerPrefix = QStringLiteral("cavilo</think>\n\nhola");

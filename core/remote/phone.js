@@ -276,27 +276,6 @@ function updateHello() {
   }
 }
 
-// ---- Conversaciones ----
-function periodOf(iso) {
-  const d = new Date(iso), now = new Date();
-  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const days = Math.round((day(now) - day(d)) / 86400000);
-  return days <= 0 ? "today" : days === 1 ? "yesterday" : days <= 7 ? "week" : days <= 30 ? "month" : "older";
-}
-
-function renderConversations() {
-  const box = $("convList");
-  box.innerHTML = "";
-  let group = null;
-  for (const c of conversations.list) {
-    const g = c.pinned ? "pinned" : periodOf(c.updated);
-    if (g !== group) { box.appendChild(el("div", "group", t(g))); group = g; }
-    const b = el("button", "conv" + (c.id === conversations.current ? " current" : ""), c.title);
-    b.onclick = () => { post("/api/open", { id: c.id }); closeDrawer(); };
-    box.appendChild(b);
-  }
-}
-
 // La barra del sistema, del color de lo que hay debajo: con el menú abierto, el
 // suyo; cerrado, el de la conversación. Si no, el móvil se queda con el
 // oscuro del menú al cerrarlo.

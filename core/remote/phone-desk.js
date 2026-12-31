@@ -120,7 +120,10 @@ function paintDeskFile(f) {
   body.innerHTML = "";
   const doc = el("div", "answer desk-doc");
   if (/^(md|markdown)$/.test(f.extension)) doc.innerHTML = markdown(deskRead.text);
-  else { doc.classList.add("plain"); doc.textContent = deskRead.text; }
+  else if (f.language) {
+    doc.classList.add("code");
+    doc.innerHTML = "<pre><code>" + codeHtml(deskRead.text, f.language) + "</code></pre>";
+  } else { doc.classList.add("plain"); doc.textContent = deskRead.text; }
   body.appendChild(doc);
   body.scrollTop = top;
 }
@@ -132,6 +135,8 @@ function applyDesk() {
   const chat = state.mode === "chat";
   $("deskBtn").classList.toggle("hidden", !chat);
   if (!chat) closeDeskDrawer();
+  $("deskUnseen").textContent = t("deskUnseen");
+  $("deskUnseen").classList.toggle("hidden", !state.deskUnseen);
   if ($("deskDrawer").classList.contains("open")) renderDeskList();
 }
 

@@ -66,6 +66,9 @@ bool parseToolCall(const QString& body, const QString& syntax, ToolCall* call);
 // contarlo, no para ejecutarla.
 ToolCall partialToolCall(const QString& text, const QStringList& names);
 
+// Dónde acaba, con su cierre, la llamada con la que empieza `text`; -1 si no se cierra.
+qsizetype toolCallEnd(QStringView text, const ToolFormat& format);
+
 // Un texto ajeno que va dentro del prompt (una página, un documento) no puede
 // escribir las marcas especiales del modelo: el motor las tomaría por tokens y
 // podría cerrar la respuesta de la herramienta y hacerse pasar por la persona.

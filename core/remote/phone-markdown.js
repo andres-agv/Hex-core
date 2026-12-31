@@ -1,6 +1,6 @@
 "use strict";
 // El Markdown de las respuestas en la página del móvil (phone.html): lo usa
-// phone.js, que se carga después.
+// phone.js, que se carga después. Los colores del código, en phone-code.js.
 
 // ---- Markdown, sin HTML: todo se escapa antes de dar formato ----
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
@@ -30,13 +30,13 @@ function markdownAt(src, depth) {
   const flush = () => { if (para.length) { out += "<p>" + para.map(inline).join("<br>") + "</p>"; para = []; } };
   while (i < lines.length) {
     const line = lines[i];
-    const fence = line.match(/^\s*(```|~~~)/);
+    const fence = line.match(/^\s*(```|~~~)[`~]*\s*([^\s`]*)/);
     if (fence) {
       flush();
       const body = [];
       for (++i; i < lines.length && !lines[i].trim().startsWith(fence[1]); ++i) body.push(lines[i]);
       ++i;
-      out += "<pre><code>" + esc(body.join("\n")) + "</code></pre>";
+      out += "<pre><code>" + codeHtml(body.join("\n"), fence[2]) + "</code></pre>";
       continue;
     }
     const h = line.match(/^(#{1,6})\s+(.*)$/);

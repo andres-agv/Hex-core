@@ -246,8 +246,17 @@ private slots:
         QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
     }
 
-    // Un proyecto sale en archivos sueltos, y un botón los pasa todos a la mesa.
+    // Un proyecto sale en archivos sueltos. Con sitio de sobra ya están en la mesa; con
+    // poco contexto el modelo no la tiene, y un botón los pasa todos.
+    void loCreadoPasaALaMesaDeUnaVez_data() {
+        QTest::addColumn<QString>("context");
+        QTest::addColumn<bool>("alone");
+        QTest::newRow("sola") << "30000" << true;
+        QTest::newRow("con el botón") << "12000" << false;
+    }
     void loCreadoPasaALaMesaDeUnaVez() {
+        QFETCH(QString, context);
+        QFETCH(bool, alone);
         hexui::installTranslation(QLocale("es"));
         ChatSession chat;
         QQmlApplicationEngine engine;
@@ -260,7 +269,7 @@ private slots:
                                   "\"content\":\"%2\"}}").arg(QLatin1String(name), QLatin1String(content));
         };
         chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
-                   {"--bos", "<bos>", "--ctx", "30000", "--reply", "Listo: tres ficheros.", "--tools", "--calls",
+                   {"--bos", "<bos>", "--ctx", context, "--reply", "Listo: tres ficheros.", "--tools", "--calls",
                     QLatin1Char('[') + QStringList{file("main.cpp", "int main() {}"), file("juego.h", "#pragma once"),
                                                    file("CMakeLists.txt", "project(juego)")}.join(QLatin1Char(',')) + QLatin1Char(']')});
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
@@ -268,8 +277,9 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("send"), "clicked"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("fileName"), QStringLiteral("CMakeLists.txt")));
-        QQuickItem* button = nullptr;
-        QTRY_VERIFY((button = paintedWith(window->contentItem(), QStringLiteral("toDesk"), QStringLiteral("Pasar los 3 a la mesa"))));
+        QQuickItem* button = paintedWith(window->contentItem(), QStringLiteral("toDesk"), QStringLiteral("Pasar los 3 a la mesa"));
+        QCOMPARE(button == nullptr, alone);
+        QCOMPARE(chat.desk()->count(), alone ? 3 : 0);
         const auto shot = [&](const char* name) {
             const QString shots = qEnvironmentVariable("HEXCORE_SCREENSHOT");
             if (!shots.isEmpty() && QTest::qWaitForWindowExposed(window)) {
@@ -277,13 +287,14 @@ private slots:
                 window->grabWindow().save(QDir(shots).filePath(QLatin1String(name)));
             }
         };
-        shot("proyecto_suelto.png");
-        QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+        shot(alone ? "proyecto_en_la_mesa_solo.png" : "proyecto_suelto.png");
+        if (button)
+            QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
         QCOMPARE(chat.desk()->count(), 3);
         const auto clean = qScopeGuard([folder = QFileInfo(chat.desk()->files().first()).absolutePath()] { QDir(folder).removeRecursively(); });
         auto* tabs = window->findChild<PanelTabs*>("openTabs");
         QVERIFY(tabs);
-        QTRY_VERIFY(!button->isVisible());
+        QTRY_VERIFY(!button || !button->isVisible());
         QTRY_VERIFY(paintsIn(window->contentItem(), QStringLiteral("downloadNote"),
                              QStringLiteral("En la mesa, en ") + QDir::toNativeSeparators(QFileInfo(chat.desk()->files().first()).absolutePath())));
         shot("proyecto_en_la_mesa.png");
@@ -351,6 +362,12 @@ private slots:
         QTRY_VERIFY(painted(side, QStringLiteral("deskFile")));
         QVERIFY(paints(side, QStringLiteral("capitulo-1.md")));
         QVERIFY(paintsIn(side, QStringLiteral("deskFileDetail"), QStringLiteral("5 palabras · ")));
+        // Con un modelo que no recibe la mesa (aquí, sin plantilla), se dice.
+        QVERIFY(!shown(side, QStringLiteral("deskUnseen")));
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"));
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        QTRY_VERIFY(shown(side, QStringLiteral("deskUnseen")));
+        QVERIFY(paintsIn(side, QStringLiteral("deskUnseen"), QStringLiteral("no puede ver estos ficheros")));
         // Pulsarlo lo abre en su pestaña, detrás de la mesa.
         QVERIFY(QMetaObject::invokeMethod(painted(side, QStringLiteral("deskFile")), "clicked"));
         QTRY_COMPARE(tabs->count(), 2);

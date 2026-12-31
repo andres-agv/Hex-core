@@ -50,6 +50,8 @@ function applyLook(theme, accent) {
   const root = document.documentElement.style;
   for (const k of ["sidebar", "window", "surface", "hover", "hairline", "code", "card", "text", "soft", "muted", "dim", "danger"])
     root.setProperty("--" + k, p[k]);
+  const code = CODE_COLORS[p.light ? "light" : "dark"];
+  for (const kind in code) root.setProperty("--code-" + kind, code[kind]);
   root.setProperty("--accent", a[0]);
   root.setProperty("--accent-text", a[1]);
   document.documentElement.style.colorScheme = p.light ? "light" : "dark";

@@ -17,6 +17,7 @@
 #include "hexcore/conversation_store.hpp"
 #include "pdf_fixture.hpp"
 #include "canned_web.hpp"
+#include "desk_home.hpp"
 
 using hexcore::ChatSession;
 using hexcore::ConversationStore;

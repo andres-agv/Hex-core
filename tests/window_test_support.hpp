@@ -20,6 +20,7 @@
 #include <QUrl>
 
 #include "backend.hpp"
+#include "desk_home.hpp"
 #include "desktop_entry.hpp"
 #include "hexcore/app_updater.hpp"
 #include "hexcore/chat_session.hpp"

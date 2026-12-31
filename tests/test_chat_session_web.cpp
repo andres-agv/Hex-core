@@ -33,7 +33,7 @@ private slots:
         QCOMPARE(web.readUrls, QStringList{"https://example.org/precios"});
 
         const QString prompt = textAt(chat, 1);
-        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;web_open;weather;create_document;create_zip;to_desk;</tools><system>You are an assistant")),
+        QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)update_plan;web_search;web_read;web_download;web_open;weather;create_document;create_zip;to_desk;desk_read;desk_edit;desk_write;desk_create;</tools><system>You are an assistant")),
                  qPrintable(prompt));
         QVERIFY(prompt.contains(QString::number(QDate::currentDate().year())));
         QVERIFY(prompt.contains(QStringLiteral("<user>cuanto cuesta el cafe\n<assistant>(tool_call){\"name\": \"web_search\"")));
@@ -65,7 +65,7 @@ private slots:
         chat.send(QStringLiteral("gracias"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         const QString next = textAt(chat, 3);
-        QVERIFY2(next.startsWith(QStringLiteral("pre: <bos>(tools)create_document;create_zip;to_desk;</tools><system>")),
+        QVERIFY2(next.startsWith(QStringLiteral("pre: <bos>(tools)update_plan;create_document;create_zip;to_desk;desk_read;desk_edit;desk_write;desk_create;</tools><system>")),
                  qPrintable(next.left(300)));
         QVERIFY(next.contains(QStringLiteral("<user>cuanto cuesta el cafe\n<assistant>(tool_call)")));
         QVERIFY(next.contains(QStringLiteral("El kilo esta a 9 euros.(/tool_response)\n<assistant>pre: ")));
@@ -100,7 +100,7 @@ private slots:
         chat.send(QStringLiteral("hola"), {}, {}, true);
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QVERIFY(web.asked.isEmpty());
-        QVERIFY(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;web_open;weather;create_document;create_zip;to_desk;</tools><system>")));
+        QVERIFY(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)update_plan;web_search;web_read;web_download;web_open;weather;create_document;create_zip;to_desk;desk_read;desk_edit;desk_write;desk_create;</tools><system>")));
         QVERIFY(textAt(chat, 1).endsWith(QStringLiteral("<user>hola\nñ")));
         QVERIFY(chat.messages()->data(chat.messages()->index(1), MessageModel::SourcesRole).toList().isEmpty());
         QVERIFY(store.messages(chat.currentConversation())[1].tools.isEmpty());
@@ -128,7 +128,7 @@ private slots:
         QVERIFY(!chat.webAvailable());
         chat.send(QStringLiteral("hola"), {}, {}, true);
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
-        QVERIFY(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)create_document;create_zip;to_desk;</tools><system>")));
+        QVERIFY(textAt(chat, 1).startsWith(QStringLiteral("pre: <bos>(tools)update_plan;create_document;create_zip;to_desk;desk_read;desk_edit;desk_write;desk_create;</tools><system>")));
         QVERIFY(!textAt(chat, 1).contains(QStringLiteral("web_search")));
         QVERIFY(textAt(chat, 1).endsWith(QStringLiteral("<user>hola\nñ")));
     }
@@ -301,7 +301,7 @@ private slots:
         QCOMPARE(chat.state(), ChatSession::State::Ready);
         chat.send(QStringLiteral("hola"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
-        QVERIFY(textAt(chat, 3).startsWith(QStringLiteral("pre: <bos>(tools)create_document;create_zip;to_desk;</tools><system>")));
+        QVERIFY(textAt(chat, 3).startsWith(QStringLiteral("pre: <bos>(tools)update_plan;create_document;create_zip;to_desk;desk_read;desk_edit;desk_write;desk_create;</tools><system>")));
         QVERIFY(textAt(chat, 3).endsWith(QStringLiteral("<user>hola\nñ")));
     }
 
@@ -497,13 +497,16 @@ private slots:
         web.pages["https://example.org/precios"] = {{"https://example.org/precios", "Uno", "texto de a", false}, {}};
         ChatSession chat;
         chat.setWeb(&web);
-        QVERIFY(startReady(chat, withTools(kSearchAndRead)));
+        // Cada respuesta es el prompt entero: con menos contexto se soltaba la imagen.
+        QStringList args = withTools(kSearchAndRead);
+        args[args.indexOf("--ctx") + 1] = QStringLiteral("90000");
+        QVERIFY(startReady(chat, args));
         chat.send(QStringLiteral("mira"), {picture(dir, "roja.png", QColor(200, 60, 40))});
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         chat.send(QStringLiteral("busca esto"), {}, {}, true);
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QVERIFY2(textAt(chat, 3, MessageModel::NoteRole).isEmpty(), qPrintable(textAt(chat, 3, MessageModel::NoteRole)));
-        QVERIFY2(textAt(chat, 3).startsWith(QStringLiteral("pre: <bos>(tools)web_search;web_read;web_download;web_open;weather;create_document;create_zip;to_desk;</tools><system>")),
+        QVERIFY2(textAt(chat, 3).startsWith(QStringLiteral("pre: <bos>(tools)update_plan;web_search;web_read;web_download;web_open;weather;create_document;create_zip;to_desk;desk_read;desk_edit;desk_write;desk_create;</tools><system>")),
                  qPrintable(textAt(chat, 3)));
         QVERIFY(textAt(chat, 3).contains(QStringLiteral("<user>(img)mira\n")));
         QVERIFY(textAt(chat, 3).endsWith(QStringLiteral("texto de a(/tool_response)\nñ")));
@@ -511,7 +514,7 @@ private slots:
         chat.send(QStringLiteral("gracias"));
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
         QVERIFY2(textAt(chat, 5, MessageModel::NoteRole).isEmpty(), qPrintable(textAt(chat, 5, MessageModel::NoteRole)));
-        QVERIFY2(textAt(chat, 5).startsWith(QStringLiteral("pre{2x3 #c83c28}: <bos>(tools)create_document;create_zip;to_desk;</tools>")),
+        QVERIFY2(textAt(chat, 5).startsWith(QStringLiteral("pre{2x3 #c83c28}: <bos>(tools)update_plan;create_document;create_zip;to_desk;desk_read;desk_edit;desk_write;desk_create;</tools>")),
                  qPrintable(textAt(chat, 5).left(200)));
         QVERIFY(textAt(chat, 5).contains(QStringLiteral("<user>(img)mira\n")));
     }

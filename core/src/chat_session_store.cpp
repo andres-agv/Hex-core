@@ -2,14 +2,10 @@
 // vaciar la de pantalla y cerrar en disco el turno en curso.
 #include "hexcore/chat_session.hpp"
 
-#include <QCoreApplication>
-#include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QPointer>
-#include <QThreadPool>
 
 #include <algorithm>
 #include <utility>
@@ -17,8 +13,8 @@
 #include "chat_messages.hpp"
 #include "chat_tools.hpp"
 #include "conversation_card.hpp"
-#include "desk_intake.hpp"
 #include "document_reader.hpp"
+#include "zip_reader.hpp"
 #include "plan_tool.hpp"
 
 namespace hexcore {
@@ -167,43 +163,6 @@ void ChatSession::deleteConversation(qint64 conversation) {
     m_store->removeConversation(conversation);
     emit conversationRemoved(conversation);
     reloadConversations();
-}
-
-QString ChatSession::projectName() const {
-    const QString title = persistent() && m_conversation > 0 ? m_store->conversation(m_conversation).title : QString();
-    return title.trimmed().isEmpty() ? tr("Project") : title;
-}
-
-QVariantMap ChatSession::toDesk(const QVariantList& files) {
-    QJsonArray works;
-    for (const QVariant& file : files)
-        works.append(QJsonObject::fromVariantMap(file.toMap()));
-    const detail::DeskIntake done = detail::putOnDesk(&m_desk, works, projectName());
-    return {{QStringLiteral("count"), int(done.names.size())},
-            {QStringLiteral("folder"), done.folder},
-            {QStringLiteral("error"), done.error}};
-}
-
-void ChatSession::unpackToDesk(const QString& zip) {
-    const QString path = localPath(zip);
-    const QPointer<ChatSession> self(this);
-    QThreadPool::globalInstance()->start([self, path, home = Desk::homeFolder(), opened = m_desk.opened()] {
-        const detail::Unpacked unpacked = detail::unpackZip(path, home);
-        QMetaObject::invokeMethod(qApp, [self, path, opened, unpacked] {
-            // Se cambió de conversación mientras tanto: esta ya no es su mesa.
-            if (!self || self->m_desk.opened() != opened) {
-                if (!unpacked.folder.isEmpty())
-                    QDir(unpacked.folder).removeRecursively();
-                return;
-            }
-            const detail::DeskIntake done = detail::putOnDesk(&self->m_desk, unpacked);
-            const QString name = QFileInfo(path).fileName();
-            emit self->zipOnDesk(!done.error.isEmpty() ? tr("%1 could not be unpacked: %2").arg(name, done.error)
-                                 : done.names.isEmpty() ? tr("%1 has nothing to work on here. It is unpacked in %2")
-                                                              .arg(name, done.folder)
-                                                        : QString());
-        }, Qt::QueuedConnection);
-    });
 }
 
 bool ChatSession::renameConversation(qint64 conversation, const QString& title) {

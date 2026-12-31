@@ -7,6 +7,7 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QJsonDocument>
 #include <QRegularExpression>
 
@@ -62,16 +63,93 @@ const QByteArray kChapter = "# Capítulo 1\n\nEra una vez.\n\n## La llegada\n\nL
 class ChatSessionDeskTest : public QObject {
     Q_OBJECT
 private slots:
-    // Sin nada en la mesa no se le ofrecen sus herramientas ni el plan.
-    void sinMesaNoHayHerramientasDeMesa() {
+    // Vacía, las herramientas de la mesa van igual (al entrar luego, el motor releería la
+    // conversación entera), pero el mensaje no la nombra. Con poco contexto, no van.
+    void vaciaVanSusHerramientasSiHaySitio() {
+        for (const bool room : {true, false}) {
+            ChatSession chat;
+            QStringList args = withTools(script({call("desk_read", {{"file", "capitulo-1.md"}})}));
+            if (!room)
+                args[args.indexOf("--ctx") + 1] = QStringLiteral("9000");
+            QVERIFY(startReady(chat, args));
+            chat.send(QStringLiteral("lee el capítulo"));
+            QVERIFY(ends(chat));
+            const QString answer = textAt(chat, 1);
+            QVERIFY2(answer.contains("Error: the desk is empty"), qPrintable(answer));
+            QCOMPARE(answer.contains("to_desk;desk_read;"), room);
+            QVERIFY(!answer.contains("[The desk:"));
+        }
+    }
+
+    // Lo que crea el modelo sale en la mesa sin pedírselo, y las instrucciones son las
+    // mismas antes y después. Un PDF no: allí estaría su texto, no el documento.
+    void loCreadoSaleEnLaMesa() {
+        QTemporaryDir dir;
+        ConversationStore store;
+        QVERIFY(store.open(QStringLiteral(":memory:")));
         ChatSession chat;
-        QVERIFY(ready(chat, {call("desk_read", {{"file", "capitulo-1.md"}})}));
-        chat.send(QStringLiteral("lee el capítulo"));
+        chat.setStore(&store);
+        const auto made = [](const char* name, const char* format, const char* content) {
+            return call(QStringLiteral("create_document"), {{"name", name}, {"format", format}, {"content", content}});
+        };
+        QVERIFY(ready(chat, {made("notas", "md", "# Notas"), made("main.cpp", "code", "int main() {}"),
+                             made("informe", "pdf", "# Informe"), edit("notas.md", "# Notas", "# Mis notas")}));
+        chat.send(QStringLiteral("hazme unos ficheros"));
         QVERIFY(ends(chat));
         const QString answer = textAt(chat, 1);
-        QVERIFY2(answer.contains("the desk tools are only there while the desk has files"), qPrintable(answer));
-        QVERIFY(!answer.contains("update_plan;"));
-        QVERIFY(!answer.contains("The desk:"));
+        QVERIFY2(answer.contains("It is also on the person's desk as notas.md, a file in "), qPrintable(answer));
+        QVERIFY(answer.contains("It is not on the desk. To change it, call create_document again"));
+        QCOMPARE(chat.desk()->count(), 2);
+        const QString notes = chat.desk()->files().first();
+        QCOMPARE(bytesOf(notes), QByteArray("# Mis notas\n"));
+        const QVariantList files = chat.messages()->index(1).data(MessageModel::FilesRole).toList();
+        QCOMPARE(files.size(), 3);
+        QCOMPARE(files[0].toMap().value("desk").toString(), notes);
+        QVERIFY(!files[2].toMap().contains("desk"));
+        // Verlo o guardarlo es el de la mesa, con sus cambios; fuera de ella, el que creó.
+        QCOMPARE(chat.previewDocument(files[0].toMap()), notes);
+        const QString saved = dir.filePath("guardado.md");
+        chat.saveDocument(files[0].toMap(), QUrl::fromLocalFile(saved));
+        QCOMPARE(bytesOf(saved), QByteArray("# Mis notas\n"));
+        // Al reabrir sigue sabiéndose que está en la mesa.
+        const qint64 conversation = chat.currentConversation();
+        chat.newConversation();
+        chat.openConversation(conversation);
+        QCOMPARE(chat.desk()->count(), 2);
+        QCOMPARE(chat.messages()->index(1).data(MessageModel::FilesRole).toList()[0].toMap().value("desk").toString(), notes);
+        chat.desk()->remove(notes);
+        QVERIFY(chat.previewDocument(files[0].toMap()) != notes);
+    }
+
+    // Uno de la persona con el mismo nombre no se toca; el que creó el modelo se pone al día.
+    void loCreadoNoPisaLoDeLaPersona() {
+        QTemporaryDir dir;
+        const QString own = file(dir, "notas.md", "lo mío\n");
+        ChatSession chat;
+        QVERIFY(chat.desk()->add(own).isEmpty());
+        const auto made = [](const char* content) {
+            return call(QStringLiteral("create_document"), {{"name", "notas"}, {"format", "md"}, {"content", content}});
+        };
+        QVERIFY(ready(chat, {made("uno")}));
+        chat.send(QStringLiteral("hazme unas notas"));
+        QVERIFY(ends(chat));
+        QCOMPARE(bytesOf(own), QByteArray("lo mío\n"));
+        QCOMPARE(chat.desk()->count(), 2);
+        const QString created = chat.desk()->files().last();
+        QCOMPARE(QFileInfo(created).fileName(), QStringLiteral("notas (2).md"));
+        QCOMPARE(bytesOf(created), QByteArray("uno\n"));
+    }
+
+    // En un chat sin nada en la mesa, varias búsquedas no le hacen escribir un plan.
+    void sinMesaNoSeLePideUnPlan() {
+        ChatSession chat;
+        QJsonArray calls;
+        for (const char* name : {"a.pdf", "b.pdf", "c.pdf", "d.pdf"})
+            calls.append(call("create_document", {{"name", name}, {"format", "pdf"}, {"content", "# x"}}));
+        QVERIFY(ready(chat, calls));
+        chat.send(QStringLiteral("hazme cuatro"));
+        QVERIFY(ends(chat));
+        QVERIFY(!textAt(chat, 1).contains("call update_plan now"));
     }
 
     // Con ficheros en la mesa, el mensaje lleva su índice (nombres, palabras y
@@ -467,6 +545,43 @@ private slots:
         // Y se le explica para documentos, no para compilar.
         QVERIFY(answer.contains("over the desk files"));
         QVERIFY(!answer.contains("see whether this computer can build it"));
+    }
+
+    // Con las herramientas de la mesa siempre puestas: que en una charla normal no las
+    // use, y que lo que crea lo siga cambiando en la mesa. Se lee, no se exige. Solo con
+    // HEXCORE_RUNTIME y HEXCORE_MODEL.
+    void conUnModeloDeVerdad() {
+        const QString runtime = qEnvironmentVariable("HEXCORE_RUNTIME"), model = qEnvironmentVariable("HEXCORE_MODEL");
+        if (runtime.isEmpty() || model.isEmpty())
+            QSKIP("solo con HEXCORE_RUNTIME y HEXCORE_MODEL");
+        ConversationStore store;
+        QVERIFY(store.open(QStringLiteral(":memory:")));
+        ChatSession chat;
+        chat.setStore(&store);
+        chat.start(runtime, model, {"--ctx", "20000"});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 120000);
+        const QList<QStringList> talks{
+            {"hola", "¿qué es un puntero en C?"},
+            {"Hazme un archivo notas.md con tres ideas para cenar", "cambia la segunda por una tortilla", "¿qué hay en la mesa?"},
+            {"Escríbeme un programa en Python que diga si un número es primo", "haz que pida el número por teclado"},
+            {"Hazme un PDF con una receta de gazpacho", "ponle un diente de ajo más"}};
+        for (const QStringList& talk : talks) {
+            chat.newConversation();
+            for (const QString& said : talk) {
+                QElapsedTimer clock;
+                clock.start();
+                chat.send(said);
+                QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 200000);
+                QStringList used;
+                for (const QJsonValue& round : QJsonDocument::fromJson(store.messages(chat.currentConversation()).last().tools.toUtf8()).array())
+                    for (const QJsonValue& one : round.isArray() ? round.toArray() : QJsonArray{round})
+                        used.append(one["name"].toString() + (one["failed"].toBool() ? " (falla)" : ""));
+                qInfo().noquote() << "\n>" << said << clock.elapsed() << "ms, usa:" << used.join(", ") << "\n"
+                                  << textAt(chat, chat.messages()->rowCount() - 1).left(500);
+            }
+            for (const QString& path : chat.desk()->files())
+                qInfo().noquote() << "EN LA MESA" << path << "\n" << QString::fromUtf8(bytesOf(path)).left(700);
+        }
     }
 };
 

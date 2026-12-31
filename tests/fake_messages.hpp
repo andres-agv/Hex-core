@@ -13,7 +13,8 @@
 // Como el motor de verdad, no manda las cabeceras: del razonamiento salen sus marcas y,
 // entre dos mensajes entregados, una línea en blanco. Si el prompt acaba en una cabecera a
 // medias, lo que escriba sigue siendo cabecera hasta `<|message|>`. `{esfuerzo}` en el
-// guion es el que llegó en el prompt.
+// guion es el que llegó en el prompt, y `{resultados}`, a nombre de qué herramienta venía
+// cada resultado.
 class FakeMessages {
 public:
     explicit FakeMessages(const QJsonArray& script) : m_script(script) {}

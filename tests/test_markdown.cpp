@@ -1,6 +1,8 @@
 // Cómo se parte y se colorea lo que escribe el modelo.
 #include <QGuiApplication>
+#include <QJSEngine>
 #include <QClipboard>
+#include <QRegularExpression>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTextBlock>
@@ -266,6 +268,64 @@ private slots:
         QVERIFY(file.open(QIODevice::ReadOnly));
         QCOMPARE(file.readAll(), QByteArray("print(1)\n"));
         QVERIFY(!Markdown::saveText(QUrl::fromLocalFile(dir.filePath("no/existe/a.py")), QStringLiteral("x")).isEmpty());
+    }
+
+    // La página del móvil colorea el código por su cuenta: que dé lo mismo que la ventana.
+    void elMovilColoreaIgual_data() {
+        QTest::addColumn<QString>("language");
+        QTest::addColumn<QString>("code");
+        const auto add = [](const char* language, const char* code) {
+            QTest::newRow(language) << QString::fromLatin1(language) << QString::fromUtf8(code);
+        };
+        add("cpp", "#include <a> // x\n/* dos\nlíneas */ int main() { return f(1.5, \"a\\\"b\", 'c') + x1; } @nota.b\nMiClase año = T;");
+        add("js", "const a = `uno\n${dos}`; // fin\nclass A extends B { x() { return null } }");
+        add("", "algo = 3 < 4 && b;");
+        add("python", "@app.route('/x')\ndef hola(self):  # aquí\n    \"\"\"doc\n    más\"\"\"\n    return Clase(don't, 3)");
+        add("bash", "# hola\nif [ $# -gt 0 ]; then echo \"${A}\" $B `ls` '\\'; fi a#b");
+        add("powershell", "<# uno\n#> ForEach ($x in 1..3) { Write-Host $x }");
+        add("bat", "rem hola\n:: adiós\nECHO %A% rem no");
+        add("sql", "SELECT a, COUNT(*) FROM t -- fin\nWHERE b = 'x' /* y */");
+        add("haskell", "Select where x = 1 -- y");
+        add("lua", "local x = function() return 'a' end -- b");
+        add("html", "<!DOCTYPE html><!-- c -->\n<a href=\"x\" data-b='1'>don't 5 & más</a>");
+        add("css", "/* c */ #fff .a-b { font-size: 12px; color: #1a2b3c !important; }");
+        add("json", "{\"a\": [1, true, null, \"b\"]}");
+        add("php", "# c\n$a = \"b\"; echo strlen($a); // d");
+        add("txt", "if else 3 \"x\"");
+        add("cuda", "sin cerrar \"abc\nfor (;;) /* y sigue");
+    }
+    void elMovilColoreaIgual() {
+        QFETCH(QString, language);
+        QFETCH(QString, code);
+        QFile file(QStringLiteral(HEX_SOURCE_DIR "/core/remote/phone-code.js"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QString script = QString::fromUtf8(file.readAll());
+        QJSEngine page;
+        page.globalObject().setProperty("code", code);
+        page.globalObject().setProperty("language", language);
+        for (const bool light : {false, true}) {
+            page.globalObject().setProperty("look", light ? "light" : "dark");
+            // Letra a letra, «color letra», sin los saltos de línea.
+            const QJSValue phone = page.evaluate(script + QStringLiteral(
+                "codeRuns(code, language).map(([kind, text]) => text.split('').filter(c => c !== '\\n')"
+                ".map(c => (CODE_COLORS[look][kind] || '') + ' ' + c).join('|')).filter(x => x).join('|')"));
+            QVERIFY2(!phone.isError(), qPrintable(phone.toString()));
+            QStringList window;
+            QString html = Markdown::highlight(code, language, light);
+            html.remove(QRegularExpression(QStringLiteral("<p[^>]*> ?</p>|<p[^>]*>|</p>")));
+            static const QRegularExpression run(QStringLiteral("<span style=\"color:(#\\w+);[^\"]*\">([^<]*)</span>|([^<]+)"));
+            for (auto it = run.globalMatch(html); it.hasNext();) {
+                const QRegularExpressionMatch m = it.next();
+                QString text = m.captured(2) + m.captured(3);
+                text.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
+                for (const QChar c : std::as_const(text))
+                    window.append(m.captured(1) + QLatin1Char(' ') + c);
+            }
+            QCOMPARE(phone.toString(), window.join(QLatin1Char('|')));
+            // Y nada del código llega a la página como etiqueta suya.
+            const QString painted = page.evaluate(script + QStringLiteral("codeHtml(code, language)")).toString();
+            QVERIFY(!QString(painted).remove(QRegularExpression(QStringLiteral("</?span[^>]*>"))).contains(QLatin1Char('<')));
+        }
     }
 };
 

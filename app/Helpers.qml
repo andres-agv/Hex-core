@@ -53,6 +53,11 @@ QtObject {
     function fileName(url) {
         return decodeURIComponent(url.split("/").pop())
     }
+    // La carpeta donde está un fichero, como la escribe el sistema.
+    function folderOf(path) {
+        const folder = path.substring(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")))
+        return /^[A-Za-z]:/.test(folder) ? folder.replace(/\//g, "\\") : folder
+    }
     // La dirección `file:` de una ruta del equipo.
     function localFile(path) {
         const slashed = path.replace(/\\/g, "/")

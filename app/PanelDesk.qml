@@ -101,6 +101,22 @@ PanelView {
             color: Theme.textMuted
         }
 
+        // Sin herramientas no recibe nada de esto, y desde aquí parecía que sí.
+        Label {
+            objectName: "deskUnseen"
+            visible: {
+                if (!view.fileActions || view.fileActions.chat.seesDesk)
+                    return false
+                const state = view.fileActions.chat.state
+                return state === ChatSession.Ready || state === ChatSession.Generating
+            }
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: qsTr("The model in use cannot see these files: it does not know how to use Hex's tools. Choose another "
+                       + "one, or check whether there is a newer version of Hex.")
+            color: Theme.danger
+        }
+
         Label {
             objectName: "deskUnpacking"
             visible: view.unpacking

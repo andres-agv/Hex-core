@@ -534,6 +534,15 @@ qsizetype closeOf(QStringView rest, const ToolFormat& format) {
 
 }
 
+qsizetype toolCallEnd(QStringView text, const ToolFormat& format) {
+    const QStringView rest = text.mid(format.callOpen.size());
+    qsizetype close = closeOf(rest, format);
+    // Uno que está escrito dentro de un valor, en una llamada a medias.
+    if (close >= 0 && format.syntax == QLatin1String("atem_xml") && !rest.left(close).trimmed().endsWith(u"</atem:invoke>"))
+        close = -1;
+    return close < 0 ? -1 : format.callOpen.size() + close + format.callClose.size();
+}
+
 ToolCallScan scanToolCalls(const QString& text, const ToolFormat& format, bool final) {
     ToolCallScan out;
     if (!format.usable()) {
