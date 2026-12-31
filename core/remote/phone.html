@@ -151,14 +151,14 @@
 </nav>
 
 <!-- La mesa de trabajo, por la derecha: los ficheros con los que se trabaja
-     en esta conversación. -->
+     en esta conversación. En el agente, los archivos que ha creado o enseñado. -->
 <nav id="deskDrawer" class="drawer right">
-  <div class="drawer-head"><b data-t="desk"></b>
+  <div class="drawer-head"><b id="deskTitle"></b>
     <button class="icon-btn" id="closeDeskDrawer" aria-label="close">
       <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
     </button>
   </div>
-  <p class="sheet-note desk-how" data-t="deskHow"></p>
+  <p class="sheet-note desk-how" id="deskHow"></p>
   <button class="new-btn" id="deskAdd">
     <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span id="deskAddText" data-t="deskAdd"></span>
   </button>
@@ -186,6 +186,7 @@
 <script src="/phone-code.js"></script>
 <script src="/phone-markdown.js"></script>
 <script src="/phone-messages.js"></script>
+<script src="/phone-steps.js"></script>
 <script src="/phone-cards.js"></script>
 <script src="/phone-conversations.js"></script>
 <script src="/phone.js"></script>

@@ -14,6 +14,8 @@ let imageCache = new Map();
 // otra la sustituye no reintenta (si no, las dos se cortaban la una a la otra
 // sin fin tras reiniciar Hex).
 let streamAbort = null, retry = 0, retryTimer = 0;
+// Si se está oyendo a Hex, y cuándo se le oyó por última vez.
+let connected = false, heard = 0;
 // La respuesta en curso sale letra a letra entre un evento y el siguiente,
 // en vez de a saltos: `shown` es cuánto se enseña de la fila `row`.
 let pace = { row: -1, shown: 0, frame: 0, last: 0, painted: -1 };
@@ -121,10 +123,11 @@ async function connect() {
   retryTimer = 0;
   if (streamAbort) streamAbort.abort();
   const mine = streamAbort = new AbortController();
+  heard = Date.now();
   const lost = () => { if (streamAbort === mine) reconnect(); };
   let response;
   try {
-    response = await fetch("/api/events", { headers: { Authorization: "Bearer " + key }, signal: mine.signal });
+    response = await fetch("/api/events?patches=1", { headers: { Authorization: "Bearer " + key }, signal: mine.signal });
   } catch (e) { return lost(); }
   if (streamAbort !== mine) return;
   if (response.status === 401) {
@@ -139,6 +142,7 @@ async function connect() {
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
+      heard = Date.now();
       buffer += decoder.decode(value, { stream: true });
       let cut;
       while ((cut = buffer.indexOf("\n\n")) >= 0) {
@@ -151,6 +155,7 @@ async function connect() {
         }
         // Un fallo al pintar no es un corte: se apunta y el canal sigue abierto
         // (si no, la página se quedaba en "Sin conexión", reintentando sin fin).
+        if (streamAbort !== mine) return;   // ya hay otra
         if (data) {
           try { handle(name, JSON.parse(data)); } catch (e) { console.error("Hex:", name, e); }
         }
@@ -162,6 +167,8 @@ async function connect() {
 
 function reconnect() {
   if (!key) return;
+  // Lo que ya llegó se enseña entero: no queda una frase a medio salir.
+  if (connected) { connected = false; if (messages.length) renderMessage(messages.length - 1); }
   $("banner").textContent = t("offline");
   $("banner").classList.remove("hidden");
   const wait = Math.min(10000, 1000 * Math.pow(1.6, retry++));
@@ -169,19 +176,35 @@ function reconnect() {
   retryTimer = setTimeout(connect, wait);
 }
 
+// Una conexión que se muere sin avisar (el móvil cambia de red) no da error: Hex
+// manda algo al menos cada 15 s, así que tanto silencio es un corte.
+setInterval(() => {
+  if (!key || !streamAbort || retryTimer || Date.now() - heard < 40000) return;
+  const dead = streamAbort;
+  streamAbort = null;
+  dead.abort();
+  reconnect();
+}, 5000);
+
 function handle(name, data) {
   if (name === "snapshot") {
     retry = 0;
+    connected = true;
+    // Al volver de un corte, la persona sigue donde estaba leyendo.
+    const place = messages.length && conversations.current === data.conversations.current && !nearBottom() ? list.scrollTop : -1;
     $("banner").classList.add("hidden");
     setState(data);
     conversations = data.conversations;
     renderConversations();
     setMessages(data.messages);
+    if (place >= 0) list.scrollTop = place;
   } else if (name === "state") {
     setState(data);
-  } else if (name === "message") {
+  } else if (name === "message" || name === "patch") {
     const stick = nearBottom();
-    messages[data.index] = data.message;
+    const next = name === "message" ? data.message : patched(messages[data.index], data);
+    if (!next) { connect(); return; }   // no cuadra: se pide todo otra vez
+    messages[data.index] = next;
     renderMessage(data.index);
     updateHello();
     // La respuesta que va saliendo se sigue con suavidad; lo demás, de una vez.
@@ -196,6 +219,21 @@ function handle(name, data) {
     renderConversations();
     if (changed) imageCache.clear();
   }
+  // Los archivos del agente salen de los mensajes.
+  if (state.mode === "agent" && $("deskDrawer").classList.contains("open")) renderDeskList();
+}
+
+// Un mensaje con lo que ha cambiado: `set`, campos enteros; `grow`, un texto del que
+// se conserva hasta `from` y sigue con `add`. Lo demás queda igual, el mismo objeto.
+function patched(m, change) {
+  if (!m) return null;
+  const next = Object.assign({}, m, change.set);
+  for (const k of Object.keys(change.grow || {})) {
+    const { from, add } = change.grow[k], had = m[k] || "";
+    if (had.length < from) return null;
+    next[k] = had.slice(0, from) + add;
+  }
+  return next;
 }
 
 // ---- Estado ----
@@ -419,7 +457,8 @@ $("cameraInput").onchange = addPhotos;
 $("input").addEventListener("input", () => { autosize(); updateComposer(); });
 document.addEventListener("visibilitychange", () => {
   // Al volver a la página tras un rato en segundo plano, se reconecta en el acto.
-  if (document.visibilityState === "visible" && key && !$("banner").classList.contains("hidden")) { retry = 0; connect(); }
+  if (document.visibilityState === "visible" && key && streamAbort &&
+      (!$("banner").classList.contains("hidden") || Date.now() - heard > 20000)) { retry = 0; connect(); }
 });
 
 // La página entera no se desplaza nunca (solo la lista). iOS la sube para

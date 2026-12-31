@@ -423,9 +423,7 @@ que portar.
     trae en `HexHost`). La columna `tools` de la conversación solo apunta
     lo que había al crearla; no se restaura. Por dentro siguen siendo
     herramientas aparte, y la apagada ni se le declara al modelo.
-  - Pendiente (2026-12-20): la página del móvil no enseña la tarjeta del
-    plan (`PlanCard`) mientras el agente trabaja; en el escritorio sí.
-    Descartado (2026-12-16): un modelo pequeño aparte para encadenar las
+  - Descartado (2026-12-16): un modelo pequeño aparte para encadenar las
     llamadas. En una tarjeta de 8 GB no cabe junto al 9B o el 15B.
 - **Plugins por MCP.** Las herramientas de una infraestructura concreta (NAS,
   equipos, multimedia) no entran en el núcleo. Lo genérico que sí se queda en el
@@ -1486,11 +1484,11 @@ así que lo del móvil se ve en el PC y al revés) sirve por HTTP sobre
 `QTcpServer`, sin módulos de Qt nuevos: `http_message` lee una petición por
 conexión (Content-Length, sin `chunked`, cabeceras de 16 KiB, cuerpo de 40 MB)
 y la respuesta en curso va por eventos (`text/event-stream`: `snapshot` al
-conectar y luego `state`, `message` con la fila cambiada, `messages` si la
-lista se rehace y `conversations`; los cambios se juntan 50 ms, sin reiniciar la espera con cada token, y la página suelta la respuesta letra a letra entre un evento y otro; lo dicho antes de pedir una imagen va encima de ella, por su `said`, como en la ventana). La página
+conectar y luego `state`, `patch` con lo que cambia de una fila, `message` si es
+nueva, `messages` si la lista se rehace y `conversations`; los cambios se juntan 50 ms, sin reiniciar la espera con cada token, y la página suelta la respuesta letra a letra entre un evento y otro; lo dicho antes de pedir una imagen va encima de ella, por su `said`, como en la ventana). La página
 (`core/remote/phone.html`, con sus estilos `phone.css`, sus scripts `phone.js`,
 `phone-code.js` (los colores del código, los mismos que `markdown_highlight.cpp`:
-`MarkdownTest` los compara), `phone-markdown.js`, `phone-messages.js`, `phone-agent.js` y `phone-text.js` (los textos), su manifiesto y el icono de la app, en recursos) no
+`MarkdownTest` los compara), `phone-markdown.js`, `phone-messages.js`, `phone-steps.js`, `phone-agent.js` y `phone-text.js` (los textos), su manifiesto y el icono de la app, en recursos) no
 lleva nada en línea ni nada de Internet (la política de contenido solo deja
 cargar lo de Hex), con su Markdown que lo escapa todo antes de dar formato y los textos en los dos
 idiomas (el de Hex, que llega en `state.lang`). Interruptor en Ajustes ›
@@ -1531,6 +1529,19 @@ imágenes de un mensaje se piden por su posición (`/api/image?row=&i=` o
 motor de mentira, con la clave en `hex-remote-demo-key.txt` de la carpeta
 temporal, para mirarla en un navegador (con `HEXCORE_REMOTE_DEMO_ACCOUNT=1`,
 sin cuenta: para ver crearla y entrar).
+
+**Al móvil le llega solo lo que cambia** (2026-12-31). Con el mensaje entero en cada
+evento, una tarea del agente con diez comandos mandaba 50 KB veinte veces por segundo:
+con cobertura floja se atrasaba, se le cortaba y la frase quedaba a medias.
+`RemoteServer::sendRow` compara con lo último enviado (`m_sent`) y manda `patch`:
+`set`, los campos que son otros, y `grow`, el texto que sigue (`from`, `add`); la página
+lo junta en `patched` y, si no cuadra, lo pide todo. Solo a quien pide
+`/api/events?patches=1`; una página abierta de antes recibe `message`. Sin conexión se
+enseña entero lo recibido, y 40 s sin oír nada cuentan como un corte. El orden de la
+respuesta (cada comando tras lo que dijo, los archivos, el plan abajo) lo pone
+`layoutOf` en `phone-steps.js`: es el de `steps` de `MessageItem.qml` y, si se cambia
+uno, se cambia el otro. `RemoteStreamTest` prueba las dos cosas con los scripts de la
+página.
 
 **Acceso desde el móvil, Tailscale** (2026-12-11). El mismo `RemoteServer` y
 la misma página, con su propio interruptor (`remote/tailscale` en
@@ -1796,6 +1807,10 @@ versión de antes de ese cambio, y con ello deshace los que vinieron detrás).
 «Versiones» tiene también «Ver», que abre una copia de esa versión
 (`Desk::versionCopy`, en `desk-history/<clave>/view/`, con la extensión del
 original) en una pestaña al lado.
+En modo agente no hay mesa, ni en el PC ni en el móvil: trabaja con los ficheros del
+equipo donde estén. En el móvil, el mismo botón y el mismo cajón enseñan los archivos
+que ha creado o enseñado en la conversación (los `local` de los mensajes,
+`deskFiles`), sin decir su ruta; lo que solo toca con un comando no sale.
 En el móvil (fase 3, `phone-desk.js` y `remote_desk.cpp`): el estado lleva
 `desk` (nombre, ruta, palabras, si se puede cambiar, cuándo cambió); el botón
 de la hoja, a la derecha del todo de la cabecera y en todo chat (también con

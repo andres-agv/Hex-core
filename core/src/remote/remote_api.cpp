@@ -18,8 +18,12 @@
 #include <QUrl>
 #include <QUuid>
 
+#include <algorithm>
+#include <utility>
+
 #include "hexcore/chat_session.hpp"
 #include "hexcore/document.hpp"
+#include "hexcore/file_preview.hpp"
 #include "hexcore/message_model.hpp"
 
 namespace hexcore {
@@ -71,6 +75,32 @@ bool ownOrigin(const QByteArray& origin, const QByteArray& host) {
     else
         return false;   // «null», una extensión, un fichero
     return !host.isEmpty() && from == host.trimmed().toLower();
+}
+
+// Lo que ha cambiado de un mensaje: `set`, los campos que son otros; `grow`, un texto
+// que sigue (se conserva hasta `from` y detrás va `add`). Vacío si es el mismo.
+QJsonObject messageChange(const QJsonObject& before, const QJsonObject& now) {
+    QJsonObject set, grow;
+    for (auto it = now.begin(); it != now.end(); ++it) {
+        const QJsonValue had = before.value(it.key());
+        if (had == it.value())
+            continue;
+        if (it.key() != QLatin1String("text") && it.key() != QLatin1String("thinking")) {
+            set.insert(it.key(), it.value());
+            continue;
+        }
+        const QString a = had.toString(), b = it.value().toString();
+        qsizetype from = std::mismatch(a.cbegin(), a.cend(), b.cbegin(), b.cend()).first - a.cbegin();
+        if (from > 0 && a.at(from - 1).isHighSurrogate())   // sin partir un emoji
+            --from;
+        grow.insert(it.key(), QJsonObject{{QStringLiteral("from"), from}, {QStringLiteral("add"), b.mid(from)}});
+    }
+    QJsonObject change;
+    if (!set.isEmpty())
+        change.insert(QStringLiteral("set"), set);
+    if (!grow.isEmpty())
+        change.insert(QStringLiteral("grow"), grow);
+    return change;
 }
 
 QByteArray imageType(const QString& path) {
@@ -146,30 +176,66 @@ void RemoteServer::flush() {
         if (m_dirtyConversations)
             broadcast("conversations", conversationsJson());
         if (m_dirtyAll) {
-            broadcast("messages", {{QStringLiteral("messages"), messagesJson()}});
+            const QJsonArray all = messagesJson();
+            broadcast("messages", {{QStringLiteral("messages"), all}});
+            m_sent.clear();
+            for (const QJsonValue& one : all)
+                m_sent.append(one.toObject());
         } else {
             QList<int> rows(m_dirtyRows.cbegin(), m_dirtyRows.cend());
             std::sort(rows.begin(), rows.end());
             for (int row : rows)
                 if (row < m_chat->messages()->rowCount())
-                    broadcast("message", {{QStringLiteral("index"), row}, {QStringLiteral("message"), messageJson(row)}});
+                    sendRow(row);
         }
     }
     m_dirtyRows.clear();
     m_dirtyAll = m_dirtyState = m_dirtyConversations = false;
 }
 
+// Un mensaje que ha cambiado, a cada móvil. Mientras el modelo escribe esto pasa
+// veinte veces por segundo: con el mensaje entero, una tarea del agente con sus
+// comandos y lo que escribieron eran megas por segundo, y con poca cobertura el móvil
+// se atrasaba hasta que se le cortaba (2026-12-31). Va solo lo que cambia.
+void RemoteServer::sendRow(int row) {
+    const QJsonObject now = messageJson(row);
+    while (m_sent.size() <= row)
+        m_sent.append(QJsonObject());
+    const QJsonObject before = std::exchange(m_sent[row], now);
+    const auto event = [row](const char* name, QJsonObject data) {
+        data.insert(QStringLiteral("index"), row);
+        return httpEvent(name, QJsonDocument(data).toJson(QJsonDocument::Compact));
+    };
+    const bool whole = std::any_of(m_clients.cbegin(), m_clients.cend(),
+                                   [](const Client& c) { return c.stream && !c.patches; });
+    if (before.isEmpty()) {
+        toStreams(event("message", {{QStringLiteral("message"), now}}));
+        return;
+    }
+    const QJsonObject change = messageChange(before, now);
+    // Vacío y no nulo: a quien entiende los cambios no le llega nada si no hay ninguno.
+    toStreams(whole ? event("message", {{QStringLiteral("message"), now}}) : QByteArray(),
+              change.isEmpty() ? QByteArray("") : event("patch", change));
+}
+
 void RemoteServer::broadcast(const QByteArray& name, const QJsonObject& data) {
     toStreams(httpEvent(name, QJsonDocument(data).toJson(QJsonDocument::Compact)));
 }
 
-void RemoteServer::openStream(QTcpSocket* socket) {
+void RemoteServer::openStream(QTcpSocket* socket, bool patches) {
+    // Lo pendiente sale antes para los demás: así todos parten de lo mismo que este.
+    flush();
     m_clients[socket].stream = true;
+    m_clients[socket].patches = patches;
     // Cada evento sale en el acto, sin esperar a juntarse con otros.
     socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
     socket->write(httpEventStreamHead());
     QJsonObject snapshot = stateJson();
-    snapshot.insert(QStringLiteral("messages"), messagesJson());
+    const QJsonArray all = messagesJson();
+    m_sent.clear();
+    for (const QJsonValue& one : all)
+        m_sent.append(one.toObject());
+    snapshot.insert(QStringLiteral("messages"), all);
     snapshot.insert(QStringLiteral("conversations"), conversationsJson());
     socket->write(httpEvent("snapshot", QJsonDocument(snapshot).toJson(QJsonDocument::Compact)));
     emit devicesChanged();
@@ -235,8 +301,20 @@ QJsonObject RemoteServer::messageJson(int row) const {
         // Un fichero del PC que el modelo enseñó: también por `/api/file`, sin su ruta.
         if (m.value(QStringLiteral("local")).toBool()) {
             file.insert(QStringLiteral("local"), true);
-            file.insert(QStringLiteral("size"), m.value(QStringLiteral("size"), -1.0).toDouble());
+            const double size = m.value(QStringLiteral("size"), -1.0).toDouble();
+            file.insert(QStringLiteral("size"), size);
+            // Para su lista en el cajón del agente: cuál es (sin decir dónde está), si es
+            // texto que la página puede enseñar y en qué lenguaje.
+            const QString path = m.value(QStringLiteral("path")).toString();
+            file.insert(QStringLiteral("id"), QString::fromLatin1(QCryptographicHash::hash(
+                                                  path.toUtf8(), QCryptographicHash::Sha1).toHex().left(16)));
+            file.insert(QStringLiteral("text"), FilePreview::isText(path) && size <= double(FilePreview::kMaxText));
+            file.insert(QStringLiteral("language"), FilePreview::language(path));
         }
+        // Cuánto llevaba dicho el modelo al ofrecerlo, y su orden entre los comandos.
+        for (const QString& key : {QStringLiteral("said"), QStringLiteral("seq")})
+            if (m.contains(key))
+                file.insert(key, m.value(key).toInt());
         files.append(file);
     }
     // Las tarjetas (el tiempo) van tal cual: son datos, y el móvil pone las palabras.
@@ -268,6 +346,7 @@ QJsonObject RemoteServer::messageJson(int row) const {
             {QStringLiteral("note"), value(MessageModel::NoteRole).toString()},
             {QStringLiteral("compacted"), value(MessageModel::CompactedRole).toBool()},
             {QStringLiteral("activity"), value(MessageModel::ActivityRole).toString()},
+            {QStringLiteral("activityKind"), value(MessageModel::ActivityKindRole).toString()},
             {QStringLiteral("images"), int(value(MessageModel::ImagesRole).toStringList().size())},
             {QStringLiteral("generated"), generated},
             {QStringLiteral("generating"), pending},

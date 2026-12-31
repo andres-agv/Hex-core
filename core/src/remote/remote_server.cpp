@@ -71,7 +71,7 @@ QString RemoteServer::downloadsFolder() {
 
 // Un trozo para cada móvil que escucha. Al que no lee y ya tiene demasiado
 // guardado se le corta en vez de seguir acumulando.
-void RemoteServer::toStreams(const QByteArray& bytes) {
+void RemoteServer::toStreams(const QByteArray& bytes, const QByteArray& patch) {
     QList<QTcpSocket*> stuck;
     for (auto it = m_clients.cbegin(); it != m_clients.cend(); ++it) {
         if (!it->stream)
@@ -79,7 +79,7 @@ void RemoteServer::toStreams(const QByteArray& bytes) {
         if (it.key()->bytesToWrite() > m_maxUnsent)
             stuck.append(it.key());
         else
-            it.key()->write(bytes);
+            it.key()->write(it->patches && !patch.isNull() ? patch : bytes);
     }
     for (QTcpSocket* socket : std::as_const(stuck)) {
         m_clients.remove(socket);
@@ -353,7 +353,8 @@ void RemoteServer::route(QTcpSocket* socket, const HttpRequest& request) {
     if (get && (path == QLatin1String("/phone.js") || path == QLatin1String("/phone-markdown.js") ||
                 path == QLatin1String("/phone-code.js") || path == QLatin1String("/phone-conversations.js") ||
                 path == QLatin1String("/phone-text.js") || path == QLatin1String("/phone-agent.js") ||
-                path == QLatin1String("/phone-messages.js") || path == QLatin1String("/phone-cards.js") ||
+                path == QLatin1String("/phone-messages.js") || path == QLatin1String("/phone-steps.js") ||
+                path == QLatin1String("/phone-cards.js") ||
                 path == QLatin1String("/phone-desk.js") || path == QLatin1String("/phone-watchers.js"))) {
         reply(socket, 200, "text/javascript; charset=utf-8", resource(path.mid(1)));
         return;
@@ -388,7 +389,7 @@ void RemoteServer::route(QTcpSocket* socket, const HttpRequest& request) {
     if (post)
         emit used();
     if (get && path == QLatin1String("/api/events"))
-        openStream(socket);
+        openStream(socket, request.query.hasQueryItem(QStringLiteral("patches")));
     else if (post && path == QLatin1String("/api/send"))
         handleSend(socket, request);
     else if (get && path == QLatin1String("/api/image"))

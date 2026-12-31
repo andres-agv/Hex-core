@@ -163,6 +163,7 @@ private:
         QByteArray buffer;
         QString device;     // con qué aparato se identificó
         bool stream = false;
+        bool patches = false;     // entiende los eventos `patch` (una página de antes, no)
         bool waiting = false;     // espera a que este equipo baje un archivo
         bool tailscale = false;   // llegó por Tailscale, no por la red de casa
     };
@@ -175,7 +176,8 @@ private:
     void readFrom(QTcpSocket* socket);
     void route(QTcpSocket* socket, const HttpRequest& request);
     QString deviceOf(const HttpRequest& request);
-    void toStreams(const QByteArray& bytes);
+    // `patch`: lo mismo para quien entiende los cambios sueltos.
+    void toStreams(const QByteArray& bytes, const QByteArray& patch = {});
     static QString downloadsFolder();
     void reply(QTcpSocket* socket, int status, const QByteArray& type, const QByteArray& body);
     void replyJson(QTcpSocket* socket, int status, const QJsonObject& body);
@@ -183,7 +185,8 @@ private:
     void updateQr();
     // remote_api.cpp: lo que se le cuenta al móvil y lo que pide.
     void watchChat();
-    void openStream(QTcpSocket* socket);
+    void openStream(QTcpSocket* socket, bool patches);
+    void sendRow(int row);
     void broadcast(const QByteArray& name, const QJsonObject& data);
     void flush();
     QJsonObject stateJson() const;
@@ -235,6 +238,7 @@ private:
     QTimer m_flush;
     QTimer m_heartbeat;
     QSet<int> m_dirtyRows;
+    QList<QJsonObject> m_sent;   // cada mensaje como lo tienen los móviles que escuchan
     bool m_dirtyAll = false;
     bool m_dirtyState = false;
     bool m_dirtyConversations = false;

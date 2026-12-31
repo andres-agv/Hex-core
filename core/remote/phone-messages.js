@@ -13,6 +13,21 @@ function el(tag, cls, text) {
 
 // Lo que tarda una vuelta del rosco de la actividad (`spin` en phone.css).
 const SPIN_MS = 800;
+function activityLine(text) {
+  const a = el("div", "activity");
+  // El mensaje se vuelve a pintar entero con cada cambio, y un rosco nuevo
+  // empezaría su vuelta de cero cada vez (se quedaba dando el primer
+  // cuarto): se le pone la fase del reloj, y sigue por donde iba.
+  const spinner = el("span", "spinner");
+  spinner.style.animationDelay = -(performance.now() % SPIN_MS) + "ms";
+  a.append(spinner, el("span", "", text));
+  return a;
+}
+
+// La respuesta sigue llegando: Hex responde y hay conexión con él. Sin ella no se
+// deja la última frase a medias, esperando una palabra que no viene.
+function streaming() { return state.state === "generating" && connected; }
+
 function renderMessage(i) {
   const m = messages[i];
   let node = list.querySelector('[data-row="' + i + '"]');
@@ -34,28 +49,9 @@ function renderMessage(i) {
     else if (m.text) fresh.appendChild(el("div", "bubble", m.text));
   } else {
     const last = i === messages.length - 1 && state.state === "generating";
-    if (m.activity) {
-      const a = el("div", "activity");
-      // El mensaje se vuelve a pintar entero con cada cambio, y un rosco nuevo
-      // empezaría su vuelta de cero cada vez (se quedaba dando el primer
-      // cuarto): se le pone la fase del reloj, y sigue por donde iba.
-      const spinner = el("span", "spinner");
-      spinner.style.animationDelay = -(performance.now() % SPIN_MS) + "ms";
-      a.appendChild(spinner);
-      a.appendChild(el("span", "", m.activity));
-      fresh.appendChild(a);
-    } else if (last && !m.thinking && !m.text && !m.generating) {
-      // Aún no ha salido nada: está leyendo la conversación.
-      const a = el("div", "activity");
-      const spinner = el("span", "spinner");
-      spinner.style.animationDelay = -(performance.now() % SPIN_MS) + "ms";
-      a.appendChild(spinner);
-      a.appendChild(el("span", "", t("reading")));
-      fresh.appendChild(a);
-    } else if (m.tools && m.tools.length) {
-      const used = toolsText(m.tools);
-      if (used) fresh.appendChild(el("div", "sources", used));
-    }
+    const text = m.text || "";
+    const layout = layoutOf(m);
+    const below = WORKING_BELOW.includes(m.activityKind);
     if (m.thinking) {
       const d = el("details", "thinking");
       const old = node && node.querySelector("details.thinking");
@@ -64,6 +60,17 @@ function renderMessage(i) {
       d.appendChild(el("div", "", m.thinking));
       fresh.appendChild(d);
     }
+    // Aún no ha salido nada: está leyendo la conversación.
+    if (last && !m.activity && !m.thinking && !text && !m.generating) fresh.appendChild(activityLine(t("reading")));
+    // Lo dicho antes de pedir la imagen (o de ofrecer un archivo) va encima, y el resto debajo.
+    fresh.appendChild(el("div", "answer lead"));
+    // Lo que usó, al acabar.
+    if (!last && !m.activity && m.tools && m.tools.length) {
+      const used = toolsText(m.tools);
+      if (used) fresh.appendChild(el("div", "sources", used));
+    }
+    if (layout.steps.length) fresh.appendChild(stepsBox(m, i, layout, node && node.querySelector(".steps")));
+    if (m.activity && !below) fresh.appendChild(activityLine(m.activity));
     if (m.sources && m.sources.length) {
       const s = el("div", "sources", t("sources") + ": ");
       m.sources.forEach((src, k) => {
@@ -75,94 +82,39 @@ function renderMessage(i) {
       });
       fresh.appendChild(s);
     }
-    // Los comandos que ejecutó, en orden: cada uno se despliega con su salida.
-    for (const c of m.commands || []) {
-      const d = el("details", "command" + (c.failed ? " failed" : ""));
-      const status = c.ended === "refused" ? t("cmdRefused") : c.ended === "stopped" ? t("cmdStopped")
-        : c.ended === "timeout" ? t("cmdTimeout") : c.ended === "error" ? t("cmdError")
-        : c.failed ? t("cmdFailed").replace("%1", c.exit) : "";
-      const sum = el("summary", "", (c.command || "").split("\n")[0]);
-      if (status) sum.appendChild(el("span", "cmd-status", status));
-      d.appendChild(sum);
-      d.appendChild(el("pre", "", "> " + c.command + "\n\n" + (c.output || t("cmdNothing"))));
-      fresh.appendChild(d);
-    }
     // Las tarjetas (el tiempo), encima de lo que contesta.
     const cards = cardsBox(m.cards);
     if (cards) fresh.appendChild(cards);
-    const text = m.text || "";
-    // Lo dicho antes de pedir la imagen va encima de ella, y el resto debajo.
-    const lead = el("div", "answer lead");
-    fresh.appendChild(lead);
     if (m.generated > 0) {
       const pics = el("div", "answer-pics");
       for (let k = 0; k < m.generated; ++k) pics.appendChild(remoteImage("row=" + i + "&gen=" + k));
       fresh.appendChild(pics);
     }
     if (m.generating) fresh.appendChild(el("div", "meta", t("generatingImage")));
-    // `writing`: la respuesta ya se está escribiendo (no mientras razona).
-    const answer = el("div", "answer main" + (last && !m.activity && text ? " writing" : ""));
+    const files = layout.steps.length || !m.files || !m.files.length ? null
+      : filesBox(m.files.map((file, k) => ({ file, i: k })), i);
+    if (files && layout.filesInline) fresh.appendChild(files);
+    // `writing`: la respuesta ya se está escribiendo (no mientras razona ni con una herramienta).
+    const answer = el("div", "answer main" + (last && connected && !m.activity && text.length > layout.from ? " writing" : ""));
     fresh.appendChild(answer);
     // Al acabar, lo que faltaba por enseñar también sale seguido.
     if (last || (pace.row === i && pace.shown < text.length)) {
       if (pace.row !== i) { pace.row = i; pace.shown = 0; pace.painted = -1; }
+      // Lo de los tramos ya está puesto entero: se sigue detrás.
+      if (layout.steps.length) pace.shown = Math.max(pace.shown, layout.from);
       fillAnswer(fresh, m, paced(text));
       if (pace.shown < text.length) startPace();
     } else {
       if (pace.row === i) pace.row = -1;
       fillAnswer(fresh, m, text);
     }
+    if (files && !layout.filesInline) fresh.appendChild(files);
     // Lo que cambió en la mesa de trabajo, debajo, como en la ventana.
     const changes = deskChangesBox(m.cards, i);
     if (changes) fresh.appendChild(changes);
-    // Los archivos ofrecidos: el de la red lo baja el móvil de su página; el
-    // documento creado por el modelo se le pide a Hex.
-    if (m.files && m.files.length) {
-      const box = el("div", "files");
-      m.files.forEach((f, k) => {
-        // Como la tarjeta de la ventana: qué es, su nombre en una línea, de
-        // dónde viene, y los botones de ver y de descargar.
-        const card = el("div", "file");
-        const dot = f.name.lastIndexOf(".");
-        card.appendChild(el("span", "file-kind", dot > 0 && f.name.length - dot <= 6 ? f.name.slice(dot + 1).toUpperCase() : "·"));
-        const info = el("div", "file-info");
-        info.appendChild(el("span", "file-name", shortName(f.name)));
-        info.appendChild(el("span", "file-from", f.document ? t("fileByModel")
-          : f.url ? [sizeText(f.size), f.host].filter(x => x).join(" · ")
-          : [sizeText(f.size), t("fileOnPc")].filter(x => x).join(" · ")));
-        card.appendChild(info);
-        // Uno del ordenador que el modelo enseñó (`local`) se pide a Hex, como un documento.
-        if (f.url || f.document || f.local) {
-          const acts = el("div", "file-acts");
-          const view = el("a", "file-btn", t("fileView")), save = el("a", "file-btn", t("fileSave"));
-          if (f.url) {
-            // El de la red se ve en su página; para descargarlo lo baja Hex en
-            // el ordenador y se lo pasa al móvil (un enlace a otro sitio no
-            // se puede forzar a descargar).
-            view.href = f.url; view.target = "_blank"; view.rel = "noopener noreferrer";
-            save.href = "#";
-            save.onclick = e => {
-              e.preventDefault();
-              if (save.classList.contains("busy")) return;
-              save.classList.add("busy");
-              save.textContent = t("fileSaving");
-              download("row=" + i + "&i=" + k, f.name, false).then(() => {
-                save.classList.remove("busy");
-                save.textContent = t("fileSave");
-              });
-            };
-          } else {
-            view.href = save.href = "#";
-            view.onclick = e => { e.preventDefault(); download("row=" + i + "&i=" + k, f.name, true); };
-            save.onclick = e => { e.preventDefault(); download("row=" + i + "&i=" + k, f.name, false); };
-          }
-          acts.appendChild(view); acts.appendChild(save);
-          card.appendChild(acts);
-        }
-        box.appendChild(card);
-      });
-      fresh.appendChild(box);
-    }
+    if (m.activity && below) fresh.appendChild(activityLine(m.activity));
+    const plan = last ? planBox(m.cards) : null;
+    if (plan) fresh.appendChild(plan);
     const note = noteText(m.note);
     if (note) fresh.appendChild(el("div", m.note === "cancelled" ? "meta" : "note", note));
   }
@@ -172,12 +124,11 @@ function renderMessage(i) {
 }
 
 // Pone lo que se enseña de la respuesta: lo de antes de la imagen encima de
-// ella (`said`, como en la ventana) y lo demás debajo.
+// ella y lo que queda tras los comandos debajo (`layoutOf`).
 function fillAnswer(node, m, shown) {
-  const text = m.text || "";
-  const said = m.said > 0 && m.said <= text.length ? m.said : 0;
+  const layout = layoutOf(m);
   const lead = node.querySelector(".answer.lead"), main = node.querySelector(".answer.main");
-  const before = shown.slice(0, said), after = shown.slice(said);
+  const before = shown.slice(0, layout.lead), after = shown.slice(layout.from).replace(/^\s+/, "");
   lead.innerHTML = before ? markdown(before) : "";
   lead.hidden = !before;
   main.innerHTML = after ? markdown(after) : "";
@@ -257,7 +208,8 @@ function paced(text) {
   if (n <= 0) return "";
   // Con todo lo llegado ya enseñado, la última palabra espera a estar entera
   // mientras el modelo sigue escribiendo; al acabar sale todo.
-  const writing = state.state === "generating" && pace.row === messages.length - 1;
+  // Con una herramienta en marcha no llega más texto: tampoco espera.
+  const writing = streaming() && pace.row === messages.length - 1 && !messages[pace.row].activity;
   if (n >= text.length && !writing) return text;
   let cut = Math.min(n, text.length - 1);
   while (cut > 0 && n - cut < LONG_WORD && !/\s/.test(text[cut])) --cut;

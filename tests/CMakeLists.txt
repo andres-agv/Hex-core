@@ -158,6 +158,13 @@ target_compile_definitions(test_remote_conversations PRIVATE FAKE_RUNTIME="$<TAR
 add_dependencies(test_remote_conversations fake_runtime)
 add_test(NAME RemoteConversationsTest COMMAND test_remote_conversations)
 
+qt_add_executable(test_remote_stream test_remote_stream.cpp)
+target_link_libraries(test_remote_stream PRIVATE Qt6::Test Qt6::Gui Qt6::Network Qt6::Qml hexcore)
+target_compile_definitions(test_remote_stream PRIVATE FAKE_RUNTIME="$<TARGET_FILE:fake_runtime>"
+                                                      HEX_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+add_dependencies(test_remote_stream fake_runtime)
+add_test(NAME RemoteStreamTest COMMAND test_remote_stream)
+
 # Los observadores del agente, con procesos de verdad.
 qt_add_executable(test_watchers test_watchers.cpp)
 target_link_libraries(test_watchers PRIVATE Qt6::Test Qt6::Sql hexcore)

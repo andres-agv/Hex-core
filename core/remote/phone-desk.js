@@ -13,7 +13,21 @@ let deskListShown = "", deskFileShown = "";
 const deskUndone = new Set();         // "ruta|versión" de los cambios deshechos
 const deskOpened = new Set();         // las fichas con «Qué cambió» desplegado
 
-function deskFiles() { return state.mode === "chat" ? state.desk || [] : []; }
+// Los ficheros del cajón. En el agente no hay mesa (trabaja con los del ordenador, donde
+// estén): son los que ha creado o enseñado en esta conversación, el último primero.
+function deskFiles() {
+  if (state.mode === "chat") return state.desk || [];
+  const found = new Map();
+  messages.forEach((m, row) => (m.files || []).forEach((f, k) => {
+    if (!f.local) return;
+    found.delete(f.id);
+    found.set(f.id, { path: f.id, name: f.name, extension: (f.name.split(".").pop() || "").toLowerCase(),
+                      language: f.language, editable: f.text, about: sizeText(f.size), changed: row + "." + k,
+                      from: "/api/file?row=" + row + "&i=" + k });
+  }));
+  return [...found.values()].reverse();
+}
+function deskFrom(f, i) { return f.from || "/api/desk?i=" + i; }
 function deskWords(n) { return n === 1 ? t("deskOneWord") : t("deskWords").replace("%1", n.toLocaleString(lang)); }
 function deskWhen(iso) {
   const d = new Date(iso);
@@ -49,12 +63,13 @@ function renderDeskList() {
     b.appendChild(deskIcon());
     const text = el("div", "desk-file-text");
     text.appendChild(el("div", "desk-file-name", f.name));
-    text.appendChild(el("div", "desk-file-about",
+    text.appendChild(el("div", "desk-file-about", f.from ? f.about :
       [deskWords(f.words), f.editable ? "" : t("deskReadOnly"), deskWhen(f.changed)].filter(Boolean).join(" · ")));
     b.appendChild(text);
     b.onclick = () => openDeskFile(f.path);
     box.appendChild(b);
   });
+  if (!files.length && state.mode !== "chat") box.appendChild(el("p", "sheet-note", t("agentNoFiles")));
 }
 
 function deskIcon() {
@@ -74,9 +89,11 @@ function openDeskFile(path) {
   if (i < 0) { flash(t("deskGone")); return; }
   const f = deskFiles()[i];
   // Un PDF no se pinta aquí: lo abre el navegador del móvil.
-  if (!f.editable) { download("", f.name, true, "/api/desk?i=" + i); return; }
+  if (!f.editable) { download("", f.name, true, deskFrom(f, i)); return; }
   deskFile = path;
   deskFileShown = "";
+  // De los del agente no se sabe si han cambiado: se leen cada vez que se abren.
+  if (f.from) deskRead = { key: "", text: "" };
   sheet = "desk";
   $("sheet").classList.remove("hidden");
   $("sheetBody").scrollTop = 0;
@@ -99,7 +116,7 @@ function renderDeskFile() {
     body.innerHTML = "";
     body.appendChild(el("p", "sheet-note", t("deskLoading")));
   }
-  fetch("/api/desk?i=" + i, { headers: { Authorization: "Bearer " + key } })
+  fetch(deskFrom(f, i), { headers: { Authorization: "Bearer " + key } })
     .then(r => r.ok ? r.text() : Promise.reject())
     .then(text => {
       deskRead = { key: stamp, text };
@@ -129,14 +146,16 @@ function paintDeskFile(f) {
 }
 
 // ---- Con cada estado ----
-// La mesa es del chat: en el agente no se ve. Vacía también sale, para
-// llenarla desde el móvil.
+// La mesa vacía también sale, para llenarla desde el móvil. En el agente, el mismo
+// cajón enseña sus archivos, y no se añade nada: se le adjuntan con el mensaje.
 function applyDesk() {
   const chat = state.mode === "chat";
-  $("deskBtn").classList.toggle("hidden", !chat);
-  if (!chat) closeDeskDrawer();
+  $("deskBtn").classList.toggle("hidden", !state.mode);
+  $("deskTitle").textContent = t(chat ? "desk" : "agentFiles");
+  $("deskHow").textContent = t(chat ? "deskHow" : "agentFilesHow");
+  $("deskAdd").classList.toggle("hidden", !chat);
   $("deskUnseen").textContent = t("deskUnseen");
-  $("deskUnseen").classList.toggle("hidden", !state.deskUnseen);
+  $("deskUnseen").classList.toggle("hidden", !chat || !state.deskUnseen);
   if ($("deskDrawer").classList.contains("open")) renderDeskList();
 }
 
