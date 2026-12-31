@@ -363,11 +363,65 @@ bool parseMiniCpmXml(const QString& body, ToolCall* call) {
     return true;
 }
 
+// Muse Glimmer. Los valores van tal cual, sin escapar: un documento puede traer
+// escrito `</atem:parameter>`, y solo cierra el que lleva detrás otro parámetro o el
+// final de la llamada. Escribe una por mensaje; si pone varias juntas, valen todas.
+bool parseAtemXml(const QString& body, QList<ToolCall>* calls) {
+    static const QRegularExpression head(QStringLiteral("\\s*<atem:invoke\\s+name=\"([^\"]+)\"\\s*>"));
+    static const QRegularExpression param(QStringLiteral("\\s*<atem:parameter\\s+name=\"([^\"]+)\"\\s*>"));
+    static const QRegularExpression valueEnd(
+        QStringLiteral("</atem:parameter>(?=\\s*(?:<atem:parameter\\s+name=\"|</atem:invoke>))"));
+    static const QRegularExpression tail(QStringLiteral("\\s*</atem:invoke>\\s*"));
+    qsizetype at = 0;
+    const auto next = [&](const QRegularExpression& what) {
+        const QRegularExpressionMatch found =
+            what.match(body, at, QRegularExpression::NormalMatch, QRegularExpression::AnchorAtOffsetMatchOption);
+        if (found.hasMatch())
+            at = found.capturedEnd();
+        return found;
+    };
+    QList<ToolCall> read;
+    do {
+        const QRegularExpressionMatch name = next(head);
+        if (!name.hasMatch() || !validName(name.captured(1)))
+            return false;
+        ToolCall call;
+        call.name = name.captured(1);
+        while (true) {
+            const QRegularExpressionMatch key = next(param);
+            if (!key.hasMatch())
+                break;
+            const QRegularExpressionMatch end = valueEnd.match(body, at);
+            if (!end.hasMatch())
+                return false;
+            call.arguments.insert(key.captured(1), tagValue(body.mid(at, end.capturedStart() - at)));
+            at = end.capturedEnd();
+        }
+        if (!next(tail).hasMatch())
+            return false;
+        read.append(call);
+    } while (at < body.size());
+    *calls = read;
+    return true;
+}
+
+// Lo que hay entre las marcas de una llamada. Solo en `atem_xml` pueden ser varias.
+bool parseCalls(const QString& body, const QString& syntax, QList<ToolCall>* calls) {
+    if (syntax == QLatin1String("atem_xml"))
+        return parseAtemXml(body, calls);
+    ToolCall call;
+    if (!parseToolCall(body, syntax, &call))
+        return false;
+    *calls = {call};
+    return true;
+}
+
 }
 
 bool ToolFormat::usable() const {
     return (syntax == QLatin1String("gemma4") || syntax == QLatin1String("json") ||
-            syntax == QLatin1String("qwen_xml") || syntax == QLatin1String("minicpm_xml")) &&
+            syntax == QLatin1String("qwen_xml") || syntax == QLatin1String("minicpm_xml") ||
+            syntax == QLatin1String("atem_xml")) &&
            !callOpen.isEmpty() && !callClose.isEmpty();
 }
 
@@ -395,6 +449,12 @@ bool parseToolCall(const QString& body, const QString& syntax, ToolCall* call) {
         ok = parseQwenXml(body, &parsed);
     else if (syntax == QLatin1String("minicpm_xml"))
         ok = parseMiniCpmXml(body, &parsed);
+    else if (syntax == QLatin1String("atem_xml")) {
+        QList<ToolCall> calls;
+        ok = parseAtemXml(body, &calls) && calls.size() == 1;
+        if (ok)
+            parsed = calls.first();
+    }
     if (ok)
         *call = parsed;
     return ok;
@@ -422,6 +482,7 @@ ToolCall partialToolCall(const QString& text, const QStringList& names) {
             QStringLiteral("\"%1\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\""      // JSON
                            "|<parameter=%1>\\s*([^<\\n]+?)\\s*</parameter>"            // Qwen
                            "|<param\\s+name=\"%1\"\\s*>(?:<!\\[CDATA\\[)?([^<\\]\\n]+)(?:\\]\\]>)?</param>"  // MiniCPM
+                           "|<atem:parameter\\s+name=\"%1\"\\s*>([^<\\n]+)</atem:parameter>"  // Glimmer
                            "|[{,]\\s*%1:<\\|\"\\|>([^\\n]*?)<\\|\"\\|>").arg(k));                              // Gemma
         const QRegularExpressionMatch found = value.match(rest);
         if (!found.hasMatch())
@@ -446,8 +507,16 @@ QString defuseMarks(QString text, const QStringList& marks) {
 namespace {
 
 // Dónde se cierra la llamada que empieza en `rest`. En MiniCPM5 un valor entre
-// <![CDATA[ y ]]> puede traer escrito el propio cierre: ese no cuenta.
+// <![CDATA[ y ]]> puede traer escrito el propio cierre: ese no cuenta. En Glimmer, el
+// de verdad es el que va tras el final de una llamada.
 qsizetype closeOf(QStringView rest, const ToolFormat& format) {
+    if (format.syntax == QLatin1String("atem_xml")) {
+        const qsizetype first = rest.indexOf(format.callClose);
+        for (qsizetype close = first; close >= 0; close = rest.indexOf(format.callClose, close + 1))
+            if (rest.left(close).trimmed().endsWith(u"</atem:invoke>"))
+                return close;
+        return first;
+    }
     if (format.syntax != QLatin1String("minicpm_xml"))
         return rest.indexOf(format.callClose);
     qsizetype from = 0;
@@ -488,18 +557,18 @@ ToolCallScan scanToolCalls(const QString& text, const ToolFormat& format, bool f
         if (close < 0) {
             // Una llamada sin cerrar. Si el texto ya no sigue y se entiende entera,
             // vale (hay modelos que acaban el turno sin escribir el cierre).
-            ToolCall call;
+            QList<ToolCall> calls;
             if (!final)
                 out.open = true;
-            else if (parseToolCall(rest.toString(), format.syntax, &call))
-                out.calls.append(call);
+            else if (parseCalls(rest.toString(), format.syntax, &calls))
+                out.calls += calls;
             else
                 ++out.unreadable;
             break;
         }
-        ToolCall call;
-        if (parseToolCall(rest.left(close).toString(), format.syntax, &call))
-            out.calls.append(call);
+        QList<ToolCall> calls;
+        if (parseCalls(rest.left(close).toString(), format.syntax, &calls))
+            out.calls += calls;
         else
             ++out.unreadable;
         rest = rest.mid(close + format.callClose.size());

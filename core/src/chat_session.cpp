@@ -19,6 +19,7 @@
 #include "hexcore/file_packer.hpp"
 #include "plan_tool.hpp"
 #include "hexcore/thinking.hpp"
+#include "hexcore/turn_prompt.hpp"
 
 namespace hexcore {
 
@@ -365,9 +366,7 @@ QString ChatSession::runBackground(const QJsonArray& messages, int maxTokens, in
         inputs.messages.append(message);
     inputs.bosToken = model.bosToken;
     inputs.eosToken = model.eosToken;
-    inputs.extra = {{QStringLiteral("enable_thinking"), think}};
-    if (think)
-        inputs.extra.insert(QStringLiteral("reasoning_effort"), QStringLiteral("low"));
+    inputs.extra = thinkingInputs(m_engine.chatTemplate(), model, think ? 1 : 0);
     QString prompt, renderError;
     if (!m_engine.chatTemplate().render(inputs, &prompt, &renderError))
         return {};

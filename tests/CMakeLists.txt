@@ -3,7 +3,7 @@ target_link_libraries(test_version PRIVATE Qt6::Test hexcore)
 add_test(NAME VersionTest COMMAND test_version)
 
 # Runtime de mentira: el mismo protocolo que helios_runtime, sin modelo ni GPU.
-qt_add_executable(fake_runtime fake_runtime.cpp fake_media.cpp)
+qt_add_executable(fake_runtime fake_runtime.cpp fake_media.cpp fake_messages.cpp)
 target_link_libraries(fake_runtime PRIVATE Qt6::Core)
 
 qt_add_executable(test_runtime_client test_runtime_client.cpp)
@@ -83,7 +83,7 @@ add_test(NAME SettingsTest COMMAND test_settings)
 
 # ChatSession sobre el runtime de mentira, un ejecutable por tema; lo común,
 # en chat_session_fixture.hpp.
-foreach(topic Turn Compact Events Conversations Engine Images ImageSizes Documents Web Weather Memory Agent Changes Files Profile Programs Installer Downloads Plugins Plan Desk Aside Watchers Wake)
+foreach(topic Turn Compact Events Conversations Engine Images ImageSizes Documents Web Weather Memory Agent Changes Files Profile Programs Installer Downloads Plugins Plan Desk Aside Watchers Wake Messages)
     string(TOLOWER ${topic} name)
     qt_add_executable(test_chat_session_${name} test_chat_session_${name}.cpp chat_session_fixture.hpp)
     target_link_libraries(test_chat_session_${name} PRIVATE Qt6::Test Qt6::Gui hexcore)

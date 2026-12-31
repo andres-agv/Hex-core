@@ -19,6 +19,8 @@ struct ToolFormat {
     //   "minicpm_xml"  name="nombre"><param name="clave">valor</param>  (MiniCPM5: sus
     //               marcas son `<function` y `</function>`, sin envoltorio; un valor
     //               con <, & o saltos de línea va en <![CDATA[...]]>)
+    //   "atem_xml"  <atem:invoke name="nombre"><atem:parameter name="clave">valor</atem:parameter></atem:invoke>
+    //               (Muse Glimmer: las marcas son texto corriente, no tokens)
     QString syntax;
     QString callOpen;
     QString callClose;

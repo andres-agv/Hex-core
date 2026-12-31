@@ -205,6 +205,55 @@ private slots:
         QCOMPARE(scanToolCalls(QStringLiteral("Miro.<func"), format, false).text, QStringLiteral("Miro."));
     }
 
+    // Muse Glimmer: valores sin escapar, y las marcas son texto corriente.
+    void atemXmlConSusParametros() {
+        const QString syntax = QStringLiteral("atem_xml");
+        ToolCall call;
+        QVERIFY(parseToolCall(QStringLiteral("\n<atem:invoke name=\"create_file\">\n<atem:parameter name=\"path\">C:\\a b.md</atem:parameter>\n"
+                                             "<atem:parameter name=\"content\">  uno & <b>\n</atem:parameter> dos\n</atem:parameter>\n"
+                                             "<atem:parameter name=\"tags\">[\"x\", \"y\"]</atem:parameter>\n"
+                                             "<atem:parameter name=\"n\">3</atem:parameter>\n</atem:invoke>\n"), syntax, &call));
+        QCOMPARE(call.name, QStringLiteral("create_file"));
+        QCOMPARE(call.arguments.value("path").toString(), QStringLiteral("C:\\a b.md"));
+        // Los espacios son del valor, y un cierre escrito dentro no lo corta.
+        QCOMPARE(call.arguments.value("content").toString(), QStringLiteral("  uno & <b>\n</atem:parameter> dos\n"));
+        QCOMPARE(call.arguments.value("tags").toArray(), (QJsonArray{"x", "y"}));
+        QCOMPARE(call.arguments.value("n").toString(), QStringLiteral("3"));
+        QVERIFY(parseToolCall(QStringLiteral("<atem:invoke name=\"disk_overview\">\n</atem:invoke>"), syntax, &call));
+        QVERIFY(call.arguments.isEmpty());
+        for (const char* wrong : {"", "hola", "<atem:invoke name=\"a\">", "<atem:invoke name=\"a b\"></atem:invoke>",
+                                  "<atem:invoke name=\"a\"><atem:parameter name=\"p\">x</atem:invoke>",
+                                  "<atem:invoke name=\"a\">suelto</atem:invoke>"})
+            QVERIFY2(!parseToolCall(QString::fromUtf8(wrong), syntax, &call), wrong);
+    }
+
+    void atemSeparaLasLlamadasDelTexto() {
+        const ToolFormat format = ToolFormat::fromAnnouncement(QJsonObject{
+            {"syntax", "atem_xml"},
+            {"call", QJsonObject{{"open", "<atem:function_calls>"}, {"close", "</atem:function_calls>"}}},
+            {"response", QJsonValue()}});
+        QVERIFY(format.usable());
+        const QString one = QStringLiteral("<atem:invoke name=\"web_read\">\n<atem:parameter name=\"url\">%1</atem:parameter>\n</atem:invoke>\n");
+        const QString block = QStringLiteral("<atem:function_calls>\n%1</atem:function_calls>");
+        // Una por mensaje, que es lo suyo, o varias en el mismo bloque.
+        const ToolCallScan scan = scanToolCalls(QStringLiteral("Miro.\n\n") + block.arg(one.arg("a")) + QStringLiteral("\n\n") +
+                                                    block.arg(one.arg("b </atem:function_calls>") + one.arg("c")), format, true);
+        QCOMPARE(scan.text.trimmed(), QStringLiteral("Miro."));
+        QCOMPARE(scan.unreadable, 0);
+        QStringList urls;
+        for (const ToolCall& call : scan.calls)
+            urls.append(call.arguments.value("url").toString());
+        QCOMPARE(urls, (QStringList{"a", "b </atem:function_calls>", "c"}));
+        // A medias no se ve ni se ejecuta; y del todo rota, se cuenta.
+        const QString half = QStringLiteral("Miro.<atem:function_calls>\n<atem:invoke name=\"web_read\">\n<atem:parameter name=\"url\">https://a.es");
+        QVERIFY(scanToolCalls(half, format, false).open);
+        QCOMPARE(scanToolCalls(half, format, false).text, QStringLiteral("Miro."));
+        QCOMPARE(scanToolCalls(half, format, true).unreadable, 1);
+        QCOMPARE(scanToolCalls(QStringLiteral("Miro.<atem:func"), format, false).text, QStringLiteral("Miro."));
+        const ToolCall seen = partialToolCall(half + QStringLiteral("</atem:parameter>"), {QStringLiteral("web_read")});
+        QCOMPARE(seen.arguments.value("url").toString(), QStringLiteral("https://a.es"));
+    }
+
     void separaLasLlamadasDelTexto() {
         const QString text = QStringLiteral("Voy a buscar.<|tool_call>call:web_search{query:") + kQ +
                              QStringLiteral("a") + kQ + QStringLiteral("}<tool_call|><|tool_call>call:web_read{url:") + kQ +

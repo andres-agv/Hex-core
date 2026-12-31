@@ -68,6 +68,12 @@ QJsonObject turnGeneration(int thinkingLevel, int contextLength, int blockTokens
 // MiniCPM5 lo conservan; la del Qwen 3.5 lo quita.
 bool templateKeepsReasoning(const ChatTemplate& chatTemplate, const ModelInfo& model);
 
+// Lo que se le dice a la plantilla sobre razonar: `enable_thinking` y, si razona, cuánto
+// (`reasoning_effort`). Con nivel 0, una plantilla sin interruptor (Muse Glimmer) se
+// quedaría con su esfuerzo de fábrica, que es el más alto: se le pide el más bajo. Se
+// sabe probándola; a las demás no se les manda, que la del Qwen4 lo rechaza.
+QJsonObject thinkingInputs(const ChatTemplate& chatTemplate, const ModelInfo& model, int thinkingLevel);
+
 // Formatea el turno con la plantilla del modelo. No toca nada: de las mismas
 // partes sale siempre el mismo prompt. Devuelve false, con el motivo, si la
 // plantilla rechaza la conversación.

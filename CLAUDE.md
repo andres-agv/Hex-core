@@ -796,6 +796,17 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   del tokenizer del HNF. Con un motor anterior a ese cambio no llegan y formatea
   el motor. Regla: lo que describe al modelo va en el HNF; el motor lo lee y lo
   cuenta; el cliente no adivina.
+- **Muse Glimmer** (2026-12-31). No se ha probado con el modelo: es un denso de 30B y no
+  cabe en el PC de desarrollo. Sí su plantilla oficial, que da lo mismo que Jinja, y el
+  recorrido entero con un motor de mentira que escribe como él (`fake_messages`,
+  `ChatSessionMessagesTest`). Contesta en varios mensajes con destinatario (` to=self`,
+  `to=commentary`, `to=user`, el nombre de una herramienta) y el motor no manda las
+  cabeceras: al seguir una respuesta por tramos, `withHeaders` (`turn_prompt.cpp`) las
+  vuelve a poner, sacadas de probar la plantilla (`answerHeader`); sin ellas, lo que
+  venía detrás se perdía. Llama con `atem_xml`: valores sin escapar, y las marcas son
+  texto, no tokens. No tiene cómo no razonar: a una plantilla que no hace caso de
+  `enable_thinking`, con el razonamiento apagado se le pide `low` (`thinkingInputs`),
+  que sin decirle nada va con `xhigh`.
 - Solo está comprobado con Gemma 4. Un Qwen con plantilla usaría ya este camino,
   sin haberse probado nunca: verificarlo con `RuntimeRealTest` antes de fiarse.
 - `app/`: la biblioteca `hexui` (pantallas en QML, traducción) y el ejecutable.

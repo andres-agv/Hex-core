@@ -183,6 +183,26 @@ private slots:
                  qPrintable(render("{{ [1, 'a'] | sort }}")));
     }
 
+    // Lo que usa la plantilla de Muse Glimmer y minja no traía. Los resultados son los de Jinja.
+    void sameasReplaceYUnique() {
+        const auto render = [](const QString& source) {
+            ChatTemplate t;
+            QString prompt, error;
+            return t.load(source, &error) && t.render({}, &prompt, &error) ? prompt : QStringLiteral("ERROR: ") + error;
+        };
+        QCOMPARE(render("{{ false is sameas false }}|{{ true is sameas(false) }}|{{ none is sameas false }}|{{ 0 is sameas false }}|"
+                        "{{ falta is sameas false }}|{{ falta is not sameas false }}|{{ none is sameas none }}"),
+                 QStringLiteral("True|False|False|False|False|True|True"));
+        QCOMPARE(render("{{ true or false is not sameas false }}|{{ false is sameas false and 1 == 2 }}"), QStringLiteral("True|False"));
+        QCOMPARE(render("{{ 'a<|b<|' | replace('<|', '< |') }}|{{ 'aaa' | replace('a', 'aa', 2) }}|{{ 12 | replace('1', 'x') }}|"
+                        "{{ 'aaa' | replace('a', 'b', count=1) ~ '!' }}"),
+                 QStringLiteral("a< |b< ||aaaaa|x2|baa!"));
+        QVERIFY(render("{{ 'a' | replace('', 'b') }}").startsWith(QStringLiteral("ERROR: replace")));
+        QCOMPARE(render("{{ ['b', 'B', 'a', 'b'] | unique | join }}|{{ ['b', 'B', 'a', 'b'] | unique(case_sensitive=true) | join }}|"
+                        "{{ ['b', 'B', 'a'] | unique(case_sensitive=true) | sort(case_sensitive=true) | join }}|{{ [1, 1, 2] | unique | join }}"),
+                 QStringLiteral("ba|bBa|Bab|12"));
+    }
+
     // A mano, con la plantilla de un modelo: HEXCORE_TEMPLATE_CASES=<json> con
     // {template, cases: [{name, messages, tools, extra, expected}]}, donde
     // `expected` es lo que da Jinja de verdad. Tiene que salir lo mismo.

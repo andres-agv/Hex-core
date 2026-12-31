@@ -1315,6 +1315,26 @@ static bool in(const Value & value, const Value & container) {
         container.to_str().find(value.to_str()) != std::string::npos));
 };                                    
 
+// Hex-core: Jinja's `sameas` test, `x is sameas false`. True, false and none are the only
+// objects templates compare this way; other values count as the same when they have the
+// same type and value.
+class SameAsExpr : public Expression {
+    std::shared_ptr<Expression> left;
+    std::shared_ptr<Expression> right;
+    bool negated;
+public:
+    SameAsExpr(const Location & loc, std::shared_ptr<Expression> && l, std::shared_ptr<Expression> && r, bool n)
+        : Expression(loc), left(std::move(l)), right(std::move(r)), negated(n) {}
+    Value do_evaluate(const std::shared_ptr<Context> & context) const override {
+        const auto l = left->evaluate(context);
+        const auto r = right->evaluate(context);
+        const bool same = l.is_null() == r.is_null() && l.is_boolean() == r.is_boolean() &&
+                          l.is_number_integer() == r.is_number_integer() &&
+                          l.is_number_float() == r.is_number_float() && l == r;
+        return Value(same != negated);
+    }
+};
+
 class BinaryOpExpr : public Expression {
 public:
     enum class Op { StrConcat, Add, Sub, Mul, MulMul, Div, DivDiv, Mod, Eq, Ne, Lt, Gt, Le, Ge, And, Or, In, NotIn, Is, IsNot };
@@ -1979,6 +1999,12 @@ private:
 
               auto identifier = parseIdentifier();
               if (!identifier) throw std::runtime_error("Expected identifier after 'is' keyword");
+
+              // Hex-core: the only test here that takes an argument, with or without parentheses.
+              if (identifier->get_name() == "sameas") {
+                auto other = parseMathUnaryPlusMinus();
+                return std::make_shared<SameAsExpr>(left->location, std::move(left), std::move(other), negated);
+              }
 
               return std::make_shared<BinaryOpExpr>(
                   left->location,
@@ -2823,6 +2849,17 @@ inline std::shared_ptr<Context> Context::builtins() {
     }
     return res;
   }));
+  // Hex-core: Jinja's `replace` filter, replace(value, old, new, count=none).
+  globals.set("replace", simple_function("replace", { "s", "old", "new", "count" }, [](const std::shared_ptr<Context> &, Value & args) {
+    auto text = args.at("s").to_str();
+    const auto before = args.at("old").to_str();
+    const auto after = args.at("new").to_str();
+    if (before.empty()) throw std::runtime_error("replace: the text to replace is empty");
+    auto left = args.contains("count") && !args.at("count").is_null() ? args.at("count").get<int64_t>() : -1;
+    for (size_t at = 0; left != 0 && (at = text.find(before, at)) != std::string::npos; at += after.size(), left--)
+      text.replace(at, before.size(), after);
+    return Value(text);
+  }));
   // Hex-core: Jinja's `sort` filter, sort(value, reverse=false, case_sensitive=false,
   // attribute=none). The Qwen4 template orders tool results with
   // `| sort(attribute='position')`. Stable, like Python's sorted; `attribute` may be
@@ -2967,13 +3004,21 @@ inline std::shared_ptr<Context> Context::builtins() {
   globals.set("in", simple_function("in", { "item", "items" }, [](const std::shared_ptr<Context> &, Value & args) -> Value {
       return in(args.at("item"), args.at("items"));
   }));
-  globals.set("unique", simple_function("unique", { "items" }, [](const std::shared_ptr<Context> &, Value & args) -> Value {
+  // Hex-core: `case_sensitive`, false unless given, as in Jinja (only ASCII letters are folded).
+  globals.set("unique", simple_function("unique", { "items", "case_sensitive" }, [](const std::shared_ptr<Context> &, Value & args) -> Value {
+      const bool case_sensitive = args.contains("case_sensitive") && args.at("case_sensitive").to_bool();
       auto & items = args.at("items");
       if (!items.is_array()) throw std::runtime_error("object is not iterable");
       std::unordered_set<Value> seen;
       auto result = Value::array();
       for (size_t i = 0, n = items.size(); i < n; i++) {
-        auto pair = seen.insert(items.at(i));
+        auto key = items.at(i);
+        if (!case_sensitive && key.is_string()) {
+          auto s = key.get<std::string>();
+          for (auto & c : s) if (c >= 'A' && c <= 'Z') c = (char) (c - 'A' + 'a');
+          key = Value(s);
+        }
+        auto pair = seen.insert(key);
         if (pair.second) {
           result.push_back(items.at(i));
         }

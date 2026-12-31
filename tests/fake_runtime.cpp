@@ -46,6 +46,7 @@
 // se contestan con «fondo: » y el prompt, o con el texto de --aux-reply tal cual. Uno que
 // acaba en «lento», o cualquiera con --aux-slow, espera la cancelación, como en la sesión 0.
 #include "fake_media.hpp"
+#include "fake_messages.hpp"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -223,6 +224,12 @@ int main(int argc, char* argv[]) {
     int cardsToCut = cutAt >= 0 ? args.value(cutAt + 1).toInt() : 0;
     int cardsWritten = 0;
 
+    const int messagesAt = args.indexOf("--messages");
+    const FakeMessages inMessages(messagesAt >= 0 ? QJsonDocument::fromJson(args.value(messagesAt + 1).toUtf8()).array()
+                                                  : QJsonArray());
+    if (inMessages.active())
+        chatTemplate = FakeMessages::chatTemplate();
+
     std::cerr << "cargando modelo de mentira\n" << std::flush;
     if (args.contains("--noise"))
         std::cout << "esto no es JSON\n" << std::flush;
@@ -232,6 +239,8 @@ int main(int argc, char* argv[]) {
                       {"chat_template_bytes", hasTemplate ? int(chatTemplate.toUtf8().size()) : 0}};
     if (thinks)
         model.insert("thinking", QJsonObject{{"open", kThinkOpen}, {"close", kThinkClose}});
+    if (inMessages.active())
+        FakeMessages::announce(&model);
     // `--sampling`: el modelo trae el muestreo de su fabricante, como los HNF nuevos.
     if (args.contains("--sampling"))
         model.insert("sampling", QJsonObject{{"from_model", true}, {"temperature", 1}, {"top_k", 20}, {"top_p", 0.95},
@@ -447,7 +456,12 @@ int main(int argc, char* argv[]) {
             QString visible;
             // Un turno de un solo token (el que devuelve una imagen al motor) nunca es lento.
             const bool oneToken = generation.value("max_visible_tokens").toInt(1024) == 1;
-            if (thinks && text.contains(QStringLiteral("se repite"))) {
+            if (inMessages.active()) {
+                bool cut = false;
+                visible = inMessages.answer(text, block, &cut);
+                finish = cut ? "max_tokens" : "eos";
+                emitEvent({{"type", "text_delta"}, {"request_id", id}, {"text", visible}});
+            } else if (thinks && text.contains(QStringLiteral("se repite"))) {
                 // Cierra el razonamiento, contesta y vuelve a «cerrarlo»: se queda
                 // ahí hasta que lo cortan (y si no lo cortan, contesta otra vez).
                 visible = QStringLiteral("cavilo</think>\n\nuna respuesta </think>");

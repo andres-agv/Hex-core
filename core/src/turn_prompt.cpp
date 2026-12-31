@@ -24,6 +24,99 @@ QJsonArray withoutReasoning(QJsonArray messages) {
     }
     return messages;
 }
+
+// Lo que la plantilla pone entre lo razonado y la respuesta, si es más que espacio: el
+// modelo que contesta en varios mensajes (Muse Glimmer) abre ahí otro, con su cabecera.
+QString answerHeader(const ChatTemplate& chatTemplate, const ModelInfo& model) {
+    if (!model.thinks())
+        return {};
+    const QString thought = QStringLiteral("hexreasoningprobe"), said = QStringLiteral("hexanswerprobe");
+    ChatTemplate::Inputs inputs;
+    inputs.messages = {QJsonObject{{QStringLiteral("role"), QStringLiteral("user")}, {QStringLiteral("content"), QStringLiteral("a")}},
+                       QJsonObject{{QStringLiteral("role"), QStringLiteral("assistant")},
+                                   {QStringLiteral("content"), said},
+                                   {QStringLiteral("reasoning_content"), thought}}};
+    inputs.bosToken = model.bosToken;
+    inputs.eosToken = model.eosToken;
+    inputs.addGenerationPrompt = false;
+    inputs.extra = thinkingInputs(chatTemplate, model, 1);
+    QString text;
+    if (!chatTemplate.render(inputs, &text))
+        return {};
+    const qsizetype from = text.indexOf(thought);
+    const qsizetype close = from < 0 ? -1 : text.indexOf(model.thinkClose, from);
+    const qsizetype to = close < 0 ? -1 : text.indexOf(said, close);
+    if (to < 0)
+        return {};
+    const qsizetype start = close + model.thinkClose.size();
+    const QString between = text.mid(start, to - start);
+    return between.trimmed().isEmpty() ? QString() : between;
+}
+
+// El motor no manda las cabeceras de los mensajes, así que lo dicho no las lleva. Al
+// seguir una respuesta cortada hay que ponérselas: sin ellas, el motor tomaba lo que
+// venía detrás por una cabecera y no lo enseñaba. A qué herramienta iba uno no se sabe:
+// va como dicho a la persona. `prompt` acaba con el principio de la primera.
+QString withHeaders(const QString& prompt, const QString& said, const QString& header, const ModelInfo& model,
+                    bool startsOpen) {
+    qsizetype begun = header.size();
+    while (begun > 0 && !prompt.endsWith(QStringView(header).left(begun)))
+        --begun;
+    if (begun == 0)
+        return said;
+    QString out;
+    qsizetype at = 0;
+    bool thinking = startsOpen;
+    while (at < said.size()) {
+        if (thinking) {
+            const qsizetype close = said.indexOf(model.thinkClose, at);
+            const qsizetype end = close < 0 ? said.size() : close + model.thinkClose.size();
+            out += QStringView(said).mid(at, end - at);
+            at = end;
+            thinking = false;
+            continue;
+        }
+        const qsizetype open = model.thinkOpen.isEmpty() ? -1 : said.indexOf(model.thinkOpen, at);
+        QStringView piece = QStringView(said).mid(at, open < 0 ? -1 : open - at);
+        if (!piece.isEmpty()) {
+            // Entre dos mensajes, el motor pone una línea en blanco que no es de ninguno.
+            if (!out.isEmpty() && piece.startsWith(u"\n\n"))
+                piece = piece.mid(2);
+            out += out.isEmpty() ? header.mid(begun) : header;
+            out += piece;
+            if (open >= 0)
+                out += model.thinkClose;
+        }
+        if (open < 0)
+            break;
+        out += (out.isEmpty() ? QString() : header.left(begun)) + model.thinkOpen;
+        at = open + model.thinkOpen.size();
+        thinking = true;
+    }
+    return out;
+}
+}
+
+QJsonObject thinkingInputs(const ChatTemplate& chatTemplate, const ModelInfo& model, int thinkingLevel) {
+    const int level = clampLevel(thinkingLevel);
+    const QString kSwitch = QStringLiteral("enable_thinking"), kHowMuch = QStringLiteral("reasoning_effort");
+    if (level > 0)
+        return {{kSwitch, true}, {kHowMuch, QLatin1String(kEffort[level])}};
+    const QJsonObject off{{kSwitch, false}};
+    if (!model.thinks())
+        return off;
+    const auto render = [&](const QJsonObject& extra) {
+        ChatTemplate::Inputs inputs;
+        inputs.messages = {QJsonObject{{QStringLiteral("role"), QStringLiteral("user")}, {QStringLiteral("content"), QStringLiteral("a")}}};
+        inputs.bosToken = model.bosToken;
+        inputs.eosToken = model.eosToken;
+        inputs.extra = extra;
+        QString text;
+        return chatTemplate.render(inputs, &text) ? text : QString();
+    };
+    const QJsonObject lowest{{kSwitch, false}, {kHowMuch, QLatin1String(kEffort[1])}};
+    const QString without = render(off);
+    return without == render({{kSwitch, true}}) && !render(lowest).isEmpty() ? lowest : off;
 }
 
 QJsonObject turnGeneration(int thinkingLevel, int contextLength, int blockTokens, double temperature,
@@ -77,10 +170,7 @@ bool buildTurnPrompt(const ChatTemplate& chatTemplate, const ModelInfo& model, c
         inputs.messages.append(message);
     inputs.bosToken = model.bosToken;
     inputs.eosToken = model.eosToken;
-    inputs.extra = {{QStringLiteral("enable_thinking"), think}};
-    // Para las plantillas que gradúan el razonamiento; las demás lo ignoran.
-    if (think)
-        inputs.extra.insert(QStringLiteral("reasoning_effort"), QLatin1String(kEffort[level]));
+    inputs.extra = thinkingInputs(chatTemplate, model, level);
     QString text;
     if (!chatTemplate.render(inputs, &text, error)) {
         // No todas tienen término medio: la del Qwen4 solo admite low, high y
@@ -122,7 +212,9 @@ bool buildTurnPrompt(const ChatTemplate& chatTemplate, const ModelInfo& model, c
     if (!parts.tools.isEmpty() && !model.tools.responseOpen.isEmpty())
         generation.insert(QStringLiteral("stop_tokens"), QJsonArray{model.tools.responseOpen});
 
-    prompt->text = text + parts.answerPrefix;
+    const QString header = parts.answerPrefix.isEmpty() ? QString() : answerHeader(chatTemplate, model);
+    prompt->text = text + (header.isEmpty() ? parts.answerPrefix
+                                            : withHeaders(text, parts.answerPrefix, header, model, startsOpen));
     prompt->generation = generation;
     prompt->startsOpen = startsOpen;
     return true;

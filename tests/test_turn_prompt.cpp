@@ -175,16 +175,18 @@ private slots:
     }
 
     // La plantilla del Qwen4 no tiene esfuerzo medio y rechaza la conversación:
-    // se le pide el alto, con el tope de razonamiento del nivel elegido.
+    // se le pide el bajo, con el tope de razonamiento del nivel elegido. Sin
+    // razonar no se le manda ninguno, que también lo rechaza.
     void siLaPlantillaNoTieneEsfuerzoMedioVaElBajo() {
         ChatTemplate strict;
         QVERIFY(strict.load(QStringLiteral(
             "{% if reasoning_effort is defined and reasoning_effort not in ('xhigh', 'high', 'low', 'off') %}"
             "{{ raise_exception('Unexpected reasoning effort ' ~ reasoning_effort) }}{% endif %}"
-            "{{ messages[0].content }}|{{ reasoning_effort | default('ninguno') }}")));
+            "{% if enable_thinking is false and reasoning_effort is defined %}{{ raise_exception('Conflicting') }}{% endif %}"
+            "{{ messages[0].content }}|{{ reasoning_effort | default('ninguno') }}{% if enable_thinking %}+{% endif %}")));
         TurnPromptParts parts;
         parts.user = message("user", "hola");
-        const char* const expected[] = {"hola|ninguno", "hola|low", "hola|low", "hola|high"};
+        const char* const expected[] = {"hola|ninguno", "hola|low+", "hola|low+", "hola|high+"};
         for (int level = 0; level <= 3; ++level) {
             parts.thinkingLevel = level;
             TurnPrompt prompt;
@@ -197,6 +199,44 @@ private slots:
         TurnPrompt prompt;
         QVERIFY(buildTurnPrompt(strict, thinkingModel(), parts, &prompt));
         QCOMPARE(prompt.generation["max_thinking_tokens"].toInt(), 1000);
+    }
+
+    // Un modelo que contesta en varios mensajes: el motor no manda sus cabeceras, y al
+    // seguir una respuesta cortada hay que volver a ponerlas.
+    void alSeguirUnaRespuestaVanLasCabeceras() {
+        ChatTemplate glimmer;
+        QVERIFY(glimmer.load(QStringLiteral(
+            "{%- for m in messages -%}{%- if m.reasoning_content -%}{{- '<|start|>assistant to=self<|message|>' ~ m.reasoning_content ~ '<|eom|>' -}}"
+            "{%- endif -%}{{- '<|start|>' ~ m.role ~ (' to=user' if m.role == 'assistant' else '') ~ '<|message|>' ~ m.content ~ '<|eot|>' -}}"
+            "{%- endfor -%}{%- if add_generation_prompt -%}{{- '<|start|>assistant' -}}{%- endif -%}")));
+        ModelInfo model;
+        model.maxSeqLen = 3000;
+        model.thinkOpen = QStringLiteral(" to=self<|message|>");
+        model.thinkClose = QStringLiteral("<|eom|>");
+        TurnPromptParts parts;
+        parts.user = message("user", "hola");
+        const QString asked = QStringLiteral("<|start|>user<|message|>hola<|eot|><|start|>assistant");
+        const QString user = QStringLiteral(" to=user<|message|>"), self = model.thinkOpen, next = QStringLiteral("<|eom|><|start|>assistant");
+        const QList<QPair<QString, QString>> cases{
+            {"", ""},
+            {"hola qu", user + "hola qu"},
+            {self + "pien", self + "pien"},
+            {self + "pienso<|eom|>", self + "pienso<|eom|>"},
+            {self + "pienso<|eom|>hola", self + "pienso" + next + user + "hola"},
+            {"miro" + self + "pienso<|eom|>\n\nhola", user + "miro" + next + self + "pienso" + next + user + "hola"}};
+        for (const auto& [said, expected] : cases) {
+            parts.answerPrefix = said;
+            TurnPrompt prompt;
+            QVERIFY(buildTurnPrompt(glimmer, model, parts, &prompt));
+            QCOMPARE(prompt.text, asked + expected);
+            QCOMPARE(prompt.generation.contains("thinking_open"), said == self + "pien");
+        }
+        // Los demás siguen igual, con lo dicho tal cual.
+        parts.answerPrefix = QStringLiteral("cavilo</think>\n\nhola");
+        parts.thinkingLevel = 1;
+        TurnPrompt prompt;
+        QVERIFY(buildTurnPrompt(m_template, thinkingModel(), parts, &prompt));
+        QVERIFY(prompt.text.endsWith(QStringLiteral("<think>\ncavilo</think>\n\nhola")));
     }
 
     // Lo razonado en los turnos anteriores, solo si la plantilla lo va a poner.
