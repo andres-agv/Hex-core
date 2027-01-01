@@ -127,7 +127,8 @@ private slots:
         QCOMPARE(call.name, QStringLiteral("web_search"));
         // Un número sigue siendo texto: la consulta «2026 …» no se convierte.
         QCOMPARE(call.arguments.value("query").toString(), QStringLiteral("2026 elecciones"));
-        QCOMPARE(call.arguments.value("filters").toObject().value("lang").toString(), QStringLiteral("es"));
+        QCOMPARE(call.arguments.value("filters").toString(), QStringLiteral("{\"lang\": \"es\"}"));
+        QCOMPARE(structuredValue(call.arguments.value("filters").toString()).toObject().value("lang").toString(), QStringLiteral("es"));
         QVERIFY(!parseToolCall(QStringLiteral("<function=web_search><parameter=query>x</parameter>"),
                                QStringLiteral("qwen_xml"), &call));
     }
@@ -139,8 +140,7 @@ private slots:
                                              "<param name=\"to\">C:\\Users\\ana\\Pictures</param>"),
                               QStringLiteral("minicpm_xml"), &call));
         QCOMPARE(call.name, QStringLiteral("move_items"));
-        QCOMPARE(call.arguments.value("paths").toArray().size(), 2);
-        QCOMPARE(call.arguments.value("paths").toArray().at(1).toString(), QStringLiteral("C:\\b.txt"));
+        QCOMPARE(structuredValue(call.arguments.value("paths").toString()).toArray(), (QJsonArray{"C:\\a.txt", "C:\\b.txt"}));
         QCOMPARE(call.arguments.value("to").toString(), QStringLiteral("C:\\Users\\ana\\Pictures"));
         // Sin parámetros, y con un número, que sigue siendo texto.
         QVERIFY(parseToolCall(QStringLiteral(" name=\"disk_overview\">"), QStringLiteral("minicpm_xml"), &call));
@@ -161,19 +161,27 @@ private slots:
                                              "['C:\\\\Users\\\\asus\\\\Desktop\\\\a.hnf', 'C:\\\\Users\\\\asus\\\\Desktop\\\\noumon zim']"
                                              "</param>"),
                               QStringLiteral("minicpm_xml"), &call));
-        QCOMPARE(call.arguments.value("paths").toArray(),
+        QCOMPARE(structuredValue(call.arguments.value("paths").toString()).toArray(),
                  (QJsonArray{"C:\\Users\\asus\\Desktop\\a.hnf", "C:\\Users\\asus\\Desktop\\noumon zim"}));
         QVERIFY(parseToolCall(QStringLiteral(" name=\"move_items\"><param name=\"paths\">['C:\\Users\\ana\\nota.txt', \"d'b\"]"
                                              "</param>"),
                               QStringLiteral("minicpm_xml"), &call));
-        QCOMPARE(call.arguments.value("paths").toArray(), (QJsonArray{"C:\\Users\\ana\\nota.txt", "d'b"}));
+        QCOMPARE(structuredValue(call.arguments.value("paths").toString()).toArray(), (QJsonArray{"C:\\Users\\ana\\nota.txt", "d'b"}));
         // Lo que no es una lista de textos sigue siendo texto.
         QVERIFY(parseToolCall(QStringLiteral(" name=\"search_in_files\"><param name=\"text\">[nota] hola</param>"),
                               QStringLiteral("minicpm_xml"), &call));
-        QCOMPARE(call.arguments.value("text").toString(), QStringLiteral("[nota] hola"));
+        QCOMPARE(structuredValue(call.arguments.value("text").toString()).toString(), QStringLiteral("[nota] hola"));
         QVERIFY(parseToolCall(QStringLiteral(" name=\"search_in_files\"><param name=\"text\">['a' 'b']</param>"),
                               QStringLiteral("minicpm_xml"), &call));
-        QCOMPARE(call.arguments.value("text").toString(), QStringLiteral("['a' 'b']"));
+        QCOMPARE(structuredValue(call.arguments.value("text").toString()).toString(), QStringLiteral("['a' 'b']"));
+        // Objetos con comillas sin escapar dentro de un texto: el plan del 9B con un trozo de código.
+        const QJsonArray steps = structuredValue(QStringLiteral(
+            "[{\"step\": \"Leer\", \"result\": \"emite error(id, \"invalid_size\", \"no cabe\") y {sale}\", \"status\": \"done\"}, "
+            "{\"step\": \"Contar\", \"status\": \"pending\"}]")).toArray();
+        QCOMPARE(steps.size(), 2);
+        QCOMPARE(steps.at(0)["result"].toString(), QStringLiteral("emite error(id, \"invalid_size\", \"no cabe\") y {sale}"));
+        QCOMPARE(steps.at(0)["status"].toString(), QStringLiteral("done"));
+        QCOMPARE(steps.at(1)["step"].toString(), QStringLiteral("Contar"));
 
         QVERIFY(!parseToolCall(QStringLiteral("=web_search>"), QStringLiteral("minicpm_xml"), &call));
         QVERIFY(!parseToolCall(QStringLiteral(" name=\"web_search\"><param name=\"query\">x"), QStringLiteral("minicpm_xml"), &call));
@@ -217,7 +225,7 @@ private slots:
         QCOMPARE(call.arguments.value("path").toString(), QStringLiteral("C:\\a b.md"));
         // Los espacios son del valor, y un cierre escrito dentro no lo corta.
         QCOMPARE(call.arguments.value("content").toString(), QStringLiteral("  uno & <b>\n</atem:parameter> dos\n"));
-        QCOMPARE(call.arguments.value("tags").toArray(), (QJsonArray{"x", "y"}));
+        QCOMPARE(structuredValue(call.arguments.value("tags").toString()).toArray(), (QJsonArray{"x", "y"}));
         QCOMPARE(call.arguments.value("n").toString(), QStringLiteral("3"));
         QVERIFY(parseToolCall(QStringLiteral("<atem:invoke name=\"disk_overview\">\n</atem:invoke>"), syntax, &call));
         QVERIFY(call.arguments.isEmpty());

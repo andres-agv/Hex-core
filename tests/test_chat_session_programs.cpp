@@ -542,6 +542,35 @@ private slots:
         for (const char* command : {"winget install VideoLAN.VLC", "Get-Process | Sort-Object CPU", "ls -la", "ipconfig",
                                     "flatpak install -y flathub org.videolan.VLC"})
             QVERIFY2(CommandRunner::danger(QString::fromUtf8(command)).isEmpty(), command);
+        // Cerrar por la fuerza: con un número equivocado se va el escritorio entero.
+        for (const char* command : {"taskkill /PID 2040 /T /F", "Get-Process node | Stop-Process -Force", "kill -9 812",
+                                    "pkill -f server", "Get-Process node | kill", "Stop-Service Spooler", "sc.exe stop Spooler", "systemctl stop cups"})
+            QVERIFY2(!CommandRunner::danger(QString::fromUtf8(command)).isEmpty(), command);
+        for (const char* command : {"kill -0 812", "Get-Process -Id 812", "systemctl status cups", "Get-Content skill.md"})
+            QVERIFY2(CommandRunner::danger(QString::fromUtf8(command)).isEmpty(), command);
+        // Instalar no es delicado, pero nunca va solo.
+        for (const char* command : {"winget install OpenJS.NodeJS.LTS -e", "apt-get -y install vlc", "msiexec /i x.msi",
+                                    "Start-Process \"https://x.example/x.msi\""})
+            QVERIFY2(CommandRunner::installs(QString::fromUtf8(command)), command);
+        for (const char* command : {"npm install", "git add .", "winget list", "Start-Process notepad"})
+            QVERIFY2(!CommandRunner::installs(QString::fromUtf8(command)), command);
+    }
+
+    // Con «Aceptar lo seguro», cerrar procesos o instalar se sigue preguntando.
+    void aceptarLoSeguroNoCierraNiInstala() {
+        for (const char* command : {"taskkill /PID 99999999 /T /F", "winget install No.Existe.Hex"}) {
+            ChatSession chat;
+            chat.setAcceptSafe(true);
+            chat.setMode(QStringLiteral("agent"));
+            chat.setAgentTools({"run_command"});
+            const QJsonArray calls{QJsonObject{{"name", "run_command"},
+                                               {"arguments", QJsonObject{{"command", command}, {"why", "Prueba."}}}}};
+            QVERIFY(startReady(chat, withTools(QString::fromUtf8(QJsonDocument(calls).toJson(QJsonDocument::Compact)))));
+            chat.send(QStringLiteral("hazlo"));
+            QVERIFY2(QTest::qWaitFor([&] { return !chat.permission().isEmpty(); }, 10000), command);
+            chat.answerPermission(false);
+            QVERIFY(QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 20000));
+        }
     }
 
     // Con el ▶ corre, la salida va a su fichero, el modelo lee el código de

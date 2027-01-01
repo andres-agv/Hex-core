@@ -15,6 +15,7 @@
 
 #include <algorithm>
 
+#include "agent_desk.hpp"
 #include "chat_messages.hpp"
 #include "chat_tools.hpp"
 #include "document_reader.hpp"
@@ -36,6 +37,10 @@ const int kMaxAgentToolCalls = 24;
 // Y con un plan de muchos pasos en marcha (bajar, compilar, corregir, probar),
 // más aún: lo más antiguo se va soltando del contexto.
 const int kMaxPlanToolCalls = 80;
+// Llamadas seguidas que fallan o se rechazan: a la primera cifra se le dice que lo deje y a
+// la segunda Hex lo para. Sin esto, un 9B pidió 400 veces un fichero que no existe, 15 minutos.
+const int kFailedWarning = 8;
+const int kFailedLimit = 12;
 // Las veces por mensaje que se le devuelve el turno por acabar con pasos sin hacer.
 const int kMaxPlanNudges = 6;
 // Con plan, cuántas llamadas seguidas sin tocarlo antes de recordárselo.
@@ -120,6 +125,10 @@ bool ChatSession::readInParts(const QString& path) const {
 
 void ChatSession::chooseTools(bool web) {
     QList<ChatTool*> tools;
+    // Las de la mesa van siempre o, con poco contexto, cuando hay algo en ella. Se quedan
+    // aunque se vacíe: van al principio del prompt y, si cambian, el motor lo relee todo.
+    m_keepDesk = m_keepDesk || !m_desk.isEmpty() || contextLength() >= kDeskContext;
+    m_deskTool->setAgent(agent());
     if (agent()) {
         // Las del catálogo que la persona eligió para esta conversación y que el
         // perfil del modelo admite; las del chat no entran.
@@ -131,13 +140,12 @@ void ChatSession::chooseTools(bool web) {
                 m_planTool->setUse(PlanTool::Use::Commands);
                 tools.append({m_planTool, m_filePacker});
             }
+            // La mesa también sin ninguna, si la persona ha puesto algo en ella.
+            if (m_keepDesk && (!tools.isEmpty() || !m_desk.isEmpty()))
+                tools.append(QList<ChatTool*>{m_deskTool} + m_agentDesk->tools());
         }
     } else if (canUseTools()) {
-        // Las herramientas de la mesa de trabajo y el plan para las tareas de
-        // varios pasos sobre sus ficheros: siempre o, con poco contexto, cuando
-        // hay algo en ella. Se quedan aunque se vacíe: van al principio del prompt
-        // y, si cambian, el motor lo vuelve a leer todo.
-        m_keepDesk = m_keepDesk || !m_desk.isEmpty() || contextLength() >= kDeskContext;
+        // La mesa, y el plan para las tareas de varios pasos sobre sus ficheros.
         if (m_keepDesk) {
             m_planTool->setUse(PlanTool::Use::Documents);
             tools.append({m_planTool, m_deskTool});
@@ -325,6 +333,7 @@ bool ChatSession::continuePlan(const QString& reason, const QString& visible) {
     if (!answer.isEmpty() && (reported || m_turn.callsAtNudge == int(m_turn.callsMade.size()))) {
         if (reported) {
             addCard(&m_turn.cards, m_planTool->finishLast(tr("Answered.")));
+            m_agentDesk->planFinished();
             showList(ChatEvent::Type::Cards, m_turn.cards);
         }
         return false;
@@ -370,8 +379,10 @@ void ChatSession::runNextTool() {
         return;
     }
     if (m_turn.results.size() < m_turn.calls.size()) {
-        const ToolCall& call = m_turn.calls.at(m_turn.results.size());
-        ChatTool* tool = m_toolBox.find(call.name);
+        const ToolCall& written = m_turn.calls.at(m_turn.results.size());
+        ChatTool* tool = m_toolBox.find(written.name);
+        // Al modelo se le devuelve como la escribió (`m_turn.calls`); se ejecuta con sus tipos.
+        const ToolCall call = tool ? tool->typed(written) : written;
         if (readerWaits(tool))
             return;
         const auto refuse = [&](const QString& why) {
@@ -383,8 +394,9 @@ void ChatSession::runNextTool() {
             result.failed = true;
             toolFinished(result);
         };
-        // Con plan, el más alto; en el agente, con la mesa o creando ficheros, encadenar es el trabajo.
-        const int limit = planning()                                         ? kMaxPlanToolCalls
+        // Con plan o con un proyecto delante, el más alto; en el agente, con la mesa o creando
+        // ficheros, encadenar es el trabajo.
+        const int limit = planning() || (agent() && !m_desk.isEmpty())       ? kMaxPlanToolCalls
                           : agent() || deskWork() || (tool && tool->builds()) ? kMaxAgentToolCalls
                                                                              : kMaxToolCalls;
         if (++m_turn.toolCallsMade > limit) {
@@ -395,7 +407,9 @@ void ChatSession::runNextTool() {
         // La misma llamada con los mismos argumentos daría lo mismo.
         const QString made = call.name + QLatin1Char(' ') +
                              QString::fromUtf8(QJsonDocument(call.arguments).toJson(QJsonDocument::Compact));
-        if (m_turn.callsMade.contains(made) && !(tool && tool->repeatable(call))) {
+        // Salvo volver a mirar tras un cambio: así comprueba que no queda nada por cambiar.
+        const qsizetype since = tool && !tool->changes(call) ? m_turn.unchangedFrom : 0;
+        if (m_turn.callsMade.indexOf(made, since) >= 0 && !(tool && tool->repeatable(call))) {
             refuse(QStringLiteral("Error: you already made this same call in this message, and its result is above. "
                                   "Use that result, try something different, or answer now with what you have."));
             return;
@@ -441,7 +455,7 @@ void ChatSession::runNextTool() {
     }
     const QJsonArray round = closeRound();
     // La mesa se llenó en esta vuelta (`to_desk`): ya puede trabajar en ella.
-    if (!agent() && !m_desk.isEmpty() && !m_toolBox.isActive(m_deskTool))
+    if (!m_desk.isEmpty() && m_toolBox.any() && !m_toolBox.isActive(m_deskTool))
         chooseTools(m_turn.web);
     showRound(round);
     qsizetype added = 0;
@@ -449,6 +463,10 @@ void ChatSession::runNextTool() {
         added += call[QLatin1String("result")].toString().size();
     if (m_contextUsed + int(added / 3) + headroom() > contextLength())
         makeRoom();
+    if (m_turn.failedInARow >= kFailedLimit) {
+        finishTurn(QStringLiteral("kept_failing"), {}, false);
+        return;
+    }
     dispatchTurn();
 }
 
@@ -544,8 +562,18 @@ void ChatSession::toolFinished(const ToolResult& result) {
         result.callId != m_turn.calls.at(m_turn.results.size()).id)
         return;
     m_turn.results.append(result);
-    m_turn.results.last().text = defuseMarks(result.text, modelMarks());
     keepOnDesk(&m_turn.results.last());
+    m_turn.results.last().text = defuseMarks(m_turn.results.last().text, modelMarks());
+    const ToolCall& ran = m_turn.calls.at(m_turn.results.size() - 1);
+    if (const ChatTool* tool = result.failed ? nullptr : m_toolBox.find(ran.name); tool && tool->changes(ran))
+        m_turn.unchangedFrom = m_turn.callsMade.size();
+    // Lo que no quiso la persona no es un fallo suyo.
+    m_turn.failedInARow = result.failed && !result.declined ? m_turn.failedInARow + 1 : 0;
+    if (m_turn.failedInARow == kFailedWarning)
+        m_turn.results.last().text +=
+            QStringLiteral("\n\n(Note from the app: your last %1 calls did not work. Stop trying the same thing: use what you "
+                           "already have or a different tool, or answer the person now and say what is missing.)")
+                .arg(kFailedWarning);
     if (!m_turn.running.isEmpty())
         m_turn.outcomes[m_turn.running].append(outcomeOf(result));
     m_turn.running.clear();

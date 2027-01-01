@@ -35,7 +35,7 @@
 // herramientas salen entre paréntesis («(tools)», «(tool_call)»). Si el turno no trae «<tool_response>»
 // en `stop_tokens`, la vuelta acaba con un error `missing_stop`. Un texto del guion tras el que
 // la app le recuerda los pasos del plan que quedan cuenta como dicho: sigue con el elemento siguiente.
-// Un mensaje que acaba en «enseña el prompt» se contesta con el eco aunque haya --reply.
+// Un mensaje que acaba en «enseña el prompt» (la app puede poner algo detrás) se contesta con el eco aunque haya --reply.
 // Ficha para compactar (el turno que pide el resumen): contesta el texto de --card o, sin él, «ficha N de la
 // conversación…», con N las que lleva y «(al día)» si el prompt ya trae otra. Las primeras --card-cut N salen
 // cortadas (`max_tokens`); con --card-slow espera la cancelación. En el --log sale como «ficha» en vez de «turno».
@@ -548,7 +548,7 @@ int main(int argc, char* argv[]) {
             } else if (mute && preformatted && text.contains(QStringLiteral("<tool_response>")) &&
                        !text.contains(QStringLiteral("stopped without answering"))) {
                 // Tras las herramientas acaba sin decir nada.
-            } else if (!fixedReply.isEmpty() && !text.endsWith(QStringLiteral("enseña el prompt\nñ"))) {
+            } else if (!fixedReply.isEmpty() && !text.mid(text.lastIndexOf(QStringLiteral("<user>"))).contains(QStringLiteral("enseña el prompt\n"))) {
                 // Si el prompt acaba con el principio de la respuesta, se sigue desde ahí
                 // (una respuesta cortada que el cliente manda continuar).
                 qsizetype said = 0;

@@ -21,20 +21,6 @@ const qint64 kMaxPdf = 20 * 1024 * 1024;
 // Los que se le nombran al modelo.
 const int kNamed = 60;
 
-// Si un fichero de un proyecto es para trabajar en él.
-bool forDesk(const QString& inside, qint64 size) {
-    static const QStringList vendored{
-        QStringLiteral("node_modules"), QStringLiteral(".git"), QStringLiteral(".svn"), QStringLiteral(".vs"),
-        QStringLiteral(".idea"), QStringLiteral("__pycache__"), QStringLiteral(".venv"), QStringLiteral("venv"),
-        QStringLiteral("__macosx"), QStringLiteral(".gradle"), QStringLiteral(".godot")};
-    const QStringList parts = inside.toLower().split(QLatin1Char('/'));
-    if (std::any_of(parts.cbegin(), parts.cend() - 1, [](const QString& part) { return vendored.contains(part); }))
-        return false;
-    if (parts.last().endsWith(QLatin1String(".pdf")) || isOfficeName(inside))
-        return size <= kMaxPdf;
-    return size <= kMaxText && (FilePreview::isText(inside) || QFileInfo(inside).suffix().isEmpty());
-}
-
 QString listed(const QStringList& names) {
     QString out = names.mid(0, kNamed).join(QStringLiteral(", "));
     if (names.size() > kNamed)
@@ -46,6 +32,23 @@ bool takes(const QJsonValue& work) {
     return work.toObject().contains(QLatin1String("format")) || work.toObject().contains(QLatin1String("zip"));
 }
 
+}
+
+bool vendoredFolder(const QString& name) {
+    static const QStringList vendored{
+        QStringLiteral("node_modules"), QStringLiteral(".git"), QStringLiteral(".svn"), QStringLiteral(".vs"),
+        QStringLiteral(".idea"), QStringLiteral("__pycache__"), QStringLiteral(".venv"), QStringLiteral("venv"),
+        QStringLiteral("__macosx"), QStringLiteral(".gradle"), QStringLiteral(".godot")};
+    return vendored.contains(name.toLower());
+}
+
+bool forDesk(const QString& inside, qint64 size) {
+    const QStringList parts = inside.toLower().split(QLatin1Char('/'));
+    if (std::any_of(parts.cbegin(), parts.cend() - 1, &vendoredFolder))
+        return false;
+    if (parts.last().endsWith(QLatin1String(".pdf")) || isOfficeName(inside))
+        return size <= kMaxPdf;
+    return size <= kMaxText && (FilePreview::isText(inside) || QFileInfo(inside).suffix().isEmpty());
 }
 
 DeskIntake putOnDesk(Desk* desk, const QJsonArray& works, const QString& project,

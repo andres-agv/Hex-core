@@ -323,7 +323,7 @@ ApplicationWindow {
         onCountChanged: if (count === 0) window.sidePanelOpen = false
     }
     // Un fichero de la mesa cambió (lo cambió el modelo, o se deshizo): si está
-    // abierto, se ve ya como queda. La mesa es del chat: en el agente no está.
+    // abierto, se ve ya como queda.
     Connections {
         target: window.chat.desk
         function onFileChanged(path) {
@@ -336,13 +336,6 @@ ApplicationWindow {
             if (count > 0 && window.deskCount === 0 && window.chat.state === ChatSession.Generating)
                 panelTabs.openDesk()
             window.deskCount = count
-        }
-    }
-    Connections {
-        target: window.chat
-        function onModeChanged() {
-            if (window.chat.mode !== "chat")
-                panelTabs.closeDesk()
         }
     }
     // El modelo quiere enseñar algo: un fichero, una página, o un documento que

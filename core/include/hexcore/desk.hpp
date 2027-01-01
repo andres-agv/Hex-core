@@ -59,6 +59,9 @@ public:
     QStringList addAll(const QStringList& paths);
     // Dónde se guarda lo que no tiene otro sitio: Documentos/Hex.
     static QString homeFolder();
+    // Dentro, la carpeta de un proyecto con ese nombre, que aún no existe: la de otra
+    // conversación que se llame igual es suya.
+    static QString projectHome(const QString& project);
     // Cambia cada vez que se pone la mesa de otra conversación (`open`).
     quint64 opened() const { return m_opened; }
     // Lo quita de la mesa; el fichero no se toca.
@@ -69,11 +72,14 @@ public:
     int count() const { return int(m_files.size()); }
 
     // Vuelve a mirar los ficheros en el disco (palabras, títulos, fecha): la
-    // persona puede haberlos cambiado fuera.
-    Q_INVOKABLE void refresh();
+    // persona puede haberlos cambiado fuera, o un comando del agente. Solo lee los que
+    // han cambiado, y de esos avisa (`fileChanged`). `dropGone`: quita los que ya no
+    // están, si su carpeta sí (sin ella puede ser un disco desconectado).
+    Q_INVOKABLE void refresh(bool dropGone = false);
     // El índice que se le da al modelo con el mensaje, en inglés y sin pasar de
-    // `maxChars`: cada fichero con sus palabras y sus títulos.
-    QString overview(int maxChars) const;
+    // `maxChars`: cada fichero con sus palabras y sus títulos. Con `folder` (el agente,
+    // que también trabaja con comandos), los nombres van desde esa carpeta.
+    QString overview(int maxChars, const QString& folder = {}) const;
     // Cómo empieza ese índice, para encontrarlo en la conversación.
     static QString overviewStart() { return QStringLiteral("[The desk:"); }
     // El fichero al que se refiere el modelo con `name`: el nombre del índice,
@@ -89,6 +95,9 @@ public:
     // Lo sustituye entero por `text`, con los saltos de línea y la codificación
     // que tenía. Antes guarda la versión anterior y devuelve su id en `version`.
     bool write(const QString& path, const QString& text, QString* version, QString* why);
+    // Deja ese texto en ese fichero, que puede no existir, y lo pone en la mesa.
+    // `keep`: guarda antes la versión que había.
+    bool put(const QString& path, const QString& text, bool keep, QString* why);
     // Un fichero nuevo con ese nombre (sin carpeta), en la carpeta del primero
     // de la mesa o, con la mesa vacía, en Documentos/Hex. No pisa a ninguno: si
     // el nombre está cogido lleva un número. Queda en la mesa. Con ella vacía va en
@@ -129,10 +138,13 @@ private:
         QString path;
         int words = 0;
         QDateTime modified;
+        qint64 size = -1;       // -1: no está
         QStringList headings;   // «# Título», con su nivel
         bool editable = true;
     };
     void look(Entry& entry) const;
+    // Lo escribe con la codificación que tenía y avisa.
+    bool rewrite(const QString& path, const QString& text, QString* version, bool keep, QString* why);
     void save();
     QString historyFor(const QString& path) const;
     // Dónde iría un fichero nuevo con ese nombre (ver `create` y `adopt`); vacío si el

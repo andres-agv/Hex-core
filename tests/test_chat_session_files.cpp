@@ -3,14 +3,19 @@
 #include "chat_session_fixture.hpp"
 
 #include <QDir>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QUrl>
 
+#include "hexcore/command_runner.hpp"
+#include "hexcore/disk_change_tools.hpp"
 #include "hexcore/file_tools.hpp"
+#include "hexcore/file_writer.hpp"
 
+using hexcore::CommandRunner;
 using hexcore::FileReader;
 using hexcore::ToolCall;
 using hexcore::ToolResult;
@@ -48,6 +53,95 @@ class ChatSessionFilesTest : public QObject {
     Q_OBJECT
 private slots:
     // Un fichero de texto llega con sus líneas numeradas y lo que mide.
+    // Qwen, MiniCPM y Glimmer escriben los números y los «true» como texto: sin
+    // convertirlos, pedir la línea 990 devolvía siempre el principio del fichero.
+    void losArgumentosComoTextoTomanSuTipo() {
+        FileReader tool;
+        ToolCall call;
+        call.name = QStringLiteral("read_text_file");
+        call.arguments = {{"path", "1295"}, {"from_line", " 990\n"}, {"max_lines", "50.0"}, {"otro", "7"}};
+        QJsonObject got = tool.typed(call).arguments;
+        QCOMPARE(got["path"], QJsonValue("1295"));   // declarado como texto: texto
+        QCOMPARE(got["from_line"].toInt(1), 990);
+        QCOMPARE(got["max_lines"].toInt(1), 50);
+        QCOMPARE(got["otro"], QJsonValue("7"));
+        call.name = QStringLiteral("search_in_files");
+        call.arguments = {{"case_sensitive", "True"}};
+        QCOMPARE(tool.typed(call).arguments["case_sensitive"], QJsonValue(true));
+        call.arguments = {{"case_sensitive", "quizá"}};
+        QCOMPARE(tool.typed(call).arguments["case_sensitive"], QJsonValue("quizá"));
+        // Un fichero .json no es un objeto: es su texto, tal como lo escribió.
+        hexcore::FileWriter writer;
+        call.name = QStringLiteral("create_file");
+        call.arguments = {{"path", "C:/a.json"}, {"content", "{\"b\": 1,\n \"a\": 2}"}};
+        QCOMPARE(writer.typed(call).arguments["content"], QJsonValue("{\"b\": 1,\n \"a\": 2}"));
+        // Y una lista declarada como lista, escrita como texto, sí lo es.
+        hexcore::ItemMover mover;
+        call.name = QStringLiteral("move_items");
+        call.arguments = {{"paths", "['C:/a', \"C:/b\"]"}, {"to", "C:/c"}};
+        QCOMPARE(mover.typed(call).arguments["paths"].toArray(), (QJsonArray{"C:/a", "C:/b"}));
+        CommandRunner runner;
+        call.name = QStringLiteral("run_command");
+        call.arguments = {{"command", "42"}, {"admin", "true"}, {"background", "false"}};
+        got = runner.typed(call).arguments;
+        QCOMPARE(got["command"], QJsonValue("42"));
+        QCOMPARE(got["admin"], QJsonValue(true));
+        QCOMPARE(got["background"], QJsonValue(false));
+    }
+
+    // Lo que no está escrito tal cual se busca por sus palabras, en cualquier orden y
+    // también dentro de los nombres de código.
+    void siNoEstaTalCualBuscaSusPalabras() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("notas.md"), "# Notas\n\nLas búsquedas tienen su tope (`kMaxSearches`\nen `WebTools`, 3 por mensaje).\n"
+                                                "La web va aparte.\n"));
+        QVERIFY(write(dir.filePath("web.cpp"), "#include <a>\nconst int kMaxSearches = 3;\nint other = 1;\n"));
+        for (int i = 0; i < 20; ++i)
+            QVERIFY(write(dir.filePath(QStringLiteral("otro%1.md").arg(i)), "Un mensaje corriente de la web.\n"));
+        FileReader tool;
+        QString text = runTool(tool, "search_in_files", {{"path", dir.path()}, {"text", "búsqueda web por mensaje"}}).text;
+        QVERIFY2(text.contains("does not appear as written"), qPrintable(text));
+        // La que lleva las tres va la primera, aunque la frase siga en la línea de abajo.
+        QVERIFY2(text.contains(QRegularExpression("first:\\n[^\\n]*notas\\.md\\n  3: Las búsquedas")), qPrintable(text));
+        text = runTool(tool, "search_in_files", {{"path", dir.path()}, {"text", "MAX_SEARCHES"}}).text;
+        QVERIFY2(text.contains("  2: const int kMaxSearches = 3;"), qPrintable(text));
+        // Lo que está tal cual, como siempre, y lo que no se parece a nada, nada.
+        text = runTool(tool, "search_in_files", {{"path", dir.path()}, {"text", "kMaxSearches"}}).text;
+        QVERIFY(text.startsWith("\"kMaxSearches\" appears in 2 files"));
+        text = runTool(tool, "search_in_files", {{"path", dir.path()}, {"text", "zanahoria morada"}}).text;
+        QVERIFY2(!text.contains("These lines"), qPrintable(text));
+    }
+
+    // Y la sesión se los pasa así a la herramienta, sin tocar lo que escribió el modelo.
+    void unaLineaPedidaComoTextoSeLee() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("largo.txt"));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        for (int i = 1; i <= 1000; ++i)
+            file.write("linea " + QByteArray::number(i) + '\n');
+        file.close();
+        ConversationStore store;
+        QVERIFY(store.open(":memory:"));
+        ChatSession chat;
+        chat.setStore(&store);
+        chat.setMode(QStringLiteral("agent"));
+        chat.setAgentTools({"files"});
+        const QJsonObject call{{"name", "read_text_file"},
+                               {"arguments", QJsonObject{{"path", path}, {"from_line", "990"}, {"max_lines", "3"}}}};
+        QVERIFY(startReady(chat, withTools(QString::fromUtf8(
+            QJsonDocument(QJsonArray{QJsonArray{call}}).toJson(QJsonDocument::Compact)))));
+        chat.send(QStringLiteral("lee por el final"));
+        QVERIFY(QTest::qWaitFor([&] { return chat.state() == ChatSession::State::Ready; }, 20000));
+        const QJsonArray rounds =
+            QJsonDocument::fromJson(store.messages(chat.currentConversation()).last().tools.toUtf8()).array();
+        QCOMPARE(rounds.size(), 1);
+        const QJsonObject made = rounds.first().isArray() ? rounds.first()[0].toObject() : rounds.first().toObject();
+        QVERIFY2(made["result"].toString().contains("\n990: linea 990\n"), qPrintable(made["result"].toString()));
+        QVERIFY(!made["result"].toString().contains("\n993: "));
+        QCOMPARE(made["arguments"].toObject()["from_line"], QJsonValue("990"));
+    }
+
     void leeUnFicheroConSusLineas() {
         QTemporaryDir dir;
         const QString path = dir.filePath("notas.txt");
@@ -186,7 +280,7 @@ private slots:
                  qPrintable(got.text));
         // En un fichero solo, y lo que no sale.
         got = runTool(tool, "search_in_files", {{"path", dir.filePath("sub/c.txt")}, {"text", "factura"}});
-        QVERIFY2(got.text.startsWith(QStringLiteral("\"factura\" does not appear in")), qPrintable(got.text));
+        QVERIFY2(got.text.startsWith(QStringLiteral("\"factura\" does not appear as written in")), qPrintable(got.text));
         got = runTool(tool, "search_in_files", {{"path", dir.path()}, {"text", "  "}});
         QVERIFY(got.failed);
     }

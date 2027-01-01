@@ -34,6 +34,7 @@
 namespace hexcore {
 
 namespace detail {
+class AgentDesk;
 class DeskTool;
 class DocumentReader;
 class PlanTool;
@@ -73,11 +74,10 @@ class CardTurn;
 // texto, que sigue el turno. La imagen se enseña con la respuesta y se guarda con
 // ella, con el prompt, la semilla y el tamaño; al modelo solo le vuelve un resumen.
 //
-// Una conversación del chat tiene su mesa de trabajo (`desk`, desk.hpp): los
-// ficheros de texto que la persona le pasa. Con algo en ella, el modelo recibe
-// su índice con cada mensaje, la lee y la cambia por tramos (`desk_read`,
-// `desk_edit`, `desk_create`) y, para una tarea de varios pasos, tiene el plan
-// del agente (`update_plan`), que sigue igual que allí hasta acabarlo.
+// Cada conversación tiene su mesa de trabajo (`desk`, desk.hpp): los ficheros con los
+// que se trabaja. El modelo recibe su índice, la lee y la cambia por tramos
+// (`desk_read`, `desk_edit`) y, para una tarea de varios pasos, tiene el plan
+// (`update_plan`). En el agente, además, agent_desk.hpp.
 //
 // Con un almacén (`setStore`) cada mensaje se guarda en disco según ocurre y una
 // conversación guardada se puede reabrir y continuar. Sin él no se guarda nada.
@@ -511,6 +511,7 @@ private:
     void chooseTools(bool web);
     bool deskIndexSent(const QString& index) const;
     void addDeskIndex();
+    bool addAgentNotes();
     bool deskWork() const;   // hay ficheros en la mesa y el modelo puede con ellos
     void keepOnDesk(ToolResult* result);
     bool createdHere(const QString& path) const;
@@ -643,6 +644,7 @@ private:
     // Los ZIP que la persona adjuntó en esta conversación: nombre y ruta.
     QMap<QString, QString> m_zips;
     detail::DeskTool* m_deskTool = nullptr;
+    detail::AgentDesk* m_agentDesk = nullptr;
     void keepDocument(const StoredDocument& document);
     // La ficha de la persona, que lleva el modelo (`remember` y `forget`).
     ChatTool* m_memoryTool = nullptr;

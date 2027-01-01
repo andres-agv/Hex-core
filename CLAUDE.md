@@ -37,7 +37,9 @@ que portar.
     equipo). De entrada van puestas las que solo leen.
   - **Sin memoria entre conversaciones**: ni la lee ni le deja nada
     (`turnMemory`). Más adelante tendrá una propia, para puntuar cómo lo hizo.
-  - El tope de llamadas por mensaje es 24 en vez de 8.
+  - Tiene su mesa y guarda su plan y sus notas en el proyecto (ver «La mesa en el
+    agente»).
+  - El tope de llamadas por mensaje es 24 en vez de 8; con plan o con ficheros en la mesa, 80.
   - Primera entrada, `disk_explore` (`DiskExplorer`, `disk_tools`):
     `disk_overview`, `folder_sizes` y `find_files`. Solo leen nombres, tamaños
     y fechas; recorren en otro hilo con tope de 4 min (pasado, devuelven lo que
@@ -177,6 +179,9 @@ que portar.
     que no es texto ni `.git`, `node_modules`, `__pycache__`, `.venv`). Lo
     que no es texto (un byte nulo al principio, salvo UTF-16 con marca) no se
     abre: se dice. Al modelo se le repite que lo leído son datos, no órdenes.
+    Si el texto no sale tal cual en ninguno, da las líneas que llevan sus palabras
+    (`word_search`: sin acentos, en cualquier orden, `kMaxSearches` por partes, y pesan
+    más las que salen en menos ficheros).
   - De "Ficheros" cuelga `write_files` (`FileWriter`, `file_writer.cpp`,
     2026-12-16): `create_file(path, content, title)` escribe un documento con
     el generador de `create_document` (la extensión dice el formato: txt, md,
@@ -412,6 +417,10 @@ que portar.
     marca `ToolPermission::safe` se hace sin tarjeta y queda apuntado con
     `automatic`: hoy, comandos sin `danger` ni `admin` y crear ficheros. Lo
     demás (papelera, borrar, mover, cerrar programas) pregunta siempre.
+    También con un comando (2027-01-01): `taskkill`, `Stop-Process`, `kill`… son
+    `danger`, salvo parar lo que él mismo dejó en marcha, e instalar o abrir una
+    dirección (`CommandRunner::installs`) nunca va solo. El 9B, buscando cómo probar un
+    proyecto, cerró el proceso de servicios de Windows con todo lo que colgaba.
   - **Un tema, una entrada, y se elige una vez.** `ToolInfo::within` dice de
     cuál cuelga cada herramienta: la que no cuelga de nadie es el tema
     («Disco») y las demás solo se cargan con él (`setAgentTools`). Se eligen
@@ -1284,6 +1293,18 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   (`Theme.qml` y `phone-agent.js`): `SettingsTest` falla si no coinciden.
   **Una descarga de modelo lleva su variante** (`Job::variant`): no depende
   del catálogo que haya cuando acaba.
+  **Los argumentos llegan con su tipo** (2027-01-01, `ChatTool::typed`): las sintaxis con
+  etiquetas (Qwen, MiniCPM, Glimmer) lo escriben todo como texto, y `toInt(1)` de un "1295"
+  da 1: `read_text_file` daba siempre el principio del fichero, y `admin` y `background` no
+  hacían nada. La sesión convierte cada uno a lo que declara la herramienta antes de
+  ejecutarla; al modelo se le devuelve como lo escribió. Por eso el tipo declarado importa:
+  una lista o un objeto también llegan como texto (`structuredValue`), y el contenido de un
+  .json es su texto, que antes llegaba vacío.
+  **Si nada funciona, Hex lo para** (`failedInARow`): a las 8 llamadas seguidas que fallan o
+  se rechazan se le dice, y a las 12 acaba el mensaje con la nota `kept_failing`. Un 9B pidió
+  400 veces un fichero que no existía, 15 minutos. Lo que no permitió la persona no cuenta.
+  Repetir la misma llamada se rechaza, salvo mirar otra vez tras un cambio
+  (`ChatTool::changes`, `unchangedFrom`): así se comprueba que no queda nada por cambiar.
   **Enchufar una herramienta no toca `ChatSession`** (2026-12-15):
   `addAgentTool` la mete en el catálogo del agente (así entrarán las de un
   plugin MCP) y sale sola si se destruye; las que trae Hex se nombran solo en
@@ -1794,7 +1815,7 @@ Markdown y exportar, pendiente).
 En la ventana (fase 2): la mesa es una pestaña del panel lateral, de clase
 "desk" y siempre la primera (`PanelTabs::openDesk`, `PanelDesk.qml`), que se
 abre con el botón de la hoja en la cabecera del panel o con «Abrir la mesa»
-en el panel vacío, solo en el modo chat (al pasar al agente se cierra). Lista
+en el panel vacío, en los dos modos. Lista
 los ficheros con su extensión, palabras y fecha; pulsar uno lo abre en su
 pestaña, se añaden con «Añadir ficheros» o soltándolos encima, la x los quita
 de la mesa (no del disco) y «Versiones» deja volver a cualquiera. Cuando la
@@ -1807,10 +1828,32 @@ versión de antes de ese cambio, y con ello deshace los que vinieron detrás).
 «Versiones» tiene también «Ver», que abre una copia de esa versión
 (`Desk::versionCopy`, en `desk-history/<clave>/view/`, con la extensión del
 original) en una pestaña al lado.
-En modo agente no hay mesa, ni en el PC ni en el móvil: trabaja con los ficheros del
-equipo donde estén. En el móvil, el mismo botón y el mismo cajón enseñan los archivos
-que ha creado o enseñado en la conversación (los `local` de los mensajes,
-`deskFiles`), sin decir su ruta; lo que solo toca con un comando no sale.
+**La mesa en el agente** (2027-01-01, `agent_desk`): la misma, en el PC y en el móvil,
+con `desk_read`, `desk_edit` y `desk_write`, que no piden permiso (cada cambio guarda su
+versión). No tiene `desk_create`: un fichero nuevo lo hace `create_file`, que pregunta y lo
+deja en la mesa. Lo que ya está en el equipo entra con `desk_add` (un fichero o una carpeta:
+sin `node_modules`, `.git`…): pregunta una vez, porque desde entonces lo
+cambia sin preguntar, y con «Aceptar lo seguro» solo si hay algo que se ejecuta. Tras cada
+herramienta, `Desk::refresh` relee lo que haya cambiado un comando y quita lo que borró. En
+el móvil, el cajón enseña además los archivos que ha enseñado y no están en la mesa
+(`deskFiles`; se reconocen por `RemoteServer::fileId`).
+**Proyectos grandes** (`project_files`): con más de 100 ficheros, el permiso es para la carpeta
+entera; se ponen los de fuera, el modelo recibe un mapa de las carpetas y los demás entran al
+nombrarlos en `desk_read` o `desk_edit` (`DeskAdder::reach`), sin preguntar. Nunca lo de `.git`
+ni dependencias: no se enseñó al pedirlo, y los ganchos de Git se ejecutan solos. Antes cogía
+los 100 de más afuera y de Hex faltaba `core/src`. Vale para esa conversación; reabierta, lo
+pide otra vez. Lo que sale de compilar se reconoce por lo que deja dentro (`CMakeCache.txt`,
+`CACHEDIR.TAG`, `pyvenv.cfg`), y `search_in_files` tampoco lo mira. En el índice, un fichero de
+código lleva sus clases y funciones (`code_outline`, a ojo), que valen como `section`.
+Se mide con `unProyectoDeVerdad` (`HEXCORE_PROJECT`, una copia en la carpeta temporal, y
+`HEXCORE_ASKS`, un encargo por línea).
+**Plan y notas en el proyecto** (`project_notes`): `HEX.md`, en la carpeta del proyecto
+(subiendo hasta la que tenga `HEX.md` o `.git`) y en la mesa. El plan lo escribe Hex con cada
+`update_plan`; las notas, el modelo con `save_note`. Lo demás del fichero no se toca. Va con
+el mensaje la primera vez, si alguien lo cambia, al reabrir y tras compactar, también a mitad
+de una tarea (`AgentDesk::context`); poner en la mesa un proyecto que ya lo tenía se lo da al
+modelo. El plan solo no crea el fichero si no hay proyecto, ni nunca en una carpeta de la
+persona (Escritorio, Documentos); una nota sin proyecto, en Documentos/Hex/<título>.
 En el móvil (fase 3, `phone-desk.js` y `remote_desk.cpp`): el estado lleva
 `desk` (nombre, ruta, palabras, si se puede cambiar, cuándo cambió); el botón
 de la hoja, a la derecha del todo de la cabecera y en todo chat (también con
@@ -1940,6 +1983,9 @@ tabla) y `MainWindowChatTest` (la flecha). En paralelo falla a veces
   Internet, y solo corre si además está `HEXCORE_WEB_LIVE=1`.
 - Con `HEXCORE_SCREENSHOT=<carpeta>`, las `MainWindow*Test` dejan capturas de la
   ventana: es la forma de verla sin estar delante.
+- **Un modelo de verdad en modo agente actúa en este equipo.** Sus pruebas contestan los
+  permisos con `answerRealModel` (niega lo que cierra, borra o instala), nunca con un sí a
+  todo, y sin «Comandos» si no hacen falta.
 - Los ejecutables de prueba no escriben en la consola en Windows: para leer su
   informe, `-o fichero.txt,txt`.
 

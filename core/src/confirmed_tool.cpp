@@ -30,6 +30,10 @@ void ConfirmedTool::run(const ToolCall& call, const ToolContext&) {
                 return;
             }
             m_waiting = true;
+            if (ask.granted) {
+                permit(true);
+                return;
+            }
             emit permissionNeeded(ask);
         });
     });

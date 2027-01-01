@@ -283,11 +283,8 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(hex.chat.state() == ChatSession::State::Ready, 240000);
         const auto wait = [&] {
             (void)QTest::qWaitFor([&] {
-                if (!hex.chat.permission().isEmpty()) {
-                    qInfo().noquote() << "PERMISO:" << hex.chat.permission().value("text").toString()
-                                      << hex.chat.permission().value("command").toString();
-                    hex.chat.answerPermission(true);
-                }
+                if (!hex.chat.permission().isEmpty())
+                    answerRealModel(hex.chat);
                 return hex.chat.state() == ChatSession::State::Ready;
             }, 240000);
         };

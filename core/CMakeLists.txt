@@ -60,6 +60,7 @@ qt_add_library(hexcore STATIC
     src/file_preview.cpp
     include/hexcore/file_tools.hpp
     src/file_tools.cpp
+    src/word_search.cpp
     include/hexcore/file_writer.hpp
     src/file_writer.cpp
     src/disk_cleanup.hpp
@@ -109,6 +110,12 @@ qt_add_library(hexcore STATIC
     src/desk.cpp
     src/desk_text.hpp
     src/desk_text.cpp
+    src/agent_desk.hpp
+    src/agent_desk.cpp
+    src/code_outline.cpp
+    src/project_files.cpp
+    src/project_notes.hpp
+    src/project_notes.cpp
     src/desk_tool.hpp
     src/desk_tool.cpp
     src/background_command.hpp

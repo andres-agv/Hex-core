@@ -1,7 +1,9 @@
-// RemoteServer: la mesa de trabajo del chat desde el móvil. Se ve la lista, se
+// RemoteServer: la mesa de trabajo desde el móvil. Se ve la lista, se
 // lee cada fichero, se sube uno del móvil (queda en el PC, junto a los demás)
 // y se deshace un cambio del modelo. El resto del servidor, en
 // remote_server.cpp y remote_api.cpp.
+#include <QCryptographicHash>
+#include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QTcpSocket>
@@ -32,6 +34,11 @@ void RemoteServer::watchDesk() {
     connect(desk, &QAbstractItemModel::modelReset, this, dirtyState);
 }
 
+QString RemoteServer::fileId(const QString& path) {
+    return QString::fromLatin1(QCryptographicHash::hash(QDir::cleanPath(QDir::fromNativeSeparators(path)).toUtf8(),
+                                                        QCryptographicHash::Sha1).toHex().left(16));
+}
+
 QJsonArray RemoteServer::deskJson() const {
     // Lo que se ve de cada fichero; el móvil pide luego cada uno por su
     // posición, nunca por su ruta. `changed` le dice cuándo volver a pedirlo.
@@ -42,6 +49,7 @@ QJsonArray RemoteServer::deskJson() const {
         files.append(QJsonObject{
             {QStringLiteral("name"), at.data(Desk::NameRole).toString()},
             {QStringLiteral("path"), at.data(Desk::PathRole).toString()},
+            {QStringLiteral("id"), fileId(at.data(Desk::PathRole).toString())},
             {QStringLiteral("extension"), at.data(Desk::ExtensionRole).toString()},
             {QStringLiteral("language"), FilePreview::language(at.data(Desk::PathRole).toString())},   // para sus colores
             {QStringLiteral("words"), at.data(Desk::WordsRole).toInt()},
@@ -76,13 +84,11 @@ bool RemoteServer::routeDesk(QTcpSocket* socket, const QString& path, const Http
     }
     if (request.method == "POST" && path == QLatin1String("/api/desk/add")) {
         // Un fichero del móvil: el nombre, solo el nombre (sin carpeta), y el
-        // contenido en base64. Solo en el chat, que es donde está la mesa.
+        // contenido en base64.
         const QJsonObject o = QJsonDocument::fromJson(request.body).object();
         const QByteArray bytes = QByteArray::fromBase64(o.value(QLatin1String("data")).toString().toLatin1());
         QString added, why;
-        if (m_chat->mode() != QLatin1String("chat"))
-            replyJson(socket, 409, {{QStringLiteral("error"), QStringLiteral("mode")}});
-        else if (bytes.isEmpty() || bytes.size() > kMaxUpload)
+        if (bytes.isEmpty() || bytes.size() > kMaxUpload)
             replyJson(socket, 413, {{QStringLiteral("error"), QStringLiteral("size")}});
         else if (!desk->take(o.value(QLatin1String("name")).toString(), bytes, &added, &why))
             replyJson(socket, 400, {{QStringLiteral("error"), why}});

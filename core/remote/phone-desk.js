@@ -1,5 +1,5 @@
 "use strict";
-// La mesa de trabajo del chat en el móvil (ver hexcore::Desk). La hoja de la
+// La mesa de trabajo en el móvil (ver hexcore::Desk). La hoja de la
 // cabecera abre un cajón por la derecha con los ficheros; pulsar uno lo abre a
 // pantalla completa, y «atrás» vuelve al cajón. Desde el cajón se suben
 // ficheros del móvil: quedan en el PC, junto a los demás de la mesa. Las
@@ -13,19 +13,21 @@ let deskListShown = "", deskFileShown = "";
 const deskUndone = new Set();         // "ruta|versión" de los cambios deshechos
 const deskOpened = new Set();         // las fichas con «Qué cambió» desplegado
 
-// Los ficheros del cajón. En el agente no hay mesa (trabaja con los del ordenador, donde
-// estén): son los que ha creado o enseñado en esta conversación, el último primero.
+// Los ficheros del cajón: los de la mesa y, en el agente, también los que ha enseñado y
+// no están en ella (una imagen, por ejemplo), el último primero.
 function deskFiles() {
-  if (state.mode === "chat") return state.desk || [];
+  const desk = state.desk || [];
+  if (state.mode === "chat") return desk;
+  const onDesk = new Set(desk.map(f => f.id));
   const found = new Map();
   messages.forEach((m, row) => (m.files || []).forEach((f, k) => {
-    if (!f.local) return;
+    if (!f.local || onDesk.has(f.id)) return;
     found.delete(f.id);
     found.set(f.id, { path: f.id, name: f.name, extension: (f.name.split(".").pop() || "").toLowerCase(),
                       language: f.language, editable: f.text, about: sizeText(f.size), changed: row + "." + k,
                       from: "/api/file?row=" + row + "&i=" + k });
   }));
-  return [...found.values()].reverse();
+  return [...desk, ...[...found.values()].reverse()];
 }
 function deskFrom(f, i) { return f.from || "/api/desk?i=" + i; }
 function deskWords(n) { return n === 1 ? t("deskOneWord") : t("deskWords").replace("%1", n.toLocaleString(lang)); }
@@ -69,7 +71,7 @@ function renderDeskList() {
     b.onclick = () => openDeskFile(f.path);
     box.appendChild(b);
   });
-  if (!files.length && state.mode !== "chat") box.appendChild(el("p", "sheet-note", t("agentNoFiles")));
+  if (!files.length && state.mode !== "chat") box.appendChild(el("p", "sheet-note", t("deskEmptyAgent")));
 }
 
 function deskIcon() {
@@ -92,7 +94,7 @@ function openDeskFile(path) {
   if (!f.editable) { download("", f.name, true, deskFrom(f, i)); return; }
   deskFile = path;
   deskFileShown = "";
-  // De los del agente no se sabe si han cambiado: se leen cada vez que se abren.
+  // De los que no están en la mesa no se sabe si han cambiado: se leen cada vez que se abren.
   if (f.from) deskRead = { key: "", text: "" };
   sheet = "desk";
   $("sheet").classList.remove("hidden");
@@ -146,16 +148,14 @@ function paintDeskFile(f) {
 }
 
 // ---- Con cada estado ----
-// La mesa vacía también sale, para llenarla desde el móvil. En el agente, el mismo
-// cajón enseña sus archivos, y no se añade nada: se le adjuntan con el mensaje.
+// La mesa vacía también sale, para llenarla desde el móvil.
 function applyDesk() {
   const chat = state.mode === "chat";
   $("deskBtn").classList.toggle("hidden", !state.mode);
-  $("deskTitle").textContent = t(chat ? "desk" : "agentFiles");
-  $("deskHow").textContent = t(chat ? "deskHow" : "agentFilesHow");
-  $("deskAdd").classList.toggle("hidden", !chat);
+  $("deskTitle").textContent = t("desk");
+  $("deskHow").textContent = t(chat ? "deskHow" : "deskHowAgent");
   $("deskUnseen").textContent = t("deskUnseen");
-  $("deskUnseen").classList.toggle("hidden", !chat || !state.deskUnseen);
+  $("deskUnseen").classList.toggle("hidden", !state.deskUnseen);
   if ($("deskDrawer").classList.contains("open")) renderDeskList();
 }
 
@@ -175,7 +175,7 @@ async function addDeskFiles(e) {
       const answer = r ? await r.json().catch(() => ({})) : {};
       if (!r || !r.ok)
         why = answer.error === "size" ? t("fileTooBig")
-          : answer.error && answer.error !== "mode" ? answer.error : t("deskAddFailed").replace("%1", f.name);
+          : answer.error ? answer.error : t("deskAddFailed").replace("%1", f.name);
     } catch (err) { why = t("deskAddFailed").replace("%1", f.name); }
     if (why) problems.push(why);
   }

@@ -78,6 +78,8 @@ Item {
             "create_file": qsTr("File created"),
             "create_zip": qsTr("ZIP created"),
             "to_desk": qsTr("Put on the desk"),
+            "desk_add": qsTr("Put on the desk"),
+            "save_note": qsTr("Note saved"),
             "pack_files": qsTr("Files packed"),
             "unpack_zip": qsTr("ZIP unpacked"),
             "update_plan": qsTr("Plan updated"),
@@ -115,6 +117,7 @@ Item {
         case "interrupted": return qsTr("Interrupted: Hex closed before the answer was finished.")
         case "max_tokens": return qsTr("Cut off: it reached the answer length limit.")
         case "context_full": return qsTr("Cut off: the context is full.")
+        case "kept_failing": return qsTr("Stopped by Hex: the model kept trying something that did not work. Tell it how to go on.")
         }
         return qsTr("Error: %1").arg(note)
     }

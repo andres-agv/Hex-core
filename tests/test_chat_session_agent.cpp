@@ -141,7 +141,7 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
         const QString prompt = textAt(chat, 1);
         QVERIFY2(prompt.startsWith(QStringLiteral(
-                     "pre: <bos>(tools)update_plan;pack_files;unpack_zip;disk_overview;folder_sizes;find_files;find_duplicates;cleanup_candidates;</tools><system>You are an assistant")),
+                     "pre: <bos>(tools)update_plan;pack_files;unpack_zip;desk_read;desk_edit;desk_write;desk_add;save_note;disk_overview;folder_sizes;find_files;find_duplicates;cleanup_candidates;</tools><system>You are an assistant")),
                  qPrintable(prompt.left(200)));
         QVERIFY(prompt.contains(QStringLiteral("They only read: they never change or delete anything.")));
         QVERIFY(!prompt.contains(QStringLiteral("create_document")));

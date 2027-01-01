@@ -200,6 +200,8 @@ private:
     // remote_desk.cpp: la mesa de trabajo del chat desde el móvil.
     void watchDesk();
     QJsonArray deskJson() const;
+    // Cuál es un fichero del ordenador, sin decir dónde está: el mismo en la mesa y en su ficha.
+    static QString fileId(const QString& path);
     bool routeDesk(QTcpSocket* socket, const QString& path, const HttpRequest& request);
     // remote_watchers.cpp: los observadores desde el móvil.
     QJsonObject watchersJson() const;

@@ -119,12 +119,16 @@ struct TurnState {
     QList<ToolCall> calls;
     QList<ToolResult> results;
     int toolCallsMade = 0;
+    // Las últimas que han fallado o se han rechazado, seguidas.
+    int failedInARow = 0;
     // Hex cortó este tramo porque la respuesta ya había acabado (una marca de
     // cierre del razonamiento suelta): no es una cancelación de la persona.
     bool endedEarly = false;
     // Las llamadas ya hechas en este mensaje (nombre y argumentos), para no
     // repetirlas: MiniCPM5 hizo ocho veces seguidas la misma búsqueda.
     QStringList callsMade;
+    // Desde cuál no ha cambiado nada: una lectura de antes se puede repetir.
+    qsizetype unchangedFrom = 0;
     // Desde que empezó la herramienta en curso.
     QElapsedTimer toolClock;
 

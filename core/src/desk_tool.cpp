@@ -1,8 +1,10 @@
 #include "desk_tool.hpp"
 
+#include <QDir>
 #include <QFileInfo>
 #include <QRegularExpression>
 
+#include "code_outline.hpp"
 #include "desk_text.hpp"
 #include "hexcore/desk.hpp"
 #include "hexcore/file_preview.hpp"
@@ -21,6 +23,8 @@ const int kMaxRead = 12000;
 const int kMinRead = 1500;
 // Lo que se guarda de cada lado de un cambio, para enseñarlo.
 const int kShownChange = 2000;
+// Los que se nombran cuando pide uno que no está.
+const int kNamed = 60;
 
 QJsonObject param(const char* type, const QString& description) {
     return {{QStringLiteral("type"), QLatin1String(type)}, {QStringLiteral("description"), description}};
@@ -43,6 +47,11 @@ QString argument(const ToolCall& call, const char* name) {
     return value.isDouble() ? QString::number(qint64(value.toDouble())) : value.toString();
 }
 
+bool code(const QString& path) {
+    const QString language = FilePreview::language(path);
+    return !language.isEmpty() && language != QLatin1String("markdown");
+}
+
 int number(const ToolCall& call, const char* name) {
     const QJsonValue value = call.arguments.value(QLatin1String(name));
     return value.isDouble() ? int(value.toDouble()) : value.toString().trimmed().toInt();
@@ -63,13 +72,13 @@ QString withoutNumbers(const QString& text) {
 
 QJsonArray DeskTool::declarations() const {
     const QJsonObject file = param("string", QStringLiteral("The file, by its name on the desk."));
-    return {
+    QJsonArray tools{
         function(kRead,
-                 QStringLiteral("Reads a file of the desk, with the number of each line. Give section (a title, to "
+                 QStringLiteral("Reads a file of the desk, with the number of each line. Give section (a title, or the name of a function or class, to "
                                 "read that part), or from_line and to_line, or find (a word or phrase, to see the "
                                 "lines that have it). With none, it reads from the start."),
                  {{QStringLiteral("file"), file},
-                  {QStringLiteral("section"), param("string", QStringLiteral("A title of the file, or part of it."))},
+                  {QStringLiteral("section"), param("string", QStringLiteral("A title, function or class of the file."))},
                   {QStringLiteral("from_line"), param("integer", QStringLiteral("First line to read."))},
                   {QStringLiteral("to_line"), param("integer", QStringLiteral("Last line to read."))},
                   {QStringLiteral("find"), param("string", QStringLiteral("A word or phrase to look for."))}},
@@ -97,17 +106,29 @@ QJsonArray DeskTool::declarations() const {
                                 "and the person can undo the change."),
                  {{QStringLiteral("file"), file},
                   {QStringLiteral("content"), param("string", QStringLiteral("The whole new text of the file."))}},
-                 {QStringLiteral("file"), QStringLiteral("content")}),
-        function(kCreate,
+                 {QStringLiteral("file"), QStringLiteral("content")})};
+    if (!m_agent)
+        tools.append(function(kCreate,
                  QStringLiteral("Creates a new file next to the desk files and puts it on the desk. For a new "
                                 "chapter, a summary or a document made from the others."),
                  {{QStringLiteral("name"),
                    param("string", QStringLiteral("The file name, in the person's language; .md if it has none."))},
                   {QStringLiteral("content"), param("string", QStringLiteral("All its text, in Markdown."))}},
-                 {QStringLiteral("name"), QStringLiteral("content")})};
+                 {QStringLiteral("name"), QStringLiteral("content")}));
+    return tools;
 }
 
 QString DeskTool::instructions() const {
+    if (m_agent)
+        return QStringLiteral(
+            "The files of the work are kept on a desk, which the app shows the person beside the chat as \"Desk\" (in "
+            "Spanish, \"Mesa\"), so call it that. They are files of this computer, in their own folder: what you create "
+            "with create_file goes there too, and a command that changes one changes it on the desk. You get the desk index "
+            "with the person's message whenever the desk changes: the files, their words and their titles, not their text. To "
+            "change a file of the desk use desk_edit on the piece that changes, copying old_text exactly from what you read "
+            "with desk_read, and desk_write only to rewrite most of it; not a command, and do not create it again. Those "
+            "changes need no permission, the previous version is kept and the person can undo them. Keep the person's "
+            "style and everything you were not asked to change. When you are done, say briefly what you changed and where.\n");
     return QStringLiteral(
         "The person keeps files on a desk to work on them with you (a book by chapters, documentation, notes); "
         "the app shows it beside the chat as \"Desk\" (in Spanish, \"Mesa\"), so call it that. "
@@ -170,20 +191,45 @@ const QString DeskTool::kRemake =
     QStringLiteral(" A PDF, a Word document or a spreadsheet that you created is not changed here: call create_document "
                    "again with the same name and format and the whole document.");
 
+QString DeskTool::remake() const {
+    return m_agent ? QStringLiteral(" A file that is on this computer goes on the desk with desk_add; a new one is made with "
+                                    "create_file.") : kRemake;
+}
+
 QString DeskTool::unavailable() const {
+    if (m_agent)
+        return QStringLiteral("Error: the desk is empty, there is nothing to read or change.") + remake();
     return QStringLiteral("Error: the desk is empty, there is nothing to read or change. Put files on it "
                           "with to_desk (files you created here, or a ZIP the person attached) and call this again.") + kRemake;
 }
 
 bool DeskTool::repeatable(const ToolCall& call) const { return call.name == kRead; }
 
+QString DeskTool::wanted(const QString& name) {
+    // Con sus carpetas, primero el que es de verdad: en un proyecto hay muchos con el
+    // mismo nombre, y en la mesa puede estar otro.
+    const bool placed = QDir::fromNativeSeparators(name).contains(QLatin1Char('/'));
+    QString path = m_agent && m_reach && placed ? m_reach(name) : QString();
+    if (path.isEmpty())
+        path = m_desk->find(name);
+    if (path.isEmpty() && m_agent && m_reach && !placed)
+        path = m_reach(name);
+    if (!path.isEmpty() && !m_desk->has(path))
+        m_desk->addAll({path});
+    return m_desk->has(path) ? path : QString();
+}
+
 void DeskTool::run(const ToolCall& call, const ToolContext& context) {
+    if (m_agent && call.name == kCreate) {
+        emit finished(failure(call, QStringLiteral("Error: desk_create is not available here.") + remake()));
+        return;
+    }
     if (call.name == kCreate) {
         emit finished(create(call));
         return;
     }
     const QString name = argument(call, "file").trimmed();
-    const QString path = m_desk->find(name);
+    const QString path = wanted(name);
     if (path.isEmpty() && m_desk->isEmpty()) {
         emit finished(failure(call, unavailable()));
         return;
@@ -192,8 +238,13 @@ void DeskTool::run(const ToolCall& call, const ToolContext& context) {
         QStringList names;
         for (const QString& file : m_desk->files())
             names.append(m_desk->label(file));
+        // En un proyecto grande serían más que la respuesta.
+        const qsizetype others = names.size() - kNamed;
+        names = names.mid(0, kNamed);
+        if (others > 0)
+            names.append(QStringLiteral("and %1 more").arg(others));
         emit finished(failure(call, QStringLiteral("Error: \"%1\" is not on the desk. The files on it are: %2.")
-                                        .arg(name, names.join(QStringLiteral(", "))) + kRemake));
+                                        .arg(name, names.join(QStringLiteral(", "))) + remake()));
         return;
     }
     if (call.name == kEdit)
@@ -222,8 +273,8 @@ ToolResult DeskTool::read(const ToolCall& call, const QString& path, int room) c
     }
     int from = 1, to = total;
     const QString title = argument(call, "section").trimmed();
-    if (!title.isEmpty() && !section(text, title, &from, &to)) {
-        const QStringList titles = headings(text);
+    if (!title.isEmpty() && !section(text, title, &from, &to) && !outlined(text, title, &from, &to)) {
+        const QStringList titles = (code(path) ? outline(text) : headings(text)).mid(0, 80);
         result.text = QStringLiteral("%1 has no section called \"%2\". Its titles are: %3")
                           .arg(name, title, titles.isEmpty() ? QStringLiteral("none") : titles.join(QStringLiteral(" · ")));
         result.failed = true;
@@ -231,7 +282,9 @@ ToolResult DeskTool::read(const ToolCall& call, const QString& path, int room) c
     }
     if (title.isEmpty()) {
         from = number(call, "from_line") > 0 ? number(call, "from_line") : 1;
-        to = number(call, "to_line") > 0 ? number(call, "to_line") : total;
+        // `max_lines` es de read_text_file, pero lo piden también aquí.
+        const int most = number(call, "max_lines");
+        to = number(call, "to_line") > 0 ? number(call, "to_line") : most > 0 ? qMin(total, from + qMin(most, total) - 1) : total;
     }
     if (from > total) {
         result.text = QStringLiteral("%1 has only %2 lines.").arg(name).arg(total);
@@ -251,7 +304,7 @@ ToolResult DeskTool::edit(const ToolCall& call, const QString& path) {
     const QString name = m_desk->label(path);
     if (!m_desk->editable(path))
         return failure(call, QStringLiteral("Error: %1 can only be read. To work on its text, make a new file with "
-                                            "desk_create.").arg(name));
+                                            "%2.").arg(name, m_agent ? QStringLiteral("create_file") : QString(kCreate)));
     if (!call.arguments.contains(QLatin1String("new_text")))
         return failure(call, QStringLiteral("Error: new_text is missing: the text that goes in place of old_text."));
     QString text, why;
@@ -291,8 +344,9 @@ ToolResult DeskTool::edit(const ToolCall& call, const QString& path) {
                                                     "once.").arg(ends.isEmpty() ? QStringLiteral("not") : QStringLiteral("more than once"), name));
             span.size = ends.first().at + ends.first().size;
             // Llevarse un título entero es que el final estaba en otro sitio.
+            // En código, «# …» es un comentario.
             const QStringList kept = headings(newText);
-            for (const QString& title : headings(text.mid(span.at, span.size)))
+            for (const QString& title : code(path) ? QStringList() : headings(text.mid(span.at, span.size)))
                 if (!kept.contains(title))
                     return failure(call, QStringLiteral("Error: from old_text to old_end there is a title, \"%1\", that is not "
                                                         "in new_text, so nothing was changed. Check old_end, or keep the "
@@ -323,6 +377,7 @@ ToolResult DeskTool::edit(const ToolCall& call, const QString& path) {
     result.text = QStringLiteral("Changed %1: the new text is at lines %2-%3. The previous version is kept.")
                       .arg(name).arg(line).arg(end);
     result.extra.insert(QStringLiteral("card"), changeCard(path, line, text.mid(span.at, span.size), newText, version));
+    result.extra.insert(QStringLiteral("made"), true);   // parar no lo deshace: ya está escrito
     return result;
 }
 
@@ -330,7 +385,7 @@ ToolResult DeskTool::write(const ToolCall& call, const QString& path) {
     const QString name = m_desk->label(path);
     if (!m_desk->editable(path))
         return failure(call, QStringLiteral("Error: %1 can only be read. To work on its text, make a new file with "
-                                            "desk_create.").arg(name));
+                                            "%2.").arg(name, m_agent ? QStringLiteral("create_file") : QString(kCreate)));
     const QString content = withoutNumbers(argument(call, "content"));
     if (content.trimmed().isEmpty())
         return failure(call, QStringLiteral("Error: content is empty: give the whole new text of the file."));
@@ -350,6 +405,7 @@ ToolResult DeskTool::write(const ToolCall& call, const QString& path) {
     result.text = QStringLiteral("Rewrote %1: it has %2 lines now. The previous version is kept.")
                       .arg(name).arg(lineCount(content));
     result.extra.insert(QStringLiteral("card"), changeCard(path, 1, text, content, version));
+    result.extra.insert(QStringLiteral("made"), true);
     return result;
 }
 

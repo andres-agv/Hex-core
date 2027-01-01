@@ -1,6 +1,7 @@
 # Mesa de trabajo (diseño; fases 1, 2 y 3 hechas)
 
-Una mesa de ficheros de texto dentro del modo chat. Le pasas los documentos,
+Una mesa de ficheros de texto, en el modo chat y, desde el 2027-01-01, también en el
+agente (ver «En el modo agente»). Le pasas los documentos,
 se quedan a mano mientras hablas, y el modelo los lee, cambia solo el trozo
 que hace falta (dejando copia de lo anterior) y crea otros nuevos. Pensada
 para libros, documentación, apuntes, guiones o informes.
@@ -102,3 +103,16 @@ Documentos/Hex si la mesa está vacía.
 2. **Escritorio**: pestaña Mesa, tarjeta del cambio con Deshacer, Versiones.
 3. **Móvil**: lista y lector en `phone.html` y su API.
 4. **Más adelante**: escribir a mano en el panel.
+
+## En el modo agente
+
+La misma mesa, con lo que cambia para trabajar en un proyecto del ordenador:
+
+- Se llena sola con lo que crea `create_file`, y con `desk_add` (un fichero o la
+  carpeta de un proyecto), que pide permiso una vez.
+- Un proyecto de más de 100 ficheros se abre entero con ese permiso: se ponen los de
+  fuera y los demás entran cuando los nombra. El modelo recibe un mapa de las carpetas.
+- Lo que está en ella lo cambia con `desk_edit` sin preguntar, con su versión y su
+  «Deshacer». Lo que cambie con un comando se ve al día, pero sin «Deshacer».
+- El plan y las notas van a `HEX.md`, en la carpeta del proyecto. Al compactar, al
+  reabrir y en otra conversación sobre ese proyecto, el modelo vuelve a recibirlo.

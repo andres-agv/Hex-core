@@ -129,7 +129,9 @@ QJsonArray ChatSession::turnToolMessages() const {
         for (const QJsonValue& call : m_turn.toolRounds.at(r).toArray()) {
             const QString arguments = QString::fromUtf8(
                 QJsonDocument(call[QLatin1String("arguments")].toObject()).toJson(QJsonDocument::Compact));
-            done.append(QStringLiteral("- %1 %2").arg(call[QLatin1String("name")].toString(), arguments.left(120)));
+            const QString name = call[QLatin1String("name")].toString();
+            // Lo que apuntó para no olvidarlo, entero.
+            done.append(QStringLiteral("- %1 %2").arg(name, name == QLatin1String("save_note") ? arguments : arguments.left(120)));
         }
     const qsizetype calls = done.size();
     if (done.size() > 40)

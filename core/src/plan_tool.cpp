@@ -81,7 +81,8 @@ QList<PlanTool::Step> PlanTool::parse(const QJsonObject& arguments, QString* why
         step.status = statusOf(item.value(QLatin1String("status")).toString());
         step.result = item.value(QLatin1String("result")).toString().simplified();
         if (step.text.isEmpty()) {
-            *why = QStringLiteral("Error: step %1 has no text. Say what the step does.").arg(i + 1);
+            *why = QStringLiteral("Error: step %1 has no text. Every step needs \"step\", with what it does, next to \"status\" and \"check\"; give "
+                                  "the whole plan again with it.").arg(i + 1);
             return {};
         }
         if (!kStatuses.contains(step.status)) {
@@ -116,7 +117,8 @@ void PlanTool::resume(const QJsonArray& rounds) {
             if (call[QLatin1String("name")].toString() != kName || call[QLatin1String("failed")].toBool())
                 continue;
             QString why;
-            const QList<Step> steps = parse(call[QLatin1String("arguments")].toObject(), &why);
+            const ToolCall made = typed({{}, kName, call[QLatin1String("arguments")].toObject()});
+            const QList<Step> steps = parse(made.arguments, &why);
             if (!steps.isEmpty())
                 m_steps = steps;
         }

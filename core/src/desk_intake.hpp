@@ -43,6 +43,11 @@ DeskIntake putOnDesk(Desk* desk, const QJsonArray& works, const QString& project
 DeskIntake putOnDesk(Desk* desk, const Unpacked& unpacked);
 constexpr int kMaxFromZip = 200;
 
+// Si un fichero de un proyecto (`inside`, desde su carpeta) es para trabajar en él, y las
+// carpetas en las que no se mira: dependencias y lo de otros programas.
+bool forDesk(const QString& inside, qint64 size);
+bool vendoredFolder(const QString& name);
+
 class ToDeskTool : public AsyncTool {
     Q_OBJECT
 public:

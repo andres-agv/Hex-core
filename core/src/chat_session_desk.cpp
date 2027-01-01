@@ -14,6 +14,7 @@
 #include <QStandardPaths>
 #include <QThreadPool>
 
+#include "agent_desk.hpp"
 #include "chat_messages.hpp"
 #include "desk_intake.hpp"
 #include "desk_tool.hpp"
@@ -50,9 +51,27 @@ void ChatSession::addDeskIndex() {
     if (m_desk.isEmpty() && !deskIndexSent({}))
         return;
     m_desk.refresh();
-    const QString index = m_desk.overview(qBound(800, contextLength() * 3 / 8, 6000));
+    const QString index = m_desk.overview(qBound(800, contextLength() * 3 / 8, 6000),
+                                          agent() ? m_agentDesk->folder() : QString()) +
+                          (agent() ? m_agentDesk->projects() : QString());
     if (!deskIndexSent(index))
         m_turn.context = m_turn.context.isEmpty() ? index : index + QStringLiteral("\n\n") + m_turn.context;
+}
+
+// En el agente, el plan y las notas del proyecto, si no los tiene ya delante: al
+// empezar, al reabrir, o cuando se compactó. false si no había nada que poner.
+bool ChatSession::addAgentNotes() {
+    if (!agent() || !m_toolBox.isActive(m_deskTool))
+        return false;
+    const QString start = AgentDesk::contextStart();
+    bool sent = m_turn.context.contains(start);
+    for (const QJsonValue& message : std::as_const(m_history))
+        sent = sent || message[QLatin1String("app")].toString().contains(start);
+    const QString notes = defuseMarks(m_agentDesk->context(sent, !m_card.isEmpty(), qBound(800, contextLength() / 4, 6000)),
+                                      modelMarks());
+    if (!notes.isEmpty())
+        m_turn.context += (m_turn.context.isEmpty() ? QString() : QStringLiteral("\n\n")) + notes;
+    return !notes.isEmpty();
 }
 
 QString ChatSession::projectName() const {
@@ -75,6 +94,9 @@ QVariantMap ChatSession::toDesk(const QVariantList& files) {
 // lo haría en ese texto y no en el documento. Uno de la persona con el mismo nombre no
 // se pisa. Solo si el modelo ya tiene las herramientas de la mesa (ver `chooseTools`).
 void ChatSession::keepOnDesk(ToolResult* result) {
+    if (agent() && m_toolBox.isActive(m_deskTool))
+        m_agentDesk->toolDone(result);
+    result->extra.remove(QStringLiteral("desk"));   // ya está en ella
     QJsonObject document = result->extra.value(QStringLiteral("document")).toObject();
     const QString format = document.value(QStringLiteral("format")).toString();
     if (agent() || !m_toolBox.isActive(m_deskTool) || document.isEmpty() || format == QLatin1String("zip"))

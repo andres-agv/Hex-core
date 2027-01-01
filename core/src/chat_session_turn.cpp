@@ -10,6 +10,7 @@
 
 #include <utility>
 
+#include "agent_desk.hpp"
 #include "chat_messages.hpp"
 #include "chat_tools.hpp"
 #include "conversation_card.hpp"
@@ -123,8 +124,11 @@ void ChatSession::submit(const HeldSend& message) {
     if (unreadable.isEmpty())
         for (const StoredDocument& document : std::as_const(storedPapers))
             keepDocument(document);
+    if (agent())
+        m_agentDesk->newMessage();
     chooseTools(web);
     addDeskIndex();
+    addAgentNotes();
     if (persistent()) {
         // La conversación se crea en disco con su primer mensaje, no antes.
         if (m_conversation == 0) {
@@ -171,12 +175,14 @@ void ChatSession::submit(const HeldSend& message) {
         if (!note.isEmpty())
             m_turn.context += (m_turn.context.isEmpty() ? QString() : QStringLiteral("\n\n")) + note;
     }
+    const auto apart = [this] { return m_turn.context.isEmpty() ? QString() : QStringLiteral("\n\n"); };
     if (notice)
-        m_turn.context += QStringLiteral("(From the app: %1)\n\n").arg(asked);
+        m_turn.context += apart() + QStringLiteral("(From the app: %1)").arg(asked);
     // En el agente, cómo van sus observadores: con el mensaje, así que no se
     // pierde al hacer sitio. Llevan texto de fuera: sin marcas del modelo.
     if (agent() && m_agentNote && m_toolBox.any())
-        m_turn.context += defuseMarks(m_agentNote(m_conversation), modelMarks());
+        if (const QString watchers = m_agentNote(m_conversation); !watchers.isEmpty())
+            m_turn.context += apart() + defuseMarks(watchers, modelMarks());
     // Mejor recortar antes que quedarse sin sitio a media respuesta: lo que ya
     // hay más lo que traen los documentos.
     if (m_contextUsed + int(documentChars(m_turn.user) / 3) + headroom() > contextLength())

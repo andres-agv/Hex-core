@@ -8,6 +8,7 @@
 #include <limits>
 #include <utility>
 
+#include "agent_desk.hpp"
 #include "builtin_tools.hpp"
 #include "conversation_card.hpp"
 #include "document_reader.hpp"
@@ -99,8 +100,11 @@ ChatSession::ChatSession(QObject* parent) : QObject(parent) {
         return works;
     }, [this] { return projectName(); }, this);
     m_filePacker = new FilePacker(this);
+    m_agentDesk = new detail::AgentDesk(&m_desk, m_planTool, {[this] { return projectName(); },
+                                        [this] { return detail::writesSpanish({m_turn.user}); }}, this);
+    m_deskTool->setReach([this](const QString& name) { return m_agentDesk->reach(name); });
     for (ChatTool* tool : QList<ChatTool*>{m_planTool, &m_webTools, &m_weatherTool, m_memoryTool, m_recallTool,
-                                           m_documentTool, m_zipTool, m_toDeskTool, m_filePacker, m_documentReader, m_deskTool, m_imageTool})
+                                           m_documentTool, m_zipTool, m_toDeskTool, m_filePacker, m_documentReader, m_deskTool, m_imageTool} + m_agentDesk->tools())
         plug(tool);
     // Detrás, las del catálogo del modo agente: las que trae Hex. Las demás
     // (un plugin) llegan después por `addAgentTool`.

@@ -17,8 +17,6 @@ Item {
     property bool network: false
     readonly property bool open: tabs.count > 0
     readonly property bool web: tabs.currentKind === "web"
-    // La mesa de trabajo es del modo chat.
-    readonly property bool deskAllowed: fileActions.chat.mode === "chat"
 
     // La vista de cada clase. Cada una en su fichero: las de PDF y las de
     // WebEngine traen módulos grandes que solo se cargan si hacen falta.
@@ -108,7 +106,7 @@ Item {
             spacing: 2
             HxButton {
                 objectName: "openDesk"
-                visible: side.deskAllowed && side.tabs.currentKind !== "desk"
+                visible: side.tabs.currentKind !== "desk"
                 kind: "quiet"
                 padding: 5
                 hint: qsTr("The desk: the files you work on with Hex")
@@ -179,7 +177,6 @@ Item {
         }
         HxButton {
             objectName: "panelEmptyDesk"
-            visible: side.deskAllowed
             anchors.horizontalCenter: parent.horizontalCenter
             text: qsTr("Open the desk")
             hint: qsTr("The files you work on with Hex in this conversation")

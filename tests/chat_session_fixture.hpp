@@ -14,6 +14,7 @@
 #include <QTest>
 
 #include "hexcore/chat_session.hpp"
+#include "hexcore/command_runner.hpp"
 #include "hexcore/conversation_store.hpp"
 #include "pdf_fixture.hpp"
 #include "canned_web.hpp"
@@ -100,6 +101,18 @@ public:
         return matching;
     }
 };
+
+// Contesta el permiso de un modelo de verdad: lo que propone corre en este equipo. Un
+// comando que cierra, borra o instala, no: decirle a todo que sí le cerró el escritorio
+// a la persona (2027-01-01, `taskkill` al número de los servicios de Windows).
+inline void answerRealModel(ChatSession& chat) {
+    const QVariantMap asked = chat.permission();
+    const QString command = asked.value("command").toString();
+    const bool allowed = asked.value("danger").toString().isEmpty() && !asked.value("elevated").toBool() &&
+                         !hexcore::CommandRunner::installs(command);
+    qInfo().noquote() << (allowed ? "PERMISO:" : "PERMISO NEGADO:") << asked.value("title").toString() << command;
+    chat.answerPermission(allowed);
+}
 
 inline bool startReady(ChatSession& chat, const QStringList& extra = {}) {
     chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"), extra);

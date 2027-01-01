@@ -210,6 +210,7 @@ void FileWriter::performed(const ToolCall&, ToolResult* result) {
     if (result->failed)
         return;
     const QFileInfo info(m_path);
+    result->extra.insert(QStringLiteral("desk"), QJsonArray{m_path});   // y a la mesa, para seguir con él
     result->extra.insert(QStringLiteral("file"),
                          QJsonObject{{QStringLiteral("name"), info.fileName()},
                                      {QStringLiteral("url"), QUrl::fromLocalFile(m_path).toString()},

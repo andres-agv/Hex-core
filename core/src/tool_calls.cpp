@@ -4,6 +4,8 @@
 #include <QJsonDocument>
 #include <QRegularExpression>
 
+#include <utility>
+
 namespace hexcore {
 
 namespace {
@@ -58,9 +60,34 @@ bool pythonStringList(const QString& text, QJsonArray* out) {
     return true;
 }
 
-// El valor de un parámetro en etiquetas (Qwen, MiniCPM5): un objeto o una lista
-// en JSON, una lista de textos como en Python o, si no, el texto tal cual.
-QJsonValue tagValue(const QString& value) {
+// Una lista de objetos sencillos cuyos textos llevan comillas sin escapar (un trozo de
+// código en el `result` de un paso del plan). Un texto acaba en la comilla que va antes de
+// otra clave o del final del objeto.
+QJsonArray looseObjects(const QString& text) {
+    static const QRegularExpression field(
+        QStringLiteral("\"([A-Za-z_]+)\"\\s*:\\s*\"(.*?)\"(?=\\s*(?:,\\s*\"[A-Za-z_]+\"\\s*:|\\}\\s*(?:,\\s*\\{|\\]\\s*$)))"),
+        QRegularExpression::DotMatchesEverythingOption);
+    QJsonArray all;
+    QJsonObject one;
+    qsizetype last = 0;
+    auto found = field.globalMatch(text);
+    while (found.hasNext()) {
+        const QRegularExpressionMatch match = found.next();
+        if (!one.isEmpty() && QStringView(text).mid(last, match.capturedStart() - last).contains(QLatin1Char('{')))
+            all.append(std::exchange(one, {}));
+        QString value = match.captured(2);
+        value.replace(QLatin1String("\\\""), QLatin1String("\"")).replace(QLatin1String("\\n"), QLatin1String("\n"));
+        one.insert(match.captured(1), value.replace(QLatin1String("\\\\"), QLatin1String("\\")));
+        last = match.capturedEnd();
+    }
+    if (!one.isEmpty())
+        all.append(one);
+    return all;
+}
+
+}
+
+QJsonValue structuredValue(const QString& value) {
     const QString trimmed = value.trimmed();
     if (trimmed.startsWith(QLatin1Char('{')) || trimmed.startsWith(QLatin1Char('['))) {
         const QJsonDocument doc = QJsonDocument::fromJson(trimmed.toUtf8());
@@ -71,9 +98,16 @@ QJsonValue tagValue(const QString& value) {
         QJsonArray list;
         if (trimmed.endsWith(QLatin1Char(']')) && pythonStringList(trimmed, &list))
             return list;
+        static const QRegularExpression objects(QStringLiteral("^\\[\\s*\\{.*\\}\\s*\\]$"),
+                                                QRegularExpression::DotMatchesEverythingOption);
+        if (objects.match(trimmed).hasMatch())
+            if (list = looseObjects(trimmed); !list.isEmpty())
+                return list;
     }
     return value;
 }
+
+namespace {
 
 bool validName(const QString& name) {
     static const QRegularExpression pattern(QStringLiteral("^[A-Za-z_][A-Za-z0-9_.\\-]{0,63}$"));
@@ -286,8 +320,8 @@ bool parseJson(const QString& body, ToolCall* call) {
     return true;
 }
 
-// Los valores van tal cual, como texto; uno que empiece por { o [ y sea JSON
-// se lee como tal. Un número sigue siendo texto: quien lo use lo convierte.
+// Los valores van tal cual, como texto: qué es cada uno lo sabe la herramienta
+// (`ChatTool::typed`). Un fichero .json que escribe el modelo también empieza por {.
 bool parseQwenXml(const QString& body, ToolCall* call) {
     static const QRegularExpression function(
         QStringLiteral("^\\s*<function=([^>\\s]+)>(.*)</function>\\s*$"),
@@ -307,7 +341,7 @@ bool parseQwenXml(const QString& body, ToolCall* call) {
             value.remove(0, 1);
         if (value.endsWith(QLatin1Char('\n')))
             value.chop(1);
-        arguments.insert(p.captured(1), tagValue(value));
+        arguments.insert(p.captured(1), value);
     }
     call->name = match.captured(1);
     call->arguments = arguments;
@@ -353,7 +387,7 @@ bool parseMiniCpmXml(const QString& body, ToolCall* call) {
         else if (!QStringView(body).mid(at, end - at).trimmed().isEmpty())
             return false;
         at = end + kEnd.size();
-        arguments.insert(p.captured(1), tagValue(value));
+        arguments.insert(p.captured(1), value);
     }
     // Tras el último parámetro no puede quedar nada.
     if (!QStringView(body).mid(at).trimmed().isEmpty())
@@ -394,7 +428,7 @@ bool parseAtemXml(const QString& body, QList<ToolCall>* calls) {
             const QRegularExpressionMatch end = valueEnd.match(body, at);
             if (!end.hasMatch())
                 return false;
-            call.arguments.insert(key.captured(1), tagValue(body.mid(at, end.capturedStart() - at)));
+            call.arguments.insert(key.captured(1), body.mid(at, end.capturedStart() - at));
             at = end.capturedEnd();
         }
         if (!next(tail).hasMatch())

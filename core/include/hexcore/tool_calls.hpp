@@ -60,6 +60,10 @@ ToolCallScan scanToolCalls(const QString& text, const ToolFormat& format, bool f
 // El contenido de una llamada, lo que va entre sus marcas. false si no se entiende.
 bool parseToolCall(const QString& body, const QString& syntax, ToolCall* call);
 
+// Un valor escrito como texto que es un objeto o una lista: en JSON, una lista de textos
+// como en Python o una de objetos con comillas sin escapar. Si no lo es, el texto.
+QJsonValue structuredValue(const QString& value);
+
 // Lo que se ve de una llamada a medio escribir: su nombre, de los de `names` (el
 // último que asome), y los argumentos de texto cortos que ya estén cerrados (el
 // fichero, lo que se busca). Vale para cualquiera de las sintaxis. Es para

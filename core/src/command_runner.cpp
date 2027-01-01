@@ -329,6 +329,27 @@ QString CommandRunner::refusal(const QString& given) {
     return {};
 }
 
+// La orden, tal cual, con la que se le dijo que parase algo que dejó en marcha.
+static bool stopsOwnTask(const QString& command) {
+    static const QRegularExpression number(QStringLiteral("\\d+"));
+    auto all = number.globalMatch(command);
+    while (all.hasNext()) {
+        const qint64 pid = all.next().captured().toLongLong();
+        if (const auto task = detail::backgroundTask(pid);
+            task.pid == pid && command.trimmed() == detail::stopHint(pid) && detail::sameProcess(pid, task.begun))
+            return true;
+    }
+    return false;
+}
+
+bool CommandRunner::installs(const QString& command) {
+    static const QRegularExpression installer = pattern(
+        R"(\b(winget|choco|scoop|flatpak|snap|apt|apt-get|dnf|yum|zypper|brew)(\.exe)?\s+(-\S+\s+)*(install|upgrade|update|add)\b|)"
+        R"(\bpacman\s+-S|\bmsiexec\b|\bAdd-AppxPackage\b|\bInstall-(Module|Package|Script)\b|\bdpkg\s+-i\b|)"
+        R"(\b(Start-Process|start|explorer|xdg-open|Invoke-Item|ii)\b.*https?://)");
+    return installer.match(command).hasMatch();
+}
+
 QString CommandRunner::danger(const QString& command) {
     QStringList why;
     static const QRegularExpression destroys = pattern(
@@ -343,6 +364,14 @@ QString CommandRunner::danger(const QString& command) {
         pattern(R"(\b(shutdown|reboot|poweroff|halt|Stop-Computer|Restart-Computer)\b)");
     if (power.match(command).hasMatch())
         why.append(tr("It can shut down or restart the computer."));
+    // Un número de proceso equivocado se lleva el escritorio entero. Lo que él mismo dejó
+    // en marcha se para con la orden que se le dio, y eso no cuenta.
+    static const QRegularExpression kills = pattern(
+        R"(\btaskkill\b|\btskill\b|\bStop-Process\b|\bspps\b|\bStop-Service\b|\b(pkill|killall|skill)\s|)"
+        R"((^|[\s;&|({])kill(\s+(?!-0\s)|\s*$)|\.Kill\(|\bwmic\b.*\b(delete|terminate)\b|\bsc(\.exe)?\s+(stop|delete)\b|)"
+        R"(\bnet1?\s+stop\b|\bsystemctl\s+(stop|kill|disable|mask)\b)");
+    if (kills.match(command).hasMatch() && !stopsOwnTask(command))
+        why.append(tr("It closes programs or services by force: what is not saved is lost."));
     static const QRegularExpression downloaded = pattern(
         R"(\b(iex|Invoke-Expression)\b|(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b.*\|\s*(sh|bash|iex|python))");
     if (downloaded.match(command).hasMatch())
@@ -402,7 +431,7 @@ bool CommandRunner::prepare(const ToolCall& call, const Work&, ToolPermission* a
     ask->command = command;
     ask->danger = danger(command);
     ask->elevated = m_admin;
-    ask->safe = ask->danger.isEmpty() && !m_admin;
+    ask->safe = ask->danger.isEmpty() && !m_admin && !installs(command);
     ask->title = m_admin ? tr("Run this command as administrator?") : tr("Run this command?");
     QString text = call.arguments.value(QLatin1String("why")).toString().trimmed();
     if (m_admin) {

@@ -5,7 +5,7 @@ import QtQuick.Layouts
 import QtQuick.Dialogs
 import HexCore.Backend
 
-// La mesa de trabajo del chat en el panel lateral: los ficheros con los que se
+// La mesa de trabajo (chat y agente) en el panel lateral: los ficheros con los que se
 // trabaja en esta conversación, cada uno con su extensión. Pulsar uno lo abre
 // en su pestaña; se añaden con el botón o soltándolos encima, y quitarlos de
 // la mesa no los borra. Cada fichero guarda sus versiones anteriores
@@ -95,7 +95,11 @@ PanelView {
             visible: view.desk && view.desk.count === 0 && !view.unpacking
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: qsTr("Put here the files you want to work on in this conversation: chapters, notes, documentation. "
+            text: view.fileActions && view.fileActions.chat.mode === "agent"
+                ? qsTr("The files the agent works on in this conversation: what it creates, what you put here and, if you "
+                       + "allow it, what is already on this computer. It changes them without asking each time, and every "
+                       + "previous version is kept. Its plan and notes go here too, in the project's HEX.md.")
+                : qsTr("Put here the files you want to work on in this conversation: chapters, notes, documentation. "
                        + "Hex sees their titles, reads what it needs and changes only the piece you ask for, keeping "
                        + "every previous version. You can also drop them here.")
             color: Theme.textMuted

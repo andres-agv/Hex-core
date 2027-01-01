@@ -119,10 +119,6 @@ void PanelTabs::openDesk() {
     emit shown();
 }
 
-void PanelTabs::closeDesk() {
-    close(find(kDesk, kDesk));
-}
-
 void PanelTabs::refreshFile(const QString& path) {
     for (int row = 0; row < count(); ++row)
         if (m_tabs.at(row).kind != kWeb && m_tabs.at(row).kind != kDesk && samePath(m_tabs.at(row).location, path))

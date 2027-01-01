@@ -106,6 +106,8 @@ struct ToolPermission {
     // administrador, un fichero nuevo): con «Aceptar lo seguro» se hace sin
     // preguntar. Lo demás pregunta siempre.
     bool safe = false;
+    // Ya dijo que sí a esto (un fichero de un proyecto que dejó abrir): no se pregunta.
+    bool granted = false;
 };
 
 // Lo que una herramienta puede saber del turno al ejecutarse.
@@ -137,6 +139,10 @@ public:
     // Las funciones que ofrece, como las reciben las plantillas de chat
     // (`tools`), al estilo de OpenAI: nombre, descripción y parámetros.
     virtual QJsonArray declarations() const = 0;
+    // La llamada con cada argumento del tipo que declara la función. Las sintaxis con
+    // etiquetas (Qwen, MiniCPM, Glimmer) lo escriben todo como texto, y un "1295" o un
+    // "true" sin convertir se leía como si no se hubiera dado. Lo que no cuadra se deja.
+    ToolCall typed(ToolCall call) const;
     // Su párrafo en el mensaje de sistema (en inglés, acabado en salto de
     // línea), o nada. Cambiarlo cambia el principio del prompt: el motor
     // reprocesa la conversación entera.
@@ -160,6 +166,8 @@ public:
     // Si esa llamada, repetida igual en un mismo mensaje, da otra cosa. Las
     // demás no se repiten: se le dice al modelo que use el resultado que tiene.
     virtual bool repeatable(const ToolCall& call) const { Q_UNUSED(call); return false; }
+    // Si esa llamada cambia algo: tras ella, volver a mirar lo ya mirado sí da otra cosa.
+    virtual bool changes(const ToolCall& call) const { Q_UNUSED(call); return info().changes; }
     // Ejecuta una llamada. El resultado llega por `finished`, con el `callId`
     // y el `name` de la llamada; puede llegar ya dentro de `run`.
     virtual void run(const ToolCall& call, const ToolContext& context) = 0;

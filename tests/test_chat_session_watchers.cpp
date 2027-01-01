@@ -233,10 +233,7 @@ private slots:
             (void)QTest::qWaitFor([&] {
                 if (!hex.chat.permission().isEmpty()) {
                     ++asked;
-                    qInfo().noquote() << "permiso:" << hex.chat.permission().value("title").toString()
-                                      << hex.chat.permission().value("command").toString()
-                                      << hex.chat.permission().value("text").toString();
-                    hex.chat.answerPermission(true);
+                    answerRealModel(hex.chat);
                 }
                 return hex.chat.state() == ChatSession::State::Ready;
             }, 280000);

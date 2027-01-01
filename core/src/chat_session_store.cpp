@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "agent_desk.hpp"
 #include "chat_messages.hpp"
 #include "chat_tools.hpp"
 #include "conversation_card.hpp"
@@ -228,6 +229,7 @@ void ChatSession::clearConversation() {
     m_personalityBlock.clear();
     m_memoryFrozen = false;
     m_keepDesk = false;
+    m_agentDesk->clear();
     m_keepReader = false;
     emit statsChanged();
     if (m_conversation != 0) {

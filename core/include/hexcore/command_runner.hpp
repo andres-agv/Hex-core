@@ -35,6 +35,9 @@ public:
 
     // Por qué un comando es delicado (para el aviso en rojo), o vacío.
     static QString danger(const QString& command);
+    // Instala programas o abre una dirección de Internet: no es delicado, pero se pregunta
+    // siempre, también con «Aceptar lo seguro», como `install_program`.
+    static bool installs(const QString& command);
     // Por qué no se propone así (lo que lee el modelo), o vacío.
     static QString refusal(const QString& command);
 

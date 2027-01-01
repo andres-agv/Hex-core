@@ -267,6 +267,10 @@ void ChatSession::applyCard(const QString& card) {
         chooseTools(m_turn.web);   // con ellos se puede haber ido un documento
         addDeskIndex();            // o el mensaje que llevaba el índice de la mesa
     }
+    // Lo apuntado en el proyecto, también a mitad de una tarea: el motor va a leerlo
+    // todo otra vez igualmente.
+    if (compacted.beforeTurn)
+        addAgentNotes();
 }
 
 }

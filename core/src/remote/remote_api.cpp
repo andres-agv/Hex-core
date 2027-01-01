@@ -306,8 +306,7 @@ QJsonObject RemoteServer::messageJson(int row) const {
             // Para su lista en el cajón del agente: cuál es (sin decir dónde está), si es
             // texto que la página puede enseñar y en qué lenguaje.
             const QString path = m.value(QStringLiteral("path")).toString();
-            file.insert(QStringLiteral("id"), QString::fromLatin1(QCryptographicHash::hash(
-                                                  path.toUtf8(), QCryptographicHash::Sha1).toHex().left(16)));
+            file.insert(QStringLiteral("id"), fileId(path));
             file.insert(QStringLiteral("text"), FilePreview::isText(path) && size <= double(FilePreview::kMaxText));
             file.insert(QStringLiteral("language"), FilePreview::language(path));
         }

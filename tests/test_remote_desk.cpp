@@ -1,6 +1,7 @@
 // La mesa de trabajo del chat desde el móvil (remote_desk.cpp): la lista con
 // el estado, leer, subir y deshacer, sobre una ChatSession con el motor de
 // mentira.
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -90,9 +91,12 @@ private slots:
         const QByteArray away = "{\"name\":\"../fuera.md\",\"data\":\"" + QByteArray("x").toBase64() + "\"}";
         QCOMPARE(std::unique_ptr<Peer>(ask(port, "POST", "/api/desk/add", key, away))->status(), 200);
         QVERIFY(QFileInfo::exists(dir.filePath("fuera.md")));
-        // En el agente no hay mesa.
+        // En el agente, la suya: la de la conversación nueva.
         chat.setMode(QStringLiteral("agent"));
-        QCOMPARE(std::unique_ptr<Peer>(ask(port, "POST", "/api/desk/add", key, notes))->status(), 409);
+        QCOMPARE(chat.desk()->count(), 0);
+        QCOMPARE(std::unique_ptr<Peer>(ask(port, "POST", "/api/desk/add", key, notes))->status(), 200);
+        QCOMPARE(chat.desk()->count(), 1);
+        QVERIFY(chat.desk()->files().first().startsWith(QDir(kDeskHome.path()).absolutePath()));
     }
 };
 

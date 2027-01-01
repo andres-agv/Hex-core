@@ -1,6 +1,6 @@
 #pragma once
 
-// Las herramientas de la mesa de trabajo (desk.hpp), en el modo chat: `desk_read` lee un fichero por secciones, líneas o lo que
+// Las herramientas de la mesa de trabajo (desk.hpp), en los dos modos: `desk_read` lee un fichero por secciones, líneas o lo que
 // contenga una palabra; `desk_edit` cambia un solo trozo, que tiene que estar
 // en el fichero una sola vez; `desk_write` lo reescribe entero (cuando cambia
 // casi todo, sin copiar el texto viejo); `desk_create` hace uno nuevo. Solo sobre los
@@ -23,6 +23,16 @@ public:
     // `project`: el nombre de la carpeta para lo que cree con la mesa vacía.
     DeskTool(Desk* desk, std::function<QString()> project, QObject* parent = nullptr)
         : ChatTool(parent), m_desk(desk), m_project(std::move(project)) {}
+
+    bool changes(const ToolCall& call) const override { return call.name != QLatin1String("desk_read"); }
+
+    // En el agente los ficheros se crean con `create_file`, que pregunta, y están en el
+    // ordenador: `desk_create` no va y se le explica de otra manera.
+    void setAgent(bool agent) { m_agent = agent; }
+    // Un fichero de un proyecto que la persona dejó abrir y que aún no está en la mesa: su
+    // ruta, o vacío.
+    using Reach = std::function<QString(const QString& name)>;
+    void setReach(Reach reach) { m_reach = std::move(reach); }
 
     QJsonArray declarations() const override;
     QString instructions() const override;
@@ -47,9 +57,15 @@ private:
     // dos veces. Vacío si no lo hace. En código no se mira.
     static QString repeats(const QString& name, const QString& before, const QString& after, const QString& how);
 
+    // La ruta del que nombra el modelo; vacío si no lo hay.
+    QString wanted(const QString& name);
+
     Desk* m_desk;
+    Reach m_reach;
     std::function<QString()> m_project;
     static const QString kRemake;
+    QString remake() const;
+    bool m_agent = false;
 };
 
 }

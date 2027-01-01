@@ -21,6 +21,12 @@ using hexui::PanelTabs;
 
 namespace {
 
+// Una captura, si se piden (HEXCORE_SCREENSHOT).
+void shoot(QQuickWindow* window, const QString& name) {
+    if (const QString shots = qEnvironmentVariable("HEXCORE_SCREENSHOT"); !shots.isEmpty())
+        window->grabWindow().save(shots + "/" + name + ".png");
+}
+
 bool write(const QString& path, const QByteArray& content) {
     QFile out(path);
     return out.open(QIODevice::WriteOnly) && out.write(content) == content.size();
@@ -404,9 +410,58 @@ private slots:
         tabs->openDesk();
         QCOMPARE(tabs->count(), 3);
         QCOMPARE(tabs->current(), 0);
+        // En el agente sigue: la de esa conversación, vacía hasta que haya algo.
         chat.setMode(QStringLiteral("agent"));
-        QTRY_COMPARE(tabs->count(), 2);
-        QCOMPARE(tabs->currentKind(), QStringLiteral("markdown"));
+        QCOMPARE(tabs->count(), 3);
+        QCOMPARE(tabs->currentKind(), QStringLiteral("desk"));
+        QTRY_VERIFY(paintsIn(side, QStringLiteral("deskEmpty"), QStringLiteral("los que trabaja el agente")));
+        QVERIFY(!shown(side, QStringLiteral("deskFile")));
+        shoot(window, QStringLiteral("mesa-agente-vacia"));
+        QVERIFY(chat.desk()->add(path).isEmpty());
+        QTRY_VERIFY(shown(side, QStringLiteral("deskFile")));
+        QVERIFY(!shown(side, QStringLiteral("deskEmpty")));
+    }
+
+    // Lo que crea el agente se ve en la mesa, con el plan que guardó en el proyecto, y su
+    // cambio se deshace desde el chat.
+    void laMesaDelAgente() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("juego/reglas.md");
+        const auto plan = [](const char* status, const char* result) {
+            return QStringLiteral("{\"name\":\"update_plan\",\"arguments\":{\"steps\":[{\"step\":\"Escribir las reglas\","
+                                  "\"status\":\"%1\",\"result\":\"%2\"}]}}").arg(QLatin1String(status), QString::fromUtf8(result));
+        };
+        const QString calls = QStringLiteral(
+            "[%1,{\"name\":\"create_file\",\"arguments\":{\"path\":\"%3\",\"content\":\"# Reglas\\n\\nTres vidas.\\n\"}},"
+            "{\"name\":\"desk_edit\",\"arguments\":{\"file\":\"reglas.md\",\"old_text\":\"Tres vidas\",\"new_text\":\"Cinco vidas\"}},%2]")
+            .arg(plan("in_progress", ""), plan("done", "están"), path);
+        hexui::installTranslation(QLocale("es"));
+        ChatSession chat;
+        QQmlApplicationEngine engine;
+        hexui::loadMainWindow(engine, chat, m_settings);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        window->resize(1400, 850);
+        chat.setMode(QStringLiteral("agent"));
+        chat.setAgentTools({QStringLiteral("files"), QStringLiteral("write_files")});
+        chat.start(QStringLiteral(FAKE_RUNTIME), QStringLiteral("modelo.hnf"),
+                   {"--bos", "<bos>", "--ctx", "30000", "--reply", "Hecho.", "--tools", "--calls", calls});
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 5000);
+        chat.send(QStringLiteral("escribe las reglas"));
+        QTRY_VERIFY_WITH_TIMEOUT(!chat.permission().isEmpty(), 5000);
+        chat.answerPermission(true);
+        QTRY_COMPARE_WITH_TIMEOUT(chat.state(), ChatSession::State::Ready, 10000);
+        auto* side = qobject_cast<QQuickItem*>(window->findChild<QObject*>("sidePanel"));
+        window->findChild<PanelTabs*>("openTabs")->openDesk();
+        QTRY_VERIFY(paints(side, QStringLiteral("reglas.md")) && paints(side, QStringLiteral("HEX.md")));
+        auto* root = window->contentItem();
+        QTRY_VERIFY(painted(root, QStringLiteral("deskChangeUndo")));
+        QTest::qWait(400);
+        shoot(window, QStringLiteral("mesa-agente"));
+        QVERIFY(QMetaObject::invokeMethod(painted(root, QStringLiteral("deskChangeUndo")), "clicked"));
+        QFile back(path);
+        QVERIFY(back.open(QIODevice::ReadOnly));
+        QVERIFY(back.readAll().contains("Tres vidas."));
     }
 
     // Lo que el modelo cambió en un fichero de la mesa sale con la respuesta,
