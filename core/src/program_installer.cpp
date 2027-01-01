@@ -339,13 +339,13 @@ QStringList ProgramInstaller::installCommand(const QString& manager, const QStri
 
 bool ProgramInstaller::prepare(const ToolCall& call, const Work& work, ToolPermission* ask, QString* error) {
     const QString id = idArgument(call);
+    if (!validId(id)) {
+        *error = QStringLiteral("Error: «%1» is not an id. Use the exact id that search_programs gave.").arg(id);
+        return false;
+    }
     m_manager = packageManager();
     if (m_manager.isEmpty()) {
         *error = noManager();
-        return false;
-    }
-    if (!validId(id)) {
-        *error = QStringLiteral("Error: «%1» is not an id. Use the exact id that search_programs gave.").arg(id);
         return false;
     }
     const CatalogRun run = details(m_manager, id, work.stop);

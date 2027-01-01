@@ -25,13 +25,13 @@ QJsonObject step(const QString& text, const QString& status, const QString& resu
 }
 QJsonObject plan(const QJsonArray& steps) { return call("update_plan", {{"steps", steps}}); }
 QJsonObject note(const QString& text) { return call("save_note", {{"note", text}}); }
-QJsonObject command(const QString& windows, const QString& linux) {
+QJsonObject command(const QString& windows, const QString& posix) {
 #ifdef Q_OS_WIN
-    Q_UNUSED(linux);
+    Q_UNUSED(posix);
     return call("run_command", {{"command", windows}, {"why", "Prueba."}});
 #else
     Q_UNUSED(windows);
-    return call("run_command", {{"command", linux}, {"why", "Prueba."}});
+    return call("run_command", {{"command", posix}, {"why", "Prueba."}});
 #endif
 }
 
@@ -383,7 +383,9 @@ private slots:
         }
         ChatSession chat;
         chat.setStore(&store);
-        QVERIFY(agent(chat, {}));
+        // El eco dobla la conversación en cada mensaje: con 30.000 no cabe siempre.
+        chat.setMode(QStringLiteral("agent"));
+        QVERIFY(startReady(chat, {"--bos", "<bos>", "--ctx", "200000", "--tools"}));
         chat.openConversation(id);
         QCOMPARE(chat.desk()->count(), 2);
         chat.send(QStringLiteral("seguimos"));

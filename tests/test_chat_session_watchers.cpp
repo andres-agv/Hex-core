@@ -172,7 +172,8 @@ private slots:
 #else
         const QString silent = QStringLiteral("sleep 120");
 #endif
-        QVERIFY(startReady(hex.chat, script({watchers({{"action", "create"}, {"name", "x"}, {"command", silent}, {"wait", 16}})})));
+        // Con margen sobre los 15 s: el reloj de una máquina virtual se corrige hacia atrás.
+        QVERIFY(startReady(hex.chat, script({watchers({{"action", "create"}, {"name", "x"}, {"command", silent}, {"wait", 20}})})));
         hex.chat.send(QStringLiteral("vigila"));
         QCOMPARE(hex.finish(), 1);
         QVERIFY2(textAt(hex.chat, 1).contains(QStringLiteral("its script is probably wrong")), qPrintable(textAt(hex.chat, 1)));
