@@ -36,7 +36,7 @@ private slots:
         const QVariantMap image = generatedAt(chat, 1).value(0).toMap();
         QCOMPARE(QSize(image.value("width").toInt(), image.value("height").toInt()), size);
         QCOMPARE(QImage(image.value("path").toString()).size(), size);
-        QVERIFY(textAt(chat, 1).contains(QStringLiteral("4K (8 megapixels) is not possible")));
+        QVERIFY(textAt(chat, 1).contains(QStringLiteral("4K is not possible")));
         QCOMPARE(textAt(chat, 1).contains(QStringLiteral("and not larger: in one go the image model repeats")),
                  arguments.contains(QStringLiteral("max")));
     }

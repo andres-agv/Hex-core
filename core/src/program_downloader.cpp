@@ -1,5 +1,7 @@
 #include "hexcore/program_downloader.hpp"
 
+#include "tool_rules.hpp"
+
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -11,6 +13,8 @@
 #include <QStandardPaths>
 
 namespace hexcore {
+
+using namespace detail;
 
 namespace {
 
@@ -65,31 +69,28 @@ QJsonArray ProgramDownloader::declarations() const {
         {QStringLiteral("function"),
          QJsonObject{{QStringLiteral("name"), QStringLiteral("download_file")},
                      {QStringLiteral("description"),
-                      QStringLiteral("Downloads one file from the web into the person's Downloads folder. The person "
-                                     "sees the file, its size and its source and downloads it with a button, so call "
-                                     "it directly, without asking them yourself first.")},
+                      QStringLiteral("Downloads one file from the web into the person's Downloads folder.") + asksItself()},
                      {QStringLiteral("parameters"),
                       QJsonObject{{QStringLiteral("type"), QStringLiteral("object")},
                                   {QStringLiteral("properties"),
                                    QJsonObject{{QStringLiteral("url"),
                                                 QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
                                                             {QStringLiteral("description"),
-                                                             QStringLiteral("The exact address of the file: a GitHub "
-                                                                            "release asset from github_release, a "
-                                                                            "link from the official website, or the "
-                                                                            "one the person gave.")}}}}},
+                                                             QStringLiteral("The exact address of the file.")}}}}},
                                   {QStringLiteral("required"), QJsonArray{QStringLiteral("url")}}}}}}}};
 }
 
 QString ProgramDownloader::instructions() const {
     return QStringLiteral(
-        "You can download a file with download_file into the person's Downloads folder. Prefer the system's "
-        "catalog (install_program) when it has the program. Otherwise use the program's GitHub releases "
-        "(github_release) or a link on its official website; if the person gives you an address, use it as is: "
-        "they are responsible for it. Pick the right file for this computer (operating system and processor; "
-        "on Windows an .exe or .msi installer, or a portable .zip). The person is asked with a card, so do not "
-        "write a question like \"shall I download it?\" first. Downloading does not run anything: to install or "
-        "open the file afterwards, use run_command, which asks again.\n");
+        "With download_file, prefer install_program when the catalog has the program; otherwise use its GitHub "
+        "release (github_release) or a link on its official website. An address the person gives you is used as "
+        "it is. Pick the right file for this computer (operating system and processor; on Windows an .exe or "
+        ".msi installer, or a portable .zip). Downloading does not run anything: to install or open the file "
+        "afterwards, use run_command.\n");
+}
+
+QStringList ProgramDownloader::rules() const {
+    return {permissionRule()};
 }
 
 ToolActivity ProgramDownloader::writing() const {

@@ -1,5 +1,7 @@
 #include "agent_desk.hpp"
 
+#include "tool_rules.hpp"
+
 #include <QDir>
 #include <QFileInfo>
 
@@ -59,19 +61,22 @@ ToolInfo DeskAdder::info() const {
 
 QJsonArray DeskAdder::declarations() const {
     return declared(QString(kAdd),
-                    QStringLiteral("Puts a file or a project folder that is already on this computer on the desk, so that you "
-                                   "can change it with desk_edit and the person has it at hand. The app asks the person for "
-                                   "permission: call it directly, without asking them first."),
+                    QStringLiteral("Puts a file or a project folder of this computer on the desk. From then on you change "
+                                   "it with desk_edit without asking each time.") + asksItself(),
                     QStringLiteral("path"), QStringLiteral("Full path of the file or the folder."));
 }
 
 QString DeskAdder::instructions() const {
     return QStringLiteral(
-        "When the work is on files that are already on this computer (a project, its code, a document), put them on the "
-        "desk first with desk_add: the project's folder, or only the file if it is one. Do it before anything else, also when "
-        "the person goes on with something from another day or asks what was left: the plan and notes of that project come "
-        "back with it, and a command does not find them. After that you change them with "
-        "desk_edit without asking each time. Never put there folders that are not of this work.\n");
+        "When you are going to change what is written in files that are already on this computer (a project, its "
+        "code, a document), first put them on the desk with desk_add (not to delete, move, pack or only read "
+        "them): the project's folder, or only the file if it is one. Also when the person goes on with something "
+        "from another day or asks what was left: the plan and notes of that project come back with it, and a "
+        "command does not find them. Never folders that are not of this work.\n");
+}
+
+QStringList DeskAdder::rules() const {
+    return {permissionRule(), pathsRule()};
 }
 
 ToolActivity DeskAdder::writing() const { return {tr("Putting the files on the desk…"), QStringLiteral("document")}; }
@@ -239,20 +244,20 @@ void DeskAdder::performed(const ToolCall&, ToolResult* result) {
 
 QJsonArray NoteTool::declarations() const {
     return declared(QString(kNote),
-                    QStringLiteral("Saves a note in HEX.md, the plan and notes file of this project. It is given back to you when "
-                                   "the conversation is summarized and in other conversations about the project."),
+                    QStringLiteral("Saves a note in HEX.md. It is given back to you when the conversation is summarized "
+                                   "and in other conversations about the project."),
                     QStringLiteral("note"),
                     QStringLiteral("One thing worth keeping, in one or two sentences, in the person's language."));
 }
 
 QString NoteTool::instructions() const {
     return QStringLiteral(
-        "This conversation is summarized when it gets long, and then you forget the details. What must not be lost goes in "
-        "HEX.md, a file in the project's folder that is on the desk: the app writes there your plan every time you call "
-        "update_plan, and you add notes with save_note. Save one as soon as you know it: what the person decided or wants, "
-        "the exact command that builds, runs or tests the project, where something important is, what you tried that does "
-        "not work and why. Not what the plan already says, nor every step. Never passwords or keys. To correct or remove a "
-        "note, use desk_edit on HEX.md.\n");
+        "This conversation is summarized when it gets long, and then you forget the details. What must not be "
+        "lost goes in HEX.md, in the project's folder: the app writes your plan there, and you add notes with "
+        "save_note as soon as you know them: what the person decided or wants, the exact command that builds, "
+        "runs or tests the project, where something important is, what you tried that does not work and why. Not "
+        "what the plan already says, nor every step. Never passwords or keys. To correct or remove a note, use "
+        "desk_edit on HEX.md.\n");
 }
 
 ToolActivity NoteTool::writing() const { return {tr("Saving a note…"), QStringLiteral("document")}; }

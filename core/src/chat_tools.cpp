@@ -1,5 +1,7 @@
 #include "chat_tools.hpp"
 
+#include "tool_rules.hpp"
+
 #include <cmath>
 
 #include <QDate>
@@ -34,12 +36,10 @@ QJsonObject documentDeclaration() {
         {QStringLiteral("name"), text(QStringLiteral("The file name, in the person's language. Without extension, "
                                                      "except with format code: main.cpp, data.csv."))},
         {QStringLiteral("format"), format},
-        {QStringLiteral("content"), text(QStringLiteral("The whole document in Markdown: headings, paragraphs, "
-                                                        "lists, tables, bold, code. With format xlsx, only Markdown "
-                                                        "tables, each under a heading that names its sheet, with "
-                                                        "formulas for what is calculated: | Total | =SUM(B2:B5) |. "
-                                                        "With format code, the exact text of the file and nothing "
-                                                        "else."))}};
+        {QStringLiteral("content"), text(QStringLiteral("The whole document in Markdown, with headings, lists and tables "
+                                                        "where they help. With format xlsx, only Markdown tables, with "
+                                                        "formulas: | Total | =SUM(B2:B5) |. With format code, the exact "
+                                                        "text of the file and nothing else."))}};
     const QJsonObject parameters{
         {QStringLiteral("type"), QStringLiteral("object")},
         {QStringLiteral("properties"), properties},
@@ -50,9 +50,8 @@ QJsonObject documentDeclaration() {
         {QStringLiteral("function"),
          QJsonObject{{QStringLiteral("name"), QStringLiteral("create_document")},
                      {QStringLiteral("description"),
-                      QStringLiteral("Create a file for the person: a document (PDF, Word, Excel, plain text or Markdown) from "
-                                     "Markdown you write, or a code or data file (.cpp, .py, .html, .csv…). It appears under your answer with buttons to view it and "
-                                     "save it.")},
+                      QStringLiteral("Creates a file for the person, which appears under your answer with buttons to view it "
+                                     "and save it.")},
                      {QStringLiteral("parameters"), parameters}}}};
 }
 
@@ -66,10 +65,8 @@ QJsonObject imageDeclaration() {
     aspect.insert(QStringLiteral("enum"), QJsonArray{QStringLiteral("square"), QStringLiteral("landscape"),
                                                      QStringLiteral("portrait")});
     QJsonObject resolution = field("string", QStringLiteral(
-        "low (about 0.5 megapixels: 720x720, needs less graphics memory), standard (about 1 megapixel: "
-        "1024x1024, 1344x768), high (about 2 megapixels: 1440x1440) or max (up to about 4 megapixels, only to "
-        "enlarge the last image with edit). Standard unless the person asks for more resolution in this "
-        "message; higher takes longer."));
+        "low (about 0.5 megapixels, needs less graphics memory), standard (about 1), high (about 2) or max (about "
+        "4, only to enlarge the last image with edit). Standard if not given; higher takes longer."));
     resolution.insert(QStringLiteral("enum"), QJsonArray{QStringLiteral("low"), QStringLiteral("standard"),
                                                          QStringLiteral("high"),
                                                          QStringLiteral("max")});
@@ -84,13 +81,10 @@ QJsonObject imageDeclaration() {
                                          "put on something else. Also write \"isolated on a transparent background\" "
                                          "in the prompt. Only some image models can do it."))},
         {QStringLiteral("edit"),
-         field("boolean", QStringLiteral("true to retouch the last image created in this conversation (colours, "
-                                         "light, an object added or removed, more resolution), keeping its "
-                                         "composition and point of view. For another viewpoint, angle, framing or "
-                                         "scene, leave it out and make a new image."))},
+         field("boolean", QStringLiteral("true to retouch or enlarge the last image created in this conversation. Not for "
+                                         "another viewpoint, angle, framing or scene."))},
         {QStringLiteral("seed"),
-         field("integer", QStringLiteral("The seed of a previous image, with edit, to keep it similar. Leave it "
-                                         "out for a new image or a new viewpoint."))}};
+         field("integer", QStringLiteral("Only with edit: the seed of that image."))}};
     const QJsonObject parameters{{QStringLiteral("type"), QStringLiteral("object")},
                                  {QStringLiteral("properties"), properties},
                                  {QStringLiteral("required"), QJsonArray{QStringLiteral("prompt")}}};
@@ -99,52 +93,37 @@ QJsonObject imageDeclaration() {
         {QStringLiteral("function"),
          QJsonObject{{QStringLiteral("name"), QStringLiteral("create_image")},
                      {QStringLiteral("description"),
-                      QStringLiteral("Create an image for the person with the image model on their computer. It is "
-                                     "shown in the chat under your answer.")},
+                      QStringLiteral("Creates an image for the person, shown in the chat under your answer.")},
                      {QStringLiteral("parameters"), parameters}}}};
 }
 
 QString documentInstructions() {
     return QStringLiteral(
-        "When the user asks for a document or a file that you write (a PDF, a Word document, a text file, a "
-        "report, a letter, a CV, a summary or notes on a topic), create it with create_document: put the whole document in its "
-        "content as Markdown, with headings, lists and tables where they help. Do not paste the document in your "
-        "answer as well: after creating it, say in one or two sentences what it contains. For normal answers, "
-        "explanations, write in the chat without tools. A program, a script, a web page or a data file that the "
-        "person is going to use goes in files, not pasted in the chat: call create_document once for each file, all "
-        "of them in the same answer, with format code and its real name (main.cpp, style.css, data.csv), never "
-        ".txt. Write code in the chat only for a short example or to explain something. For a spreadsheet use format xlsx: "
-        "one Markdown table per sheet, each under a heading with its name, and all the sheets in the same call (they are one "
-        "file, and none can be added later). Plain numbers (1234.5) and dates as 2026-03-31. Everything that is "
-        "calculated (totals, balances, averages) is a formula, never a number you worked out: in English with commas, "
-        "=SUM(B3:B6), =B2-B7, =AVERAGE('Year 2026'!B7:D7). The header is row 1 and the data starts in row 2: count the "
-        "rows, so that each formula uses the cells it should (total expenses leaves out the income).\n");
+               "When the user asks for a document or a file that you write (a PDF, a Word document, a text file, "
+               "a report, a letter, a CV, a summary or notes on a topic), create it with create_document and do "
+               "not paste it in your answer as well: say in one or two sentences what it contains. Normal "
+               "answers and explanations go in the chat, without tools. A program, a script, a web page or a "
+               "data file that the person is going to use also goes in files: one call for each file, all of "
+               "them in the same answer, with format code and its real name (main.cpp, style.css, data.csv). "
+               "Write code in the chat only for a short example or to explain something.\n") +
+           spreadsheetRule();
 }
 
 QString imageInstructions() {
     return QStringLiteral(
-        "When the user asks for an image (a picture, drawing, illustration, photo, logo, wallpaper), create it with "
-        "create_image. Write the prompt yourself in English and in detail: subject, setting, style, lighting, "
-        "colours and framing. Fill in the creative details yourself; ask only when something essential is missing, "
-        "never about every detail. To retouch the last image (\"make it darker\", \"add a hat\"), call create_image "
-        "with edit set to true, the whole prompt rewritten with the change and the same seed. Editing keeps the "
-        "composition and point of view, so for another viewpoint, angle, framing or scene (\"from street level\", "
-        "\"a close-up\") make a new image, without edit or seed. When you decide to create or change an image, "
-        "call create_image in that same answer: never say that you are going to make it, or ask the person to "
-        "wait, and end your answer without the call. When the person accepts something you proposed (\"ok\", "
-        "\"go ahead\"), call create_image right away. Images are made at "
-        "about 1 megapixel unless you set resolution, and a new image is made at most at about 2 megapixels "
-        "(resolution high): larger in one go, the image model repeats the subject (two cars, two galaxies). "
-        "Resolution max (up to about 4 megapixels, 2048x2048 square, 2688x1536 landscape) only enlarges the last "
-        "image: call create_image with edit set to true, the same prompt and seed, and resolution max; 4K (8 "
-        "megapixels) is not possible. Set high only when the person asks for more resolution, detail or a "
-        "wallpaper in that message; otherwise leave resolution out. If the graphics card has no memory for the "
-        "size, the image is made at the largest that fits; if not even the standard size fits, the tool says so "
-        "and you can try again once with resolution low. "
-        "For a logo, icon or sticker with no background, set transparent to true and write \"isolated on a "
-        "transparent background\" in the prompt. "
-        "After creating it, say in one short sentence that it is ready; do not repeat the prompt or what you "
-        "said before the call.\n");
+        "When the user asks for an image (a picture, drawing, photo, logo, wallpaper), or accepts one you "
+        "proposed (\"ok\", \"go ahead\"), call create_image in that same answer: never say that you are going to "
+        "make it, or ask the person to wait, and end your answer without the call. Fill in the creative details "
+        "yourself; ask only when something essential is missing. To retouch the last image (\"make it darker\", "
+        "\"add a hat\"), set edit to true, with the whole prompt rewritten with the change and the same seed. "
+        "Editing keeps the composition and point of view, so for another viewpoint, angle, framing or scene "
+        "(\"from street level\", \"a close-up\") make a new image, without edit or seed. Leave resolution out "
+        "unless the person asks in that message for more resolution, detail or a wallpaper: then use high, the "
+        "most for a new image (larger in one go, the model repeats the subject). To make the last image bigger, "
+        "set edit to true and resolution to max, with the same prompt and seed; 4K is not possible. If the tool "
+        "says that not even the standard size fits in the graphics card, try again once with resolution low. "
+        "Afterwards say in one short sentence that it is ready; do not repeat the prompt or what you said before "
+        "the call.\n");
 }
 
 QString toolInstructions(const QStringList& paragraphs) {

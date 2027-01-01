@@ -147,6 +147,9 @@ public:
     // línea), o nada. Cambiarlo cambia el principio del prompt: el motor
     // reprocesa la conversación entera.
     virtual QString instructions() const { return {}; }
+    // Lo que vale también para otras (tool_rules.hpp), cada regla una línea entera. En el
+    // mensaje de sistema va delante de los párrafos, y una sola vez aunque la tengan varias.
+    virtual QStringList rules() const { return {}; }
     // Lo que se ve mientras el modelo escribe una llamada suya, mientras se
     // ejecuta esa llamada y, tras la vuelta, mientras el modelo sigue.
     virtual ToolActivity writing() const = 0;
@@ -226,7 +229,8 @@ public:
 
     // Entre todas, la que tiene esa función; nullptr si ninguna.
     ChatTool* find(const QString& name) const;
-    // Las declaraciones y los párrafos de las de este mensaje, en orden.
+    // Las declaraciones y los párrafos de las de este mensaje, en orden; delante de los
+    // párrafos, las reglas que comparten.
     QJsonArray declarations() const;
     QStringList instructions() const;
     // Los nombres de las funciones de este mensaje, para decírselos al modelo.

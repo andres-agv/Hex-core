@@ -164,10 +164,10 @@ QJsonArray WeatherTool::declarations() const {
 
 QString WeatherTool::instructions() const {
     return QStringLiteral(
-        "For the weather and the forecast of a place, use the tool weather, not a web search. If the person names "
-        "no place, use the town where they live if you know it; if you do not, ask them which place before "
-        "calling. A place they only ask about once is not where they live. The person sees the figures in a card "
-        "above your answer, so answer in a sentence or two without listing every number again.\n");
+        "For the weather of a place use weather, not a web search. If the person names no place, use the town "
+        "where they live if you know it; if you do not, ask them first. A place they only ask about once is not "
+        "where they live. They see the figures in a card, so answer in a sentence or two without listing every "
+        "number again.\n");
 }
 
 ToolActivity WeatherTool::writing() const {

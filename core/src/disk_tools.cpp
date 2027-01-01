@@ -1,5 +1,7 @@
 #include "hexcore/disk_tools.hpp"
 
+#include "tool_rules.hpp"
+
 #include "disk_cleanup.hpp"
 #include "disk_walk.hpp"
 
@@ -402,29 +404,22 @@ QJsonArray DiskExplorer::declarations() const {
 
 QString DiskExplorer::instructions() const {
     return QStringLiteral(
-        "You can look at this computer's disk: disk_overview (the drives, their free space and the usual "
-        "folders), folder_sizes (what takes up space inside a folder) and find_files (files by name, size or "
-        "age), find_duplicates (identical files inside a folder) and cleanup_candidates (how much the usual "
-        "removable things take: temporary files, caches, old installers, the recycle bin). They only read: "
-        "they never change or delete anything. When you do "
-        "not know the paths, start with disk_overview: it lists every drive that is connected now, including "
-        "USB, external and network ones, so do not assume there is only one. To find what fills a drive, call folder_sizes on the "
-        "root of the drive itself (for example C:\\): it measures everything on it, which can take a few "
-        "minutes, and also lists the folders at any depth that hold the largest files. The usual folders are "
-        "only a small part of a drive, so do not stop at them. Then go down with folder_sizes or find_files "
-        "into whatever is largest. Before answering, add up what you found and compare it with the space used "
-        "on the drive: if it explains only a small part, keep looking, and never present a small folder as a "
-        "cause. Use only paths that the tools gave you or the person wrote, and report the sizes as the tools "
-        "give them. Of a group of identical files one copy always stays: which one is the person's choice, so "
-        "ask, and say when a group was not compared whole. When you report several folders or files, put them in a Markdown table (what it is, "
-        "size, full path), largest first, and keep the text around it short. Write the names of files, "
-        "folders, programs and drives exactly as they are, in whatever language they are: never translate "
-        "them. What a tool calls something (for example Crash dumps, or uv cache) may be put in the person's "
-        "language only with an everyday word that exists; if you are not sure of one, keep the tool's words, "
-        "and never make a word up. Answer what was asked and stop "
-        "there: when the person only wanted to know what there is or what takes up space, do not end by "
-        "offering to delete, move or clean anything. They will ask if they want that.\n") +
-           personFolders();
+        "The disk tools only read. When you do not know the paths, start with disk_overview; there may be "
+        "several drives. To find what fills a drive, call folder_sizes on its root (for example C:\\): it "
+        "measures everything on it, which can take a few minutes, and also lists the folders at any depth that "
+        "hold the largest files. Then go down with folder_sizes or find_files into whatever is largest. Before "
+        "answering, compare what you found with the space used on the drive: if it explains only a small part, "
+        "keep looking, and never present a small folder as the cause. Of a group of identical files one copy "
+        "always stays: ask which one, and say when a group was not compared whole. Put several folders or files "
+        "in a Markdown table (what it is, size as the tool gives it, full path), largest first, with little text "
+        "around it. When you are not sure of an everyday word in the person's language for what a tool calls "
+        "something (Crash dumps, uv cache), keep the tool's words: never make one up. When the person only "
+        "wanted to know what there is or what takes up space, do not end by offering to delete, move or clean "
+        "anything.\n");
+}
+
+QStringList DiskExplorer::rules() const {
+    return {pathsRule(), personFolders()};
 }
 
 ToolActivity DiskExplorer::writing() const {

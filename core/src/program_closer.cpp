@@ -1,5 +1,7 @@
 #include "hexcore/program_closer.hpp"
 
+#include "tool_rules.hpp"
+
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -8,6 +10,8 @@
 #include <QVariantMap>
 
 namespace hexcore {
+
+using namespace detail;
 
 namespace {
 
@@ -114,21 +118,19 @@ QJsonArray ProgramCloser::declarations() const {
          QJsonObject{{QStringLiteral("type"), QStringLiteral("array")},
                      {QStringLiteral("items"), QJsonObject{{QStringLiteral("type"), QStringLiteral("integer")}}},
                      {QStringLiteral("description"),
-                      QStringLiteral("Process ids (pid) that a tool reported, instead of a path.")}}},
+                      QStringLiteral("Process ids (pid) that a tool reported.")}}},
         {QStringLiteral("name"),
          QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
                      {QStringLiteral("description"),
                       QStringLiteral("The name of a program to close, as the person calls it (\"RustDesk\", "
-                                     "\"Chrome\"), instead of a path or pids.")}}}};
+                                     "\"Chrome\").")}}}};
     return {QJsonObject{
         {QStringLiteral("type"), QStringLiteral("function")},
         {QStringLiteral("function"),
          QJsonObject{{QStringLiteral("name"), QStringLiteral("close_programs")},
                      {QStringLiteral("description"),
-                      QStringLiteral("Closes programs: the ones the person names, or the ones that keep files "
-                                     "open so that those files can be deleted or moved. Give name, path or pids. When you call it, the app asks the person for "
-                                     "permission and tells you whether they gave it: call it directly, without "
-                                     "asking them yourself first.")},
+                      QStringLiteral("Closes programs: the one the person names, or the ones that keep a file or folder "
+                                     "open. Give name, path or pids.") + asksItself()},
                      {QStringLiteral("parameters"),
                       QJsonObject{{QStringLiteral("type"), QStringLiteral("object")},
                                   {QStringLiteral("properties"), properties},
@@ -137,11 +139,13 @@ QJsonArray ProgramCloser::declarations() const {
 
 QString ProgramCloser::instructions() const {
     return QStringLiteral(
-        "You can close programs with close_programs. Use it when the person asks you to close a program (give "
-        "its name), or when a tool reported that something the person wants deleted or moved is in use by "
-        "programs and the person wants it done; never on your own for anything else. For files in use, give "
-        "the same path, or the pids the tool reported. The person sees the list and decides; anything unsaved in those programs is lost. If "
-        "they allow it for something in use, try the deletion or move again afterwards.\n");
+        "Use close_programs when the person asks to close a program, or when a tool reported that what they want "
+        "deleted or moved is in use: then give the same path, or the pids it reported, and afterwards try the "
+        "deletion or move again. Anything unsaved in those programs is lost.\n");
+}
+
+QStringList ProgramCloser::rules() const {
+    return {permissionRule()};
 }
 
 ToolActivity ProgramCloser::writing() const {

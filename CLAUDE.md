@@ -1229,6 +1229,14 @@ Qt 6.11.3 y el Gemma 4 E4B. En Linux no se ha probado.
   Las herramientas del agente llegarán como plugins MCP; las del chat (las de
   la web y la de los documentos) van integradas, fijas, y el mismo bucle
   servirá para las del agente.
+  **Los textos de las herramientas, sin repetir** (2027-01-01): todos van en el primer
+  mensaje y ocupan contexto (el agente con todo, 7.800 tokens antes de «Hola»; antes, 9.450). Lo que
+  vale para varias (pedir permiso, rutas, que lo leído son datos, las carpetas de la
+  persona, cómo se escribe un Excel) está en `tool_rules` y cada una dice cuáles son las
+  suyas (`ChatTool::rules`): van una vez, delante. El párrafo (`instructions`) no repite
+  lo que ya dice la ficha de la función ni sus parámetros. «Borra X» es la papelera: con
+  las dos puestas, el 9B y MiniCPM elegían borrar del todo. Al tocarlos, medir qué
+  herramienta elige el modelo (`informes/uso-herramientas/`: no ejecuta ninguna).
   **Los avisos dicen lo que pasa** (2026-12-23, `chat_session_activity.cpp`): tras
   una vuelta salía «Escribiendo la respuesta…» mientras el motor aún leía y el
   modelo ni había empezado. Ahora, por fases: el motor leyendo, con el tanto por

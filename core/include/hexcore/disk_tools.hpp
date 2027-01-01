@@ -38,6 +38,7 @@ public:
     ToolInfo info() const override;
     QJsonArray declarations() const override;
     QString instructions() const override;
+    QStringList rules() const override;
     ToolActivity writing() const override;
     ToolActivity running(const ToolCall& call) const override;
     ToolActivity afterwards() const override;

@@ -143,7 +143,7 @@ private slots:
         QVERIFY2(prompt.startsWith(QStringLiteral(
                      "pre: <bos>(tools)update_plan;pack_files;unpack_zip;desk_read;desk_edit;desk_write;desk_add;save_note;disk_overview;folder_sizes;find_files;find_duplicates;cleanup_candidates;</tools><system>You are an assistant")),
                  qPrintable(prompt.left(200)));
-        QVERIFY(prompt.contains(QStringLiteral("They only read: they never change or delete anything.")));
+        QVERIFY(prompt.contains(QStringLiteral("The disk tools only read.")));
         QVERIFY(!prompt.contains(QStringLiteral("create_document")));
         // La carpeta, medida: lo grande arriba, y la subcarpeta con todo lo suyo.
         QVERIFY2(prompt.contains(QStringLiteral("Folder %1: 3.0 MB in 3 files.\n").arg(native)), qPrintable(prompt));
@@ -302,7 +302,7 @@ private slots:
         QVERIFY2(prompt.contains(QStringLiteral("(tool_response)Moved to the recycle bin (2). Their space on the disk is not free yet")), qPrintable(prompt));
         QVERIFY(prompt.contains(QStringLiteral("Could not be moved (1), they are still where they were:\n%1: in use")
                                     .arg(QDir::toNativeSeparators(dir.filePath("atascado.txt")))));
-        QVERIFY(prompt.contains(QStringLiteral("Call it only when the person asked you to delete")));
+        QVERIFY(prompt.contains(QStringLiteral("Use them only for what the person asked, never on your own.")));
     }
 
     // Si dice que no, no se mueve nada y el modelo se entera.

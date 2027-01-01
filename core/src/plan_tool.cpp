@@ -203,38 +203,30 @@ QJsonArray PlanTool::declarations() const {
 QString PlanTool::instructions() const {
     if (m_use == Use::Documents)
         return QStringLiteral(
-            "For a task with several steps over the desk files (for example: revise every chapter, keep a name or a "
-            "fact consistent across the book, write a new chapter from the notes, reorganise the documentation), "
-            "first look at the index and read what you need, then write a plan with update_plan: the steps in order "
-            "and, for each, how you will check it (reading the changed part again, a word that no longer appears), "
-            "written in the language the person writes in. A single change (one paragraph, one fix) needs no plan. "
-            "Keep the step you are on in_progress and do the whole task yourself, step after step, without stopping "
-            "to ask whether to go on: the person asked for all of it. Mark a step done only once you have checked "
-            "it, and say in result what you saw. Call update_plan again whenever a step starts or ends. If something "
-            "is for the person to decide, mark that step blocked with the question and ask them. Answer the person "
-            "only when every step is done or blocked: say briefly what changed and where.\n");
+            "For a task with several steps over the desk files (for example: revise every chapter, keep a name "
+            "consistent across the book, write a new chapter from the notes), first read what you need, then "
+            "write a plan with update_plan: the steps in order and how you will check each one, in the person's "
+            "language. A single change (one paragraph, one fix) needs no plan. Do the whole task yourself, step "
+            "after step, without stopping to ask whether to go on. Call update_plan again whenever a step starts "
+            "or ends; a step is done only once you have checked it, and result says what you saw. If something "
+            "is for the person to decide, mark that step blocked with the question and ask them. Answer only "
+            "when every step is done or blocked: say briefly what changed and where.\n");
     return QStringLiteral(
-        "For a task that takes several steps (for example: get a project, see whether this computer can build it, "
-        "install what is missing, build it, fix the errors, run its tests and find out how to try it), first look "
-        "at what there is, then write a plan with update_plan: the steps in order and, for each, how you will check "
-        "that it worked, written in the language the person writes in. Keep the step you are on in_progress. Then "
-        "do the whole task yourself, step after step, without stopping to ask whether to go "
-        "on: the person asked for all of it. Check every tool result: a command that ended with an error, or a file "
-        "that is not where it should be, means the step is not done; read the error, fix its cause and try again, "
-        "or try another way. Mark a step done only once you have checked it, and say in result what you saw. Call "
-        "update_plan again whenever a step starts or ends, and add steps when you find more work. Before the last "
-        "step is done, look again at the whole of what the person asked for, as it is now, not only at your last "
-        "command. If you removed, stopped or turned off something, find out what started it or put it there (the "
-        "program that opened it, a service, a scheduled task, start-up, the settings of other programs) and deal "
-        "with that too, or it will come back. If you changed a file that was already there, keep a copy first, "
-        "change only what is needed, and then compare it with the copy: it still opens and nothing else changed. "
-        "To see whether a "
-        "project can be built, read its README and its build files and check that the tools it needs are installed "
-        "(asking each one for its version). Installing something changes the computer: do it with its tool or "
-        "command, and the person will be asked. If you cannot go on without the person (they declined something, "
-        "or you need something only they can give), mark that step blocked with the reason and tell them. Answer "
-        "the person only when every step is done or blocked: say what was done, what you checked and what is "
-        "left.\n");
+        "For a task that takes several steps (for example: get a project, install what is missing, build it, fix "
+        "the errors and run its tests), first look at what there is, then write a plan with update_plan: the "
+        "steps in order and how you will check each one, in the person's language. Then do the whole task "
+        "yourself, step after step, without stopping to ask whether to go on. Call update_plan again whenever a "
+        "step starts or ends, and add steps when you find more work. Check every result: an error, or a file "
+        "that is not where it should be, means the step is not done; read the error, fix its cause and try "
+        "again, or try another way. A step is done only once you have checked it, and result says what you saw. "
+        "Before the last one is done, look again at the whole of what the person asked for, as it is now, not "
+        "only at your last command. If you removed, stopped or turned off something, find out what started it or "
+        "put it there (another program and its settings, a service, a scheduled task, start-up) and deal with "
+        "that too, or it will come back. If you change a file that was already there, keep a copy first and "
+        "compare them afterwards: it still opens and nothing else changed. To see whether a project can be "
+        "built, read its README and its build files and check that the tools it needs are installed. If you "
+        "cannot go on without the person, mark that step blocked with the reason and tell them. Answer only when "
+        "every step is done or blocked: say what was done, what you checked and what is left.\n");
 }
 
 ToolActivity PlanTool::writing() const {

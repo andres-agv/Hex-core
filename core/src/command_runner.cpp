@@ -1,5 +1,7 @@
 #include "hexcore/command_runner.hpp"
 
+#include "tool_rules.hpp"
+
 #include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
@@ -27,6 +29,8 @@
 #endif
 
 namespace hexcore {
+
+using namespace detail;
 
 using detail::native;
 
@@ -223,10 +227,9 @@ QJsonArray CommandRunner::declarations() const {
              {QStringLiteral("name"), QStringLiteral("run_command")},
              {QStringLiteral("description"),
               QStringLiteral("Runs one command in %1 on this computer and returns its exit code and the end of "
-                             "its output. The person sees the exact command first and runs it with a button, so "
-                             "call it directly, without asking them yourself first. Each call is a new shell: "
-                             "what one sets (environment variables, PATH, the current folder) is gone in the next. "
-                             "Use full paths, the folder parameter, or several steps in one command.")
+                             "its output. The person sees it and runs it with a button: call it directly. Each "
+                             "call is a new shell: what one sets (environment variables, PATH, the current folder) "
+                             "is gone in the next.")
                   .arg(shell)},
              {QStringLiteral("parameters"),
               QJsonObject{
@@ -236,20 +239,18 @@ QJsonArray CommandRunner::declarations() const {
                        {QStringLiteral("command"),
                         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
                                     {QStringLiteral("description"),
-                                     QStringLiteral("The command, exactly as it must run. It cannot ask anything "
-                                                    "while it runs.")}}},
+                                     QStringLiteral("The command, exactly as it must run.")}}},
                        {QStringLiteral("folder"),
                         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
                                     {QStringLiteral("description"),
-                                     QStringLiteral("Absolute path of the folder to run it in (a project's folder, "
-                                                    "for example). Without it, the person's home folder.")}}},
+                                     QStringLiteral("Full path of the folder to run it in. Without it, the person's home "
+                                                    "folder.")}}},
                        {QStringLiteral("background"),
                         QJsonObject{{QStringLiteral("type"), QStringLiteral("boolean")},
                                     {QStringLiteral("description"),
-                                     QStringLiteral("true for something that keeps running and does not end by "
-                                                    "itself (a server, a program with a window): it is started, and "
-                                                    "after a few seconds you get what it wrote so far and whether it "
-                                                    "is still running.")}}},
+                                     QStringLiteral("true for something that does not end by itself (a server, a program with "
+                                                    "a window): after a few seconds you get what it wrote so far and the "
+                                                    "command that stops it, for when you no longer need it.")}}},
                        {QStringLiteral("why"),
                         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
                                     {QStringLiteral("description"),
@@ -258,8 +259,7 @@ QJsonArray CommandRunner::declarations() const {
                        {QStringLiteral("admin"),
                         QJsonObject{{QStringLiteral("type"), QStringLiteral("boolean")},
                                     {QStringLiteral("description"),
-                                     QStringLiteral("true only if it needs administrator rights; the system then "
-                                                    "asks the person itself.")}}}}},
+                                     QStringLiteral("true only if it needs administrator rights.")}}}}},
                   {QStringLiteral("required"), QJsonArray{QStringLiteral("command"), QStringLiteral("why")}}}}}}}};
 }
 
@@ -278,17 +278,17 @@ QString CommandRunner::instructions() const {
     const QString files;
 #endif
     return QStringLiteral(
-               "You can run system commands with run_command, in %1. Use it when the person asks for something "
-               "only a command can do, or to look something up that your other tools cannot. Each call is one "
-               "command; the person sees it exactly and runs it with a button, so keep it short and readable. It "
-               "cannot ask anything while it runs: use options that do not ask (-y, --yes, -Force, "
-               "--accept-package-agreements). If it needs administrator rights, set admin to true (%2): the system "
-               "asks the person, and you never handle passwords. Never use it to remove Hex's own folders or to "
-               "get around a tool that refused something. Each command starts fresh: give folder instead of cd. "
-               "For something that does not end by itself (a server, a program with a window) set background to "
-               "true; then stop it with the command it tells you when you no longer need it. %3Read the result "
-               "before going on: say what happened, and if it failed, why.\n")
+               "run_command is for what your other tools cannot do or look up. Write it in %1, short and "
+               "readable. It cannot ask anything while it runs: use options that do not ask (-y, --yes, -Force, "
+               "--accept-package-agreements). If it needs administrator rights (services, settings of the "
+               "system), set admin to true (%2): the system asks the person, and you never handle passwords. "
+               "Never use it to remove Hex's own folders or to get around a tool that refused something. %3Read "
+               "the result before going on: if it failed, say why.\n")
         .arg(shell, elevate, files);
+}
+
+QStringList CommandRunner::rules() const {
+    return {permissionRule(), dataRule(), pathsRule()};
 }
 
 ToolActivity CommandRunner::writing() const {

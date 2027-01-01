@@ -202,10 +202,8 @@ QJsonArray ProgramOpener::declarations() const {
 
 QString ProgramOpener::instructions() const {
     return QStringLiteral(
-        "You can open the programs installed on this computer with open_program, by the name they have in the "
-        "start menu, and see which there are with list_programs. Open a program only when the person asks for "
-        "it. You only open it: you cannot see it, type in it or press its buttons. If several programs match, "
-        "nothing is opened and you get their names: choose the one the person means or ask them.\n");
+        "Open a program only when the person asks for it. You cannot see it, type in it or press its buttons. If "
+        "several match, nothing is opened and you get their names: choose the one the person means or ask them.\n");
 }
 
 ToolActivity ProgramOpener::writing() const {

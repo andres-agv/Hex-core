@@ -285,7 +285,7 @@ private slots:
         const QString prompt = textAt(chat, 1);
         QVERIFY2(prompt.startsWith(QStringLiteral("pre: <bos>(tools)update_plan;create_document;create_zip;to_desk;desk_read;desk_edit;desk_write;desk_create;create_image;</tools><system>")),
                  qPrintable(prompt.left(200)));
-        QVERIFY(prompt.contains(QStringLiteral("create it with create_image")));
+        QVERIFY(prompt.contains(QStringLiteral("call create_image in that same answer")));
         // Retocar no es cambiar de encuadre (con edit sale la misma foto), y lo que
         // decide hacer lo hace en esa respuesta, sin anunciarlo y pararse.
         QVERIFY(prompt.contains(QStringLiteral("for another viewpoint, angle, framing or scene")));

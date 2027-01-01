@@ -209,11 +209,10 @@ QJsonArray ZipTool::declarations() const {
 
 QString ZipTool::instructions() const {
     return QStringLiteral(
-        "Only when the person asks for a ZIP, or to pack or compress things, call create_zip, directly and without "
-        "asking for permission. Never make or offer a ZIP on your own: a project of several files goes in separate "
-        "files with create_document. Put in files only "
-        "what does not exist yet, and in include the names of what was already made here. Afterwards say in one "
-        "sentence what it has inside; do not paste the files again.\n");
+        "Call create_zip, directly, only when the person asks for a ZIP or to pack or compress things, never on "
+        "your own: a project of several files goes in separate files with create_document. Put in files only "
+        "what does not exist yet, and in include what was already made here. Afterwards say in one sentence what "
+        "it has inside; do not paste the files again.\n");
 }
 
 ToolActivity ZipTool::writing() const {

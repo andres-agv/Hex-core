@@ -552,9 +552,10 @@ private slots:
         QElapsedTimer clock;
         clock.start();
         QTRY_VERIFY_WITH_TIMEOUT(!borrower.link.pairing(), 6000);
-        QVERIFY(sent > 0 && cut);
         // Mucho antes de lo que se espera a una respuesta (8 s).
         QVERIFY2(clock.elapsed() < 5000, qPrintable(QString::number(clock.elapsed())));
+        // El otro lado se entera un instante después.
+        QTRY_VERIFY(sent > 0 && cut);
         QVERIFY(!borrower.link.pairError().isEmpty());
         QVERIFY(!borrower.settings.remotePaired());
     }

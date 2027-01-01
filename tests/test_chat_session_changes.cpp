@@ -92,7 +92,7 @@ private slots:
         QVERIFY2(prompt.contains(QStringLiteral("(tool_response)Moved (2), now at:\n%1\n%2")
                                      .arg(QDir::toNativeSeparators(to + "/video.mp4"), QDir::toNativeSeparators(to + "/fotos"))),
                  qPrintable(prompt));
-        QVERIFY(prompt.contains(QStringLiteral("Nothing is ever overwritten.")));
+        QVERIFY(prompt.contains(QStringLiteral("move_items takes everything in one call")));
     }
 
     // Con el no, nada cambia.

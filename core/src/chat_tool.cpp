@@ -109,6 +109,10 @@ QJsonArray ToolBox::declarations() const {
 
 QStringList ToolBox::instructions() const {
     QStringList paragraphs;
+    for (const ChatTool* tool : m_active)
+        for (const QString& rule : tool->rules())
+            if (!rule.isEmpty() && !paragraphs.contains(rule))
+                paragraphs.append(rule);
     for (const ChatTool* tool : m_active) {
         const QString paragraph = tool->instructions();
         if (!paragraph.isEmpty())

@@ -1,5 +1,7 @@
 #include "hexcore/trash_tool.hpp"
 
+#include "tool_rules.hpp"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -280,14 +282,11 @@ QJsonArray TrashTool::declarations() const {
          QJsonObject{
              {QStringLiteral("name"), forGood() ? QStringLiteral("delete_permanently") : QStringLiteral("move_to_trash")},
              {QStringLiteral("description"),
-              forGood()
-                  ? QStringLiteral("Deletes files or folders for good: they do not go to the recycle bin and cannot be "
-                                   "restored. "
-                                   "When you call it, the app asks the person for permission and tells you whether they gave it: "
-                                    "call it directly, without asking them yourself first.")
-                  : QStringLiteral("Sends files or folders to the recycle bin (they can be restored from it). "
-                                   "When you call it, the app asks the person for permission and tells you whether they gave it: "
-                                    "call it directly, without asking them yourself first.")},
+              (forGood()
+                  ? QStringLiteral("Deletes files or folders for good, without the recycle bin: there is no way back.")
+                  : QStringLiteral("Deletes files or folders by sending them to the recycle bin, where they can be "
+                                   "restored from.")) +
+                  asksItself()},
              {QStringLiteral("parameters"),
               QJsonObject{{QStringLiteral("type"), QStringLiteral("object")},
                           {QStringLiteral("properties"),
@@ -303,19 +302,17 @@ QJsonArray TrashTool::declarations() const {
 QString TrashTool::instructions() const {
     if (forGood())
         return QStringLiteral(
-            "You can delete files and folders for good with delete_permanently: they cannot be restored. Call it "
-            "only when the person asked you to delete those specific things for good, or agreed to it after the "
-            "recycle bin could not take them; never on your own, and prefer the recycle bin when you have it and "
-            "they fit. Give full paths that the tools gave you or the person wrote, in one call. The person sees "
-            "the list and decides; if they do not allow it, do not ask again. Afterwards say in one or two "
-            "sentences what was deleted and what was not, as the tool reports it.\n");
+            "delete_permanently is only for when the person says that it must be for good or without the recycle "
+            "bin, or agreed to it because the recycle bin could not take something. To just delete something, "
+            "use move_to_trash if you have it.\n");
     return QStringLiteral(
-        "You can send files and folders to the recycle bin with move_to_trash. Call it only when the person "
-        "asked you to delete or remove those specific things, never on your own to free space. Give full paths that the tools "
-        "gave you or the person wrote, in one call. The person sees the list and decides; if they do not "
-        "allow it, do not ask again. What is in the recycle bin still takes up space until the person empties "
-        "it, so never say that space was freed. Afterwards say in one or two sentences what was moved and what was "
-        "not, as the tool reports it.\n");
+        "move_to_trash is how you delete: use it when the person asks to delete or remove something, all of it "
+        "in one call. It still takes up space until the recycle bin is emptied, so never say that space was "
+        "freed.\n");
+}
+
+QStringList TrashTool::rules() const {
+    return {permissionRule(), pathsRule()};
 }
 
 ToolActivity TrashTool::writing() const {

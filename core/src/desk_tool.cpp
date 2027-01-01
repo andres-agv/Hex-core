@@ -74,9 +74,9 @@ QJsonArray DeskTool::declarations() const {
     const QJsonObject file = param("string", QStringLiteral("The file, by its name on the desk."));
     QJsonArray tools{
         function(kRead,
-                 QStringLiteral("Reads a file of the desk, with the number of each line. Give section (a title, or the name of a function or class, to "
-                                "read that part), or from_line and to_line, or find (a word or phrase, to see the "
-                                "lines that have it). With none, it reads from the start."),
+                 QStringLiteral("Reads a file of the desk, with the number of each line: from the start or, if you "
+                                "give them, only a section, some lines (from_line, to_line) or the lines that have a "
+                                "word or phrase (find)."),
                  {{QStringLiteral("file"), file},
                   {QStringLiteral("section"), param("string", QStringLiteral("A title, function or class of the file."))},
                   {QStringLiteral("from_line"), param("integer", QStringLiteral("First line to read."))},
@@ -85,25 +85,22 @@ QJsonArray DeskTool::declarations() const {
                  {QStringLiteral("file")}),
         function(kEdit,
                  QStringLiteral("Changes one piece of a desk file: old_text, copied exactly from the file and long "
-                                "enough to appear only once, is replaced by new_text. Everything else stays as it "
-                                "is. To rewrite a long passage, do not copy it whole: give its first words in "
-                                "old_text and its last words in old_end, and everything between them is replaced "
-                                "too. With old_text empty, new_text is added at the end. The previous version is "
-                                "kept, and the person can undo the change."),
+                                "enough to appear only once, is replaced by new_text. To rewrite a whole scene or "
+                                "several paragraphs, give their first words in old_text and their last words in "
+                                "old_end: everything between them is replaced too, and nothing of the old version "
+                                "stays. With old_text empty, new_text is added at the end. The person can undo it."),
                  {{QStringLiteral("file"), file},
                   {QStringLiteral("old_text"),
                    param("string", QStringLiteral("The exact text to replace, without the line numbers."))},
                   {QStringLiteral("old_end"),
-                   param("string", QStringLiteral("Only for a long passage: its last words, copied exactly. Then "
-                                                  "old_text is only its first words."))},
+                   param("string", QStringLiteral("Only for a long passage: its last words, copied exactly."))},
                   {QStringLiteral("new_text"),
                    param("string", QStringLiteral("The text that goes in its place, and only that: what is before and "
                                                   "after stays in the file, so do not write it again."))}},
                  {QStringLiteral("file"), QStringLiteral("old_text"), QStringLiteral("new_text")}),
         function(kWrite,
                  QStringLiteral("Replaces the whole text of a desk file with content. Only when the person asks to "
-                                "rewrite most of the file: for a piece, use desk_edit. The previous version is kept, "
-                                "and the person can undo the change."),
+                                "rewrite most of it: for a piece, use desk_edit. The person can undo it."),
                  {{QStringLiteral("file"), file},
                   {QStringLiteral("content"), param("string", QStringLiteral("The whole new text of the file."))}},
                  {QStringLiteral("file"), QStringLiteral("content")})};
@@ -121,27 +118,23 @@ QJsonArray DeskTool::declarations() const {
 QString DeskTool::instructions() const {
     if (m_agent)
         return QStringLiteral(
-            "The files of the work are kept on a desk, which the app shows the person beside the chat as \"Desk\" (in "
-            "Spanish, \"Mesa\"), so call it that. They are files of this computer, in their own folder: what you create "
-            "with create_file goes there too, and a command that changes one changes it on the desk. You get the desk index "
-            "with the person's message whenever the desk changes: the files, their words and their titles, not their text. To "
-            "change a file of the desk use desk_edit on the piece that changes, copying old_text exactly from what you read "
-            "with desk_read, and desk_write only to rewrite most of it; not a command, and do not create it again. Those "
-            "changes need no permission, the previous version is kept and the person can undo them. Keep the person's "
-            "style and everything you were not asked to change. When you are done, say briefly what you changed and where.\n");
+            "The files you work on are kept on a desk, which the app shows beside the chat as \"Desk\" (in "
+            "Spanish, \"Mesa\"), so call it that. They are files of this computer, and what you create with "
+            "create_file goes there too. You get its index whenever it changes: the files, their words and their "
+            "titles, not their text; desk_read is only for the files in that index. To change one, use desk_edit "
+            "on the piece that changes, after reading it with desk_read, or desk_write to rewrite most of it: "
+            "not a command, and do not create it again. That needs no permission. Keep the person's style and "
+            "everything you were not asked to change. When you are done, say briefly what you changed and "
+            "where.\n");
     return QStringLiteral(
         "The person keeps files on a desk to work on them with you (a book by chapters, documentation, notes); "
-        "the app shows it beside the chat as \"Desk\" (in Spanish, \"Mesa\"), so call it that. "
-        "You get the desk index with the person's message whenever the desk changes (the latest one is how it is "
-        "now; without any, the desk is empty): the files, their words and their titles, not their text. Read "
-        "what you need with desk_read before you talk about it or change it. To change a file, use desk_edit on "
-        "the piece that changes, copying old_text exactly from what you read; never rewrite or paste the whole "
-        "file, and keep the person's style and everything you were not asked to change. Make one desk_edit per "
-        "piece; when you rewrite a whole scene or several paragraphs, mark all of it with old_text and old_end, or "
-        "the old version stays in the file under the new one. Only when the person asks to rewrite most of a file, use desk_write with its whole new text: it "
-        "does not need old_text, so it is half as long. When you are done, say briefly what you changed and where; do not paste the new text in your "
-        "answer unless the person asks for it. If they only ask for ideas or an opinion, answer without changing "
-        "the files.\n");
+        "the app shows it beside the chat as \"Desk\" (in Spanish, \"Mesa\"), so call it that. You get its index "
+        "whenever it changes (without any, it is empty): the files, their words and their titles, not their "
+        "text. Read what you need with desk_read before you talk about it or change it. To change a file, use "
+        "one desk_edit for each piece that changes; never rewrite or paste the whole file, and keep the person's "
+        "style and everything you were not asked to change. Only when they ask to rewrite most of a file, use "
+        "desk_write. When you are done, say briefly what you changed and where, without pasting the new text. If "
+        "they only ask for ideas or an opinion, answer without changing the files.\n");
 }
 
 ToolActivity DeskTool::writing() const {

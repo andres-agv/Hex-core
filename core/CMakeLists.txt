@@ -180,6 +180,7 @@ qt_add_library(hexcore STATIC
     src/chat_tools.cpp
     src/builtin_tools.hpp
     src/builtin_tools.cpp
+    src/tool_rules.cpp
     src/agent_toolset.cpp
     src/async_tool.cpp
     src/agent_catalog.cpp

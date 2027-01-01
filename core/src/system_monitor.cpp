@@ -94,11 +94,9 @@ QJsonArray SystemMonitor::declarations() const {
 
 QString SystemMonitor::instructions() const {
     return QStringLiteral(
-        "You can see how this computer is doing with system_status: processor and memory use, battery, and "
-        "which programs use the most. Use it when the person asks why the computer is slow, what uses memory "
-        "or processor, about the battery or about the computer itself. The figures are of this moment. To "
-        "free memory or processor, suggest closing the programs that use the most, never Hex or its engine; "
-        "if the person wants it and you have close_programs, close them by name (they are asked first).\n");
+        "Use system_status when the person asks why the computer is slow, what uses memory or processor, or "
+        "about the battery or the computer itself. To free memory or processor, suggest closing the programs "
+        "that use the most, never Hex or its engine.\n");
 }
 
 ToolActivity SystemMonitor::writing() const {

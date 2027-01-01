@@ -1,5 +1,7 @@
 #include "hexcore/disk_change_tools.hpp"
 
+#include "tool_rules.hpp"
+
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -209,9 +211,7 @@ ToolInfo BinEmptier::info() const {
 QJsonArray BinEmptier::declarations() const {
     return {function("empty_recycle_bin",
                      QStringLiteral("Empties the recycle bin: what is in it is deleted for good, and its space is "
-                                    "freed. "
-                                    "When you call it, the app asks the person for permission and tells you whether they gave it: "
-                                    "call it directly, without asking them yourself first."),
+                                    "freed.") + asksItself(),
                      {{QStringLiteral("drive"),
                        text(QStringLiteral("Only this drive's recycle bin, for example C:. All of them if not given."))}},
                      {})};
@@ -219,9 +219,12 @@ QJsonArray BinEmptier::declarations() const {
 
 QString BinEmptier::instructions() const {
     return QStringLiteral(
-        "You can empty the recycle bin with empty_recycle_bin. What is in it is deleted for good, and that is "
-        "what frees its space. Call it only when the person asks to empty it, never on your own. When they "
-        "asked to free space you may tell them how much it holds.\n");
+        "Call empty_recycle_bin only when the person asks to empty it. When they asked to free space you may "
+        "tell them how much it holds.\n");
+}
+
+QStringList BinEmptier::rules() const {
+    return {permissionRule()};
 }
 
 ToolActivity BinEmptier::writing() const {
@@ -301,9 +304,7 @@ ToolInfo ItemMover::info() const {
 
 QJsonArray ItemMover::declarations() const {
     return {function("move_items",
-                     QStringLiteral("Moves files or folders into another folder. Nothing is overwritten. "
-                                    "When you call it, the app asks the person for permission and tells you whether they gave it: "
-                                    "call it directly, without asking them yourself first."),
+                     QStringLiteral("Moves files or folders into another folder. Nothing is overwritten.") + asksItself(),
                      {{QStringLiteral("paths"),
                        QJsonObject{{QStringLiteral("type"), QStringLiteral("array")},
                                    {QStringLiteral("items"), QJsonObject{{QStringLiteral("type"), QStringLiteral("string")}}},
@@ -311,21 +312,19 @@ QJsonArray ItemMover::declarations() const {
                       {QStringLiteral("to"),
                        text(QStringLiteral("Full path of the folder to move them into. It is created if it does not exist."))}},
                      {QStringLiteral("paths"), QStringLiteral("to")}),
-            function("create_folder", QStringLiteral("Creates an empty folder. "
-                                    "When you call it, the app asks the person for permission and tells you whether they gave it: "
-                                    "call it directly, without asking them yourself first."),
+            function("create_folder", QStringLiteral("Creates an empty folder.") + asksItself(),
                      {{QStringLiteral("path"), text(QStringLiteral("Full path of the new folder."))}},
                      {QStringLiteral("path")})};
 }
 
 QString ItemMover::instructions() const {
     return QStringLiteral(
-        "You can move files and folders into another folder with move_items, and create a folder with "
-        "create_folder. Call them only when the person asked for that. move_items takes everything in one call "
-        "and creates the destination folder itself, so do not call create_folder first. Nothing is ever "
-        "overwritten. Moving to another drive copies everything first and can take minutes; it frees the space "
-        "on the drive it leaves. Afterwards say in one or two sentences what was moved and what was not, as "
-        "the tool reports it.\n");
+        "move_items takes everything in one call and creates the destination folder itself, so do not call "
+        "create_folder first. Moving to another drive copies everything first and can take minutes.\n");
+}
+
+QStringList ItemMover::rules() const {
+    return {permissionRule(), pathsRule()};
 }
 
 ToolActivity ItemMover::writing() const {

@@ -1,5 +1,7 @@
 #include "hexcore/file_writer.hpp"
 
+#include "tool_rules.hpp"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -42,17 +44,16 @@ QJsonArray FileWriter::declarations() const {
         {QStringLiteral("function"),
          QJsonObject{{QStringLiteral("name"), QStringLiteral("create_file")},
                      {QStringLiteral("description"),
-                      QStringLiteral("Creates a document or a code file on this computer. When you call it, the app asks the person "
-                                     "for permission and tells you whether they gave it: call it directly, without "
-                                     "asking them yourself first.")},
+                      QStringLiteral("Creates a document or a code file on this computer, and offers it under your answer.") +
+                          asksItself()},
                      {QStringLiteral("parameters"),
                       QJsonObject{{QStringLiteral("type"), QStringLiteral("object")},
                                   {QStringLiteral("properties"),
                                    QJsonObject{{QStringLiteral("path"),
                                                 text(QStringLiteral("Full path of the new file. Its extension is the "
-                                                                    "format: .txt, .md, .docx (Word), .xlsx (Excel), .pdf, or the one "
-                                                                    "of a code or data file (.cpp, .py, .html, "
-                                                                    ".csv)."))},
+                                                                    "format: .txt (if the person does not say), .md, .docx (Word), "
+                                                                    ".xlsx (Excel), .pdf, or the one of a code or "
+                                                                    "data file (.cpp, .py, .html, .csv)."))},
                                                {QStringLiteral("content"),
                                                 text(QStringLiteral("The whole document, written in Markdown; for a code "
                                                                     "or data file, its exact text."))},
@@ -64,16 +65,15 @@ QJsonArray FileWriter::declarations() const {
 
 QString FileWriter::instructions() const {
     return QStringLiteral(
-        "You can create a document on this computer with create_file: give the full path, with the extension "
-        "of the format (.txt, .md, .docx, .xlsx or .pdf; .txt if the person does not say), and the whole text in "
-        "content. For an Excel (.xlsx), content is one Markdown table per sheet, under a heading with its name, all the sheets in the same call: the "
-        "header is row 1 of the sheet, numbers are plain (1234.5), dates 2026-03-31, and everything that is calculated is a "
-        "formula in English with commas (=SUM(B3:B6), =B2-B7), never a number you worked out: count the rows, so that each "
-        "one uses the cells it should. Code and data files keep their real extension (.cpp, .py, .html, .csv), never .txt, and content "
-        "is their exact text. Call it when the person asks you to write, save or leave a file somewhere; to make a note or "
-        "a reminder, write what they told you, and ask what it should say only if they did not say. Nothing is "
-        "ever overwritten: if the file exists, choose another name. The file is offered under your answer, "
-        "where they can open it or download it from the phone.\n");
+               "Call create_file when the person asks you to write, save or leave a file somewhere. For a note "
+               "or a reminder, write what they told you, and ask what it should say only if they did not say. "
+               "Code and data files keep their real extension, never .txt. If the file exists, choose another "
+               "name: nothing is overwritten.\n") +
+           spreadsheetRule();
+}
+
+QStringList FileWriter::rules() const {
+    return {permissionRule(), pathsRule()};
 }
 
 ToolActivity FileWriter::writing() const {

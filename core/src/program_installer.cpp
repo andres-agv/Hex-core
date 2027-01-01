@@ -1,5 +1,7 @@
 #include "hexcore/program_installer.hpp"
 
+#include "tool_rules.hpp"
+
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QRegularExpression>
@@ -9,6 +11,8 @@
 #include "hexcore/web_fetch.hpp"
 
 namespace hexcore {
+
+using namespace detail;
 
 namespace {
 
@@ -155,7 +159,7 @@ QJsonArray ProgramFinder::declarations() const {
             function("program_details",
                      QStringLiteral("The catalog's card of one program: publisher, website, license, where the "
                                     "installer downloads from, and description."),
-                     "id", QStringLiteral("The exact id that search_programs gave, such as VideoLAN.VLC.")),
+                     "id", QStringLiteral("The exact id that search_programs gave.")),
             function("github_release",
                      QStringLiteral("The latest release of a program on GitHub: the repository (description, stars, "
                                     "license, last change) and the files of its latest version, with size, "
@@ -166,14 +170,10 @@ QJsonArray ProgramFinder::declarations() const {
 
 QString ProgramFinder::instructions() const {
     return QStringLiteral(
-        "You can search programs to install with search_programs and see where one comes from with "
-        "program_details. The catalog has many programs with similar names: pick the official one (its id "
-        "usually starts with the maker's name, like VideoLAN.VLC or OBSProject.OBSStudio) and, if unsure, check "
-        "program_details before offering it. Say which one it is and who publishes it. To install it, use "
-        "install_program if you have it; never download installers from the web when the catalog has the "
-        "program. When it is not in the catalog, github_release tells what the latest version of a GitHub "
-        "project offers: check that the repository is the official one (the owner is the maker, it has many "
-        "stars) before offering its files.\n");
+        "The catalog has many programs with similar names: pick the official one (its id usually starts with the "
+        "maker's name, like VideoLAN.VLC), check program_details if unsure, and say which one it is and who "
+        "publishes it. When it is not in the catalog, or the person asks for GitHub, use github_release, and "
+        "check that the repository is the official one (the owner is the maker, it has many stars).\n");
 }
 
 ToolActivity ProgramFinder::writing() const {
@@ -280,9 +280,7 @@ QJsonArray ProgramInstaller::declarations() const {
         {QStringLiteral("function"),
          QJsonObject{{QStringLiteral("name"), QStringLiteral("install_program")},
                      {QStringLiteral("description"),
-                      QStringLiteral("Installs a program from the system's catalog by its exact id. The person sees "
-                                     "which one and where it comes from and installs it with a button, so call it "
-                                     "directly, without asking them yourself first.")},
+                      QStringLiteral("Installs a program from the system's catalog by its exact id.") + asksItself()},
                      {QStringLiteral("parameters"),
                       QJsonObject{{QStringLiteral("type"), QStringLiteral("object")},
                                   {QStringLiteral("properties"),
@@ -295,11 +293,12 @@ QJsonArray ProgramInstaller::declarations() const {
 
 QString ProgramInstaller::instructions() const {
     return QStringLiteral(
-        "You can install programs with install_program, by the exact id from search_programs. One program per "
-        "call. The person is asked with a card that shows the program and an Install button, so when they want "
-        "it installed, call install_program right away: do not write a question like \"shall I install it?\" "
-        "first, and do not say it is installed before the result comes back. When it finishes, say whether it "
-        "installed; if it failed, say why from its output.\n");
+        "install_program takes one program per call. Do not say that it is installed before the result comes "
+        "back; if it failed, say why from its output.\n");
+}
+
+QStringList ProgramInstaller::rules() const {
+    return {permissionRule()};
 }
 
 ToolActivity ProgramInstaller::writing() const {

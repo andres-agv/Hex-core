@@ -527,9 +527,13 @@ private slots:
         // Un enlace pulsado de verdad, sí: en otra pestaña.
         auto* page = qobject_cast<QQuickItem*>(web);
         const QPoint link = page->mapToScene({page->width() / 2, page->height() - 80}).toPoint();
-        QTest::mouseMove(window, link - QPoint(5, 5));
-        QTest::mouseMove(window, link);
-        QTRY_COMPARE_WITH_TIMEOUT(web->property("pointed").toString(), QStringLiteral("https://pulsado.invalid/"), 5000);
+        // El ratón de verdad puede pasar por encima a la vez: se señala hasta que cuenta.
+        const auto pointed = [&] {
+            QTest::mouseMove(window, link - QPoint(5, 5));
+            QTest::mouseMove(window, link);
+            return web->property("pointed").toString() == QStringLiteral("https://pulsado.invalid/");
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(pointed(), 5000);
         QTest::mouseClick(window, Qt::LeftButton, {}, link);
         QTRY_COMPARE_WITH_TIMEOUT(tabs->count(), 2, 5000);
         QCOMPARE(tabs->currentLocation(), QStringLiteral("https://pulsado.invalid/"));
